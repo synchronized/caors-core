@@ -41,7 +41,7 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
   REQUIRE(registry.is_a(type.id(), type_id_of<actor>()));
   tracking_resource resource{&caors::memory::default_resource()};
   {
-    const auto* factory = type.find_construction(meta::construction_source::factory);
+    const auto factory = type.find_construction(meta::construction_source::factory);
     REQUIRE(factory);
     auto owner = factory->invoke(type, {}, &resource).value();
     REQUIRE(owner);

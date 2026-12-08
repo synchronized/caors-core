@@ -5,10 +5,13 @@
 
 #include "caors/meta/type.h"
 
+#include <concepts>
 #include <ranges>
 
 namespace caors::meta::detail {
 
+CAORS_API construction project_member(type owner, const construction_data* first,
+                                      std::size_t i) noexcept;
 CAORS_API type project_member(type owner, const parent_cast_ops* first, std::size_t i);
 CAORS_API property project_member(type owner, const property_data* first, std::size_t i) noexcept;
 CAORS_API overload_set project_member(type owner, const overload_set_data* first,
@@ -43,7 +46,8 @@ public:
   member_range() = default;
   /** @brief 按位置借用成员，越界时返回无效句柄。 */
   [[nodiscard]] Member at(std::size_t i) const
-      noexcept(noexcept(member_projection<Member, Record>{}(i))) {
+      noexcept(noexcept(member_projection<Member, Record>{}(i)))
+      requires std::default_initializable<Member> {
     return i < this->size() ? (*this)[static_cast<std::ptrdiff_t>(i)] : Member{};
   }
 };

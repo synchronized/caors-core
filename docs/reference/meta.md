@@ -362,14 +362,14 @@ caors::result<caors::meta::any> instantiate(caors::meta::type type,
                                            caors::meta::construction_source source,
                                            std::span<const caors::meta::argument> args,
                                            caors::memory::memory_resource* resource) {
-  const auto* signature = type.find_construction(source, args);
+  const auto signature = type.find_construction(source, args);
   if (!signature)
     return caors::unexpected{caors::error{caors::meta::registration_errc::invalid_argument}};
   return signature->invoke(type, args, resource);
 }
 ```
 
-查询精确匹配类型与引用权限，无匹配或歧义时返回空指针。调用前会重新校验目标和实参；冻结注册代要求参数类型来自同一代。只有实际调用才可能消费通过 `move_arg` 指定的右值。工厂返回的错误透传给调用方。
+查询返回 `std::optional<meta::construction>`。只有一个签名精确匹配类型与引用权限时才有值。调用前会重新校验目标和实参；冻结注册代要求参数类型来自同一代。只有实际调用才可能消费通过 `move_arg` 指定的右值。工厂返回的错误透传给调用方。
 
 `meta::resolve<T>()` 取得无注册代的原生视图。`registry.resolve<T>()` 优先使用本代记录，未登记时返回绑定到本代的原生视图。按 ID、名称或 GUID 查询只匹配本代已登记的记录。
 普通业务类型仍应通过 `caors::meta::registration::type_<T>(registry, "name")` 显式注册，通过同一构建器登记属性、类型化元数据和能力，再调用 `commit()` 发布。
@@ -644,7 +644,7 @@ return builder.type<player>(player_guid).property<&player::health>("health").com
 键来自正式声明时后者为空。缺少属性声明时可补交类型后重试，重复键需要在新的构建器中更正。
 
 `.constructor<Args...>()(M{...})` 和 `.factory<&fn>()(M{...})` 将注解登记到具体构造签名或工厂。
-`type.constructions()` 按声明顺序返回只读签名。可用 `auto ctor = type.constructions().front();` 按值保存已登记的构造入口；句柄只占一个指针，注解由注册表持有。调用方须保证原注册代和原生模块有效；传入另一代的同类型会返回 `invalid_argument`。每项可用 `source()`、`parameters()` 和
+`type.constructions()` 返回借用范围，按登记顺序从记录生成签名句柄。可用 `auto ctor = type.constructions().front();` 按值保存已登记的构造入口；句柄只占一个指针，注解由注册表持有。调用方须保证原注册代和原生模块有效；传入另一代的同类型会返回 `invalid_argument`。每项可用 `source()`、`parameters()` 和
 `metadata().find<M>()` 查询。不同签名可各自登记同类型注解。相同参数类型和传递方式的构造函数、
 同一个工厂或同一签名上的重复注解会使整份类型提交失败。调用签名时须持有并传入其所属注册代。
 

@@ -171,9 +171,9 @@ int main(int argc, char** argv) {
       return fail("插件 Proxy 绑定失败");
     auto typed_proxy = std::move(*proxy_result);
     auto reflected_object = registry.find_type("caors.test.plugin.object");
-    const auto* object_factory =
+    const auto object_factory =
         reflected_object.find_construction(caors::meta::construction_source::factory);
-    const auto* default_constructor =
+    const auto default_constructor =
         reflected.find_construction(caors::meta::construction_source::constructor);
     if (!object_factory || !default_constructor)
       return fail("未找到插件登记的对象工厂或无参构造");
@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
     int constructor_input = 88;
     std::array<caors::argument, 1> constructor_arguments{caors::meta::arg(
         caors::meta::make_any_ref(caors::meta::resolve<int>(registry), constructor_input))};
-    const auto* constructor = reflected.find_construction(
+    const auto constructor = reflected.find_construction(
         caors::meta::construction_source::constructor, constructor_arguments);
     if (!constructor)
       return fail("未找到匹配实参的插件构造签名");

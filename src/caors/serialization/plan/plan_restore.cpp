@@ -890,7 +890,7 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
   if (!candidate)
     return failure(errc::invalid_type);
   auto restored =
-      restore(data, index, candidate.borrow(), input, options, node.construction != nullptr);
+      restore(data, index, candidate.borrow(), input, options, node.construction.has_value());
   if (!restored)
     return unexpected{std::move(restored).error()};
   return candidate;

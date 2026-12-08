@@ -353,6 +353,8 @@ Windows x64 clang-cl 共享 Release 通过 Meta 的 builder、registry、type_cr
 
 Windows 共享库和单线程 Emscripten 静态库分别从新安装包构建原生存档消费程序，均能登记玩家类型、按值取得构造签名并创建玩家。Web 协议测试通过。[安装消费](../../tests/installed_package/components/serialization_native.cpp)
 
+2026-12-08 在 `9b28133a` 后移除连续句柄数组，改由记录按需生成句柄。Windows x64 clang-cl 共享 Release 的 8 组回归通过，覆盖签名选择、分配失败重试、跨代拒绝、绑定工厂读档和插件生命周期。Windows 共享与单线程 Web 静态 Release 的新安装包分别通过独立的 `caors.component.serialization_native`：查找与枚举命中同一条构造记录，按值取得的句柄可创建玩家并完成 JSON、MessagePack 往返。
+
 ### 类型声明名、组合名与注册名
 
 Windows x64 clang-cl 共享 Release 通过 Meta 的 type、registry、builder、module_lifetime 及 Registration 的 type_builder 五组测试。构造新用例时只预先驻留别名并锁定当前用量：用该别名注册容器成功，无上下文查询无法驻留原生组合名；恢复额度后，无上下文查询取得组合名，注册代仍返回原别名。现有用例同时覆盖声明冲突、两个注册代命名同一容器、编译器拼写兜底及额度恢复。单线程 Emscripten 静态 Release 的协议测试通过。[命名边界用例](../../tests/meta/type/type_test.cpp)

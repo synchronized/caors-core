@@ -2,7 +2,6 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/type.h"
-#include "caors/meta/construction.h"
 #include "detail/method/access.h"
 #include "detail/property/access.h"
 #include "caors/meta/detail/type/access.h"
@@ -62,11 +61,6 @@ cap::scalar_kind type::scalar() const noexcept {
 }
 
 bool type::is_scalar() const noexcept { return scalar() != cap::scalar_kind::none; }
-
-std::span<const construction> type::constructions() const noexcept {
-  const auto* record = detail::type_access::registered_data_of(*this);
-  return record ? record->constructions() : std::span<const construction>{};
-}
 
 const metadata_set& type::metadata() const noexcept {
   const auto* record = detail::type_access::registered_data_of(*this);

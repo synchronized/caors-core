@@ -205,9 +205,9 @@ private:
     plans_.nodes[index].storage = type.storage_ops();
     plans_.nodes[index].native_ops = type.native_ops();
     const auto* policy = type.metadata().find<record>();
-    const meta::construction* construction = nullptr;
+    std::optional<meta::construction> construction;
     std::span<const containers::string> bound_fields;
-    for (const auto& signature : type.constructions()) {
+    for (const auto signature : type.constructions()) {
       const auto* ctor = signature.metadata().find<constructor_binding>();
       const auto* factory = signature.metadata().find<factory_binding>();
       if (!ctor && !factory)
@@ -215,7 +215,7 @@ private:
       if (construction || (ctor && signature.source() != meta::construction_source::constructor) ||
           (factory && signature.source() != meta::construction_source::factory))
         return failure(errc::invalid_argument);
-      construction = &signature;
+      construction = signature;
       bound_fields = ctor ? ctor->fields : factory->fields;
     }
     const auto* schema = type.metadata().find<variant_schema>();

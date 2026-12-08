@@ -79,9 +79,7 @@ struct CAORS_API type_data {
   void set_parent_cast(parent_cast_ops cast);
 
   [[nodiscard]] bool members_valid() const noexcept;
-  /** @brief 在记录地址确定后生成连续的借用句柄，供整份候选发布。 */
-  void prepare_construction_handles();
-  [[nodiscard]] std::span<const construction> constructions() const noexcept;
+  [[nodiscard]] std::span<const construction_data> construction_records() const noexcept;
   [[nodiscard]] std::optional<std::size_t> add_construction(construction_data&& signature);
   [[nodiscard]] metadata_set& construction_metadata(std::size_t index);
   [[nodiscard]] const metadata_set& metadata() const noexcept;

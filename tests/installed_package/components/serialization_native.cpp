@@ -65,8 +65,10 @@ int main() {
   const auto type = registry->resolve<player_save>();
   if (type.constructions().size() != 1)
     return 1;
-  const auto ctor = type.constructions().front();
-  const auto player = ctor.invoke(type);
+  const auto ctor = type.find_construction(meta::construction_source::constructor);
+  if (!ctor || &ctor->metadata() != &type.constructions().front().metadata())
+    return 1;
+  const auto player = ctor->invoke(type);
   if (!player || !player->try_cast<const player_save>())
     return 1;
   ser::plan_set_builder plans{*registry};

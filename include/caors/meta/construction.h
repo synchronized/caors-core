@@ -44,7 +44,8 @@ public:
 
 private:
   friend class type;
-  friend struct detail::type_data;
+  friend construction detail::project_member(type, const detail::construction_data*,
+                                             std::size_t) noexcept;
   explicit construction(const detail::construction_data& data) noexcept : data_(&data) {}
 
   [[nodiscard]] bool belongs_to(type target) const noexcept;

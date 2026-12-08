@@ -121,7 +121,7 @@ struct plan_node {
            keyed || optional || variant || reference || representation;
   }
   containers::vector<plan_field> fields{};
-  const meta::construction* construction{};
+  std::optional<meta::construction> construction;
   containers::vector<std::size_t> argument_fields{};
   containers::vector<std::size_t> remaining_fields{};
 };

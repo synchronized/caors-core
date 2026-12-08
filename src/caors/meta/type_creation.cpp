@@ -13,6 +13,15 @@
 
 namespace caors::meta {
 
+construction detail::project_member(type, const construction_data* first, std::size_t i) noexcept {
+  return construction{first[i]};
+}
+
+construction_range type::constructions() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? construction_range{*this, record->construction_records()} : construction_range{};
+}
+
 type_id construction::owner() const noexcept { return data_->owner_; }
 
 std::span<const parameter_descriptor> construction::parameters() const noexcept {
@@ -70,16 +79,16 @@ bool arguments_belong_to(type target, std::span<const argument> args) noexcept {
 }
 } // namespace
 
-const construction* type::find_construction(construction_source source,
-                                            std::span<const argument> args) const noexcept {
+std::optional<construction> type::find_construction(construction_source source,
+                                                    std::span<const argument> args) const noexcept {
   if (!arguments_belong_to(*this, args))
-    return nullptr;
-  const construction* selected = nullptr;
-  for (const auto& signature : constructions()) {
+    return std::nullopt;
+  std::optional<construction> selected;
+  for (const auto signature : constructions()) {
     if (signature.source() == source && signature.matches(args)) {
       if (selected)
-        return nullptr;
-      selected = &signature;
+        return std::nullopt;
+      selected = signature;
     }
   }
   return selected;

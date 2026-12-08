@@ -26,7 +26,6 @@ struct type_details {
         methods(0, memory::allocator<overload_set_data>{resource}),
         construction_records(empty_signatures, empty_signatures,
                              memory::allocator<construction_data>{resource}),
-        constructions({}, memory::allocator<construction>{resource}),
         nested_types(0, memory::allocator<nested_type_data>{resource}),
         capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {
     if (parent)
@@ -38,7 +37,6 @@ struct type_details {
   caors::containers::vector<property_data> properties{};
   caors::containers::vector<overload_set_data> methods{};
   caors::containers::vector<construction_data> construction_records;
-  caors::containers::vector<construction> constructions;
   caors::containers::vector<nested_type_data> nested_types{};
   caors::containers::vector<cap::detail::capability_data> capabilities{};
 };
@@ -198,20 +196,9 @@ bool type_data::members_valid() const noexcept {
   return true;
 }
 
-void type_data::prepare_construction_handles() {
-  if (!details_)
-    return;
-  // 候选可在提交失败后继续编辑，重试时按最终记录地址重建视图。
-  auto& handles = details_->constructions;
-  handles.reserve(details_->construction_records.size());
-  handles.clear();
-  for (const auto& record : details_->construction_records)
-    handles.push_back(construction{record});
-}
-
-std::span<const construction> type_data::constructions() const noexcept {
-  return details_ ? std::span<const construction>{details_->constructions}
-                  : std::span<const construction>{};
+std::span<const construction_data> type_data::construction_records() const noexcept {
+  return details_ ? std::span<const construction_data>{details_->construction_records}
+                  : std::span<const construction_data>{};
 }
 
 metadata_set& type_data::construction_metadata(std::size_t index) {

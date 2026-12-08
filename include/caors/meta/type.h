@@ -16,6 +16,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -42,6 +43,7 @@ namespace detail {
 struct type_data;
 struct type_descriptor;
 class type_access;
+struct construction_data;
 struct parent_cast_ops;
 struct property_data;
 class overload_set_data;
@@ -52,6 +54,9 @@ template <typename Member, typename Record> class member_range;
 
 /** @brief 按登记顺序借用直接基类。 */
 using base_range = detail::member_range<type, detail::parent_cast_ops>;
+
+/** @brief 按登记顺序遍历构造和工厂记录，按值取得借用句柄。 */
+using construction_range = detail::member_range<construction, detail::construction_data>;
 
 /** @brief 按声明顺序遍历属性的借用视图。 */
 using property_range = detail::member_range<property, detail::property_data>;
@@ -100,9 +105,9 @@ public:
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
-  [[nodiscard]] std::span<const construction> constructions() const noexcept;
-  /** @brief 借用指定来源中唯一精确匹配的签名。无匹配或歧义返回空指针，查询不消费实参。 */
-  [[nodiscard]] const construction*
+  [[nodiscard]] construction_range constructions() const noexcept;
+  /** @brief 按值返回唯一精确匹配的借用句柄，无匹配或歧义时返回空。查询不消费实参。 */
+  [[nodiscard]] std::optional<construction>
   find_construction(construction_source source,
                     std::span<const argument> arguments = {}) const noexcept;
 

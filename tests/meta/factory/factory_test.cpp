@@ -35,7 +35,7 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
         caors::meta::construction_source::factory);
 
   const auto type = builder.get();
-  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  const auto signature = type.find_construction(caors::meta::construction_source::factory);
   REQUIRE(signature);
   auto constructed = signature->invoke(type).value();
   REQUIRE(constructed.valid());
@@ -81,7 +81,7 @@ TEST_CASE("meta type - factory registers resource-aware custom construction", "[
   CHECK(type.constructions().front().source() == caors::meta::construction_source::factory);
 
   caors::tracking_resource tracking(&caors::memory::default_resource());
-  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  const auto signature = type.find_construction(caors::meta::construction_source::factory);
   REQUIRE(signature);
   auto constructed = signature->invoke(type, {}, &tracking).value();
   REQUIRE(constructed.valid());
@@ -159,7 +159,7 @@ TEST_CASE("选中的工厂失败后保留失败结果", "[meta][factory]") {
   REQUIRE_FALSE(builder.commit());
   auto type = builder.get();
   REQUIRE(caors::any::default_construct(type));
-  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  const auto signature = type.find_construction(caors::meta::construction_source::factory);
   REQUIRE(signature);
   CHECK_FALSE(signature->invoke(type));
 }
