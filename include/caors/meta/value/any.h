@@ -123,14 +123,14 @@ private:
   template <typename T, typename... Args>
   static any emplace(meta::type native, memory::memory_resource* resource, Args&&... args) {
     const auto* ops = native.storage_ops();
-    if (!ops || ops->size != sizeof(T) || ops->alignment != alignof(T))
+    if (!ops)
       return {};
     any candidate(native, resource);
     candidate.storage_.emplace_erased(*ops, [&](void* dest) {
       detail::construct_with_resource(static_cast<T*>(dest), candidate.storage_.resource(),
                                       std::forward<Args>(args)...);
       return true;
-    });
+    }, std::type_identity<T>{});
     return candidate;
   }
 

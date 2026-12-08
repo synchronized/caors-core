@@ -38,16 +38,12 @@ struct any_construction {
       return unexpected{error{registration_errc::unsupported}};
     any candidate(type, resource);
     error status;
-    if constexpr (!std::is_void_v<T>) {
-      if (storage->size != sizeof(T) || storage->alignment != alignof(T))
-        return unexpected{error{registration_errc::invalid_type}};
-    }
-    candidate.storage_.emplace_erased(*storage, [&](void* dest) {
+    const bool constructed = candidate.storage_.emplace_erased(*storage, [&](void* dest) {
       status = init(dest);
       return !status;
-    });
-    if (status)
-      return unexpected{status};
+    }, std::type_identity<T>{});
+    if (!constructed)
+      return unexpected{status ? status : error{registration_errc::invalid_type}};
     return candidate;
   }
 
