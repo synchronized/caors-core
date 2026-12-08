@@ -6,6 +6,7 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 # 静态编入同一测试程序，让链接器替换真正的系统调用，也能覆盖共享库配置。
 add_executable(caors_entropy_failure_test linux.cpp
+  "${CAORS_ROOT_DIR}/src/caors/base/error.cpp"
   "${CAORS_ROOT_DIR}/src/caors/platform/secure_random.cpp"
   "${CAORS_ROOT_DIR}/src/caors/identity/guid/guid.cpp")
 target_compile_features(caors_entropy_failure_test PRIVATE cxx_std_20)
