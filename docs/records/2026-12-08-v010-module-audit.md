@@ -41,7 +41,7 @@
 - 在 Windows x64 上，用已有 `a171347e` 的共享安装包对每个组件分别调用 `find_package(caors CONFIG … COMPONENTS <name>)` 并检查导入目标。13 个具名基础或运行模块、3 个序列化组件和 9 个适配器均成功，单独请求 Meta 确认未提供。重跑该安装包的 `caors.installed_consumer` 通过。这 25 项配置检查仅覆盖目标可发现性；逐项运行证据见上表。
 - 复用[仓库 include 检查器](../../tests/architecture/check_includes.py)，保留六个基础模块的严格规则和文件例外，临时按架构第 4 节加入其余十个模块并允许 Math 使用 GLM。检查包含模块头、实现和顶级聚合头，展开 `caors/config.h`。将 Async、Meta、Serialization 中五处只用异常开关或默认对齐值的包含改为 `base/config.h` 后，剩余六处字面量引用均列于前两项讨论。仓库常规检查仍覆盖六个基础模块。该扫描无法证明模板实例化、前置声明及链接符号的全部依赖。
 - 修改配置头引用后，在本机 Windows clang-cl 共享 Release 重建并运行 `caors.headers`、`caors.async.runtime`、`caors.meta.registry`、`caors.registration.batch`、`caors.serialization.core`、`caors.serialization.value`，6 项通过。包含独立 Schema 快照与迁移验证，以及构造保留初值、缺失可选字段保留原值的恢复用例。[Schema 测试](../../tests/serialization/value/data_schema_test.cpp) · [恢复测试](../../tests/serialization/value/plan_restore_test.cpp)
-- 同一候选提交的 Windows、Linux、单线程 Web 整体验收，Linux ASan、Windows clang-cl 协程帧与 v0.9.0 同机性能对照仍在[版本计划](../plans/greenfield-architecture.md#版本收口前的剩余工作)中。
+- 同一候选提交的 Windows、Linux、单线程 Web 整体验收，Linux ASan、Windows clang-cl 协程帧与 v0.9.0 同机性能对照仍在[版本计划](../plans/greenfield-architecture.md#版本收口)中。
 
 ## 决定落实与消费验证
 
@@ -54,4 +54,4 @@
 | Windows 共享 Release 仓内回归 | 12 项 CTest 通过，包含两项架构检查、公共头、普通与数学存档、四个组件消费者、场景宿主、存档插件生命周期和 Async 运行时（含扩展对齐协程帧）。 |
 | 单线程 Web 静态 Release 仓内回归 | Node 下运行 `caors.integration.scene_host` 通过，覆盖静态模块的场景读档、任务及关闭流程。 |
 
-候选能力的范围、理由和恢复条件统一维护在[本版延期项](../plans/greenfield-architecture.md#候选能力的延期条件)。本次为功能分支专项验证，最终候选的跨平台整体验收、Linux ASan 和同机性能对照继续由[版本计划](../plans/greenfield-architecture.md#版本收口前的剩余工作)跟踪。
+候选能力的范围、理由和恢复条件统一维护在[本版延期项](../plans/greenfield-architecture.md#候选能力的延期条件)。本次为功能分支专项验证，最终候选的跨平台整体验收、Linux ASan 和同机性能对照继续由[版本计划](../plans/greenfield-architecture.md#版本收口)跟踪。
