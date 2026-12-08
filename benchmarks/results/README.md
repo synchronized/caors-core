@@ -21,6 +21,8 @@
 
 ## 测量记录
 
+- [v0.9.0 与 v0.10.0 游戏底座的同机对照](2026-12-08-v010-foundation-release.md)
+
 - [Jobs 节点临时内存改动前后的作业图延迟](2026-12-07-jobs-scratch.md)
 
 - [P05 满队列上的续体预约与交付成本](2026-12-06-greenfield-p05-continuations.md)

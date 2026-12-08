@@ -19,7 +19,7 @@ v0.9.0 的 [type_id_of](https://github.com/synchronized/caors-core/blob/v0.9.0/i
 
 ## 登记时机的评审结论
 
-现有 [owned_object](../../include/caors/core/owned_object.h) 在构造时按值保存类型编号，[类型描述符](../../include/caors/meta/detail/type_descriptor_model.h)也在首次构造时记录编号。若允许同一类型先取模块私有编号、稍后改为共享编号，已保存的对象和描述符都会保留旧值。
+现有 [owned_object](../../include/caors/core/owned_object.h) 在构造时按值保存类型编号，[类型描述符](../../include/caors/meta/detail/type/descriptor_model.h)也在首次构造时记录编号。若允许同一类型先取模块私有编号、稍后改为共享编号，已保存的对象和描述符都会保留旧值。
 
 评审已采纳[首次查询前完成共享登记的规则](../plans/greenfield/identity-core.md#identity)。上表记录 v0.9.0 基线。以下实验验证采用该规则的候选。
 
