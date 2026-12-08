@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/config.h"
+#include "caors/base/config.h"
 #include "caors/meta/error.h"
 #include "detail/registry_state.h"
 

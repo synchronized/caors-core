@@ -91,7 +91,7 @@ Jobs 已接入沿依赖边跳过失败后继的行为。自动调度、宿主协
 
 ## 版本收口前的剩余工作
 
-1. 按 16 个模块和适配器对照设计、公共接口及已有专项记录。优先核对 Schema 的边界：详细设计列出了默认值与数值范围，当前实现由 Schema 验证结构，初值、迁移和游戏属性约束分别处理。收口时明确 v0.10 承诺并同步设计与参考。[设计](greenfield/meta-serialization.md) · [当前行为](../reference/serialization.md#配置的业务约束)
+1. 16 个模块与九个适配器已完成首轮源码、组件及安装消费证据核对。Schema 的结构验证、初值与游戏约束按[配置约定](../reference/serialization.md#配置的业务约束)分工。候选前需处理 Meta 对 Data 的依赖与单独消费、数学存档入口的归属，并明确候选 API 的本版范围。具体差异与建议见[模块核对记录](../records/2026-12-08-v010-module-audit.md#集中讨论事项)。
 2. 在同一候选提交上贯通宿主读档、恢复、任务排空和插件卸载，并复核静态、共享与安装消费。集中验证最近修正的 Linux ASan 插桩和 Windows clang-cl 协程帧；对照 v0.9.0 汇总同机性能数据并标明高波动样本的限制。[集成记录](../records/2026-12-07-foundation-integration.md)
 3. 功能合入后确定发布 SHA，完成版本元数据、源码归档、校验和、公开下载复核。[版本范围](../versions/v0.10.0.md) · [发布清单](../checklists/release-readiness.md)
 

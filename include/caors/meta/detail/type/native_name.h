@@ -13,7 +13,7 @@
 #include "caors/meta/cap/variant/traits.h"
 #include "caors/meta/error.h"
 
-#include "caors/config.h"
+#include "caors/base/config.h"
 
 #include <atomic>
 #include <cstddef>

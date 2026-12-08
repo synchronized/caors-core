@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/identity/string_name.h"
-#include "caors/config.h"
+#include "caors/base/config.h"
 #include "caors/containers/string.h"
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/cap/scalar/traits.h"

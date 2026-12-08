@@ -4,7 +4,7 @@
 #include "caors/serialization/cap/codec/std.h"
 
 #include "../detail/utf8.h"
-#include "caors/config.h"
+#include "caors/base/config.h"
 
 namespace caors::serialization::cap::detail {
 namespace {
