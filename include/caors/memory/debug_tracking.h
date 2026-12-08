@@ -33,10 +33,10 @@ struct memory_debug_record {
 struct memory_debug_statistics {
   memory_statistics memory;
   std::size_t live_allocation_count = 0;
-  std::size_t invalid_deallocation_count = 0;
-  std::size_t mismatched_deallocation_count = 0;
-  std::size_t front_guard_corruption_count = 0;
-  std::size_t back_guard_corruption_count = 0;
+  std::uint64_t invalid_deallocation_count = 0;
+  std::uint64_t mismatched_deallocation_count = 0;
+  std::uint64_t front_guard_corruption_count = 0;
+  std::uint64_t back_guard_corruption_count = 0;
 };
 
 /** @brief 调试资源的 guard 与内存填充选项。 */

@@ -73,7 +73,7 @@ Memory 公共头文件平铺在 `include/caors/memory/`，可按需包含。
 - `caors/memory/memory_resource.h` 定义标准 PMR 别名，`default_resource.h` 声明固定默认资源，`allocator.h` 提供 STL 分配器。
 - `caors/memory/memory_tag.h` 提供内存标签和统计，`heap.h` 提供普通堆的分配与释放接口。
 - `caors/memory/resource.h` 提供回调后端和 `make<T>()` / `destroy<T>()`。
-- `caors/memory/tracking.h`：`tracking_resource` 和基础统计快照。
+- `caors/memory/tracking.h`：`tracking_resource` 和基础统计快照。普通与调试资源的分配、释放次数和累计字节均按 64 位分别计数，达到上限后保持最大值。当前和峰值字节仍用 `size_t`。
 - `caors/memory/debug_tracking.h`：`debug_tracking_resource`、存活分配记录和调试统计。
 - `caors/memory/debug_tools.h` 提供借用文本的记录数组，`caors/integration/memory_containers.h` 提供拥有文本的存活分配快照。
 - `caors/memory/arena_resource.h`：作用域 Arena、嵌套回滚作用域与线程临时资源，按需直接包含。

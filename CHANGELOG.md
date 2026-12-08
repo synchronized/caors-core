@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 普通与调试跟踪资源的累计次数和字节改为 64 位饱和计数，调试违规次数同样饱和。32 位宿主及插件须随 Runtime 重编统计结构和资源类型。
+
 - Meta 的四个公共头 `argument.h`、`parameter.h`、`match_kind.h` 和 `invoke_result.h` 移到 `caors/meta/`。直接包含这些头的代码请将 `#include` 路径中的 `caors/meta/call/` 改为 `caors/meta/`。
 
 - 序列化字段读写器移除字典、条目、键和值的八个 `begin/end` 回调。自定义字段后端应删除相应的 `override`，使用这些类的宿主和插件须随 Runtime 重编。存档 Map 使用冻结 Plan 或逻辑值编解码。[序列化参考](docs/reference/serialization.md#容器和分支的存档表示)

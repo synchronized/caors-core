@@ -3,6 +3,7 @@
 
 #include "caors/memory/tracking.h"
 
+#include "cumulative_counter.h"
 #include "internal.h"
 
 namespace caors::memory {
@@ -35,8 +36,8 @@ void tracking_resource::reset_statistics() noexcept {
 void* tracking_resource::do_allocate(std::size_t size, std::size_t alignment) {
   void* ptr = upstream_->allocate(size, alignment);
 
-  allocation_count_.fetch_add(1, std::memory_order_relaxed);
-  bytes_allocated_.fetch_add(size, std::memory_order_relaxed);
+  detail::add_saturating(allocation_count_, 1);
+  detail::add_saturating(bytes_allocated_, size);
   const std::size_t in_use = bytes_in_use_.fetch_add(size, std::memory_order_relaxed) + size;
   detail::update_peak(peak_bytes_in_use_, in_use);
 
@@ -46,8 +47,8 @@ void* tracking_resource::do_allocate(std::size_t size, std::size_t alignment) {
 void tracking_resource::do_deallocate(void* ptr, std::size_t size, std::size_t alignment) noexcept {
   upstream_->deallocate(ptr, size, alignment);
 
-  deallocation_count_.fetch_add(1, std::memory_order_relaxed);
-  bytes_deallocated_.fetch_add(size, std::memory_order_relaxed);
+  detail::add_saturating(deallocation_count_, 1);
+  detail::add_saturating(bytes_deallocated_, size);
   detail::subtract_saturating(bytes_in_use_, size);
 }
 

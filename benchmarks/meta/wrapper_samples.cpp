@@ -145,12 +145,12 @@ void print_layout(std::string_view name, std::size_t size, std::size_t alignment
 void print_registration_statistics(std::string_view name, const memory_statistics& statistics,
                                    const memory_statistics& baseline, std::size_t record_count,
                                    std::size_t node_count) {
-  const std::size_t allocation_count = statistics.allocation_count >= baseline.allocation_count
-                                           ? statistics.allocation_count - baseline.allocation_count
-                                           : 0;
-  const std::size_t bytes_allocated = statistics.bytes_allocated >= baseline.bytes_allocated
-                                          ? statistics.bytes_allocated - baseline.bytes_allocated
-                                          : 0;
+  const auto allocation_count = statistics.allocation_count >= baseline.allocation_count
+                                    ? statistics.allocation_count - baseline.allocation_count
+                                    : 0;
+  const auto bytes_allocated = statistics.bytes_allocated >= baseline.bytes_allocated
+                                   ? statistics.bytes_allocated - baseline.bytes_allocated
+                                   : 0;
   const double allocations_per_record =
       static_cast<double>(allocation_count) / static_cast<double>(record_count);
   const double bytes_per_record =

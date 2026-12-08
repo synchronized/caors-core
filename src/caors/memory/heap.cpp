@@ -5,7 +5,7 @@
 #include "caors/memory/default_resource.h"
 
 #include "../detail/process_lifetime.h"
-#include "tag_counter.h"
+#include "cumulative_counter.h"
 
 #include "caors/base/config.h"
 
@@ -141,7 +141,7 @@ private:
     void* block = heap_upstream().allocate(prefix + payload, alignment);
     auto* ptr = static_cast<std::byte*>(block) + prefix;
     ::new (static_cast<void*>(ptr - sizeof(Header))) Header(header);
-    detail::increment_tag_count(allocations_);
+    detail::add_saturating(allocations_, 1);
     const auto live = live_.fetch_add(bytes, std::memory_order_relaxed) + bytes;
     auto peak = peak_.load(std::memory_order_relaxed);
     while (peak < live && !peak_.compare_exchange_weak(peak, live, std::memory_order_relaxed)) {
@@ -156,7 +156,7 @@ private:
     const auto prefix = prefix_size<Header>(alignment);
     void* block = static_cast<std::byte*>(ptr) - prefix;
     origin->live_.fetch_sub(bytes, std::memory_order_relaxed);
-    detail::increment_tag_count(origin->frees_);
+    detail::add_saturating(origin->frees_, 1);
     heap_upstream().deallocate(block, prefix + std::max(bytes, std::size_t{1}), alignment);
   }
 

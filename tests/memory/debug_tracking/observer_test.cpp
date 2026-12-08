@@ -89,3 +89,30 @@ TEST_CASE("两个分配线程可以同时进入同一内存观察器", "[memory]
   CHECK_FALSE(state.tracked.has_leaks());
 }
 #endif
+
+TEST_CASE("跟踪资源的累计字节可跨越 4 GiB，活动用量仍按实际分配统计", "[memory]") {
+  using namespace caors::memory;
+  tracking_resource upstream;
+  memory_debug_options options;
+  options.guard_size = 0;
+  options.fill_on_allocate = false;
+  options.fill_on_deallocate = false;
+  debug_tracking_resource debug{nullptr, options};
+  constexpr std::size_t chunk = 1024 * 1024;
+  constexpr std::uint64_t rounds = 4097;
+  for (std::uint64_t i = 0; i < rounds; ++i) {
+    for (memory_resource* resource : {static_cast<memory_resource*>(&upstream),
+                                      static_cast<memory_resource*>(&debug)}) {
+      void* ptr = resource->allocate(chunk, 16);
+      resource->deallocate(ptr, chunk, 16);
+    }
+  }
+  for (auto stats : {upstream.statistics(), debug.debug_statistics().memory}) {
+    CHECK(stats.bytes_allocated == rounds * chunk);
+    CHECK(stats.bytes_deallocated == rounds * chunk);
+    CHECK(stats.allocation_count == rounds);
+    CHECK(stats.deallocation_count == rounds);
+    CHECK(stats.bytes_in_use == 0);
+    CHECK(stats.peak_bytes_in_use == chunk);
+  }
+}
