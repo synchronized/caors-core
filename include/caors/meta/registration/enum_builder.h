@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/pending_type.h"
+#include "caors/meta/detail/registration/binding.h"
 #include "caors/meta/detail/type/descriptor_model.h"
 #include "caors/meta/error.h"
 #include "caors/meta/resolve.h"
@@ -64,7 +64,7 @@ public:
 
   /** @brief 设置枚举类型稳定 GUID。 */
   enum_builder& guid(caors::guid guid_value) {
-    pending_.set_guid(guid_value);
+    pending_.guid = guid_value;
     return *this;
   }
 
@@ -73,7 +73,7 @@ public:
     requires meta::cap::contract<C>
   enum_builder& capability(meta::cap::binding<C> binding) {
     if (!status_)
-      status_ = pending_.add_binding(std::move(binding));
+      status_ = meta::detail::add_binding(pending_, std::move(binding));
     return *this;
   }
 
@@ -109,7 +109,7 @@ public:
       return status_;
     }
 
-    status_ = pending_.add_binding(std::move(values_));
+    status_ = meta::detail::add_binding(pending_, std::move(values_));
     if (status_)
       return status_;
     status_ = registry_->commit_type(std::move(pending_));
@@ -183,7 +183,7 @@ private:
 
   error status_{};
   meta::registry* registry_ = nullptr;
-  meta::detail::pending_type pending_{};
+  meta::detail::type_data pending_{};
   using enum_registration = meta::detail::enumeration_registration<value_type>;
   meta::cap::binding<meta::cap::enumeration> values_ = enum_registration::make();
   meta::type committed_type_{};

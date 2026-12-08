@@ -20,17 +20,14 @@ namespace caors::meta::detail {
 struct type_details {
   // 空区间构造允许调试迭代器分配失败抛出，并兼容没有默认构造函数的签名类型。
   static constexpr std::move_iterator<construction_data*> empty_signatures{};
-  explicit type_details(memory::memory_resource* resource, type_id parent = {})
+  explicit type_details(memory::memory_resource* resource)
       : bases(0, memory::allocator<parent_cast_ops>{resource}), annotations(*resource),
         properties(0, memory::allocator<property_data>{resource}),
         methods(0, memory::allocator<overload_set_data>{resource}),
         construction_records(empty_signatures, empty_signatures,
                              memory::allocator<construction_data>{resource}),
         nested_types(0, memory::allocator<nested_type_data>{resource}),
-        capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {
-    if (parent)
-      bases.push_back({parent});
-  }
+        capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {}
 
   caors::containers::vector<parent_cast_ops> bases;
   metadata_set annotations;
@@ -41,11 +38,10 @@ struct type_details {
   caors::containers::vector<cap::detail::capability_data> capabilities{};
 };
 
-type_data::type_data(type_id type_key, string_name type_name, caors::guid type_guid,
-                     type_id parent_id, memory::memory_resource* resource)
-    : id(type_key), name(type_name), guid(type_guid),
+type_data::type_data(type_id type_key, string_name type_name, memory::memory_resource* resource)
+    : id(type_key), name(type_name),
       resource_(resource != nullptr ? resource : &memory::default_resource()),
-      details_(memory::make<type_details>(resource_, resource_, parent_id)) {}
+      details_(memory::make<type_details>(resource_, resource_)) {}
 
 type_data::type_data(type_data&& other) noexcept
     : id(other.id), name(other.name), guid(other.guid), descriptor(other.descriptor),
@@ -163,6 +159,37 @@ void type_data::set_parent_cast(parent_cast_ops cast) {
   ensure_details().bases.front() = cast;
 }
 
+error type_data::set_static_data(const type_descriptor* fallback) noexcept {
+  if (!fallback || fallback->id != id) {
+    return {registration_errc::invalid_type};
+  }
+
+  auto resolved = fallback->resolve_name(name);
+  if (!resolved)
+    return resolved.error();
+  name = *resolved;
+
+  if (guid && fallback->guid && guid != fallback->guid) {
+    return {registration_errc::inconsistent_type};
+  }
+  if (!guid) {
+    guid = fallback->guid;
+  }
+
+  descriptor = fallback;
+  return {};
+}
+
+error type_data::validate() const noexcept {
+  if (!id || !name || !descriptor)
+    return registration_errc::invalid_type;
+  for (const auto& base : bases()) {
+    if (!base.parent || ((base.const_upcast == nullptr) != (base.mutable_upcast == nullptr)))
+      return registration_errc::invalid_type;
+  }
+  return members_valid() ? error{} : error{registration_errc::invalid_type};
+}
+
 bool type_data::members_valid() const noexcept {
   const type_details* value = details_;
   if (value == nullptr) {
@@ -266,8 +293,16 @@ property_data* type_data::mutable_find_property_ptr(identity::string_name proper
   return nullptr;
 }
 
-void type_data::add_property(property_data property) {
-  ensure_details().properties.push_back(std::move(property));
+property_data& type_data::property_at(std::size_t index) { return details_->properties.at(index); }
+
+result<std::size_t> type_data::add_property(property_data property) {
+  if (!property.valid())
+    return unexpected{error{registration_errc::invalid_field}};
+  if (find_property_ptr(property.name))
+    return unexpected{error{registration_errc::duplicate_field}};
+  auto& entries = ensure_details().properties;
+  entries.push_back(std::move(property));
+  return entries.size() - 1;
 }
 
 std::span<const overload_set_data> type_data::methods() const noexcept {
@@ -291,6 +326,10 @@ const overload_set_data* type_data::find_method_ptr(identity::string_name method
   }
 
   return nullptr;
+}
+
+method_data& type_data::method_at(method_position position) {
+  return *details_->methods.at(position.group).mutable_overload_at(position.overload);
 }
 
 std::optional<method_position> type_data::add_method_overload(method_data method) {

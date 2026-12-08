@@ -68,7 +68,7 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
       target.extension = transaction.batches.size() - 1;
       auto* record = detail::find_type_data(state, id);
       if (!record) {
-        detail::pending_type implicit{id, batch.name, state.resource};
+        detail::type_data implicit{id, batch.name, state.resource};
         auto status = implicit.set_static_data(&batch.native);
         if (!status)
           status = registry_->stage_type(implicit);

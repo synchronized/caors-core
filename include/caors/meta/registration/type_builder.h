@@ -8,10 +8,10 @@
 #include "caors/meta/detail/method/model.h"
 #include "caors/meta/detail/type/descriptor_model.h"
 #include "caors/meta/detail/type/parent_cast_ops.h"
-#include "caors/meta/detail/pending_type.h"
+#include "caors/meta/detail/registration/binding.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/error.h"
-#include "caors/meta/registration/method_options.h"
+#include "caors/meta/detail/registration/method_entry.h"
 #include "caors/meta/property.h"
 #include "caors/meta/resolve.h"
 #include "caors/meta/registry.h"
@@ -58,7 +58,7 @@ public:
 
   /** @brief 设置类型稳定 GUID。 */
   type_builder& guid(caors::guid guid_value) {
-    pending_.set_guid(guid_value);
+    pending_.guid = guid_value;
     return *this;
   }
 
@@ -128,7 +128,8 @@ public:
     if (const auto position = add_method(name, member)) {
       auto apply = [&](auto&& entry) {
         if (!status_)
-          status_ = pending_.apply_method_entry(*position, std::forward<decltype(entry)>(entry));
+          status_ = meta::detail::apply_method_entry(pending_.method_at(*position),
+                                                     std::forward<decltype(entry)>(entry));
       };
       (apply(std::forward<Entries>(entries)), ...);
     }
@@ -187,7 +188,7 @@ public:
     requires meta::cap::contract<C>
   type_builder& capability(meta::cap::binding<C> binding) {
     if (!status_)
-      status_ = pending_.add_binding(std::move(binding));
+      status_ = meta::detail::add_binding(pending_, std::move(binding));
     return *this;
   }
 
@@ -270,14 +271,15 @@ private:
       status_ = index.error();
       return {};
     }
-    return pending_.property_at(*index)->name;
+    return stored;
   }
 
   template <typename M>
   type_builder& apply_property_entry(identity::string_name property_name, M&& entry) {
     if (!status_)
-      status_ = pending_.property_annotations(property_name)
-                    ->template emplace<std::remove_cvref_t<M>>(std::forward<M>(entry));
+      status_ = pending_.mutable_find_property_ptr(property_name)
+                    ->mutable_metadata()
+                    .template emplace<std::remove_cvref_t<M>>(std::forward<M>(entry));
     return *this;
   }
 
@@ -303,7 +305,7 @@ private:
       status_ = index.error();
       return {};
     }
-    return pending_.property_at(*index)->name;
+    return stored;
   }
 
   template <typename Getter>
@@ -326,7 +328,7 @@ private:
       status_ = index.error();
       return {};
     }
-    return pending_.property_at(*index)->name;
+    return stored;
   }
 
   template <typename Member>
@@ -369,7 +371,7 @@ private:
     }
 
     if (name.empty() || !meta::detail::type_access::registered_data_of(nested_type) ||
-        nested_type.id() == pending_.id()) {
+        nested_type.id() == pending_.id) {
       status_ = {meta::registration_errc::invalid_type};
       return *this;
     }
@@ -394,7 +396,7 @@ private:
 
   error status_{};
   meta::registry* registry_ = nullptr;
-  meta::detail::pending_type pending_{};
+  meta::detail::type_data pending_{};
   meta::type committed_type_{};
 };
 

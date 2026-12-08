@@ -15,7 +15,7 @@ namespace caors::meta::detail {
 
 class registry_state;
 class registry_access;
-class pending_type;
+struct type_data;
 
 } // namespace caors::meta::detail
 
@@ -85,10 +85,10 @@ private:
   friend class detail::registry_access;
   friend class registry_builder;
 
-  [[nodiscard]] error validate_type(const detail::pending_type& pending) const;
+  [[nodiscard]] error validate_type(const detail::type_data& pending) const;
   // 直接提交时检查依赖，构建器分阶段登记的依赖在 build() 时统一检查。
-  [[nodiscard]] error commit_type(detail::pending_type pending);
-  [[nodiscard]] error stage_type(detail::pending_type& pending);
+  [[nodiscard]] error commit_type(detail::type_data pending);
+  [[nodiscard]] error stage_type(detail::type_data& pending);
   memory::memory_resource* state_resource_ = nullptr;
   detail::registry_state* state_ = nullptr;
 };
@@ -104,10 +104,6 @@ public:
 
   [[nodiscard]] static const registry_state* state(const registry& registry) noexcept {
     return registry.state_;
-  }
-
-  [[nodiscard]] static memory::memory_resource* state_resource(registry& registry) noexcept {
-    return registry.state_resource_;
   }
 };
 

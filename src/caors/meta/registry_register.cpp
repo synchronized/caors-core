@@ -5,7 +5,7 @@
 #include "caors/meta/error.h"
 #include "detail/registry_state.h"
 
-#include "caors/meta/detail/pending_type.h"
+#include "caors/meta/detail/type/data.h"
 #include "caors/meta/registry.h"
 
 #include <mutex>
@@ -60,10 +60,6 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
 [[nodiscard]] error validate_pending_type_locked(const detail::registry_state& state,
                                                  const detail::type_data& candidate,
                                                  error dependency_error) {
-  if (!candidate.valid() || !candidate.id) {
-    return {registration_errc::invalid_type};
-  }
-
   if (state.frozen) {
     return {registration_errc::frozen};
   }
@@ -90,9 +86,9 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
   return {};
 }
 
-error insert_pending_type(detail::registry_state& state, detail::pending_type& pending,
+error insert_pending_type(detail::registry_state& state, detail::type_data& candidate,
                           error dependency_error) {
-  error status = pending.validate();
+  error status = candidate.validate();
   if (status) {
     return status;
   }
@@ -100,7 +96,6 @@ error insert_pending_type(detail::registry_state& state, detail::pending_type& p
   if (dependency_error)
     return dependency_error;
 
-  auto& candidate = pending.data();
   std::lock_guard lock(state.mutex);
   status = validate_pending_type_locked(state, candidate, {});
   if (status)
@@ -111,26 +106,25 @@ error insert_pending_type(detail::registry_state& state, detail::pending_type& p
 
 } // namespace
 
-error registry::validate_type(const detail::pending_type& pending) const {
-  error status = pending.validate();
+error registry::validate_type(const detail::type_data& candidate) const {
+  error status = candidate.validate();
   if (status) {
     return status;
   }
 
-  const detail::type_data& candidate = pending.data();
   const auto dependency_error = check_dependencies(*this, candidate);
 
   std::lock_guard lock(state_->mutex);
   return validate_pending_type_locked(*state_, candidate, dependency_error);
 }
 
-error registry::commit_type(detail::pending_type pending) {
-  const auto dependency_error = check_dependencies(*this, pending.data());
-  return insert_pending_type(*state_, pending, dependency_error);
+error registry::commit_type(detail::type_data candidate) {
+  const auto dependency_error = check_dependencies(*this, candidate);
+  return insert_pending_type(*state_, candidate, dependency_error);
 }
 
-error registry::stage_type(detail::pending_type& pending) {
-  return insert_pending_type(*state_, pending, {});
+error registry::stage_type(detail::type_data& candidate) {
+  return insert_pending_type(*state_, candidate, {});
 }
 
 } // namespace caors::meta

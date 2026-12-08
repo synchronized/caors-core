@@ -364,7 +364,7 @@ M0 Base/Memory/Storage/Owned Object；M1 Descriptor；M2 Any；M3 Registry/Metad
 
 ## v0.10 现行补充：Record 存储与冻结（已确认）
 
-公开的 `meta::method` 表示一条具体声明，`meta::overload_set` 表示同名重载集合。两者分别借用 `meta::detail` 中的 `method_data` 和 `overload_set_data`。属性、类型和模块的内部存储分别命名为 `property_data`、`type_data` 和 `module_data`。注册阶段由 `pending_type` 校验候选并移交 `type_data`。
+公开的 `meta::method` 表示一条具体声明，`meta::overload_set` 表示同名重载集合。两者分别借用 `meta::detail` 中的 `method_data` 和 `overload_set_data`。属性、类型和模块的内部存储分别命名为 `property_data`、`type_data` 和 `module_data`。注册阶段由 builder 持有候选 `type_data`，注册表在校验和索引插入成功后接管记录。
 
 - `type_data` 首版由 Native ID 索引的 `unique_ptr` 独立拥有；GUID/name 索引借用。地址稳定为契约，容器不是 ABI。PMR 分配必须匹配删除器。
 - `property_data`、`method_data`、`constructor_record`、`parameter_record`、`enum_value_record`、`base_record` 优先直接连续存储；capability/metadata record 同样优先连续，payload 独立管理。记录须可移动；不可移动 metadata payload 不要求整个 record 独立分配。
