@@ -90,7 +90,7 @@ CAORS 不包含 ECS、Scene、Assets、Resource Manager、VFS、Renderer、RHI�
 | events | base, memory, containers, core, identity |
 | async | base, memory, core, execution |
 | jobs | base, memory, containers, core, execution |
-| meta | base, memory, containers, identity, core |
+| meta | base, memory, containers, identity, core, data |
 | serialization | base, memory, containers, identity, core, data, meta |
 | integration | base, platform, memory, containers, identity, core, math, data, diagnostics, execution, events, async, jobs, meta, serialization |
 
@@ -174,7 +174,7 @@ flowchart TD
 | events | base、core | memory、containers、identity |
 | async | base、execution | memory、core |
 | jobs | base、execution | memory、containers、core |
-| meta | base、identity、core | memory、containers |
+| meta | base、identity、core、data | memory、containers |
 | serialization/format | data、base | memory、containers、core、identity |
 | serialization/schema | data、base | memory、containers、identity |
 | serialization/native | meta、data、schema | format（直接编码时）、core、memory、identity、containers |
@@ -238,7 +238,7 @@ Memory 不依赖 Containers、Identity、Core 或 Diagnostics。内部索引使�
 
 ## 10. Core：对象与通用语义
 
-`caors::core` 保留 owned_object、unique_ptr（擦除 deleter）、erased_storage、storage_ops、delegate、function_ref、unique_function、byte_buffer、shared_byte_buffer。依赖 Base、Memory，按需 Containers。owned_object 使用 Identity 的 type_id 保存实际类型。擦除存储由调用方另行保存身份。
+`caors::core` 保留 owned_object、unique_ptr（擦除 deleter）、erased_storage、storage_ops、delegate、unique_function、byte_buffer、shared_byte_buffer。依赖 Base、Memory，按需 Containers。owned_object 使用 Identity 的 type_id 保存实际类型。擦除存储由调用方另行保存身份。`function_ref` 的恢复条件见[本版延期项](../greenfield-architecture.md#候选能力的延期条件)。
 
 原始内存块归 Memory，对象构造析构归 Core；字节缓冲归 Core，因为它表达拥有式字节数据、增长、冻结和切片语义。冻结后旧可写视图失效；共享切片持有原分配。外部 PMR 借用寿命必须明确，发布长期数据时可复制到长期资源。擦除操作表、回调与析构代码必须在使用期间保持模块加载。通用 callable 与事件订阅分开。
 
@@ -274,7 +274,7 @@ flowchart TD
 
 `caors::meta` 包含 native、descriptor、registry、registration、value、cap、invocation、detail。Native type ops 描述大小、对齐、构造、析构、移动；Descriptor 描述名称、GUID、属性、方法、继承、注解；Registry 显式 builder 验证并冻结；Access/Invocation 提供 any、any_ref、const_any_ref、property、method、capability。注册 DSL 属于 `meta::registration`，不再独立顶级模块。
 
-Meta 不依赖 Data 或 Serialization。Capability 使用 capability<T>() 与 Runtime type_id，无通用 GUID/版本登记要求。Codec 等扩展通过通用 capability 机制由上层定义，Meta 不引用具体 codec 类型。Registry 由宿主拥有，冻结后只读查询；借用视图、擦除对象、注册代与提供代码的动态库必须具有明确寿命。热重载由宿主构建候选代、验证、迁移、发布、排空旧调用、销毁旧对象与注册代，最后卸载旧模块。禁止隐式静态注册作为唯一入口。
+Meta 从 Data 复用路径段、身份序列和数值转换规则。Data 保持独立，Meta 禁止依赖 Serialization。Capability 使用 capability<T>() 与 Runtime type_id，无通用 GUID/版本登记要求。Codec 等扩展通过通用 capability 机制由上层定义，Meta 不引用具体 codec 类型。Registry 由宿主拥有，冻结后只读查询；借用视图、擦除对象、注册代与提供代码的动态库必须具有明确寿命。热重载由宿主构建候选代、验证、迁移、发布、排空旧调用、销毁旧对象与注册代，最后卸载旧模块。禁止隐式静态注册作为唯一入口。
 
 ## 15. Serialization
 
@@ -283,6 +283,7 @@ flowchart TD
  N[serialization/native] --> M[meta]
  N --> S[serialization/schema]
  N --> D[data]
+ M --> D
  S --> D
  F[serialization/format] --> D
 ```
@@ -297,7 +298,7 @@ Diagnostics 提供 logger、log_sink、log_level、trace_event、trace_sink、co
 |---|---|
 | math_identity | math、identity |
 | math_meta | math、meta、identity（若声明身份） |
-| math_serialization | math、serialization、data |
+| math_serialization | math_identity、meta、serialization/native |
 | async_jobs | async、jobs |
 | events_execution | events、execution |
 | events_async | events、async |

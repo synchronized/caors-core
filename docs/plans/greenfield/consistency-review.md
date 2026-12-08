@@ -36,7 +36,7 @@ updated: 2026-12-06
 
 ## 3. 依赖与生命周期审查
 
-顶级白名单从架构 §4 提取并进行拓扑排序；无环仅证明声明图。Memory 细表、Core、Data、Meta、Serialization 与 Integration 关键组件方向另行检查。实际 include、模板特化、链接符号仍无证据。禁止 Base→Memory、Memory→Containers/Identity/Core、Platform→Memory、Meta→Data/Serialization、Execution→Jobs/Async、底层→Diagnostics/Integration。Math 的 GLM 依赖不传播非数学消费者。
+顶级白名单从架构 §4 提取并进行拓扑排序；无环仅证明声明图。Memory 细表、Core、Data、Meta、Serialization 与 Integration 关键组件方向另行检查。实际 include、模板特化、链接符号仍无证据。禁止 Base→Memory、Memory→Containers/Identity/Core、Platform→Memory、Data→Meta、Meta→Serialization、Execution→Jobs/Async、底层→Diagnostics/Integration。Math 的 GLM 依赖不传播非数学消费者。
 
 生命周期必须独立于源码图验证：宿主停止接纳→请求取消→收口已接受任务及预约→解除订阅并排空在途回调→释放对象、Plan、Registry ref→销毁资源→卸载提供代码。此顺序是约束集合，不是所有宿主唯一固定顺序；实际按所有权图逆序。禁止 worker 等待自身，禁止持锁调用外部回调。Arena reset 之前对象析构；observer 上下文在最后回调之后释放；共享 Data 节点和 buffer 资源长于最后引用。
 

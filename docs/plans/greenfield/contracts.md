@@ -30,7 +30,7 @@ updated: 2026-12-06
 | DEP-03 | 任何公共类型、模板实例化、前置声明、链接符号或特化造成的依赖都纳入白名单。 |
 | DEP-04 | 不得访问其他模块 detail；同模块内部 detail 不属于稳定公共 API。 |
 | DEP-05 | 跨模块组合由精确 Integration 适配器承担；禁止全量适配器聚合成为底层依赖。 |
-| DEP-06 | 格式与 Schema 不依赖 Meta；Meta 不依赖 Data 或 Serialization；Math 不依赖反射。 |
+| DEP-06 | 格式与 Schema 不依赖 Meta；Meta 可依赖 Data，禁止 Data → Meta 与 Meta → Serialization；Math 不依赖反射。 |
 | DEP-07 | 公共头文件自包含；公共模板所需实现随头安装，私有实现不安装。 |
 | DEP-08 | 公共命名空间唯一；普通分类目录不增加公共子命名空间；无根命名空间批量转发。 |
 

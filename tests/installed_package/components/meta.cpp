@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/data/identified_sequence.h"
+#include "caors/meta/registry_builder.h"
+#include "caors/meta/value/value_path.h"
+
+#ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
+#error "反射组件向调用方传播了 GLM 设置"
+#endif
+
+namespace {
+struct inventory {
+  caors::data::identified_sequence<int> counts;
+};
+} // namespace
+
+int main() {
+  using namespace caors;
+  constexpr auto inventory_id = guid::literal("5c1b8486-0cb5-44b9-b43e-bb180de32a95");
+  constexpr auto item_id = guid::literal("0a84d091-bfeb-46c4-841a-72b2cd489299");
+  meta::registry_builder builder;
+  if (builder.type<inventory>(inventory_id).property<&inventory::counts>("counts").commit())
+    return 1;
+  const auto registry = builder.build();
+  inventory items;
+  if (!registry || !items.counts.emplace(0, item_id, 3))
+    return 1;
+  const auto root = meta::make_any_ref(registry->resolve<inventory>(), items);
+  const meta::value_path path{meta::property_step{"counts"}, meta::identity_step{item_id}};
+  const auto slot = meta::resolve_path<meta::cap::access::read_write>(*registry, root, path);
+  if (!slot)
+    return 1;
+  const auto set_count = [&](double count) {
+    return meta::scalar_convert(*slot, meta::make_any_ref(registry->resolve<double>(), count));
+  };
+  if (!set_count(2.0) || set_count(2.5))
+    return 1;
+  const auto value = meta::read_path(*registry, root, path);
+  const auto* count = value ? value->try_cast<const int>() : nullptr;
+  return count && *count == 2 ? 0 : 1;
+}

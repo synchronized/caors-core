@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/integration/math_serialization.h"
 #include "caors/serialization/json.h"
-#include "caors/serialization/math_records.h"
 #include "caors/serialization/messagepack.h"
 
 int main() {
@@ -10,7 +10,7 @@ int main() {
   namespace ser = serialization;
 
   meta::registry_builder types;
-  if (ser::register_math_records(types))
+  if (integration::register_math_records(types))
     return 1;
   const auto registry = types.build();
   if (!registry)

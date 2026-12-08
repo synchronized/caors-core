@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/serialization/native.h"
+#include "caors/serialization.h"
 
 #include <type_traits>
 

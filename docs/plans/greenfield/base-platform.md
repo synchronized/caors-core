@@ -16,6 +16,8 @@ updated: 2026-12-06
 - 上位文档：[总体架构](architecture.md)、[全局基础契约](contracts.md)
 - 参考：CAORS 0.9.0 架构审查；Gneiss ZIP 未能读取，本稿未借用其实际结构。
 
+本设计中的候选接口按[本版延期项](../greenfield-architecture.md#候选能力的延期条件)确定 v0.10 验收范围。
+
 ## 1. 设计边界
 
 Base 是无 CAORS 依赖的契约根；Platform 只依赖 Base、标准库和系统 API。两者均不得使用 CAORS Memory、Containers、Identity、Diagnostics。允许标准库内部实现分配，但 Base 原语不得主动为自身状态分配；Platform 的底层操作不得要求 CAORS 堆已初始化。

@@ -59,6 +59,19 @@ class FoundationIncludesTest(unittest.TestCase):
             "src/caors/base/check.cpp:10: base -> events (#include caors/events/signal.h)",
         ])
 
+    def test_reflection_and_serialization_boundaries(self):
+        self.write("include/caors/meta/path.h", '#include <caors/data/path.h>\n')
+        self.write("include/caors/data/path.h", '#include <caors/meta/path.h>\n')
+        self.write("include/caors/math/vector.h", "")
+        self.write("include/caors/serialization.h",
+                   '#include <caors/math.h>\n#include <caors/integration/math_serialization.h>\n')
+        self.assertEqual(check(self.root), [
+            "include/caors/data/path.h:1: data -> meta (#include caors/meta/path.h)",
+            "include/caors/serialization.h:1: serialization -> math (#include caors/math.h)",
+            "include/caors/serialization.h:2: serialization -> integration "
+            "(#include caors/integration/math_serialization.h)",
+        ])
+
     def test_shared_private_header(self):
         self.write("src/caors/memory/pool.cpp", '#include "../detail/shared.h"\n')
         self.write("src/caors/detail/shared.h", '#include <caors/serialization/native.h>\n')

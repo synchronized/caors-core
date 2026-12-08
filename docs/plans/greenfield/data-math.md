@@ -11,6 +11,8 @@ updated: 2026-12-06
 
 # Data / Math 详细设计
 
+本设计中的候选接口按[本版延期项](../greenfield-architecture.md#候选能力的延期条件)确定 v0.10 验收范围。
+
 ## Data：不可变逻辑模型
 
 依赖 Base、Memory、Containers、Identity、Core；禁止 Meta、Serialization。内部 value/node → 标量及容器；builder → value；path → value；patch → path/value；diff → patch。公共命名空间 data。

@@ -42,7 +42,7 @@
 
 ```cpp
 #include <caors/integration/math_meta.h>
-#include <caors/serialization/math_records.h>
+#include <caors/integration/math_serialization.h>
 ```
 
 ## 当前类型和模板别名
@@ -245,8 +245,8 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 
 ### 冻结计划的具名记录
 
-游戏在 CMake 中请求 `COMPONENTS math_serialization`，链接 `caors::math_serialization`。在创建游戏配置的注册代时，包含 `caors/serialization/math_records.h` 并调用
-`serialization::register_math_records(builder)`。登记使用调用模块的原生类型编号。宿主和插件需要按具体数学类型交换对象时，在各自首次使用前绑定同一类型键。它登记单精度局部变换、十四组单双精度数学类型，以及八种 32 位整数类型（`ivec2/3/4`、`uvec2/3/4`、`irect`、`iaabb`）。每个不同的原生类型都有固定 GUID 和局部版本 1。同一形状的不同精度使用相同字段名，按各自的标量类型读写。
+游戏在 CMake 中请求 `COMPONENTS math_serialization`，链接 `caors::math_serialization`。在创建游戏配置的注册代时，包含 `caors/integration/math_serialization.h` 并调用
+`integration::register_math_records(builder)`。登记使用调用模块的原生类型编号。宿主和插件需要按具体数学类型交换对象时，在各自首次使用前绑定同一类型键。它登记单精度局部变换、十四组单双精度数学类型，以及八种 32 位整数类型（`ivec2/3/4`、`uvec2/3/4`、`irect`、`iaabb`）。每个不同的原生类型都有固定 GUID 和局部版本 1。同一形状的不同精度使用相同字段名，按各自的标量类型读写。
 相机示例把这些记录与业务类型一起冻结，用同一计划写出并恢复配置。[相机配置示例](../../examples/math/serialization.cpp)
 
 向量、四元数使用 `x/y/z/w` 中对应的具名分量。矩形、包围盒、射线、球体、平面和视锥使用各自的具名字段。
@@ -269,7 +269,7 @@ auto registry = builder.build();
 `integration::register_math_type<math::dvec3>(builder)` 等单类型入口。两种入口都采用内建名称与稳定 GUID。
 重复登记或遇到冲突时检查返回值，创建新构建器后重试。调用方持有冻结代期间，可读取和写入原生对象的反射属性。
 
-游戏通过反射恢复存档中的原生对象时，每代只调用一次上面的 `serialization::register_math_records(builder)`。
+游戏通过反射恢复存档中的原生对象时，每代只调用一次上面的 `integration::register_math_records(builder)`。
 它一次提供相同的字段描述和版本 1 存档元数据，编辑器也可在这一代修改对象。
 仅将 JSON 或 MessagePack 解析为逻辑值时无需登记数学类型。只做数学计算时链接 `caors::math` 即可。
 

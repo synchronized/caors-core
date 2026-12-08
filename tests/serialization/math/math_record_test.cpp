@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/integration/math_serialization.h"
 #include "caors/data/patch.h"
 #include "caors/math.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/json.h"
-#include "caors/serialization/math_records.h"
 #include "caors/serialization/messagepack.h"
 
 #include <catch2/catch_all.hpp>
@@ -16,7 +16,7 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(ser::register_math_records(types));
+  REQUIRE_FALSE(integration::register_math_records(types));
   auto registry = types.build().value();
   auto vector = registry.resolve<glm::vec3>();
   auto matrix = registry.resolve<glm::mat3>();
@@ -95,7 +95,7 @@ TEST_CASE("局部变换通过三个具名字段在 JSON 和 MessagePack 中往�
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(ser::register_math_records(types));
+  REQUIRE_FALSE(integration::register_math_records(types));
   auto registry = types.build().value();
   auto type = registry.resolve<transform>();
   ser::plan_set_builder plans{registry};
@@ -152,7 +152,7 @@ TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", 
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(ser::register_math_records(types));
+  REQUIRE_FALSE(integration::register_math_records(types));
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
   const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;

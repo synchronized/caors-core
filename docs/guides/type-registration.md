@@ -7,6 +7,8 @@
 
 ## 公共 API
 
+纯反射工具在 CMake 中使用 `find_package(caors CONFIG REQUIRED COMPONENTS meta)`，并将目标链接到 `caors::meta`。值路径、身份序列和标量转换可直接复用 Data，无需查找 GLM。
+
 包含 `caors/meta/registration.h` 可使用类型、枚举和批量注册入口。只需要其中一项时，可直接包含 `caors/meta/registration/` 下的对应头文件。
 
 `caors::meta::registration::type_<T>(registry, name)` 将类型名、反射属性、方法和类型化元数据收集到同一条注册链路。

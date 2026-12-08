@@ -245,7 +245,7 @@ find_package(caors CONFIG REQUIRED)
 target_link_libraries(your_target PRIVATE caors::caors)
 ```
 
-仅使用基础模块的工具可以按组件接入。安装包提供 `base`、`platform`、`memory`、`containers`、`identity`、`core`、`data`、`events`、`diagnostics`、`serialization_schema`、`serialization_format`、`serialization_native`、`math`、`math_meta` 和 `math_serialization`，可单独请求或组合请求：
+仅使用基础模块的工具可以按组件接入。安装包提供 `base`、`platform`、`memory`、`containers`、`identity`、`core`、`data`、`meta`、`events`、`diagnostics`、`serialization_schema`、`serialization_format`、`serialization_native` 等组件；数学相关组件包括 `math`、`math_identity`、`math_meta` 和 `math_serialization`。下面的工具只请求 Base。
 
 ```cmake
 find_package(caors CONFIG REQUIRED COMPONENTS base)

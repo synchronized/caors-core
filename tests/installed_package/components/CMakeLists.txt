@@ -25,7 +25,7 @@ function(caors_check_component component probe)
   endif()
 endfunction()
 
-foreach(component IN ITEMS base platform memory containers identity core data events diagnostics)
+foreach(component IN ITEMS base platform memory containers identity core data meta events diagnostics)
   caors_check_component(${component} caors_component_${component}_test)
 endforeach()
 caors_check_component(serialization_native native_save_test)

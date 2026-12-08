@@ -13,7 +13,7 @@ updated: 2026-12-07
 
 ## Meta
 
-依赖 Base、Memory、Containers、Identity、Core。native ops → Identity/Core；descriptor → native ops；registry → descriptor；registration → registry builder；invocation → descriptor/any；cap → descriptor。Meta 不依赖 Data 或 Serialization。
+依赖 Base、Memory、Containers、Identity、Core、Data。native ops → Identity/Core；descriptor → native ops；registry → descriptor；registration → registry builder；invocation → descriptor/any；cap → descriptor。Meta 从 Data 复用路径段、身份序列和数值转换规则。Data 保持独立，Meta 禁止依赖 Serialization。
 
 native_type 描述大小、对齐、原生 ID、构造/析构/移动操作；不可用操作显式缺失。descriptor 记录声明 GUID、名称、属性、方法、基类及 capability。registry_builder 显式收集，freeze 校验重复 GUID/名称、基类环、引用存在性、签名及能力冲突；失败不发布新代。冻结代不可变，registry_ref 持有共享控制状态，描述符视图不得超越该凭证。发布由宿主同步交换；旧代继续有效直到最后凭证释放。模块代码由宿主按[卸载契约](contracts.md#宿主卸载插件)保活。
 
@@ -33,11 +33,11 @@ format 与 schema 独立依赖 Data 等低层；native 额外依赖 Meta，可�
 
 v0.10 的 Schema 检查逻辑值的精确种类（含 f32/f64）、必需字段、容器结构及 Tagged 标签与载荷。验证保留输入原值，可离线进行。新对象由成员或构造函数提供初值，旧档补值由版本迁移处理，业务数值范围由游戏检查。[配置的业务约束](../../reference/serialization.md#配置的业务约束)
 
-具名记录使用稳定 GUID 与版本。当前迁移按调用方指定的相邻快照向前执行，逐步验证，失败时原值可继续使用。按契约读取普通格式时默认拒绝未知字段，可显式跳过。候选设计还列出了特殊浮点接受策略、未知字段保留及带歧义检测的迁移图，这三项的交付范围待确认。[模块核对记录](../../records/2026-12-08-v010-module-audit.md#集中讨论事项)
+具名记录使用稳定 GUID 与版本。当前迁移按调用方指定的相邻快照向前执行，逐步验证，失败时原值可继续使用。按契约读取普通格式时默认拒绝未知字段，可显式跳过。可配置的特殊浮点策略、未知字段保留和迁移图自动选路已延期，恢复条件见[本版延期项](../greenfield-architecture.md#候选能力的延期条件)。
 
 Native plan_set 绑定 registry_ref、schema 版本、codec 配置；冻结前验证字段映射、构造与写入能力、递归类型限制。codec 由 native 定义，借助 Meta 通用 capability 注册；不反向引入。恢复优先构造临时对象并验证，再以 noexcept commit 发布；无法事务提交的类型只提供明确 basic 保证的原地入口，不宣称强保证。直接编码路径必须与 DOM profile 一致。热重载宿主负责迁移与发布，旧 Plan 不跨代复用。
 
-验收 V-S01 无 Meta 格式/Schema 消费；V-S02 golden、边界、恶意输入预算；V-S03 迁移失败与歧义；V-S04 Plan 世代、Codec 版本、原生恢复事务；V-S05 直接/DOM 等价。V-S01 已在 Windows 共享与单线程 Web 静态安装包复验，见[离线存档格式与 Schema](../../records/2026-12-07-foundation-integration.md#离线存档格式与-schema)。原生存档可以独立消费，V-S05 的嵌套关卡配置已完成[两种格式的交叉读写复验](../../records/2026-12-07-foundation-integration.md#自定义玩家存档与关卡配置交叉读写)。V-S04 已复验两代业务 Codec 的选择，以及完整玩家候选被拒绝和就地部分写入的边界，见[读档失败记录](../../records/2026-12-07-foundation-integration.md#完整玩家存档替换与-codec-版本选择)。其余条目的整体验收仍在计划内。
+验收 V-S01 无 Meta 格式/Schema 消费；V-S02 golden、边界、恶意输入预算；V-S03 显式迁移链的断链及转换失败；V-S04 Plan 世代、Codec 版本、原生恢复事务；V-S05 直接/DOM 等价。V-S01 已在 Windows 共享与单线程 Web 静态安装包复验，见[离线存档格式与 Schema](../../records/2026-12-07-foundation-integration.md#离线存档格式与-schema)。原生存档可以独立消费，V-S05 的嵌套关卡配置已完成[两种格式的交叉读写复验](../../records/2026-12-07-foundation-integration.md#自定义玩家存档与关卡配置交叉读写)。V-S04 已复验两代业务 Codec 的选择，以及完整玩家候选被拒绝和就地部分写入的边界，见[读档失败记录](../../records/2026-12-07-foundation-integration.md#完整玩家存档替换与-codec-版本选择)。其余条目的整体验收仍在计划内。
 
 
 ### ADR-001 格式往返

@@ -16,6 +16,9 @@ ALLOWED = {
     "containers": {"base", "memory"},
     "identity": {"base", "memory", "containers"},
     "core": {"base", "memory", "containers"},
+    "data": {"base", "memory", "containers", "identity", "core"},
+    "meta": {"base", "memory", "containers", "identity", "core", "data"},
+    "serialization": {"base", "memory", "containers", "identity", "core", "data", "meta"},
 }
 # 平台取熵与实际对象类型是两个局部例外，按发起引用的文件审核。
 EXTRA_INCLUDES = {

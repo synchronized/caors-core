@@ -13,6 +13,8 @@ updated: 2026-12-06
 
 上位：[架构](architecture.md)、[契约](contracts.md)。以下为新增候选决策，不是已实现接口。
 
+本设计中的候选接口按[本版延期项](../greenfield-architecture.md#候选能力的延期条件)确定 v0.10 验收范围。
+
 ## Identity
 
 | 组件 | 公共入口 | 直接依赖 |

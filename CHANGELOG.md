@@ -41,9 +41,10 @@
 
 - 离线存档工具可通过 `caors::serialization_format` 读写逻辑值，通过 `caors::serialization_schema` 校验契约和迁移字段。[离线消费](docs/reference/serialization.md)
 
-- 游戏可以单独请求并链接 `caors::math_serialization`，用一次数学记录注册完成原生数学对象的读档和反射编辑。[数学存档](docs/reference/math.md#冻结计划的具名记录)
+- 游戏可单独请求 `meta` 并链接 `caors::meta` 使用反射，无需查找 GLM。[类型注册](docs/guides/type-registration.md)
+- `caors/serialization.h` 移除了数学头的间接包含。使用数学类型的代码应显式包含对应数学头。游戏可以单独请求并链接 `caors::math_serialization`，用一次数学记录注册完成原生数学对象的读档和反射编辑。[数学存档](docs/reference/math.md#冻结计划的具名记录)
 
-- 数学反射由 `caors/registration/math.h`（含 `caors/math/registration.h` 转发入口）迁至 `caors/integration/math_meta.h`。编辑器链接 `caors::math_meta`，改在 `registry_builder` 上调用 `integration::register_math_types` 并冻结；游戏存档沿用 `serialization::register_math_records`，同一代只需登记一次。[数学适配](docs/reference/math.md#反射属性注册)
+- 数学反射由 `caors/registration/math.h`（含 `caors/math/registration.h` 转发入口）迁至 `caors/integration/math_meta.h`。编辑器链接 `caors::math_meta`，改在 `registry_builder` 上调用 `integration::register_math_types` 并冻结；游戏存档从 `serialization/math_records.h` 和 `serialization::register_math_records` 迁至 `caors/integration/math_serialization.h` 和 `integration::register_math_records`，同一代只需登记一次。[数学适配](docs/reference/math.md#反射属性注册)
 
 - Jobs 新增 `job_context::scratch_resource()`。同步节点可借用本线程的 PMR 临时存储，返回时自动回滚。宿主和插件需一起重编译。[节点临时内存](docs/reference/jobs.md#节点临时内存)
 

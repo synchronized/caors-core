@@ -17,7 +17,7 @@ updated: 2026-12-07
 |---|---|---|
 | math_identity | Math, Identity | 统一 traits 声明头，实例化前一致可见 |
 | math_meta | Math, Meta, Identity | 显式注册数学描述，不静态注册 |
-| math_serialization | Math, Serialization, Data | 按逻辑分量编码，不复制 GLM 布局 |
+| math_serialization | math_identity、Meta、Serialization Native | 复用数学字段注册，登记存档元数据，按逻辑分量编码 |
 | async_jobs | Async, Jobs | job 完成桥接唯一终态；取消请求不等于图终止；持有图凭证至完成 |
 | events_execution | Events, Execution | 拥有式 payload 投递；拒绝归还或显式失败；断开后在途工作寿命明确 |
 | events_async | Events, Async | 单次等待订阅；完成/取消竞争唯一终态，注销在途回调 |
