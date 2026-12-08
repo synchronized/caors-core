@@ -105,10 +105,10 @@ Jobs 已接入沿依赖边跳过失败后继的行为。自动调度、宿主协
 | 保留并原样写回未知字段 | 当前读取可拒绝或显式跳过未知字段 | 提供旧编辑器修改新存档时必须保留未知字段的往返样本 |
 | 迁移图自动选路 | 当前游戏显式指定相邻快照迁移链 | 出现具有多条升级路径的真实版本图，并确定歧义的处理规则 |
 
-## 版本收口前的剩余工作
+## 版本收口
 
 [候选 818cb896 的本机验证](../records/2026-12-07-foundation-integration.md#同一候选提交的场景宿主与安装消费)已覆盖宿主读档、恢复、任务排空和 Windows DLL 卸载，以及 Windows clang-cl 协程帧、静态与共享安装消费。
 
 Linux 候选已验证 ASan 插桩并通过运行测试。[Linux 候选验证](https://github.com/synchronized/caors-core/actions/runs/48018966974) · [与 v0.9.0 的同机性能对照](../../benchmarks/results/2026-12-08-v010-foundation-release.md)
 
-功能合入后确定发布 SHA，完成版本元数据、跨平台复验、源码归档、校验和及公开下载复核。P20 的扩展按真实负载决定，恢复条件见上表。[版本范围](../versions/v0.10.0.md) · [发布清单](../checklists/release-readiness.md)
+[发布验收记录](../records/2026-12-08-v0-10-0-acceptance.md)保存最终提交、跨平台复验、源码归档、校验和及公开下载复核结果。P20 的扩展按真实负载决定，恢复条件见上表。[版本范围](../versions/v0.10.0.md) · [发布清单](../checklists/release-readiness.md)
