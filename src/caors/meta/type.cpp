@@ -14,6 +14,14 @@
 #include "detail/registry_state.h"
 
 namespace caors::meta {
+namespace {
+// 冻结前尚未建立继承索引，成员查找只沿唯一的直接基类逐级向上。
+type single_base(type owner) {
+  const auto bases = owner.bases();
+  return bases.size() == 1 ? bases.front() : type{};
+}
+} // namespace
+
 bool type::valid() const noexcept { return native_ != nullptr; }
 
 const core::storage_ops* type::storage_ops() const noexcept {
@@ -46,19 +54,6 @@ type detail::project_member(type owner, const parent_cast_ops* first, std::size_
 base_range type::bases() const noexcept {
   const auto* record = detail::type_access::registered_data_of(*this);
   return record ? base_range{*this, record->bases()} : base_range{};
-}
-
-type_id type::parent_id() const noexcept {
-  const detail::type_data* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? data->parent_id() : type_id::invalid();
-}
-
-type type::parent() const noexcept {
-  if (registry_ == nullptr || !parent_id()) {
-    return {};
-  }
-
-  return registry_->find_type(parent_id());
 }
 
 cap::scalar_kind type::scalar() const noexcept {
@@ -107,8 +102,7 @@ property type::find_property(identity::string_name property_name, member_search 
                  : property{};
   }
 
-  type base = parent();
-  while (base) {
+  for (type base = single_base(*this); base; base = single_base(base)) {
     const detail::type_data* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
       property found =
@@ -117,8 +111,6 @@ property type::find_property(identity::string_name property_name, member_search 
         return found;
       }
     }
-
-    base = base.parent();
   }
 
   return {};
@@ -162,8 +154,7 @@ overload_set type::find_method(identity::string_name method_name, member_search 
     }
   }
 
-  type base = parent();
-  while (base) {
+  for (type base = single_base(*this); base; base = single_base(base)) {
     const detail::type_data* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
       overload_set found =
@@ -172,8 +163,6 @@ overload_set type::find_method(identity::string_name method_name, member_search 
         return found;
       }
     }
-
-    base = base.parent();
   }
 
   return {};

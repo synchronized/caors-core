@@ -59,7 +59,9 @@ TEST_CASE("meta type - global registry checks parent relationship", "[meta]") {
   CHECK(test_registry.is_a(child.id(), child.id()));
   CHECK(test_registry.is_a(child.id(), parent.id()));
   CHECK_FALSE(test_registry.is_a(parent.id(), child.id()));
-  CHECK(child.parent().id() == parent.id());
+  const auto bases = child.bases();
+  REQUIRE(bases.size() == 1);
+  CHECK(bases.front().id() == parent.id());
 }
 
 // 原测试文件：meta_type_registry_meta_type_global_registry_finds_types_by_c_type_test.cpp
@@ -283,8 +285,9 @@ TEST_CASE("已提交的派生类型保留到下一次冻结，可在缺失基类
   REQUIRE_FALSE(builder.type<overlay_base_type>({}).commit());
   auto registry = builder.build();
   REQUIRE(registry);
-  CHECK(registry->resolve<overlay_child_type>().parent().same_context_type(
-      registry->resolve<overlay_base_type>()));
+  const auto bases = registry->resolve<overlay_child_type>().bases();
+  REQUIRE(bases.size() == 1);
+  CHECK(bases.front().same_context_type(registry->resolve<overlay_base_type>()));
 }
 
 TEST_CASE("init 校验注册表，之后仍可追加类型") {

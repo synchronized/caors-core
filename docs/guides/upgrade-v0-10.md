@@ -42,6 +42,7 @@ target_link_libraries(game PRIVATE caors::memory caors::containers)
 ## 核对游戏侧行为
 
 - **查询反射类型**时，将 `caors/meta/query.h` 改为 `caors/meta/resolve.h`。游戏通过冻结代的 `resolve<T>()` 取得原生或已登记视图，用 `resolve(guid)` 查找存档中的已登记类型。注册代码将 `meta::find<T>(registry)`、`meta::find(registry, key)` 和 `meta::is_a(registry, id, base)` 分别改为 `registry.find_type<T>()`、`registry.find_type(key)` 和 `registry.is_a(id, base)`。直接包含过 `caors/meta/member_range.h` 来遍历基类或嵌套类型的代码改为包含 `caors/meta/type.h`。[类型查询](../reference/meta.md)
+- **查询直接基类**时，将 `type.parent()` 和 `type.parent_id()` 改为 `const auto bases = type.bases();`。原来要求唯一基类的代码先判断 `bases.size() == 1`，再用 `bases.front()` 或 `bases.front().id()`。展示多继承关系时遍历整个范围。曾调用这两个旧接口的宿主和插件需要重新编译。
 - **生成 GUID** 时，`guid::v4()` 从 `std::optional<guid>` 改为 `result<guid, std::error_code>`。先检查成功分支；取熵失败时可用 `error()` 将平台错误返回给上层。
 - **跨插件使用同一个自定义 C++ 类型**时，由宿主调用 `declare_shared_type<T>()` 签发类型键，插件在首次取得该类型编号前调用 `bind_shared_type<T>(key)`。仅登记供插件自己使用的类型可保持私有。[插件接入](plugin-integration.md)
 - **查看内存面板**时，单个标签的分配次数和释放次数读到 `UINT64_MAX` 均表示至少这么多次。计数到顶后，游戏仍可继续分配和释放。[标签统计与额度](../reference/memory.md#标签与分配归属)

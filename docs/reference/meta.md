@@ -166,7 +166,7 @@ meta 类型记录由所属注册表内部保存，普通代码不直接构造或
 - `guid`
 - `size`
 - `alignment`
-- `parent_id`
+- `bases()`（已登记的直接基类）
 - `is_object`
 
 `meta::type` 是当前类型系统的公共视图。`meta::resolve<T>()` 和 `caors::type_id_of<T>()`
@@ -291,7 +291,7 @@ caors::meta::registration::type_<player>(registry, "game.player")
 
 使用 `meta::registry_builder` 时，可以连续调用 `.base<Left>().base<Right>()` 登记多个公开、无歧义的直接基类。派生类型和基类可以按任意顺序提交。若 `build()` 时基类仍缺失，诊断为 `missing_parent`，`target` 是派生类型，`related` 是缺失的直接基类。补交该基类即可重新构建。
 
-冻结后，`type.bases()` 按登记顺序借用直接基类；恰有一个直接基类时，`parent()` 和 `parent_id()` 返回该基类。冻结为每个可达基类保存地址转换路径，包括只有一条路径的虚基类。指向同一祖先的多条反射路径（含虚菱形）使冻结返回 `inconsistent_type`，诊断中的 `target` 和 `related` 分别标识派生类型和重复可达的祖先。
+`type.bases()` 按登记顺序返回直接基类视图。从每个视图的 `id()` 可取得其运行期类型标识。冻结为每个可达基类保存地址转换路径，包括只有一条路径的虚基类。指向同一祖先的多条反射路径（含虚菱形）使冻结返回 `inconsistent_type`，诊断中的 `target` 和 `related` 分别标识派生类型和重复可达的祖先。
 
 继承属性的名称须在派生类型的有效属性集合中唯一。查询继承方法时，派生声明遮蔽其祖先的同名方法组；若独立基类各自声明同名方法，从派生类型查询得到空方法组，调用方可从具体基类显式取得方法并传入派生对象。
 

@@ -101,7 +101,9 @@ TEST_CASE("meta - registry registers child type with parent", "[meta]") {
 
   auto reflected_player = test_registry.find_type("caors.test.meta.child_player");
   REQUIRE(reflected_player);
-  CHECK(reflected_player.parent_id() == reflected_actor.id());
+  const auto bases = reflected_player.bases();
+  REQUIRE(bases.size() == 1);
+  CHECK(bases.front().id() == reflected_actor.id());
 }
 
 TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
@@ -399,7 +401,6 @@ TEST_CASE("多个直接基类分别定位成员，独立基类的同名方法须
   REQUIRE(bases.size() == 2);
   CHECK(bases[0].same_context_type(generation.resolve<left>()));
   CHECK(bases[1].same_context_type(generation.resolve<right>()));
-  CHECK_FALSE(type.parent());
   both object;
   const auto host = meta::make_any_ref(type, object);
   constexpr auto inherited = meta::member_search::include_bases;

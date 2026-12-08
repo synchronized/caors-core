@@ -88,11 +88,8 @@ public:
   /** @brief 取得登记名或原生名称。首次驻留原生名称遇到额度限制时返回空，可稍后重试。 */
   [[nodiscard]] string_name name() const noexcept;
   [[nodiscard]] caors::guid guid() const noexcept;
-  /** @brief 枚举所有直接基类。 */
+  /** @brief 按登记顺序借用所有直接基类；没有登记基类时范围为空。 */
   [[nodiscard]] base_range bases() const noexcept;
-  /** @brief 恰有一个直接基类时返回其标识。 */
-  [[nodiscard]] type_id parent_id() const noexcept;
-  [[nodiscard]] type parent() const noexcept;
   /** @brief 查询本代绑定的标量分类；缺少绑定时返回 none。 */
   [[nodiscard]] cap::scalar_kind scalar() const noexcept;
   [[nodiscard]] bool is_scalar() const noexcept;

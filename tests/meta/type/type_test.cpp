@@ -272,7 +272,7 @@ TEST_CASE("meta type view - describes layout", "[meta]") {
   REQUIRE(type_value.valid());
   CHECK(type_value.size() == sizeof(sample_type));
   CHECK(type_value.alignment() == alignof(sample_type));
-  CHECK_FALSE(type.parent_id());
+  CHECK(type.bases().empty());
   CHECK(type.valid());
 
   caors::any value = caors::any::default_construct(type);
