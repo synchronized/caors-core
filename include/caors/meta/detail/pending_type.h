@@ -8,7 +8,7 @@
 #include "caors/meta/detail/property/data.h"
 #include "caors/meta/detail/type/data.h"
 #include "caors/meta/error.h"
-#include "caors/meta/method_registration.h"
+#include "caors/meta/registration/method_options.h"
 
 namespace caors::meta::detail {
 

@@ -126,7 +126,7 @@ caors::meta::registration::type_<actor>(registry, "game.actor")
 ```
 
 使用 `meta::registry_builder` 时，`.method<&actor::damage>("damage")` 返回该声明的代理。
-可以将方法选项和类型化注解写在同一对括号中，例如：
+方法选项由 `caors/meta/registration/method_options.h` 提供。可以将选项和类型化注解写在同一对括号中，例如：
 
 ```cpp
 struct editor_action {};

@@ -5,4 +5,5 @@
 
 #include "caors/meta/registration/batch.h"
 #include "caors/meta/registration/enum_builder.h"
+#include "caors/meta/registration/method_options.h"
 #include "caors/meta/registration/type_builder.h"

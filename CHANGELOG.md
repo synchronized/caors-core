@@ -9,7 +9,7 @@
 
 ## Unreleased
 
-- 类型、枚举与批量注册入口从 `caors::registration` 迁至 `caors::meta::registration`，聚合头改为 `caors/meta/registration.h`。[升级映射](docs/guides/upgrade-v0-10.md#替换已迁移的公共头)
+- 类型、枚举与批量注册入口从 `caors::registration` 迁至 `caors::meta::registration`，聚合头改为 `caors/meta/registration.h`。直接使用方法注册选项时，包含 `caors/meta/registration/method_options.h`。[升级映射](docs/guides/upgrade-v0-10.md#替换已迁移的公共头)
 
 - Meta 查询头改为 `caors/meta/resolve.h`。游戏通过冻结代的 `resolve` 取得类型，注册代码通过 `registry` 成员检查登记结果和继承关系。[升级指南](docs/guides/upgrade-v0-10.md#核对游戏侧行为)
 

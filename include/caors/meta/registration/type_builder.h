@@ -11,7 +11,7 @@
 #include "caors/meta/detail/pending_type.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/error.h"
-#include "caors/meta/method_registration.h"
+#include "caors/meta/registration/method_options.h"
 #include "caors/meta/property.h"
 #include "caors/meta/resolve.h"
 #include "caors/meta/registry.h"

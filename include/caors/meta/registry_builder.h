@@ -13,7 +13,7 @@
 #include "caors/meta/detail/pending_type.h"
 #include "caors/meta/detail/property/model.h"
 #include "caors/identity/string_name.h"
-#include "caors/meta/method_registration.h"
+#include "caors/meta/registration/method_options.h"
 #include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registration/extension_builder.h"
 #include "caors/meta/detail/registration/proxy.h"
