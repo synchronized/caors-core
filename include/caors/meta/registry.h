@@ -4,29 +4,18 @@
 #pragma once
 
 #include "caors/base/export.h"
-#include "caors/meta/detail/type/parent_cast_ops.h"
+#include "caors/identity/type_id.h"
 #include "caors/meta/error.h"
 #include "caors/meta/type.h"
 
-#include <atomic>
 #include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <limits>
-#include <memory>
-#include <mutex>
-#include <new>
-#include <optional>
 #include <string_view>
-#include <type_traits>
-#include <utility>
 
 namespace caors::meta::detail {
 
 class registry_state;
 class registry_access;
 class pending_type;
-struct type_data;
 
 } // namespace caors::meta::detail
 
@@ -70,7 +59,10 @@ public:
 
   [[nodiscard]] bool contains(type_id id) const;
   /** @brief 按 C++ 类型查询登记记录。未登记时返回空视图。 */
-  template <typename T> [[nodiscard]] type find_type() const;
+  template <typename T> [[nodiscard]] type find_type() const {
+    const type_id id = type_id_of<T>();
+    return id ? find_type(id) : type{};
+  }
 
   /** @brief 按运行期 ID 查询登记记录。未命中时返回空视图。 */
   [[nodiscard]] type find_type(type_id id) const;
@@ -93,20 +85,10 @@ private:
   friend class detail::registry_access;
   friend class registry_builder;
 
-  [[nodiscard]] error register_type(type_id id, string_name name, caors::guid guid,
-                                    type_id parent_id);
   [[nodiscard]] error validate_type(const detail::pending_type& pending) const;
+  // 直接提交时检查依赖，构建器分阶段登记的依赖在 build() 时统一检查。
   [[nodiscard]] error commit_type(detail::pending_type pending);
   [[nodiscard]] error stage_type(detail::pending_type& pending);
-  template <typename T>
-  [[nodiscard]] error register_type_for(string_name name, caors::guid guid = caors::guid::nil(),
-                                        type_id parent_id = type_id::invalid());
-  [[nodiscard]] error install_type_descriptor(const detail::type_descriptor& fallback);
-  [[nodiscard]] error set_type_guid(type_id id, caors::guid guid);
-  [[nodiscard]] error set_type_parent(type_id id, type_id parent_id);
-  [[nodiscard]] error set_type_parent(type_id id, type_id parent_id, detail::parent_cast_ops cast);
-  template <typename Child, typename Parent> [[nodiscard]] error set_type_parent_for();
-
   memory::memory_resource* state_resource_ = nullptr;
   detail::registry_state* state_ = nullptr;
 };
@@ -132,5 +114,3 @@ public:
 } // namespace detail
 
 } // namespace caors::meta
-
-#include "caors/meta/detail/registry_templates.h"
