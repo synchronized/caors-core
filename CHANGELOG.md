@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Meta 移除延迟注册队列和 `registry.init()`。宿主直接调用模块注册函数，用 `validate()` 校验或用 `freeze()` 结束写入。[升级指南](docs/guides/upgrade-v0-10.md#直接调用模块注册函数)
+
 - Meta 统一用 `make_any<T>(args...)` 原位构造拥有值，用 `make_any(type)` 按运行期类型值初始化。旧的 `any::from` 和 `any::default_construct` 调用需要迁移。[升级指南](docs/guides/upgrade-v0-10.md#创建反射拥有值)
 
 - 类型、枚举与批量注册入口从 `caors::registration` 迁至 `caors::meta::registration`，聚合头改为 `caors/meta/registration.h`。直接使用方法注册选项时，包含 `caors/meta/registration/method_options.h`。[升级映射](docs/guides/upgrade-v0-10.md#替换已迁移的公共头)

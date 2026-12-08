@@ -51,7 +51,6 @@ class registry_state {
 public:
   explicit registry_state(memory::memory_resource* internal_resource = nullptr)
       : resource(internal_resource != nullptr ? internal_resource : &memory::default_resource()),
-        registrations(containers::vector<registration_fn>::allocator_type{resource}),
         types(
             containers::unordered_map<std::uint64_t, memory::unique_ptr<type_data>>::allocator_type{
                 resource}),
@@ -83,8 +82,6 @@ public:
     }
     return address;
   }
-  bool registrations_ran = false;
-  containers::vector<registration_fn> registrations;
   containers::unordered_map<std::uint64_t, memory::unique_ptr<type_data>> types;
   containers::unordered_map<identity::string_name, module_data> modules;
   containers::unordered_map<identity::string_name, type_data*> names;

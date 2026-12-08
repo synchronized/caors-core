@@ -16,8 +16,8 @@ namespace {
 
 struct overlay_base_type {};
 struct overlay_child_type : overlay_base_type {};
-struct overlay_init_type {};
-struct overlay_init_late_type {};
+struct overlay_validate_type {};
+struct overlay_validate_late_type {};
 struct overlay_explicit_freeze_type {};
 struct overlay_explicit_freeze_late_type {};
 struct overlay_reflected_type {
@@ -290,19 +290,20 @@ TEST_CASE("已提交的派生类型保留到下一次冻结，可在缺失基类
   CHECK(bases.front().same_context_type(registry->resolve<overlay_base_type>()));
 }
 
-TEST_CASE("init 校验注册表，之后仍可追加类型") {
+TEST_CASE("validate 校验注册表，之后仍可追加类型") {
   caors::meta::registry registry;
 
   REQUIRE_FALSE(
-      caors::meta::registration::type_<overlay_init_type>(registry, "caors.test.meta.init").commit());
-  REQUIRE_FALSE(registry.init());
+      caors::meta::registration::type_<overlay_validate_type>(registry, "caors.test.meta.validate")
+          .commit());
+  REQUIRE_FALSE(registry.validate());
 
-  CHECK(registry.find_type<overlay_init_type>());
+  CHECK(registry.find_type<overlay_validate_type>());
   CHECK(registry.size() == 1);
   CHECK_FALSE(registry.frozen());
-  CHECK_FALSE(
-      caors::meta::registration::type_<overlay_init_late_type>(registry, "caors.test.meta.init_late")
-          .commit());
+  CHECK_FALSE(caors::meta::registration::type_<overlay_validate_late_type>(
+                  registry, "caors.test.meta.validate_late")
+                  .commit());
 }
 
 TEST_CASE("meta registry 显式 freeze 拒绝后续写入") {

@@ -644,7 +644,7 @@ caors::meta::registration::type_<actor>(registry, "game.actor")
 auto reflected = registry.find_type<actor>();
 ```
 
-宿主可以用 `registry.init()` 执行延迟注册并校验，或用 `registry.freeze()` 进入只读阶段。
+宿主可以用 `registry.validate()` 校验已登记的数据，用 `registry.freeze()` 进入只读阶段。
 
 注册失败返回 `caors::error`，可直接与 Meta 注册错误枚举比较。
 

@@ -16,6 +16,12 @@ target_link_libraries(game PRIVATE caors::memory caors::containers)
 
 重新编译宿主和所有使用 CAORS 类型的模块，插件与宿主共同使用同一份共享 Runtime。32 位 Web 的 `memory_tag_statistics` 中两项累计次数均已扩为 64 位，Web 应重新编译静态模块并链接最终程序。[构建与安装](build.md) · [Web 接入](emscripten.md)
 
+## 直接调用模块注册函数
+
+`meta::registration_fn`、`registry.add_registration(fn)` 和 `registry.run_registrations()` 已移除。原先收集的每个 `fn` 现在由宿主在预期的启动或模块加载阶段按顺序调用 `fn(registry)`，并检查返回的错误；原先依赖队列屏蔽重复函数的宿主需要自行保证每个模块只登记一次。
+
+`registry.init()` 已移除。后续还要登记时用 `validate()` 做中途校验，准备进入只读阶段时直接调用 `freeze()`。使用 `registry_builder` 的宿主仍通过 `build()` 完成冻结。[显式初始化](type-registration.md#显式初始化)
+
 ## 创建反射拥有值
 
 将 `meta::any::from(value)` 改为 `meta::make_any<T>(value)`，其中 `T` 是要保存的原生类型。将 `meta::any::default_construct(type)` 改为 `meta::make_any(type)`。原先在末尾传入的存储资源移到实参开头，并加上 `std::allocator_arg`。[拥有原生对象](../reference/meta-values.md#拥有原生对象)
@@ -39,7 +45,7 @@ target_link_libraries(game PRIVATE caors::memory caors::containers)
 | `core/arena_resource.h`、`core/memory_block.h`、`core/resource_budget.h` | `memory/arena_resource.h`、`memory/memory_block.h`、`memory/memory_budget.h` | 使用 `caors::memory`；字节预算类型改名为 `memory_budget`。 |
 | `core/value/` 下的 `value.h`、`builder.h`、`numeric.h`、`path.h`、`patch.h`；`core/identified_sequence.h` | `data/` 下的同名头 | 值、路径、补丁和稳定身份序列使用 `caors::data`。 |
 | `core/connection.h`、`core/signal.h`、`core/sink.h` | `events/` 下的同名头 | 连接、信号和订阅视图使用 `caors::events`。 |
-| `registration.h`、`registration/{type_builder,enum_builder,batch}.h` | `meta/registration.h`、`meta/registration/` 下的同名头 | 将 `caors::registration::` 改为 `caors::meta::registration::`。延迟登记的回调类型 `meta::registration_fn` 由 `meta/registry.h` 提供。[类型注册](type-registration.md) |
+| `registration.h`、`registration/{type_builder,enum_builder,batch}.h` | `meta/registration.h`、`meta/registration/` 下的同名头 | 将 `caors::registration::` 改为 `caors::meta::registration::`。[类型注册](type-registration.md) |
 | `meta/method_registration.h` | `meta/registration/method_options.h` | 直接包含旧头的调用方更新路径。`meta::registration::parameter_name` 与 `default_argument` 的调用方式相同。 |
 | `math/registration.h`、`registration/math.h`、`serialization/math_records.h` | 编辑反射用 `integration/math_meta.h`，数学存档用 `integration/math_serialization.h` | 编辑器请求 `math_meta`，在构建注册代时调用 `caors::integration::register_math_types(builder)`。需要恢复原生数学对象的游戏请求 `math_serialization`，每代调用一次 `caors::integration::register_math_records(builder)`。[数学登记与存档](../reference/math.md) |
 

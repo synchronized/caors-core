@@ -39,11 +39,6 @@ template <typename T> class type_builder;
 
 namespace caors::meta {
 
-class registry;
-
-/** @brief 向执行回调的注册表登记类型。 */
-using registration_fn = error (*)(registry&);
-
 /** @brief registry 创建选项。 */
 struct registry_options {
   /** @brief registry 内部状态使用的资源；为空时使用 CAORS process/library 资源。 */
@@ -66,12 +61,9 @@ public:
   registry(const registry&) = delete;
   registry& operator=(const registry&) = delete;
 
-  [[nodiscard]] error add_registration(registration_fn fn);
-  [[nodiscard]] error run_registrations();
-  [[nodiscard]] error init();
-  /** @brief 执行延迟注册、校验并冻结 registry，冻结后 写入返回
-   * `registration_errc::frozen`。 */
+  /** @brief 校验并冻结注册表。成功后重复调用仍成功，后续登记返回 registration_errc::frozen。 */
   [[nodiscard]] error freeze();
+  /** @brief 校验当前已登记的数据；校验后仍可向尚未冻结的注册表追加登记。 */
   [[nodiscard]] error validate() const;
   /** @brief 查询 registry 是否已经冻结。 */
   [[nodiscard]] bool frozen() const noexcept;

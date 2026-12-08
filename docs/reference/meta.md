@@ -481,29 +481,12 @@ registry 使用边界：
 - `registry.find_type<T>()` 只查询已注册 C++ 类型；未注册类型返回空视图。
 - `registry.find_type(name)` 和 `registry.find_type(guid)` 只查询已注册类型；未注册类型视图没有稳定 name/guid
   索引。
-- registry 写入推荐集中在启动期、模块加载期或测试初始化阶段，之后调用 `registry.init()` 做延迟注册和一致性校验；
+- registry 写入推荐集中在启动期、模块加载期或测试初始化阶段，完成后调用 `registry.freeze()` 校验并冻结；
   进入业务主循环和工作线程后只做只读查询。
 - `meta::detail::*` 的 registry 写入入口只服务内部实现和专项 detail 测试。业务代码应通过
   `meta::registration::type_<T>(registry)` / `meta::registration::enum_<T>(registry, name)` / `registry_builder::module()` 这类公开注册入口写入数据。
 
-推荐生命周期：
-
-```cpp
-void register_game_types(caors::meta::registry& registry) {
-  caors::meta::registration::type_<actor>(registry, "game.actor")
-      .property("id", &actor::id)
-      .commit();
-}
-
-int main() {
-  caors::meta::registry registry;
-  register_game_types(registry);
-  registry.init();
-  run_app();
-}
-```
-
-宿主可通过 `registry.add_registration(fn)` 登记接收该实例的注册函数。`registry.freeze()` 执行待运行的回调、校验并冻结注册表。冻结后写入返回 `meta::registration_errc::frozen`。
+宿主显式调用各模块的注册函数，处理每次登记的错误，最后调用 `registry.freeze()` 进入只读阶段。示例见[类型注册指南](../guides/type-registration.md#显式初始化)。
 
 `registry_options::internal_resource` 提供 Registry 的长期存储，资源须覆盖整个 Registry 的寿命。
 
@@ -795,7 +778,7 @@ if (view) view->set(1, 1, 42);
 
 ## 线程安全边界
 
-宿主在启动期集中注册。`registry::init()` 执行延迟注册并校验，`registry::freeze()` 显式结束写入。使用 `registry_builder` 时，`build()` 完成冻结并将注册代所有权移交给返回的 `registry_ref`。
+宿主在启动期集中注册。`registry::freeze()` 校验并结束写入。使用 `registry_builder` 时，`build()` 完成冻结并将注册代所有权移交给返回的 `registry_ref`。
 
 冻结前查询与写入通过 Registry 互斥锁同步。冻结时先校验并完成索引，再发布只读状态。冻结后的查询直接读取本代索引。宿主负责独立构建并切换新一代，保留旧视图所借用的注册代。
 
@@ -835,9 +818,7 @@ if (view) view->set(1, 1, 42);
 
 - `meta::registry`：在指定注册表内登记类型、按 id/name/guid 或 C++ 类型查询、继承关系判断和 capability / metadata 挂载。
 - `meta::any` 独占原生对象，`any_ref` 借用对象，可持久化数据树使用 `data::value`。
-- `registry.run_registrations()`：执行已收集的延迟元数据注册函数。
-- `registry.init()`：执行延迟元数据注册函数并校验注册表；默认策略下不会阻止后续注册。
-- `registry.freeze()`：执行延迟元数据注册函数、校验并冻结当前注册表。
-- `registry.validate()`：只校验注册表，不执行延迟注册函数。
+- `registry.validate()` 校验当前数据，可以继续向未冻结的注册表追加登记。
+- `registry.freeze()` 校验并冻结当前注册表。
 
 相关测试位于 `tests/meta/` 和 `tests/core/`，测试组织规则见 [tests/README.md](../../tests/README.md)。

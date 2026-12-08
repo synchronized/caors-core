@@ -23,7 +23,6 @@
 | `meta::registration::enum_<T>(registry, name)` | 注册枚举类型和枚举项。 |
 | `meta::registration::value(name, value)` | 枚举项批量注册输入，用在 `meta::registration::enum_<T>(registry, name)(...)`。 |
 | `meta::registration::batch(registry)` | 顺序收集多个 type/enum builder，并在 `commit()` 时批量提交。 |
-| `registry.add_registration(fn)` | 可选的延迟注册函数收集入口，最终仍应调用统一 registration builder。 |
 
 type/enum builder 提供 `validate()` 预检入口。它会执行结构校验、registry 冲突检查和可提前检查的模块数据校验，
 但不会发布类型记录。`validate()` 成功后同一个 builder 仍可继续 `commit()`；失败后 builder 保留失败状态。
@@ -83,8 +82,7 @@ caors::error register_game_types(caors::meta::registry& registry) {
 `type_data` 不会再通过 `meta::registration::type_<T>(registry, name)` 或 `meta::registration::enum_<T>(registry, name)` 修改；重复提交
 同一个类型会返回 `meta::registration_errc::duplicate_id`，并保留已有注册数据。
 
-局部上下文的注册与查询见[上下文测试](../../tests/meta/registry/context_test.cpp)。持久化类型通过 `metadata(serialization::record{})` 授权显式字段，并把 `serialization::field` 附在对应的属性声明上。需要包含全部本地实例属性时，显式指定 `record_policy::all`。`registry.init()` 仍负责执行
-延迟注册函数并校验注册表。
+局部上下文的注册与查询见[上下文测试](../../tests/meta/registry/context_test.cpp)。持久化类型通过 `metadata(serialization::record{})` 授权显式字段，并把 `serialization::field` 附在对应的属性声明上。需要包含全部本地实例属性时，显式指定 `record_policy::all`。
 
 枚举注册统一使用 `meta::registration::enum_<T>(registry, name)`。枚举项、枚举项 metadata、类型 GUID、类型 metadata
 和 capability 都在 builder pending 阶段收集；只有 `.commit()` 成功后，`registry.find_type<T>()` 才能查到该枚举类型。
@@ -153,49 +151,21 @@ nested 类型关系只记录 owner 内部使用的短名和目标 `type_id`。�
 
 ## 显式初始化
 
-最可控的方式是在应用启动阶段显式调用注册函数：
+宿主按依赖顺序调用各模块的注册函数，并在调用处处理错误。例如，游戏类型依赖基础类型时，可以这样准备注册表：
 
 ```cpp
-int main() {
-  caors::meta::registry registry;
-  register_core_types(registry);
-  register_game_types(registry);
-  registry.init();
-  run_app();
-}
-```
-
-这种方式适合游戏、工具和测试程序：注册顺序清楚，错误可以直接返回或记录，也不依赖静态初始化顺序。
-
-## 延迟注册函数
-
-注册函数接收执行它的注册表。宿主在启动期将函数加入指定实例：
-
-```cpp
-caors::error register_actor(caors::meta::registry& registry) {
-  return caors::meta::registration::type_<actor>(registry, "game.actor").commit();
-}
-
-caors::error initialize(caors::meta::registry& registry) {
-  if (auto status = registry.add_registration(register_actor))
+caors::error register_game(caors::meta::registry& registry) {
+  if (auto status = register_core_types(registry))
     return status;
-  return registry.init();
+  if (auto status = register_game_types(registry))
+    return status;
+  return registry.freeze();
 }
 ```
 
 ## 初始化和校验
 
-`registry.init()` 的语义是：
-
-- 执行已收集的延迟注册函数。
-- 校验 meta 层基础索引和父类型关系。
-- 不冻结注册表，也不阻止后续注册。
-
-`registry.freeze()` 执行尚未运行的延迟注册函数，校验并冻结当前 Registry。后续写入返回 `meta::registration_errc::frozen`。
-
-`registry.validate()` 只做一致性校验，不执行延迟注册函数。
-
-宿主在启动或测试初始化时显式传入候选 Registry。所有模块注册完成后冻结，主循环只读查询。冻结前的单次操作由注册表同步，整次环境切换由宿主同步。
+`registry.validate()` 校验当前数据，适合还要追加登记的阶段。所有模块登记完成后，可直接调用 `registry.freeze()`，它会校验并冻结注册表。冻结成功后再次冻结仍返回成功，后续登记返回 `meta::registration_errc::frozen`。整次环境切换由宿主同步。
 
 ## 注册失败处理
 

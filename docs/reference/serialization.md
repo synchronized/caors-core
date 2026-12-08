@@ -550,8 +550,7 @@ const auto* policy = type.metadata().find<caors::serialization::record>();
 
 记录策略和字段元数据指针借用所属注册代。重复注册同一个
 类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式字段注解随属性一同登记，查询使用 `property.metadata().find<serialization::field>()`。序列化字段元数据推荐在启动期或
-模块加载期完成；`registry.init()` 只执行延迟注册并校验注册表，不会阻止后续继续注册。
-进入只读运行期后可以调用 `registry.freeze()` 冻结注册表，之后新的 schema 注册会返回
+模块加载期完成。进入只读运行期前调用 `registry.freeze()` 校验并冻结注册表，之后新的 schema 注册会返回
 `meta::registration_errc::frozen`；模块应在冻结前向候选 Registry 注册。
 
 ## 验证入口

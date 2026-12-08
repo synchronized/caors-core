@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/containers/vector.h"
 #include "caors/memory/resource.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
@@ -22,82 +21,10 @@ memory::memory_resource* registry::internal_resource() const noexcept { return s
 
 bool registry::frozen() const noexcept { return state_->frozen.load(std::memory_order_acquire); }
 
-error registry::add_registration(registration_fn fn) {
-  if (fn == nullptr) {
-    return {registration_errc::invalid_argument};
-  }
-
-  bool run_now = false;
-  {
-    std::lock_guard lock(state_->mutex);
-    if (state_->frozen) {
-      return {registration_errc::frozen};
-    }
-    for (const registration_fn existing : state_->registrations) {
-      if (existing == fn) {
-        return {registration_errc::already_exists};
-      }
-    }
-
-    state_->registrations.push_back(fn);
-    run_now = state_->registrations_ran;
-  }
-
-  return run_now ? fn(*this) : error{};
-}
-
-error registry::run_registrations() {
-  containers::vector<registration_fn> registrations;
-  {
-    std::lock_guard lock(state_->mutex);
-    if (state_->frozen) {
-      return {registration_errc::frozen};
-    }
-    if (state_->registrations_ran) {
-      return {};
-    }
-
-    state_->registrations_ran = true;
-    registrations = state_->registrations;
-  }
-
-  for (const registration_fn fn : registrations) {
-    if (fn == nullptr) {
-      return {registration_errc::invalid_argument};
-    }
-
-    const error status = fn(*this);
-    if (status) {
-      return status;
-    }
-  }
-
-  return {};
-}
-
-error registry::init() {
-  const error registration_status = run_registrations();
-  if (registration_status) {
-    return registration_status;
-  }
-
-  return validate();
-}
-
 error registry::freeze() {
-  {
-    std::lock_guard lock{state_->mutex};
-    if (state_->frozen) {
-      return {};
-    }
-  }
-
-  const error registration_status = run_registrations();
-  if (registration_status) {
-    return registration_status;
-  }
-
   std::lock_guard lock{state_->mutex};
+  if (state_->frozen)
+    return {};
   if (auto status = detail::validate_registry(*state_); status.cause)
     return status.cause;
   return state_->freeze().cause;
