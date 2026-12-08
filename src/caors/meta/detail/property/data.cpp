@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/property/data.h"
+#include "caors/meta/detail/property_data.h"
 #include "caors/meta/property.h"
 
 namespace caors::meta::detail {

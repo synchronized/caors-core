@@ -7,7 +7,7 @@
 #include "caors/meta/error.h"
 
 #include "caors/memory/resource.h"
-#include "caors/meta/detail/property/data.h"
+#include "caors/meta/detail/property_data.h"
 #include "caors/meta/registration/extension_builder.h"
 #include "method/registration.h"
 

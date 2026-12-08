@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/property.h"
-#include "caors/meta/detail/property/data.h"
+#include "caors/meta/detail/property_data.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"

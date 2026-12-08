@@ -5,7 +5,7 @@
 
 #include "caors/containers/vector.h"
 #include "caors/meta/detail/method/overload_set_data.h"
-#include "caors/meta/detail/property/data.h"
+#include "caors/meta/detail/property_data.h"
 
 namespace caors::meta::detail {
 
