@@ -72,6 +72,33 @@ class FoundationIncludesTest(unittest.TestCase):
             "(#include caors/integration/math_serialization.h)",
         ])
 
+    def test_runtime_directions_and_math_isolation(self):
+        self.write("include/caors/math/vector.h", "#include <glm/vec3.hpp>\n")
+        self.write("src/caors/execution/bad.cpp", '#include "caors/async/task.h"\n')
+        self.write("include/caors/events/bad.h", '#include "caors/integration/events_async.h"\n')
+        self.write("include/caors/jobs/bad.h", "#include <glm/vec3.hpp>\n")
+        failures = check(self.root)
+        self.assertEqual(len(failures), 3)
+        errors = "\n".join(failures)
+        for edge in ("execution -> async", "events -> integration", "jobs -> glm"):
+            self.assertIn(edge, errors)
+
+    def test_adapter_boundaries(self):
+        self.write("include/caors/integration/math_meta.h",
+                   '#include "detail/math_types.h"\n')
+        self.write("include/caors/integration/detail/math_types.h",
+                   '#include "caors/integration/math_identity.h"\n')
+        self.write("include/caors/integration/math_identity.h", '#include "caors/math/types.h"\n')
+        self.write("src/caors/integration/events_async.cpp", '#include "caors/async/task.h"\n')
+        self.assertEqual(check(self.root), [])
+        self.write("src/caors/integration/events_async.cpp",
+                   '#include "caors/integration/events_execution.h"\n#include "caors/jobs/scheduler.h"\n')
+        self.write("include/caors/integration/new.h", "")
+        errors = "\n".join(check(self.root))
+        self.assertIn("integration/events_async -> integration/events_execution", errors)
+        self.assertIn("integration/events_async -> jobs", errors)
+        self.assertIn("integration/new.h: 未登记适配器依赖规则", errors)
+
     def test_shared_private_header(self):
         self.write("src/caors/memory/pool.cpp", '#include "../detail/shared.h"\n')
         self.write("src/caors/detail/shared.h", '#include <caors/serialization/native.h>\n')

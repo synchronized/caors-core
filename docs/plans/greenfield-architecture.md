@@ -11,7 +11,7 @@
 
 | 原型与证据 | 迁移采用的行为 | 后续验收边界 |
 | --- | --- | --- |
-| [P00 组件消费](../records/2026-12-06-greenfield-p00.md) | 普通组件的消费者可独立配置，Math 与聚合入口按需引入 GLM。宿主和共享插件共用一个 CAORS Runtime，静态构建支持单宿主。 | 八个正式入口和 Base 独立编译范围见[组件复验](../records/2026-12-07-foundation-integration.md#八个组件与-base-源码边界)。基础六个模块及 Data、Meta、Serialization 的公共头、私有头和实现已接入[本地依赖检查](../guides/development.md#基础模块的-include-依赖)。游戏类型声明可单独包含 [Identity 轻量入口](../reference/traits.md#头文件边界)，完整名称头继续提供容器内建名称。后续组件按实际消费需求决定。 |
+| [P00 组件消费](../records/2026-12-06-greenfield-p00.md) | 普通组件的消费者可独立配置，Math 与聚合入口按需引入 GLM。宿主和共享插件共用一个 CAORS Runtime，静态构建支持单宿主。 | 八个正式入口和 Base 独立编译范围见[组件复验](../records/2026-12-07-foundation-integration.md#八个组件与-base-源码边界)。全部 16 个模块及九个具名适配器的公共头、私有头和实现已接入[本地依赖检查](../guides/development.md#基础模块的-include-依赖)。游戏类型声明可单独包含 [Identity 轻量入口](../reference/traits.md#头文件边界)，完整名称头继续提供容器内建名称。后续组件按实际消费需求决定。 |
 | [P01 内存自举](../records/2026-12-06-greenfield-p01.md) | 元数据使用独立后端，宿主选择是否委托全局分配；插件可使用私有资源和原位构造。 | Memory 迁移时按实际后端复验自举、分配失败、跨线程释放和跟踪回调。 |
 | [P02 容器传播](../records/2026-12-06-greenfield-p02.md) | 按[同体系传播契约](greenfield/memory-containers.md#10-allocator-与容器传播c-alloc)构造嵌套元素。混用 CAORS 与标准 PMR 容器时由调用方显式传入所需资源。 | 复验指定目的资源的复制、移动、扩容失败及源堆销毁后的使用。 |
 | [P03 类型身份](../records/2026-12-06-greenfield-p03.md) | 模块局部类型按加载域隔离，共享类型在首次查询前登记。具体类型借用与跨模块能力按[Meta 约定](greenfield/meta-serialization.md#meta)访问。 | Identity 已按二进制映像的加载寿命分配私有编号，Meta 注册表使用 CAORS 编号。平台专项结果见[正式模块接入记录](../records/2026-12-07-foundation-integration.md#插件私有类型身份)。运行时编号只在本次运行中有效。 |

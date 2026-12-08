@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
-"""检查基础模块源码中的字面量 include，规则见 greenfield/architecture.md 第 4 节。"""
+"""检查模块及适配器间的字面量 include，规则见 greenfield/architecture.md 和 integration.md。"""
 
 import argparse
 from pathlib import Path
@@ -17,9 +17,30 @@ ALLOWED = {
     "identity": {"base", "memory", "containers"},
     "core": {"base", "memory", "containers"},
     "data": {"base", "memory", "containers", "identity", "core"},
+    "math": {"base", "platform", "glm"},
+    "diagnostics": {"base", "memory", "containers", "core"},
+    "execution": {"base", "platform", "memory", "containers", "core"},
+    "events": {"base", "memory", "containers", "core", "identity"},
+    "async": {"base", "memory", "core", "execution"},
+    "jobs": {"base", "memory", "containers", "core", "execution"},
     "meta": {"base", "memory", "containers", "identity", "core", "data"},
     "serialization": {"base", "memory", "containers", "identity", "core", "data", "meta"},
 }
+
+# Integration 根据来源文件应用适配器规则，共用数学登记模板也单独检查。
+ADAPTERS = {
+    "math_identity": {"math", "identity"},
+    "math_meta": {"math", "meta", "identity", "integration/math_identity", "integration/detail/math_types"},
+    "math_serialization": {"meta", "serialization", "integration/math_identity", "integration/detail/math_types"},
+    "detail/math_types": {"meta", "integration/math_identity"},
+    "await_job": {"async", "jobs"},
+    "events_execution": {"events", "execution"},
+    "events_async": {"events", "async"},
+    "execution_diagnostics": {"execution", "diagnostics"},
+    "memory_diagnostics": {"memory", "diagnostics"},
+    "memory_containers": {"memory", "containers"},
+}
+
 # 平台取熵与实际对象类型是两个局部例外，按发起引用的文件审核。
 EXTRA_INCLUDES = {
     "src/caors/identity/guid/guid.cpp": {"include/caors/platform/secure_random.h"},
@@ -64,7 +85,7 @@ def check(root):
     private = root / "src" / "caors"
     errors = []
 
-    def scan(path, owner, extra_includes, via=(), ancestors=()):
+    def scan(path, owner, allowed, extra_includes, via=(), ancestors=()):
         for line, name, quoted in includes(path):
             site = f"{path.relative_to(root).as_posix()}:{line}"
             if name.startswith("glm/"):
@@ -82,26 +103,38 @@ def check(root):
                     if target.relative_to(root).as_posix() in extra_includes:
                         continue
                     dependency = parts[0]
+                    if dependency == "integration" and owner.startswith("integration/"):
+                        dependency = Path(*parts).with_suffix("").as_posix()
                 elif len(parts) == 1 and (public / target.stem).is_dir():
                     dependency = target.stem
                 elif target.is_file() and target != path and target not in ancestors:
                     # config.h 等公共入口按调用模块展开，避免以转发头绕过规则。
-                    scan(target, owner, extra_includes, (*via, site), (*ancestors, path))
+                    scan(target, owner, allowed, extra_includes, (*via, site), (*ancestors, path))
                     continue
                 else:
                     continue
-            if dependency != owner and dependency not in ALLOWED[owner]:
+            if dependency != owner and dependency not in allowed:
                 location = " -> ".join((*via, site))
                 errors.append(f"{location}: {owner} -> {dependency} (#include {name})")
 
-    for module in ALLOWED:
+    for module in (*ALLOWED, "integration"):
         for tree in (public, private):
             for path in sorted((tree / module).rglob("*")):
-                if path.is_file() and path.suffix in SOURCE_SUFFIXES:
-                    scan(path, module, EXTRA_INCLUDES.get(path.relative_to(root).as_posix(), ()))
+                if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
+                    continue
+                if module == "integration":
+                    adapter = path.relative_to(tree / module).with_suffix("").as_posix()
+                    if adapter not in ADAPTERS:
+                        errors.append(f"{path.relative_to(root).as_posix()}: 未登记适配器依赖规则")
+                        continue
+                    scan(path, f"integration/{adapter}", ADAPTERS[adapter], ())
+                else:
+                    exceptions = EXTRA_INCLUDES.get(path.relative_to(root).as_posix(), ())
+                    scan(path, module, ALLOWED[module], exceptions)
         umbrella = public / f"{module}.h"
         if umbrella.is_file():
-            scan(umbrella, module, ())
+            # Integration 只通过各适配器入口组合，聚合头也不能绕过依赖检查。
+            scan(umbrella, module, ALLOWED.get(module, set()), ())
     return errors
 
 
