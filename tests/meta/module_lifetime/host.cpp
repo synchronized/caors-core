@@ -172,21 +172,21 @@ int main(int argc, char** argv) {
     auto typed_proxy = std::move(*proxy_result);
     auto reflected_object = registry.find_type("caors.test.plugin.object");
     const auto object_factory =
-        reflected_object.find_construction(caors::meta::construction_source::factory);
+        reflected_object.constructions().match(caors::meta::construction_source::factory);
     const auto default_constructor =
-        reflected.find_construction(caors::meta::construction_source::constructor);
+        reflected.constructions().match(caors::meta::construction_source::constructor);
     if (!object_factory || !default_constructor)
       return fail("未找到插件登记的对象工厂或无参构造");
-    auto created_owner = object_factory->invoke(reflected_object, {}, &object_resource);
-    auto default_owned = default_constructor->invoke(reflected);
+    auto created_owner = object_factory.value().invoke(reflected_object, {}, &object_resource);
+    auto default_owned = default_constructor.value().invoke(reflected);
     int constructor_input = 88;
     std::array<caors::argument, 1> constructor_arguments{caors::meta::arg(
         caors::meta::make_any_ref(caors::meta::resolve<int>(registry), constructor_input))};
-    const auto constructor = reflected.find_construction(
+    const auto constructor = reflected.constructions().match(
         caors::meta::construction_source::constructor, constructor_arguments);
     if (!constructor)
       return fail("未找到匹配实参的插件构造签名");
-    auto constructor_owned = constructor->invoke(reflected, constructor_arguments);
+    auto constructor_owned = constructor.value().invoke(reflected, constructor_arguments);
     if (!constructor_owned)
       return fail("本代构造参数未能创建模块对象");
     const int* constructed_value =

@@ -5,6 +5,7 @@
 
 #include "caors/base/export.h"
 #include "caors/meta/call/argument.h"
+#include "caors/meta/call/match_kind.h"
 #include "caors/meta/detail/call/pack_arguments.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
@@ -28,13 +29,8 @@ struct member_path;
 
 class overload_set;
 
-/** @brief 方法匹配结果分类。 */
-enum class method_match_kind {
-  none,
-  exact,
-  conversion,
-  ambiguous,
-};
+/** @brief 方法重载使用的匹配结果分类。 */
+using method_match_kind = match_kind;
 
 /**
  * @brief 成员方法反射只读视图。

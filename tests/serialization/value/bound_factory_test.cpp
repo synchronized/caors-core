@@ -81,12 +81,13 @@ TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serializat
   int input = 7;
   const auto type = registry.resolve<key>();
   std::array foreign{meta::arg(input)};
-  CHECK_FALSE(type.find_construction(meta::construction_source::factory, foreign));
+  CHECK(type.constructions().match(meta::construction_source::factory, foreign).kind() ==
+        meta::match_kind::none);
   std::array local{meta::arg(meta::make_any_ref(registry.resolve<int>(), input))};
-  const auto factory = type.find_construction(meta::construction_source::factory, local);
+  const auto factory = type.constructions().match(meta::construction_source::factory, local);
   REQUIRE(factory);
-  CHECK_FALSE(factory->invoke(type, foreign));
-  auto owned = factory->invoke(type, local).value();
+  CHECK_FALSE(factory.value().invoke(type, foreign));
+  auto owned = factory.value().invoke(type, local).value();
   REQUIRE(owned.try_cast<const key>());
   CHECK(owned.try_cast<const key>()->value == 8);
 }
@@ -163,10 +164,10 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
 
   int negative = -2;
   std::array args{meta::arg(meta::make_any_ref(registry.resolve<int>(), negative))};
-  const auto checked_factory = type.find_construction(meta::construction_source::factory, args);
+  const auto checked_factory = type.constructions().match(meta::construction_source::factory, args);
   REQUIRE(checked_factory);
-  CHECK(&checked_factory->metadata() == &signatures[1].metadata());
-  const auto factory_copy = *checked_factory;
+  CHECK(&checked_factory.value().metadata() == &signatures[1].metadata());
+  const auto factory_copy = checked_factory.value();
   auto rejected = factory_copy.invoke(type, args);
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error() == error{std::make_error_code(std::errc::result_out_of_range)});

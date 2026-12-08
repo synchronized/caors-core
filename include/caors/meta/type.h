@@ -33,8 +33,8 @@ class method;
 class overload_set;
 class module;
 class construction;
+class construction_range;
 struct nested_type;
-enum class construction_source;
 
 template <typename T> [[nodiscard]] type resolve();
 
@@ -54,9 +54,6 @@ template <typename Member, typename Record> class member_range;
 
 /** @brief 按登记顺序借用直接基类。 */
 using base_range = detail::member_range<type, detail::parent_cast_ops>;
-
-/** @brief 按登记顺序遍历构造和工厂记录，按值取得借用句柄。 */
-using construction_range = detail::member_range<construction, detail::construction_data>;
 
 /** @brief 按声明顺序遍历属性的借用视图。 */
 using property_range = detail::member_range<property, detail::property_data>;
@@ -106,10 +103,6 @@ public:
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
   [[nodiscard]] construction_range constructions() const noexcept;
-  /** @brief 按值返回唯一精确匹配的借用句柄，无匹配或歧义时返回空。查询不消费实参。 */
-  [[nodiscard]] std::optional<construction>
-  find_construction(construction_source source,
-                    std::span<const argument> arguments = {}) const noexcept;
 
   /** @brief 按登记顺序借用本类型声明的属性，须保持注册代有效。 */
   [[nodiscard]] property_range properties() const noexcept;

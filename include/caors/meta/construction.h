@@ -5,6 +5,9 @@
 
 #include "caors/base/result.h"
 #include "caors/meta/call/argument.h"
+#include "caors/meta/call/match_kind.h"
+
+#include <optional>
 
 namespace caors::meta {
 namespace detail {
@@ -43,9 +46,8 @@ public:
                                              caors::memory::memory_resource* resource) const;
 
 private:
-  friend class type;
-  friend construction detail::project_member(type, const detail::construction_data*,
-                                             std::size_t) noexcept;
+  friend class construction_range;
+  friend struct detail::member_projection<construction, detail::construction_data>;
   explicit construction(const detail::construction_data& data) noexcept : data_(&data) {}
 
   [[nodiscard]] bool belongs_to(type target) const noexcept;
@@ -54,5 +56,47 @@ private:
                                                   caors::memory::memory_resource* resource) const;
 
   const detail::construction_data* data_;
+};
+
+/** @brief 借用唯一匹配的构造签名，或报告无匹配、歧义。 */
+class construction_match_result final {
+public:
+  [[nodiscard]] match_kind kind() const noexcept { return kind_; }
+  [[nodiscard]] bool matched() const noexcept { return signature_.has_value(); }
+  [[nodiscard]] bool is_ambiguous() const noexcept { return kind_ == match_kind::ambiguous; }
+  [[nodiscard]] explicit operator bool() const noexcept { return matched(); }
+  /** @brief 按值取得签名。调用前须确认匹配成功。 */
+  [[nodiscard]] construction value() const { return signature_.value(); }
+
+private:
+  friend class construction_range;
+  construction_match_result(match_kind kind, std::optional<construction> signature) noexcept
+      : kind_(kind), signature_(signature) {}
+
+  match_kind kind_;
+  std::optional<construction> signature_;
+};
+
+namespace detail {
+template <> struct member_projection<construction, construction_data> {
+  const construction_data* first{};
+  CAORS_API construction operator()(std::size_t index) const noexcept;
+};
+} // namespace detail
+
+/** @brief 按登记顺序遍历和匹配构造及工厂签名。所属注册代须活过视图和签名。 */
+class construction_range final : public detail::member_range<construction, detail::construction_data> {
+  using base = detail::member_range<construction, detail::construction_data>;
+
+public:
+  construction_range() noexcept = default;
+  /** @brief 按来源和位置实参精确匹配。冻结后要求实参属于同代，查询不会消费实参。 */
+  [[nodiscard]] CAORS_API construction_match_result
+  match(construction_source source, std::span<const argument> arguments = {}) const noexcept;
+
+private:
+  friend class type;
+  construction_range(const registry* context, std::span<const detail::construction_data> records) noexcept;
+  const registry* registry_{};
 };
 } // namespace caors::meta

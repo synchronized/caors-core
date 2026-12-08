@@ -17,7 +17,7 @@
 
 - 类型、枚举与批量注册入口从 `caors::registration` 迁至 `caors::meta::registration`，聚合头改为 `caors/meta/registration.h`。直接使用方法注册选项时，包含 `caors/meta/registration/method_options.h`。[升级映射](docs/guides/upgrade-v0-10.md#替换已迁移的公共头)
 
-- 构造和工厂签名可按登记顺序遍历。`type.find_construction()` 返回可选的轻量句柄，存档 Plan 按值保存选中的句柄。[升级指南](docs/guides/upgrade-v0-10.md#核对游戏侧行为)
+- 构造和工厂签名可按登记顺序遍历。`type.constructions().match(source, args)` 返回与方法重载相同的匹配分类，区分无匹配、唯一命中和歧义，存档 Plan 按值保存选中的句柄。[升级指南](docs/guides/upgrade-v0-10.md#核对游戏侧行为)
 
 - `meta::type` 统一通过 `bases()` 枚举直接基类，移除 `parent()` 和 `parent_id()`。[升级指南](docs/guides/upgrade-v0-10.md#核对游戏侧行为)
 

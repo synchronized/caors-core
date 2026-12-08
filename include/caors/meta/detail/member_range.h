@@ -10,8 +10,6 @@
 
 namespace caors::meta::detail {
 
-CAORS_API construction project_member(type owner, const construction_data* first,
-                                      std::size_t i) noexcept;
 CAORS_API type project_member(type owner, const parent_cast_ops* first, std::size_t i);
 CAORS_API property project_member(type owner, const property_data* first, std::size_t i) noexcept;
 CAORS_API overload_set project_member(type owner, const overload_set_data* first,
@@ -29,11 +27,12 @@ template <typename Member, typename Record> struct member_projection {
 };
 
 template <typename Member, typename Record>
-class member_range final
+class member_range
     : public std::ranges::transform_view<std::ranges::iota_view<std::size_t, std::size_t>,
                                          member_projection<Member, Record>> {
   using base = std::ranges::transform_view<std::ranges::iota_view<std::size_t, std::size_t>,
                                            member_projection<Member, Record>>;
+  friend class meta::construction_range;
   friend class meta::type;
   friend class meta::module;
   friend class meta::overload_set;

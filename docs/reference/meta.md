@@ -362,14 +362,14 @@ caors::result<caors::meta::any> instantiate(caors::meta::type type,
                                            caors::meta::construction_source source,
                                            std::span<const caors::meta::argument> args,
                                            caors::memory::memory_resource* resource) {
-  const auto signature = type.find_construction(source, args);
+  const auto signature = type.constructions().match(source, args);
   if (!signature)
     return caors::unexpected{caors::error{caors::meta::registration_errc::invalid_argument}};
-  return signature->invoke(type, args, resource);
+  return signature.value().invoke(type, args, resource);
 }
 ```
 
-查询返回 `std::optional<meta::construction>`。只有一个签名精确匹配类型与引用权限时才有值。调用前会重新校验目标和实参；冻结注册代要求参数类型来自同一代。只有实际调用才可能消费通过 `move_arg` 指定的右值。工厂返回的错误透传给调用方。
+查询返回 `meta::construction_match_result`。与方法重载一样，用 `kind()` 读取匹配结果。构造按指定来源精确匹配类型与引用权限，唯一命中返回 `match_kind::exact`，无匹配返回 `none`，多个匹配返回 `ambiguous`。仅在成功后调用 `value()` 取得借用句柄。调用前会重新校验目标和实参；冻结注册代要求参数类型来自同一代。只有实际调用才可能消费通过 `move_arg` 指定的右值。工厂返回的错误透传给调用方。
 
 `meta::resolve<T>()` 取得无注册代的原生视图。`registry.resolve<T>()` 优先使用本代记录，未登记时返回绑定到本代的原生视图。按 ID、名称或 GUID 查询只匹配本代已登记的记录。
 普通业务类型仍应通过 `caors::meta::registration::type_<T>(registry, "name")` 显式注册，通过同一构建器登记属性、类型化元数据和能力，再调用 `commit()` 发布。
