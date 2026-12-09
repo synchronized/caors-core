@@ -2,7 +2,7 @@
 document_id: caors.jobs-implementation-plan
 version: "0.41"
 design_status: confirmed_direction_candidate_release_schedule
-implementation_status: ready_for_job_001
+implementation_status: ready_for_job_002
 caors_release_baseline: "0.10.0"
 updated: 2026-12-09
 ---
@@ -125,4 +125,4 @@ updated: 2026-12-09
 
 ## 11. 状态
 
-[v0.11.0 版本范围](../../versions/v0.11.0.md)采用阶段 A。[JOB-000 审计](../../records/2026-12-09-jobs-source-audit.md)已完成。已有测试故障已修复，本机 Windows/Web 矩阵通过，可开始 JOB-001 的基线测试。故障证据和留给 JOB-007 的 Linux 缺口见[前置验收](../../records/2026-12-09-jobs-baseline-preflight.md)。后续阶段版本仍为候选。
+[v0.11.0 版本范围](../../versions/v0.11.0.md)采用阶段 A。[JOB-000 审计](../../records/2026-12-09-jobs-source-audit.md)和 [JOB-001 自动驱动基线](../../records/2026-12-09-jobs-behavior-baseline.md)已完成，下一项为 JOB-002 统一节点执行核心。既有故障和 Windows/Web 全量矩阵见[前置验收](../../records/2026-12-09-jobs-baseline-preflight.md)。Linux 六组留到 JOB-007，后续阶段版本仍为候选。

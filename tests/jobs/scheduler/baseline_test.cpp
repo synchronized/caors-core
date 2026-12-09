@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/execution/manual_executor.h"
+#include "caors/jobs/scheduler.h"
+
+#include <catch2/catch_all.hpp>
+#include <memory>
+#include <optional>
+#include <utility>
+#if CAORS_HAS_BACKGROUND_THREADS
+#include <barrier>
+#include <latch>
+#include <thread>
+#endif
+
+namespace {
+using namespace caors::execution;
+using namespace caors::jobs;
+using completion = caors::core::unique_function<void(job_status) noexcept>;
+
+// 许可由真实队列发放；在成功取得许可与返回给 Scheduler 之间插入可控动作。
+struct observed_executor {
+  manual_executor& queue;
+  work_item after_reserve;
+  auto try_post(work_item&& item) noexcept { return queue.try_post(std::move(item)); }
+  auto reserve_continuation() noexcept {
+    auto permit = queue.reserve_continuation();
+    if (permit)
+      after_reserve();
+    return permit;
+  }
+};
+
+TEST_CASE("空图无需队列席位，空回调在构图时拒绝", "[jobs.baseline]") {
+  job_graph_builder invalid;
+  invalid.add(job_function{});
+  REQUIRE(std::move(invalid).build().error() == job_error::invalid);
+
+  manual_executor queue{0, 0};
+  scheduler jobs{executor_ref{queue}};
+  auto graph = job_graph_builder{}.build();
+  REQUIRE(graph);
+  int completed{};
+  for (int i = 0; i < 2; ++i) {
+    auto run = jobs.submit(*graph);
+    REQUIRE(run);
+    CHECK(run->ready());
+    CHECK(run->status() == job_status::succeeded);
+    run->on_complete(completion{[&](job_status status) noexcept {
+      if (status == job_status::succeeded)
+        ++completed;
+    }});
+    CHECK(completed == i + 1);
+    CHECK_FALSE(run->request_cancel());
+    CHECK(jobs.drained());
+  }
+  CHECK(queue.poll() == 0);
+  jobs.close();
+  CHECK(jobs.submit(*graph).error() == job_error::closed);
+}
+
+TEST_CASE("回调重提后消费旧投递保留新一代执行权", "[jobs.baseline]") {
+  manual_executor queue{0, 3};
+  scheduler jobs{executor_ref{queue}, 1};
+  int calls{};
+  job_graph_builder builder;
+  builder.add([&](job_context&) noexcept { ++calls; });
+  const auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  const auto copy = *graph;
+  auto first = jobs.submit(*graph);
+  REQUIRE(first);
+  std::optional<job_run> second;
+  first->on_complete(completion{[&](job_status) noexcept {
+    auto next = jobs.submit(copy);
+    if (next)
+      second.emplace(*next);
+  }});
+  CHECK(jobs.pump(1) == 1);
+  REQUIRE(second);
+  CHECK(first->status() == job_status::succeeded);
+  CHECK(queue.poll_n(1) == 1);
+  CHECK(calls == 1);
+  CHECK_FALSE(second->ready());
+  CHECK(jobs.submit(*graph).error() == job_error::busy);
+
+  auto unrelated = queue.reserve_continuation();
+  REQUIRE(unrelated);
+  jobs.close();
+  queue.close();
+  CHECK_FALSE(jobs.drained());
+  CHECK(queue.poll_n(1) == 1);
+  CHECK(second->status() == job_status::succeeded);
+  CHECK(calls == 2);
+  CHECK(jobs.drained());
+  CHECK(queue.state() == executor_state::draining);
+  unrelated->reset();
+  CHECK(queue.state() == executor_state::stopped);
+}
+
+TEST_CASE("续体预留与关闭交错时原子回收整张图", "[jobs.baseline]") {
+  manual_executor queue{0, 2};
+  int nodes{}, reservations{};
+  scheduler* closing{};
+  observed_executor executor{queue, work_item{[&]() noexcept {
+                               if (++reservations == 2)
+                                 closing->close();
+                             }}};
+  scheduler jobs{executor_ref{executor}, 1};
+  closing = &jobs;
+  job_graph_builder builder;
+  auto a = builder.add([&](job_context&) noexcept { ++nodes; });
+  auto b = builder.add([&](job_context&) noexcept { ++nodes; });
+  REQUIRE(builder.precede(a, b));
+  const auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  CHECK(jobs.submit(*graph).error() == job_error::closed);
+  CHECK(reservations == 2);
+  CHECK(jobs.drained());
+  CHECK(queue.poll() == 0);
+  CHECK(nodes == 0);
+
+  // 重试同一张两批次图同时检查 Busy 和两个真实席位都已归还。
+  scheduler other{executor_ref{queue}, 1};
+  auto retry = other.submit(*graph);
+  REQUIRE(retry);
+  CHECK(queue.poll() == 1);
+  CHECK(queue.poll() == 1);
+  CHECK(retry->status() == job_status::succeeded);
+  CHECK(nodes == 2);
+  CHECK(other.drained());
+  queue.close();
+  CHECK(other.submit(*graph).error() == job_error::closed);
+}
+
+TEST_CASE("普通队列已满仍能通过续体席位接纳图", "[jobs.baseline]") {
+  manual_executor queue{1, 1};
+  scheduler jobs{executor_ref{queue}};
+  int ordinary{}, nodes{};
+  REQUIRE(queue.try_post(work_item{[&]() noexcept { ++ordinary; }}));
+  work_item extra{[]() noexcept {}};
+  CHECK(queue.try_post(std::move(extra)).error() == submit_error::full);
+  job_graph_builder builder;
+  builder.add([&](job_context&) noexcept { ++nodes; });
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  CHECK(queue.poll() == 2);
+  CHECK(ordinary == 1);
+  CHECK(nodes == 1);
+  CHECK(run->status() == job_status::succeeded);
+  CHECK(jobs.drained());
+}
+
+TEST_CASE("历史终态句柄不阻止排空，释放后可回收图捕获", "[jobs.baseline]") {
+  manual_executor queue{0, 1};
+  scheduler jobs{executor_ref{queue}};
+  std::optional<job_run> history;
+  std::weak_ptr<int> captured;
+  {
+    job_graph_builder builder;
+    auto owner = std::make_shared<int>(0);
+    captured = owner;
+    builder.add([owner = std::move(owner)](job_context&) noexcept { ++*owner; });
+    auto graph = std::move(builder).build();
+    REQUIRE(graph);
+    auto run = jobs.submit(*graph);
+    REQUIRE(run);
+    history = *run;
+  }
+  CHECK(queue.poll() == 1);
+  CHECK(jobs.drained());
+  CHECK(history->status() == job_status::succeeded);
+  // 记录 CJ130 的现状；今后若更早回收，仍应通过本用例。
+  SUCCEED("持有终态句柄时图捕获仍存活：" << !captured.expired());
+  history.reset();
+  CHECK(captured.expired());
+}
+
+TEST_CASE("登记期间观察完成回调的迁移，最终销毁可重入查询", "[jobs.baseline]") {
+  manual_executor queue{0, 1};
+  scheduler jobs{executor_ref{queue}};
+  job_graph_builder builder;
+  builder.add([](job_context&) noexcept {});
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  struct observation {
+    const job_run& run;
+    bool registering{};
+    int moved_from{}, calls{}, released_after_terminal{};
+  } observed{*run};
+  struct observer {
+    observation& state;
+    bool owns = true;
+    explicit observer(observation& state) noexcept : state(state) {}
+    observer(observer&& source) noexcept
+        : state(source.state), owns(std::exchange(source.owns, false)) {}
+    ~observer() {
+      if (owns)
+        state.released_after_terminal += state.run.ready();
+      else if (state.registering)
+        ++state.moved_from;
+    }
+    void operator()(job_status) noexcept { ++state.calls; }
+  };
+  completion cb{observer{observed}};
+  observed.registering = true;
+  run->on_complete(std::move(cb));
+  observed.registering = false;
+  SUCCEED("on_complete 登记期间移出对象的析构次数：" << observed.moved_from);
+  CHECK(queue.poll() == 1);
+  CHECK(observed.calls == 1);
+  CHECK(observed.released_after_terminal == 1);
+  CHECK(jobs.drained());
+}
+
+#if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("两个 Scheduler 并发提交同一张图只有一方取得执行权", "[jobs.baseline]") {
+  std::barrier start{2};
+  manual_executor left_queue{0, 1}, right_queue{0, 1};
+  scheduler a{executor_ref{left_queue}}, b{executor_ref{right_queue}};
+  int calls{};
+  job_graph_builder builder;
+  builder.add([&](job_context&) noexcept { ++calls; });
+  const auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  std::optional<caors::result<job_run, job_error>> first;
+  std::jthread worker{[&] {
+    start.arrive_and_wait();
+    first.emplace(a.submit(*graph));
+  }};
+  start.arrive_and_wait();
+  const auto second = b.submit(*graph);
+  worker.join();
+  REQUIRE(first);
+  REQUIRE(bool(*first) != bool(second));
+  const auto& loser = *first ? second : *first;
+  const auto& winner = *first ? *first : second;
+  CHECK(loser.error() == job_error::busy);
+  auto& losing_queue = *first ? right_queue : left_queue;
+  CHECK(losing_queue.reserve_continuation());
+  CHECK(left_queue.poll() + right_queue.poll() == 1);
+  CHECK(calls == 1);
+  CHECK((*winner).status() == job_status::succeeded);
+  CHECK(a.drained());
+  CHECK(b.drained());
+}
+
+TEST_CASE("终态发布后允许同步晚登记，在途完成交付仍计入排空", "[jobs.baseline]") {
+  manual_executor queue{0, 1};
+  scheduler jobs{executor_ref{queue}};
+  job_graph_builder builder;
+  builder.add([](job_context&) noexcept {});
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  std::latch delivering{1}, release{1};
+  int early{}, other{}, late{};
+  std::thread::id late_thread;
+  run->on_complete(completion{[&](job_status) noexcept {
+    ++early;
+    delivering.count_down();
+    release.wait();
+  }});
+  run->on_complete(completion{[&](job_status) noexcept { ++other; }});
+  std::jthread worker{[&] { queue.poll(); }};
+  delivering.wait();
+  CHECK(run->ready());
+  CHECK_FALSE(jobs.drained());
+  run->on_complete(completion{[&](job_status status) noexcept {
+    if (status == run->status())
+      ++late;
+    late_thread = std::this_thread::get_id();
+  }});
+  CHECK(late == 1);
+  CHECK(late_thread == std::this_thread::get_id());
+  release.count_down();
+  worker.join();
+  CHECK(early == 1);
+  CHECK(other == 1);
+  CHECK(jobs.drained());
+}
+#endif
+} // namespace
