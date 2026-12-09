@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/execution/manual_executor.h"
+#include "caors/integration/await_job.h"
+#include "caors/jobs/scheduler.h"
+#include <catch2/catch_all.hpp>
+#if CAORS_HAS_BACKGROUND_THREADS
+#include <latch>
+#include <thread>
+#endif
+
+namespace {
+using namespace caors::jobs;
+using namespace caors::execution;
+
+TEST_CASE("手动推进按节点计费，关闭后两张图仍按预算完成", "[jobs.manual]") {
+  scheduler jobs{manual_drive};
+  int left{}, right{};
+  auto chain = [](int& value) {
+    job_graph_builder builder;
+    auto a = builder.add([&](job_context&) noexcept { value = 3; });
+    auto b = builder.add([&](job_context&) noexcept { value *= 7; });
+    REQUIRE(builder.precede(a, b));
+    return std::move(builder).build();
+  };
+  auto a = chain(left), b = chain(right);
+  REQUIRE(a);
+  REQUIRE(b);
+  auto first = jobs.submit(*a), second = jobs.submit(*b);
+  REQUIRE(first);
+  REQUIRE(second);
+  CHECK(first->status() == job_status::pending);
+  jobs.close();
+  CHECK(jobs.submit(*a).error() == job_error::closed);
+  CHECK(jobs.pump(0) == 0);
+  CHECK(left + right == 0);
+  CHECK_FALSE(jobs.drained());
+  CHECK(jobs.pump(1) == 1);
+  CHECK(left + right == 3);
+  CHECK(jobs.pump(1) == 1);
+  CHECK(left == 3);
+  CHECK(right == 3);
+  CHECK(jobs.pump(99) == 2);
+  CHECK(left == 21);
+  CHECK(right == 21);
+  CHECK(first->status() == job_status::succeeded);
+  CHECK(second->status() == job_status::succeeded);
+  CHECK(jobs.drained());
+}
+
+TEST_CASE("手动与自动调度共享图执行权，只在自动提交时预留席位", "[jobs.manual]") {
+  manual_executor queue{0, 1};
+  scheduler automatic{executor_ref{queue}}, manual{manual_drive};
+  int calls{};
+  job_graph_builder builder;
+  builder.add([&](job_context&) noexcept { ++calls; });
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  const auto copy = *graph;
+  auto held = queue.reserve_continuation();
+  REQUIRE(held);
+  CHECK(automatic.submit(copy).error() == job_error::full);
+  auto first = manual.submit(*graph);
+  REQUIRE(first);
+  CHECK(automatic.submit(copy).error() == job_error::busy);
+  CHECK(queue.poll() == 0);
+  CHECK(first->request_cancel());
+  CHECK(first->status() == job_status::cancelled);
+  CHECK_FALSE(first->request_cancel());
+  CHECK(manual.drained());
+  CHECK(calls == 0);
+  held->reset();
+  auto second = automatic.submit(copy);
+  REQUIRE(second);
+  CHECK(manual.submit(*graph).error() == job_error::busy);
+  CHECK(queue.poll() == 1);
+  CHECK(second->status() == job_status::succeeded);
+  auto third = manual.submit(*graph);
+  REQUIRE(third);
+  CHECK(manual.pump(1) == 1);
+  CHECK(calls == 2);
+}
+
+TEST_CASE("手动模式空图立即完成，失败分支只计实际运行的节点", "[jobs.manual]") {
+  scheduler jobs{manual_drive};
+  auto empty = job_graph_builder{}.build();
+  REQUIRE(empty);
+  auto instant = jobs.submit(*empty);
+  REQUIRE(instant);
+  CHECK(instant->status() == job_status::succeeded);
+  CHECK(jobs.drained());
+
+  job_graph_builder builder;
+  int blocked{}, independent{}, notifications{};
+  std::size_t nested{};
+  auto fail = builder.add([&](job_context& ctx) noexcept {
+    nested = jobs.pump(1);
+    ctx.fail();
+  });
+  auto child = builder.add([&](job_context&) noexcept { ++blocked; });
+  builder.add([&](job_context&) noexcept { ++independent; });
+  REQUIRE(builder.precede(fail, child));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  bool draining_at_delivery{};
+  run->on_complete(
+      caors::core::unique_function<void(job_status) noexcept>{[&](job_status status) noexcept {
+        draining_at_delivery = run->ready() && !jobs.drained();
+        if (status == job_status::failed)
+          ++notifications;
+      }});
+  CHECK(jobs.pump(3) == 2);
+  CHECK(nested == 0);
+  CHECK(blocked == 0);
+  CHECK(independent == 1);
+  CHECK(run->status() == job_status::failed);
+  CHECK(draining_at_delivery);
+  CHECK(notifications == 1);
+  CHECK(jobs.drained());
+}
+
+TEST_CASE("手动图完成后等待协程回到自己的执行器", "[jobs.manual]") {
+  scheduler jobs{manual_drive};
+  manual_executor host{1, 1};
+  caors::async::async_runtime runtime;
+  job_graph_builder builder;
+  builder.add([](job_context&) noexcept {});
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  auto joined = runtime.root_scope().spawn(caors::integration::await_job(*run), executor_ref{host});
+  REQUIRE(joined);
+  host.poll();
+  CHECK_FALSE(run->ready());
+  host.close();
+  runtime.close();
+  jobs.close();
+#if CAORS_HAS_BACKGROUND_THREADS
+  REQUIRE(jobs.help_until(*run));
+#else
+  CHECK(jobs.help_until(*run).error() == job_error::forbidden);
+  CHECK(run->wait().error() == job_error::forbidden);
+  CHECK(jobs.pump(1) == 1);
+#endif
+  CHECK(jobs.drained());
+  CHECK_FALSE(joined->ready());
+  host.poll();
+  CHECK(std::move(*joined).get() == job_status::succeeded);
+  CHECK(runtime.drained());
+}
+
+#if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("手动节点执行期间关闭并取消，实际退出后才排空", "[jobs.manual]") {
+  scheduler jobs{manual_drive};
+  std::latch entered{1}, release{1};
+  bool saw_cancel{}, child_ran{};
+  job_graph_builder builder;
+  auto parent = builder.add([&](job_context& ctx) noexcept {
+    entered.count_down();
+    release.wait();
+    saw_cancel = ctx.stop_requested();
+    ctx.fail();
+  });
+  auto child = builder.add([&](job_context&) noexcept { child_ran = true; });
+  REQUIRE(builder.precede(parent, child));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  std::size_t executed{};
+  std::jthread host{[&] { executed = jobs.pump(2); }};
+  entered.wait();
+  jobs.close();
+  CHECK(run->request_cancel());
+  CHECK_FALSE(run->ready());
+  CHECK_FALSE(jobs.drained());
+  CHECK(jobs.pump(1) == 0);
+  release.count_down();
+  host.join();
+  CHECK(executed == 1);
+  CHECK(saw_cancel);
+  CHECK_FALSE(child_ran);
+  CHECK(run->status() == job_status::failed);
+  CHECK(jobs.drained());
+}
+#endif
+} // namespace

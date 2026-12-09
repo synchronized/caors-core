@@ -31,16 +31,25 @@ private:
   explicit job_run(std::shared_ptr<detail::run_state> state) : state_(std::move(state)) {}
   std::shared_ptr<detail::run_state> state_;
 };
-/** @brief 在借用的执行器上分批驱动静态图，宿主也可显式协助执行。 */
+/** @brief 选择由宿主直接推进节点的调度方式。 */
+struct manual_drive_t {
+  explicit constexpr manual_drive_t() = default;
+};
+/** @brief 构造无执行器的手动调度器。 */
+inline constexpr manual_drive_t manual_drive{};
+
+/** @brief 管理静态图的接纳、推进与排空。 */
 class CAORS_API scheduler {
 public:
   /** @brief batch_size 限制每轮节点数，max_pumps 限制每个图同时排入执行器的轮数，均须为正。 */
   explicit scheduler(execution::executor_ref target, std::size_t batch_size = 32,
                      std::size_t max_pumps = 2);
+  /** @brief 由宿主调用 pump 推进就绪节点；原生外部线程也可使用 help_until。 */
+  explicit scheduler(manual_drive_t);
   scheduler(const scheduler&) = delete;
   scheduler& operator=(const scheduler&) = delete;
   ~scheduler();
-  /** @brief 为所有拓扑批次预留续体许可；失败时不执行节点，可重试。 */
+  /** @brief 接纳图；只有自动模式需要预留续体许可。空图立即完成。 */
   [[nodiscard]] result<job_run, job_error> submit(const job_graph& graph);
   /** @brief 关闭新接纳，已经提交的图继续运行。 */
   void close() noexcept;

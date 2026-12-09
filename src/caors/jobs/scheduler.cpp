@@ -38,11 +38,14 @@ struct graph_data {
   std::atomic<bool> busy{};
 };
 struct scheduler_state {
+  struct executor_drive {
+    execution::executor_ref target;
+    std::size_t budget, max_pumps;
+  };
+  scheduler_state() = default;
   scheduler_state(execution::executor_ref executor, std::size_t size, std::size_t width)
-      : target(executor), budget(size), max_pumps(width) {}
-  execution::executor_ref target;
-  const std::size_t budget;
-  const std::size_t max_pumps;
+      : automatic(executor_drive{executor, size, width}) {}
+  const std::optional<executor_drive> automatic;
   std::mutex mutex;
   std::condition_variable changed;
   std::vector<std::shared_ptr<run_state>> runs;
@@ -54,19 +57,17 @@ struct run_state {
     std::size_t pos{}, end{};
   };
 
-  struct run_workspace {
+  struct executor_batches {
     struct batch {
       std::size_t waiting{};
       std::size_t available{};
       std::size_t begin{}, end{};
     };
-    run_workspace(std::shared_ptr<graph_data> data, std::size_t budget, std::size_t width)
-        : graph(std::move(data)), indegrees(graph->indegrees), batch_of(indegrees.size()),
-          taken(indegrees.size()), remaining(indegrees.size()) {
-      resolved_nodes.reserve(remaining);
-      posted.reserve(remaining);
-      for (const auto& level : graph->levels) {
-        const auto size = (std::min)(budget, 1 + (level.size() - 1) / width);
+    executor_batches(const graph_data& graph, const scheduler_state::executor_drive& drive)
+        : batch_of(graph.jobs.size()) {
+      posted.reserve(graph.jobs.size());
+      for (const auto& level : graph.levels) {
+        const auto size = (std::min)(drive.budget, 1 + (level.size() - 1) / drive.max_pumps);
         for (std::size_t i = 0; i < level.size(); ++i) {
           if (i % size == 0) {
             batches.emplace_back();
@@ -78,41 +79,58 @@ struct run_state {
           ++batches.back().waiting;
         }
       }
+    }
+    std::vector<std::size_t> batch_of;
+    std::vector<job_id> members;
+    std::vector<batch> batches;
+    std::vector<std::size_t> posted;
+    std::vector<execution::continuation_permit> permits;
+    std::size_t next_batch{};
+
+    void resolve_member(job_id id, bool ready) noexcept {
+      const auto index = batch_of[id];
+      auto& b = batches[index];
+      if (ready)
+        ++b.available;
+      if (--b.waiting == 0 && b.available)
+        posted.push_back(index);
+    }
+  };
+
+  struct run_workspace {
+    run_workspace(std::shared_ptr<graph_data> data,
+                  const std::optional<scheduler_state::executor_drive>& drive)
+        : graph(std::move(data)), indegrees(graph->indegrees), taken(indegrees.size()),
+          remaining(indegrees.size()) {
+      resolved_nodes.reserve(remaining);
+      if (drive)
+        automatic.emplace(*graph, *drive);
       for (job_id id = 0; id < indegrees.size(); ++id)
         if (!indegrees[id])
           make_ready(id);
     }
     std::shared_ptr<graph_data> graph;
-    std::vector<std::size_t> indegrees, batch_of;
+    std::vector<std::size_t> indegrees;
     std::vector<bool> taken;
-    std::vector<job_id> members;
-    std::vector<batch> batches;
     std::vector<job_id> resolved_nodes;
-    std::vector<std::size_t> posted;
-    std::vector<execution::continuation_permit> permits;
-    std::size_t next_node{}, next_batch{}, ready_count{}, remaining{}, running{};
+    std::optional<executor_batches> automatic;
+    std::size_t next_node{}, ready_count{}, remaining{}, running{};
     bool any_failed{};
 
     void make_ready(job_id id) noexcept {
       resolved_nodes.push_back(id);
       ++ready_count;
-      auto index = batch_of[id];
-      ++batches[index].available;
-      resolve_batch_member(index);
-    }
-    void resolve_batch_member(std::size_t index) noexcept {
-      auto& b = batches[index];
-      if (--b.waiting == 0 && b.available)
-        posted.push_back(index);
+      if (automatic)
+        automatic->resolve_member(id, true);
     }
     job_id claim(batch_cursor* preferred) noexcept {
       job_id id;
       if (preferred) {
-        while (preferred->pos < preferred->end && taken[members[preferred->pos]])
+        while (preferred->pos < preferred->end && taken[automatic->members[preferred->pos]])
           ++preferred->pos;
       }
       if (preferred && preferred->pos < preferred->end) {
-        id = members[preferred->pos++];
+        id = automatic->members[preferred->pos++];
       } else {
         while (taken[resolved_nodes[next_node]])
           ++next_node;
@@ -120,7 +138,8 @@ struct run_state {
       }
       taken[id] = true;
       --ready_count;
-      --batches[batch_of[id]].available;
+      if (automatic)
+        --automatic->batches[automatic->batch_of[id]].available;
       ++running;
       return id;
     }
@@ -133,7 +152,8 @@ struct run_state {
             continue;
           taken[child] = true;
           --remaining;
-          resolve_batch_member(batch_of[child]);
+          if (automatic)
+            automatic->resolve_member(child, false);
           resolved_nodes.push_back(child);
         }
       };
@@ -166,7 +186,7 @@ struct run_state {
 
   run_state(std::shared_ptr<scheduler_state> scheduler, std::shared_ptr<graph_data> graph)
       : owner(std::move(scheduler)),
-        work(std::make_unique<run_workspace>(std::move(graph), owner->budget, owner->max_pumps)) {}
+        work(std::make_unique<run_workspace>(std::move(graph), owner->automatic)) {}
   std::shared_ptr<scheduler_state> owner;
   std::unique_ptr<run_workspace> work;
   std::unique_ptr<completion_node> callbacks;
@@ -238,14 +258,16 @@ using detail::run_state;
 // 每组完全就绪的节点提供一次有预算的驱动机会。普通队列满或关闭后仍可兑现。
 void dispatch(const std::shared_ptr<run_state>& run) noexcept {
   auto& s = *run->owner;
+  if (!s.automatic)
+    return;
   for (;;) {
     execution::continuation_permit permit;
     run_state::batch_cursor cursor;
     {
       std::lock_guard lock{s.mutex};
-      if (!run->work || run->cancel_requested || run->active_pumps == s.max_pumps)
+      if (!run->work || run->cancel_requested || run->active_pumps == s.automatic->max_pumps)
         return;
-      auto& work = *run->work;
+      auto& work = *run->work->automatic;
       if (work.next_batch == work.posted.size())
         return;
       const auto index = work.posted[work.next_batch++];
@@ -259,7 +281,7 @@ void dispatch(const std::shared_ptr<run_state>& run) noexcept {
     }
     execution::work_item pump{[run, cursor]() mutable noexcept {
       auto& s = *run->owner;
-      for (std::size_t i = 0; i < s.budget; ++i) {
+      for (std::size_t i = 0; i < s.automatic->budget; ++i) {
         std::optional<job_id> id;
         {
           std::lock_guard lock{s.mutex};
@@ -395,6 +417,7 @@ scheduler::scheduler(execution::executor_ref target, std::size_t budget, std::si
 #endif
   }
 }
+scheduler::scheduler(manual_drive_t) : state_(std::make_shared<detail::scheduler_state>()) {}
 scheduler::~scheduler() {
   if (!drained())
     CAORS_FATAL("jobs scheduler destroyed before drain");
@@ -411,16 +434,18 @@ result<job_run, job_error> scheduler::submit(const job_graph& graph) {
       return unexpected{job_error::busy};
   }
   auto run = std::make_shared<detail::run_state>(state_, graph.data_);
-  run->work->permits.reserve(run->work->batches.size());
-  for (std::size_t i = 0; i < run->work->batches.size(); ++i) {
-    auto permit = s.target.reserve_continuation();
-    if (!permit) {
-      if (permit.error() == execution::submit_error::out_of_memory)
-        return unexpected{job_error::out_of_memory};
-      return unexpected{permit.error() == execution::submit_error::closed ? job_error::closed
-                                                                          : job_error::full};
+  if (auto& schedule = run->work->automatic; schedule) {
+    schedule->permits.reserve(schedule->batches.size());
+    for (std::size_t i = 0; i < schedule->batches.size(); ++i) {
+      auto permit = s.automatic->target.reserve_continuation();
+      if (!permit) {
+        if (permit.error() == execution::submit_error::out_of_memory)
+          return unexpected{job_error::out_of_memory};
+        return unexpected{permit.error() == execution::submit_error::closed ? job_error::closed
+                                                                            : job_error::full};
+      }
+      schedule->permits.push_back(std::move(*permit));
     }
-    run->work->permits.push_back(std::move(*permit));
   }
   {
     std::unique_lock lock{s.mutex};
