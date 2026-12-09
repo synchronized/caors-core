@@ -37,7 +37,7 @@ M00–M08 已随 [v0.9.0](versions/v0.9.0.md) 发布，包含 Platform MVP。M09
 
 统一 context、轻量 executor 和协程请求等待已有迁移验收；内置后端已[移除 Asio](plans/standard-thread-backends.md)，延期扩展验证见
 [Tasks 计划](plans/asio-task-redesign.md)。当前 API 见[tasks](reference/tasks.md)。
-后续 Execution/Async/Jobs 的任务和边界统一由 [Foundation 计划](plans/foundation-redesign.md)维护；旧候选不构成额外排期。
+下一版规划为 [v0.11.0 Jobs 基础驱动](versions/v0.11.0.md)。沿用 [Foundation 计划](plans/foundation-redesign.md)的模块边界，Jobs 的任务、依赖及验收顺序见[实施计划](plans/jobs/caors-jobs-implementation-plan-v0.41.md)。
 
 ## 8. 事件与委托
 

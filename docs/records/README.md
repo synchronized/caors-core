@@ -9,6 +9,11 @@
 
 - [资源、资产与 IO 移除记录](2026-11-27-application-modules-removal.md)。
 
+## Jobs
+
+- [JOB-000 现有源码审计](2026-12-09-jobs-source-audit.md)覆盖图的接纳、执行与排空，列出 CJ 契约差距和 JOB-001 测试清单。
+- [Jobs 基线测试前置验收](2026-12-09-jobs-baseline-preflight.md)记录线程池故障栈、修复和本机矩阵。
+
 ## v0.10.0 架构原型
 
 - [P00 组件消费与共享 Runtime 实验](2026-12-06-greenfield-p00.md)记录链接拓扑、依赖反例与旧 Map 键对照。

@@ -2,7 +2,7 @@
 document_id: caors.jobs-implementation-plan
 version: "0.41"
 design_status: confirmed_direction_candidate_release_schedule
-implementation_status: not_started
+implementation_status: ready_for_job_001
 caors_release_baseline: "0.10.0"
 updated: 2026-12-09
 ---
@@ -125,4 +125,4 @@ updated: 2026-12-09
 
 ## 11. 状态
 
-CJ01–CJ140 已确认目标方向；本计划任务拆分与软件版本为建议。尚未进行内部实现审计、编译、测试、Benchmark 或仓库修改。当前首任务 JOB-000 未开始。
+[v0.11.0 版本范围](../../versions/v0.11.0.md)采用阶段 A。[JOB-000 审计](../../records/2026-12-09-jobs-source-audit.md)已完成。已有测试故障已修复，本机 Windows/Web 矩阵通过，可开始 JOB-001 的基线测试。故障证据和留给 JOB-007 的 Linux 缺口见[前置验收](../../records/2026-12-09-jobs-baseline-preflight.md)。后续阶段版本仍为候选。
