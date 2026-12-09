@@ -46,8 +46,9 @@ struct snapshot_pass {
 } // namespace
 
 bool live_allocation_snapshot::refresh(const memory::debug_tracking_resource& source) {
-  decltype(records_) records{records_.get_allocator()};
-  decltype(text_) text{text_.get_allocator()};
+  // 显式零长度，使调试 STL 创建容器代理时的分配失败也能向调用方传播。
+  decltype(records_) records(0, records_.get_allocator());
+  decltype(text_) text(0, text_.get_allocator());
   // 首次遍历量取容量，再允许三次填充。只提交同一次遍历中的记录与文本。
   constexpr unsigned fill_attempts = 3;
   for (unsigned attempt = 0; attempt <= fill_attempts; ++attempt) {

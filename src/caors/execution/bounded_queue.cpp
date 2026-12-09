@@ -24,8 +24,10 @@ bounded_queue::bounded_queue(executor_ref executor, std::size_t queue_capacity,
                              caors::memory::memory_resource& resource,
                              std::condition_variable* wake, executor_ref* serial)
     : executor_(executor), normal_slots_(queue_capacity, &resource),
-      initial_slots_(continuation_capacity.initial_capacity, &resource), extra_blocks_(&resource),
-      allow_growth_(continuation_capacity.allow_growth), wake_(wake), serial_(serial) {
+      initial_slots_(continuation_capacity.initial_capacity, &resource),
+      // MSVC 的迭代器调试会分配容器代理。用零元素构造，让这次分配失败能传回调用方。
+      extra_blocks_(0, &resource), allow_growth_(continuation_capacity.allow_growth), wake_(wake),
+      serial_(serial) {
   for (auto& entry : normal_slots_)
     entry.next = std::exchange(normal_free_, &entry);
   link_continuations(initial_slots_);
