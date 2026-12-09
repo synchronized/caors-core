@@ -9,6 +9,8 @@
 #include <optional>
 #include <utility>
 #if CAORS_HAS_BACKGROUND_THREADS
+#include <array>
+#include <atomic>
 #include <barrier>
 #include <latch>
 #include <thread>
@@ -154,29 +156,41 @@ TEST_CASE("普通队列已满仍能通过续体席位接纳图", "[jobs.baseline
   CHECK(jobs.drained());
 }
 
-TEST_CASE("历史终态句柄不阻止排空，释放后可回收图捕获", "[jobs.baseline]") {
+TEST_CASE("保留历史句柄和旧投递时仍能锁外释放图捕获", "[jobs.baseline]") {
   manual_executor queue{0, 1};
   scheduler jobs{executor_ref{queue}};
   std::optional<job_run> history;
-  std::weak_ptr<int> captured;
+  struct capture {
+    std::optional<job_run>& history;
+    bool& observed_terminal;
+    ~capture() { observed_terminal = history && history->ready(); }
+  };
+  bool observed_terminal{};
+  std::weak_ptr<capture> captured;
   {
     job_graph_builder builder;
-    auto owner = std::make_shared<int>(0);
+    auto owner = std::make_shared<capture>(history, observed_terminal);
     captured = owner;
-    builder.add([owner = std::move(owner)](job_context&) noexcept { ++*owner; });
+    builder.add([owner = std::move(owner)](job_context&) noexcept { (void)owner; });
     auto graph = std::move(builder).build();
     REQUIRE(graph);
     auto run = jobs.submit(*graph);
     REQUIRE(run);
     history = *run;
   }
+  SECTION("宿主协助先完成图") {
+    CHECK(jobs.pump(1) == 1);
+    CHECK(history->status() == job_status::succeeded);
+  }
+  SECTION("取消先于后端认领") {
+    CHECK(history->request_cancel());
+    CHECK(history->status() == job_status::cancelled);
+  }
+  CHECK(captured.expired());
+  CHECK(observed_terminal);
+  CHECK_FALSE(jobs.drained());
   CHECK(queue.poll() == 1);
   CHECK(jobs.drained());
-  CHECK(history->status() == job_status::succeeded);
-  // 记录 CJ130 的现状；今后若更早回收，仍应通过本用例。
-  SUCCEED("持有终态句柄时图捕获仍存活：" << !captured.expired());
-  history.reset();
-  CHECK(captured.expired());
 }
 
 TEST_CASE("登记期间观察完成回调的迁移，最终销毁可重入查询", "[jobs.baseline]") {
@@ -191,7 +205,8 @@ TEST_CASE("登记期间观察完成回调的迁移，最终销毁可重入查询
   struct observation {
     const job_run& run;
     bool registering{};
-    int moved_from{}, calls{}, released_after_terminal{};
+    bool saw_terminal_during_registration{};
+    int calls{}, released_after_terminal{};
   } observed{*run};
   struct observer {
     observation& state;
@@ -203,7 +218,7 @@ TEST_CASE("登记期间观察完成回调的迁移，最终销毁可重入查询
       if (owns)
         state.released_after_terminal += state.run.ready();
       else if (state.registering)
-        ++state.moved_from;
+        state.saw_terminal_during_registration |= state.run.ready();
     }
     void operator()(job_status) noexcept { ++state.calls; }
   };
@@ -211,7 +226,7 @@ TEST_CASE("登记期间观察完成回调的迁移，最终销毁可重入查询
   observed.registering = true;
   run->on_complete(std::move(cb));
   observed.registering = false;
-  SUCCEED("on_complete 登记期间移出对象的析构次数：" << observed.moved_from);
+  CHECK_FALSE(observed.saw_terminal_during_registration);
   CHECK(queue.poll() == 1);
   CHECK(observed.calls == 1);
   CHECK(observed.released_after_terminal == 1);
@@ -219,6 +234,42 @@ TEST_CASE("登记期间观察完成回调的迁移，最终销毁可重入查询
 }
 
 #if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("并发登记与取消交错时每个观察者只收到一次终态", "[jobs.baseline]") {
+  manual_executor queue{0, 1};
+  scheduler jobs{executor_ref{queue}};
+  job_graph_builder builder;
+  builder.add([](job_context&) noexcept {});
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  std::array<std::atomic<unsigned>, 32> deliveries{};
+  auto observe = [&](std::size_t i) {
+    run->on_complete(completion{[&, i](job_status status) noexcept {
+      if (status == job_status::cancelled && run->ready())
+        ++deliveries[i];
+    }});
+  };
+
+  std::barrier start{3};
+  auto register_range = [&](std::size_t first, std::size_t end) {
+    observe(first);
+    start.arrive_and_wait();
+    for (auto i = first + 1; i < end; ++i)
+      observe(i);
+  };
+  std::jthread left{register_range, 0, deliveries.size() / 2};
+  std::jthread right{register_range, deliveries.size() / 2, deliveries.size()};
+  start.arrive_and_wait();
+  CHECK(run->request_cancel());
+  left.join();
+  right.join();
+  for (const auto& count : deliveries)
+    CHECK(count.load() == 1);
+  CHECK(queue.poll() == 1);
+  CHECK(jobs.drained());
+}
+
 TEST_CASE("两个 Scheduler 并发提交同一张图只有一方取得执行权", "[jobs.baseline]") {
   std::barrier start{2};
   manual_executor left_queue{0, 1}, right_queue{0, 1};
