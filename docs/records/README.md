@@ -19,6 +19,7 @@
 - [JOB-003 手动调度](2026-12-09-jobs-manual-drive.md)记录无 Executor 接纳、逐帧预算、跨模式 Busy 和 Async 恢复验证。
 - [JOB-005 定向推进](2026-12-12-jobs-targeted-pump.md)记录单次运行的预算、归属校验、句柄替换和自动轮次排空验证。
 - [JOB-006 接纳回滚与运行一致性](2026-12-12-jobs-admission-consistency.md)记录图句柄重入、MSVC Debug 分配失败和 Windows/Web 的逐点注入结果。
+- [JOB-007 Windows 与单线程 Web 阶段验收](2026-12-12-jobs-platform-acceptance.md)记录全量 CTest、安装包迁移、浏览器验证和 Linux 缺口。
 
 ## v0.10.0 架构原型
 
