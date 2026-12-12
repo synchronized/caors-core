@@ -28,6 +28,7 @@ bool may_block() noexcept {
 }
 namespace detail {
 struct node_execution {
+  const void* binding{};
   std::atomic<bool> failed{};
   std::optional<memory::arena_scope> scratch;
 };
@@ -112,6 +113,7 @@ struct run_state {
           make_ready(id);
     }
     std::shared_ptr<graph_data> graph;
+    std::shared_ptr<const void> binding;
     std::vector<std::size_t> indegrees;
     std::vector<bool> taken;
     std::vector<job_id> resolved_nodes;
@@ -212,6 +214,7 @@ struct run_state {
     {
       job_guard guard;
       node_execution node;
+      node.binding = work->binding.get();
       job_context ctx{cancel_requested, node};
       work->graph->jobs[id](ctx);
       failed = node.failed;
@@ -310,8 +313,17 @@ void dispatch(const std::shared_ptr<run_state>& run) noexcept {
 
 job_id job_graph_builder::add(job_function job) {
   const auto id = jobs_.size();
-  edges_.resize(id + 1);
-  jobs_.push_back(std::move(job));
+  edges_.emplace_back();
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    jobs_.push_back(std::move(job));
+#if CAORS_HAS_EXCEPTIONS
+  } catch (...) {
+    edges_.pop_back();
+    throw;
+  }
+#endif
   return id;
 }
 result<void, job_error> job_graph_builder::precede(job_id before, job_id after) {
@@ -322,6 +334,25 @@ result<void, job_error> job_graph_builder::precede(job_id before, job_id after) 
     return unexpected{job_error::duplicate_edge};
   edges.push_back(after);
   return {};
+}
+result<job_id, job_error> job_graph_builder::append(job_graph_builder&& fragment) {
+  const auto offset = jobs_.size();
+  const auto count = fragment.jobs_.size();
+  if (this == &fragment || count == 0 || count > jobs_.max_size() - offset ||
+      count > edges_.max_size() - offset)
+    return unexpected{job_error::invalid};
+  // 两次扩容完成后仅交换边表和移动无异常回调，不发布半个片段。
+  jobs_.reserve(offset + count);
+  edges_.resize(offset + count);
+  for (job_id i = 0; i < count; ++i) {
+    for (auto& successor : fragment.edges_[i])
+      successor += offset;
+    edges_[offset + i].swap(fragment.edges_[i]);
+    jobs_.push_back(std::move(fragment.jobs_[i]));
+  }
+  fragment.edges_.clear();
+  fragment.jobs_.clear();
+  return offset;
 }
 result<job_graph, job_error> job_graph_builder::build() && {
   auto data = std::make_shared<detail::graph_data>();
@@ -355,6 +386,7 @@ result<job_graph, job_error> job_graph_builder::build() && {
   return job_graph{std::move(data)};
 }
 bool job_context::stop_requested() const noexcept { return node_.failed || cancelled_; }
+const void* job_context::binding_address() const noexcept { return node_.binding; }
 void job_context::fail() noexcept { node_.failed = true; }
 memory::memory_resource& job_context::scratch_resource() const noexcept {
   if (!node_.scratch) {
@@ -425,9 +457,16 @@ scheduler::~scheduler() {
     CAORS_FATAL("jobs scheduler destroyed before drain");
 }
 result<job_run, job_error> scheduler::submit(const job_graph& graph) {
+  std::shared_ptr<const void> empty;
+  return submit_bound(graph, empty);
+}
+result<job_run, job_error> scheduler::submit_bound(const job_graph& graph,
+                                                   std::shared_ptr<const void>& binding) {
   auto& s = *state_;
   // 预留许可会调用宿主执行器。即使它替换了传入的句柄，接纳和释放也必须针对同一张图。
   const auto data = graph.data_;
+  const auto* original_address = binding.get();
+  const std::weak_ptr<const void> original_binding = binding;
   if (!data)
     return unexpected{job_error::invalid};
   {
@@ -455,11 +494,16 @@ result<job_run, job_error> scheduler::submit(const job_graph& graph) {
     std::unique_lock lock{s.mutex};
     if (s.closed)
       return unexpected{job_error::closed};
+    // 宿主预留许可时可重入并移动参数句柄，不能把替换后的参数发布给节点。
+    if (binding.get() != original_address || binding.owner_before(original_binding) ||
+        original_binding.owner_before(binding))
+      return unexpected{job_error::invalid};
     s.runs.push_back(run);
     if (data->busy.exchange(true)) {
       s.runs.pop_back();
       return unexpected{job_error::busy};
     }
+    run->work->binding = std::move(binding);
     s.changed.notify_all();
     run->finish_if_ready(std::move(lock));
   }
@@ -525,10 +569,15 @@ result<std::size_t, job_error> scheduler::pump(const job_run& handle, std::size_
   return done;
 }
 result<job_status, job_error> execute_inline(const job_graph& graph) {
+  std::shared_ptr<const void> empty;
+  return scheduler::inline_bound(graph, empty);
+}
+result<job_status, job_error> scheduler::inline_bound(const job_graph& graph,
+                                                      std::shared_ptr<const void>& binding) {
   if (executing_job)
     return unexpected{job_error::forbidden};
   scheduler local{manual_drive};
-  auto run = local.submit(graph);
+  auto run = local.submit_bound(graph, binding);
   if (!run)
     return unexpected{run.error()};
   local.pump((std::numeric_limits<std::size_t>::max)());

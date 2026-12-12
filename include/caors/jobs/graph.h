@@ -11,6 +11,7 @@
 #include <vector>
 
 namespace caors::jobs {
+template <class T> class job_graph_builder_for;
 namespace detail {
 struct graph_data;
 struct run_state;
@@ -39,6 +40,8 @@ public:
 
 private:
   friend struct detail::run_state;
+  template <class T> friend class job_graph_builder_for;
+  const void* binding_address() const noexcept;
   job_context(const std::atomic<bool>& cancelled, detail::node_execution& node) noexcept
       : cancelled_(cancelled), node_(node) {}
   const std::atomic<bool>& cancelled_;
@@ -55,6 +58,14 @@ class job_graph {
   explicit job_graph(std::shared_ptr<detail::graph_data> data) : data_(std::move(data)) {}
   std::shared_ptr<detail::graph_data> data_;
 };
+
+/** @brief 带运行参数的静态图。副本共享拓扑和同一执行权。 */
+template <class T> class job_graph_for {
+  friend class scheduler;
+  friend class job_graph_builder_for<T>;
+  explicit job_graph_for(job_graph graph) : graph_(std::move(graph)) {}
+  job_graph graph_;
+};
 /** @brief 登记节点和有向依赖，构建时检查环。 */
 class CAORS_API job_graph_builder {
 public:
@@ -68,11 +79,66 @@ public:
   template <class F> job_id add(F&& f) { return add(job_function{std::forward<F>(f)}); }
   /** @brief 登记先后关系；重复边、自环及越界编号返回错误。 */
   [[nodiscard]] result<void, job_error> precede(job_id before, job_id after);
+  /** @brief 将独立构建的节点和边整体追加，返回首节点编号。失败时保留双方已有拓扑。 */
+  [[nodiscard]] result<job_id, job_error> append(job_graph_builder&& fragment);
   /** @brief 校验无环后将拓扑与回调转入可复用的图。 */
   [[nodiscard]] result<job_graph, job_error> build() &&;
 
 private:
   std::vector<job_function> jobs_;
   std::vector<std::vector<job_id>> edges_;
+};
+
+/** @brief 构建接收只读 T 的节点。T 的引用成员或显式 reference_wrapper 由调用方同步。 */
+template <class T> class job_graph_builder_for {
+  static_assert(std::is_object_v<T> && std::same_as<T, std::remove_cv_t<T>>);
+
+public:
+  /** @brief 节点可借用本次运行的参数，引用只在回调期间有效。 */
+  template <class F>
+    requires std::is_nothrow_invocable_v<std::decay_t<F>&, job_context&, const T&>
+  job_id add(F&& fn) {
+    return builder_.add([fn = std::forward<F>(fn)](job_context& ctx) mutable noexcept {
+      std::invoke(fn, ctx, *static_cast<const T*>(ctx.binding_address()));
+    });
+  }
+  /** @brief 登记节点之间的有向依赖。 */
+  [[nodiscard]] result<void, job_error> precede(job_id before, job_id after) {
+    return builder_.precede(before, after);
+  }
+  /** @brief 校验拓扑并移交回调。 */
+  [[nodiscard]] result<job_graph_for<T>, job_error> build() && {
+    auto graph = std::move(builder_).build();
+    if (!graph)
+      return unexpected{graph.error()};
+    return job_graph_for<T>{std::move(*graph)};
+  }
+
+private:
+  job_graph_builder builder_;
+};
+
+/** @brief 为一次提交准备的参数。成功接纳后转交 Run，失败时仍可重试。 */
+template <class T> class run_binding {
+  friend class scheduler;
+
+public:
+  run_binding(run_binding&&) noexcept = default;
+  run_binding& operator=(run_binding&&) noexcept = default;
+  /** @brief 直接构造拥有的 T，支持只移动类型。构造或分配异常在提交前传播。 */
+  template <class... Args> static run_binding own(Args&&... args) {
+    return run_binding{std::make_shared<const T>(std::forward<Args>(args)...)};
+  }
+  /** @brief 显式借用现有对象，调用方须保活至终态。 */
+  static run_binding borrow(std::reference_wrapper<const T> value) noexcept {
+    return run_binding{
+        std::shared_ptr<const void>{std::shared_ptr<const void>{}, std::addressof(value.get())}};
+  }
+  /** @brief 是否仍持有可提交的参数。 */
+  explicit operator bool() const noexcept { return static_cast<bool>(value_); }
+
+private:
+  explicit run_binding(std::shared_ptr<const void> value) noexcept : value_(std::move(value)) {}
+  std::shared_ptr<const void> value_;
 };
 } // namespace caors::jobs

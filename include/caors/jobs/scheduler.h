@@ -53,6 +53,14 @@ public:
   ~scheduler();
   /** @brief 接纳图；只有自动模式需要预留续体许可。空图立即完成。 */
   [[nodiscard]] result<job_run, job_error> submit(const job_graph& graph);
+  /** @brief 接纳带参数的图。接纳成功才转移 binding，类型必须与构图时一致。 */
+  template <class T>
+  [[nodiscard]] result<job_run, job_error> submit(const job_graph_for<T>& graph,
+                                                  run_binding<T>&& binding) {
+    if (!binding)
+      return unexpected{job_error::invalid};
+    return submit_bound(graph.graph_, binding.value_);
+  }
   /** @brief 关闭新接纳，已经提交的图继续运行。 */
   void close() noexcept;
   /** @brief 检查活动图和已排队的自动执行轮次是否都已清理。 */
@@ -67,6 +75,24 @@ public:
   [[nodiscard]] result<job_status, job_error> help_until(const job_run& run);
 
 private:
+  friend CAORS_API result<job_status, job_error> execute_inline(const job_graph&);
+  template <class T>
+  friend result<job_status, job_error> execute_inline(const job_graph_for<T>&, run_binding<T>&&);
+  template <class T>
+  static result<job_status, job_error> inline_typed(const job_graph_for<T>& graph,
+                                                    run_binding<T>& binding) {
+    if (!binding)
+      return unexpected{job_error::invalid};
+    return inline_bound(graph.graph_, binding.value_);
+  }
+  static result<job_status, job_error> inline_bound(const job_graph&, std::shared_ptr<const void>&);
+  result<job_run, job_error> submit_bound(const job_graph&, std::shared_ptr<const void>&);
   std::shared_ptr<detail::scheduler_state> state_;
 };
+/** @brief 在当前线程用指定参数执行图，接纳失败时保留参数。 */
+template <class T>
+[[nodiscard]] result<job_status, job_error> execute_inline(const job_graph_for<T>& graph,
+                                                           run_binding<T>&& binding) {
+  return scheduler::inline_typed(graph, binding);
+}
 } // namespace caors::jobs
