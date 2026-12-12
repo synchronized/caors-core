@@ -2,7 +2,7 @@
 document_id: caors.jobs-implementation-plan
 version: "0.41"
 design_status: confirmed_direction_candidate_release_schedule
-implementation_status: stages_b_to_f_in_development
+implementation_status: stages_b_to_f_candidate
 caors_release_baseline: "0.10.0"
 updated: 2026-12-13
 ---
@@ -126,3 +126,10 @@ updated: 2026-12-13
 ## 11. 状态
 
 [v0.11.0 版本范围](../../versions/v0.11.0.md)采用阶段 A。[JOB-000 审计](../../records/2026-12-09-jobs-source-audit.md)、[JOB-001 自动驱动基线](../../records/2026-12-09-jobs-behavior-baseline.md)、[JOB-002 节点执行核心](../../records/2026-12-09-jobs-execution-core.md)、[JOB-003 手动调度](../../records/2026-12-09-jobs-manual-drive.md)、[JOB-004 同步执行](../../records/2026-12-12-jobs-inline.md)、[JOB-005 定向推进](../../records/2026-12-12-jobs-targeted-pump.md)与 [JOB-006 接纳回滚](../../records/2026-12-12-jobs-admission-consistency.md)已完成。[JOB-007 平台验收](../../records/2026-12-12-jobs-platform-acceptance.md)通过 Windows x64 与单线程 Web，Linux 六组按本轮范围留缺。[JOB-008 性能对照](../../../benchmarks/results/2026-12-12-jobs-drivers.md)已记录两端同负载的驱动、构图和分配成本。[JOB-009 源码候选](../../records/2026-12-12-jobs-source-candidate.md)已固定功能分支归档并整理升级说明。阶段 A 已随 v0.11.0 发布，最终主线 Linux、Windows、Web、并发专项与公开下载证据见[发布记录](../../records/2026-12-12-v0-11-0-acceptance.md)。既有故障和 Windows/Web 前置矩阵见[前置验收](../../records/2026-12-09-jobs-baseline-preflight.md)，后续阶段已纳入 v0.12.0。
+
+
+### v0.12 功能候选
+
+阶段 B–F 的代码、用例和测量入口已进入同一功能分支。阶段 B 的运行参数、片段、扫描与变换归约见 [Jobs 接口](../../../include/caors/jobs)。阶段 C 的第三方许可、可选持续驱动和阶段 E 的 Lane 共用 [Execution](../../../include/caors/execution)。阶段 D 与 F 共用同一个调度器，按提交预算管理结构化子图并执行局部域绑定。参数所有权、子图预算和二进制重编要求见 [Jobs 参考](../../reference/jobs.md)与[版本页](../../versions/v0.12.0.md)。
+
+集中验收将执行 [Jobs 行为和接纳故障用例](../../../tests/jobs)、[Execution 用例](../../../tests/execution)、跨平台安装消费及[扩展基准](../../guides/benchmarking.md)。候选提交的编译与行为验收分别计数，阶段状态以实际运行的结果更新。

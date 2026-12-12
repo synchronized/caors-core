@@ -250,6 +250,12 @@ void measure_extensions() {
   };
   auto reused = make_frame();
   frame f{values, 0};
+  extension_samples("binding_owned_inline", 32, [&] {
+    ++f.seed;
+    auto binding = run_binding<frame>::own(f);
+    require(execute_inline(reused, std::move(binding)).value() == job_status::succeeded);
+    require(values.back() == f.seed + 255);
+  });
   for (bool rebuild : {false, true})
     extension_samples(rebuild ? "binding_rebuild" : "binding_reuse", 32, [&] {
       ++f.seed;
