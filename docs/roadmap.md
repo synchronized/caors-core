@@ -9,7 +9,7 @@
 单项任务的范围与状态由[计划索引](plans/README.md)指向的 Plan 维护，当前能力见
 [文档中心](README.md)，稳定性边界见[API 政策](reference/api-stability.md)。
 
-最新版本为 [v0.10.0 完整架构调整](versions/v0.10.0.md)，
+最新版本为 [v0.11.0 Jobs 基础驱动](versions/v0.11.0.md)，
 已发布 alpha 源码并完成验收与公开下载复核；详细范围与发布证据由版本页关联。
 [v0.3.0：异步 loader 与宿主 I/O 接入](versions/v0.3.0.md)保留其范围及发布证据。
 [v0.4.0：统一 VFS 与异步范围读取](versions/v0.4.0.md)保留其范围及发布证据；固定 Linux 性能复验继续由[来源快照计划](plans/provider-snapshot-cost.md)跟踪。
@@ -37,7 +37,7 @@ M00–M08 已随 [v0.9.0](versions/v0.9.0.md) 发布，包含 Platform MVP。M09
 
 统一 context、轻量 executor 和协程请求等待已有迁移验收；内置后端已[移除 Asio](plans/standard-thread-backends.md)，延期扩展验证见
 [Tasks 计划](plans/asio-task-redesign.md)。当前 API 见[tasks](reference/tasks.md)。
-下一版规划为 [v0.11.0 Jobs 基础驱动](versions/v0.11.0.md)。沿用 [Foundation 计划](plans/foundation-redesign.md)的模块边界，Jobs 的任务、依赖及验收顺序见[实施计划](plans/jobs/caors-jobs-implementation-plan-v0.41.md)。
+[v0.11.0 Jobs 基础驱动](versions/v0.11.0.md)已发布。沿用 [Foundation 计划](plans/foundation-redesign.md)的模块边界，Jobs 的任务、依赖及验收顺序见[实施计划](plans/jobs/caors-jobs-implementation-plan-v0.41.md)。
 
 ## 8. 事件与委托
 
