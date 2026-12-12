@@ -7,6 +7,7 @@
 模块模型见[概念目录](../concepts/README.md)，全局入口见[文档中心](../README.md)。
 
 - [构建、测试、安装与 CMake 接入](build.md)：环境、preset、选项、部署与 consumer 验证。
+- [从 v0.10.0 升级到 v0.11 Jobs 基础驱动](upgrade-v0-11.md)，包含每帧预算、错误处理与关闭顺序。
 - [从 v0.9.0 升级到 v0.10 开发版](upgrade-v0-10.md)，包含头文件对照及宿主、插件重编译步骤。
 - [Emscripten 单线程接入](emscripten.md)：开发分支构建、调度和浏览器测试边界。
 - [第三方依赖与源码缓存](third-party-dependencies.md)：锁定来源、离线、并发准备、目标复用和恢复。

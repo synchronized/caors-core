@@ -2,7 +2,7 @@
 document_id: caors.jobs-design
 version: "0.41"
 design_status: confirmed_target
-implementation_status: not_started
+implementation_status: tracked_in_implementation_plan
 caors_release_baseline: "0.10.0"
 updated: 2026-12-09
 ---
@@ -24,7 +24,7 @@ updated: 2026-12-09
 - CJ139 先实际源码审计、行为基线测试，再重构及 Benchmark；不一次性改造所有模块。
 - CJ140 分阶段发布及独立验收；基础驱动、Binding/Algorithms、Execution 扩展、Dynamic/Lane/Multi-domain 分期。
 
-具体实施见 [Caors Jobs Implementation Plan](caors-jobs-implementation-plan-v0.41.md)。软件版本分配为候选，须与 Caors 全库 Roadmap 协调；尚未实施。
+阶段 A 对应 v0.11.0 Jobs 基础驱动，后续阶段的版本归属仍为候选。任务进度和平台证据见[实施计划](caors-jobs-implementation-plan-v0.41.md)。
 
 
 ## v0.40 已确认决议：Multi Executor Graph
@@ -202,7 +202,9 @@ Lane 候选 `executor_lane_options{queue_capacity, continuation_capacity, max_co
 ### 验收增量（未执行）
 动态子图：父返回与逻辑完成、失败传播、取消/接纳竞争、关闭/容量失败、Scratch 寿命、资源上限、各驱动一致规则。并行算法：空输入、非法 grain、尾块、组合入口出口、块内取消、输出竞争、固定归约顺序、分配故障、Native/Web、构建与调度成本 Benchmark。动态扩展与高级算法不阻塞 Gneiss 首版。
 
-## API 草案（非现有 API）
+## 基础驱动与后续 Binding 草案
+
+基础驱动的实际签名与行为见 [Jobs 参考](../../reference/jobs.md)。下例后半部分为 Binding 方向的候选接口。
 ```cpp
 struct manual_drive_t {};
 inline constexpr manual_drive_t manual_drive{};
