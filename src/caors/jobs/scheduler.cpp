@@ -47,12 +47,33 @@ struct scheduler_state {
   scheduler_state() = default;
   scheduler_state(execution::executor_ref executor, std::size_t size, std::size_t width)
       : automatic(executor_drive{executor, size, width}) {}
+  struct shared_drive {
+    explicit shared_drive(job_driver_options opts)
+        : options(opts), slots(0), active(opts.slots, false) {
+      slots.reserve(opts.slots);
+    }
+    job_driver_options options;
+    std::vector<execution::driver_slot> slots;
+    std::vector<bool> active;
+  };
+  std::unique_ptr<shared_drive> shared;
   const std::optional<executor_drive> automatic;
   std::mutex mutex;
   std::condition_variable changed;
   std::vector<std::shared_ptr<run_state>> runs;
   std::size_t cursor{}, deliveries{};
   bool closed{};
+  void release_idle_drivers(std::unique_lock<std::mutex>& lock) noexcept {
+    if (!closed || !runs.empty() || deliveries || !shared)
+      return;
+    auto retired = std::move(shared);
+    ++deliveries;
+    lock.unlock();
+    retired.reset();
+    lock.lock();
+    --deliveries;
+    changed.notify_all();
+  }
 };
 struct run_state {
   struct batch_cursor {
@@ -254,17 +275,76 @@ struct run_state {
     lock.lock();
     std::erase_if(owner->runs, [this](const auto& run) { return run.get() == this; });
     owner->changed.notify_all();
+    owner->release_idle_drivers(lock);
   }
 };
 } // namespace detail
 
 namespace {
 using detail::run_state;
+// 调度锁只保护选择和计数；driver 的 request_schedule 只排队，回调由执行器锁外运行。
+void wake_shared_locked(detail::scheduler_state& s) noexcept {
+  auto& drive = *s.shared;
+  std::size_t demand{};
+  for (auto& r : s.runs) {
+    if (r->available())
+      demand += (std::min)({r->work->ready_count, drive.options.max_pumps_per_run - r->active_pumps,
+                            drive.slots.size() - demand});
+  }
+  for (std::size_t i = 0; i < drive.slots.size() && demand; ++i) {
+    if (drive.active[i])
+      continue;
+    drive.active[i] = true;
+    ++s.deliveries;
+    if (!drive.slots[i].request_schedule())
+      CAORS_FATAL("jobs driver released while active");
+    --demand;
+  }
+}
+execution::driver_action shared_turn(detail::scheduler_state& s, std::size_t index) noexcept {
+  std::unique_lock lock{s.mutex};
+  auto& drive = *s.shared;
+  for (std::size_t n = 0; n < drive.options.batch_size; ++n) {
+    std::shared_ptr<run_state> run;
+    std::optional<job_id> id;
+    for (std::size_t i = 0; i < s.runs.size(); ++i) {
+      s.cursor %= s.runs.size();
+      auto& candidate = s.runs[s.cursor++];
+      if (candidate->active_pumps < drive.options.max_pumps_per_run && (id = candidate->claim())) {
+        run = candidate;
+        ++run->active_pumps;
+        break;
+      }
+    }
+    if (!run)
+      break;
+    lock.unlock();
+    run->execute(*id);
+    lock.lock();
+    --run->active_pumps;
+    wake_shared_locked(s);
+    lock.unlock();
+    run.reset();
+    lock.lock();
+  }
+  for (auto& r : s.runs)
+    if (r->available() && r->active_pumps < drive.options.max_pumps_per_run)
+      return execution::driver_action::again;
+  drive.active[index] = false;
+  --s.deliveries;
+  s.changed.notify_all();
+  s.release_idle_drivers(lock);
+  return execution::driver_action::idle;
+}
 // 每组完全就绪的节点提供一次有预算的驱动机会。普通队列满或关闭后仍可兑现。
 void dispatch(const std::shared_ptr<run_state>& run) noexcept {
   auto& s = *run->owner;
-  if (!s.automatic)
+  if (!s.automatic) {
+    std::lock_guard lock{s.mutex};
+    if (s.shared)
+      wake_shared_locked(s);
     return;
+  }
   for (;;) {
     execution::continuation_permit permit;
     run_state::batch_cursor cursor;
@@ -452,7 +532,39 @@ scheduler::scheduler(execution::executor_ref target, std::size_t budget, std::si
   }
 }
 scheduler::scheduler(manual_drive_t) : state_(std::make_shared<detail::scheduler_state>()) {}
+result<std::unique_ptr<scheduler>, job_error>
+scheduler::with_drivers(execution::driver_executor_ref target, job_driver_options opts) {
+  if (!opts.batch_size || !opts.slots || !opts.max_pumps_per_run)
+    return unexpected{job_error::invalid};
+  auto instance = std::make_unique<scheduler>(manual_drive);
+  auto drive = std::make_unique<detail::scheduler_state::shared_drive>(opts);
+  std::weak_ptr<detail::scheduler_state> owner = instance->state_;
+  for (std::size_t i = 0; i < opts.slots; ++i) {
+    execution::driver_callback cb{[owner, i]() noexcept {
+      if (auto s = owner.lock())
+        return shared_turn(*s, i);
+      return execution::driver_action::stop;
+    }};
+    auto slot = target.reserve_driver(std::move(cb));
+    if (!slot) {
+      switch (slot.error()) {
+      case execution::submit_error::closed:
+        return unexpected{job_error::closed};
+      case execution::submit_error::full:
+        return unexpected{job_error::full};
+      case execution::submit_error::out_of_memory:
+        return unexpected{job_error::out_of_memory};
+      default:
+        return unexpected{job_error::invalid};
+      }
+    }
+    drive->slots.push_back(std::move(*slot));
+  }
+  instance->state_->shared = std::move(drive);
+  return instance;
+}
 scheduler::~scheduler() {
+  close();
   if (!drained())
     CAORS_FATAL("jobs scheduler destroyed before drain");
 }
@@ -511,8 +623,9 @@ result<job_run, job_error> scheduler::submit_bound(const job_graph& graph,
   return job_run{std::move(run)};
 }
 void scheduler::close() noexcept {
-  std::lock_guard lock{state_->mutex};
+  std::unique_lock lock{state_->mutex};
   state_->closed = true;
+  state_->release_idle_drivers(lock);
 }
 bool scheduler::drained() const noexcept {
   std::lock_guard lock{state_->mutex};

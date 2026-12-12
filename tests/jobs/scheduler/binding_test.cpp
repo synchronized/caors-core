@@ -16,6 +16,31 @@ concept accepts_int_graph =
     };
 static_assert(accepts_int_graph<int> && !accepts_int_graph<long>);
 
+TEST_CASE("有限持续席位推进任意长链，执行器关闭后继续兑现", "[jobs.driver]") {
+  caors::execution::manual_executor executor{0, 0};
+  auto owner = scheduler::with_drivers(caors::execution::driver_executor_ref{executor}, {2, 1, 1});
+  REQUIRE(owner);
+  job_graph_builder b;
+  unsigned calls{};
+  for (unsigned i = 0; i < 12; ++i) {
+    const auto id = b.add([&](job_context&) noexcept { ++calls; });
+    if (i)
+      REQUIRE(b.precede(id - 1, id));
+  }
+  auto graph = std::move(b).build();
+  REQUIRE(graph);
+  auto run = (*owner)->submit(*graph);
+  REQUIRE(run);
+  (*owner)->close();
+  executor.close();
+  REQUIRE(executor.poll() == 1);
+  CHECK(calls == 2);
+  while (!run->ready())
+    REQUIRE(executor.poll() == 1);
+  CHECK(calls == 12);
+  CHECK((*owner)->drained());
+  CHECK(executor.state() == caors::execution::executor_state::stopped);
+}
 TEST_CASE("同图多次执行可更换参数，拒绝接纳保留只移动参数", "[jobs.binding]") {
   using value = std::unique_ptr<int>;
   int seen{};

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/execution/executor_ref.h"
+#include "caors/execution/driver.h"
 #include "caors/jobs/graph.h"
 
 namespace caors::jobs {
@@ -40,6 +40,13 @@ struct manual_drive_t {
 /** @brief 构造无执行器的手动调度器。 */
 inline constexpr manual_drive_t manual_drive{};
 
+/** @brief 每轮节点预算、调度器持续席位总数及单次 Run 的自动并发上限。 */
+struct job_driver_options {
+  std::size_t batch_size = 32;
+  std::size_t slots = 2;
+  std::size_t max_pumps_per_run = 2;
+};
+
 /** @brief 管理静态图的接纳、推进与排空。 */
 class CAORS_API scheduler {
 public:
@@ -48,6 +55,9 @@ public:
                      std::size_t max_pumps = 2);
   /** @brief 由宿主调用 pump 推进就绪节点；原生外部线程也可使用 help_until。 */
   explicit scheduler(manual_drive_t);
+  /** @brief 一次预留全部持续席位，各次提交复用。预留失败归还此前取得的席位。 */
+  [[nodiscard]] static result<std::unique_ptr<scheduler>, job_error>
+  with_drivers(execution::driver_executor_ref target, job_driver_options options = {});
   scheduler(const scheduler&) = delete;
   scheduler& operator=(const scheduler&) = delete;
   ~scheduler();
