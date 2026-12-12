@@ -5,6 +5,7 @@ if(NOT EMSCRIPTEN)
   return()
 endif()
 add_subdirectory(../async/frame async-frame)
+add_subdirectory(../jobs/admission jobs-admission)
 add_executable(caors_web_protocol_test
   ../memory/debug_tracking/observer_test.cpp
   ../containers/slot_map/slot_map_test.cpp

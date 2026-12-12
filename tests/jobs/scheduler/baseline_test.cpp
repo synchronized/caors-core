@@ -136,6 +136,33 @@ TEST_CASE("续体预留与关闭交错时原子回收整张图", "[jobs.baseline
   CHECK(other.submit(*graph).error() == job_error::closed);
 }
 
+TEST_CASE("预留期间替换宿主图句柄仍只接管入口处的图", "[jobs.consistency]") {
+  int first_calls{}, second_calls{};
+  job_graph_builder a, b;
+  a.add([&](job_context&) noexcept { ++first_calls; });
+  b.add([&](job_context&) noexcept { ++second_calls; });
+  auto first = std::move(a).build(), second = std::move(b).build();
+  REQUIRE(first);
+  REQUIRE(second);
+  auto argument = *first;
+  manual_executor queue{0, 1};
+  observed_executor executor{queue, work_item{[&]() noexcept { argument = *second; }}};
+  scheduler jobs{executor_ref{executor}};
+  auto run = jobs.submit(argument);
+  REQUIRE(run);
+  auto conflict = execute_inline(*first);
+  CHECK_FALSE(conflict);
+  if (!conflict)
+    CHECK(conflict.error() == job_error::busy);
+  auto independent = execute_inline(argument);
+  CHECK(independent);
+  CHECK(queue.poll() == 1);
+  CHECK(first_calls == 1);
+  CHECK(second_calls == 1);
+  CHECK(run->status() == job_status::succeeded);
+  CHECK(jobs.drained());
+}
+
 TEST_CASE("普通队列已满仍能通过续体席位接纳图", "[jobs.baseline]") {
   manual_executor queue{1, 1};
   scheduler jobs{executor_ref{queue}};
@@ -234,6 +261,22 @@ TEST_CASE("登记期间观察完成回调的迁移，最终销毁可重入查询
 }
 
 #if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("观察到手动运行的终态后可以读取节点结果", "[jobs.consistency]") {
+  scheduler jobs{manual_drive};
+  int output{};
+  job_graph_builder builder;
+  builder.add([&](job_context&) noexcept { output = 42; });
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  std::jthread worker{[&] { (void)jobs.pump(*run, 1); }};
+  REQUIRE(run->wait().value() == job_status::succeeded);
+  CHECK(output == 42);
+  worker.join();
+  CHECK(jobs.drained());
+}
+
 TEST_CASE("并发登记与取消交错时每个观察者只收到一次终态", "[jobs.baseline]") {
   manual_executor queue{0, 1};
   scheduler jobs{executor_ref{queue}};

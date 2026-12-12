@@ -65,7 +65,7 @@ struct run_state {
       std::size_t begin{}, end{};
     };
     executor_batches(const graph_data& graph, const scheduler_state::executor_drive& drive)
-        : batch_of(graph.jobs.size()) {
+        : batch_of(graph.jobs.size()), members(0), batches(0), posted(0), permits(0) {
       posted.reserve(graph.jobs.size());
       for (const auto& level : graph.levels) {
         const auto size = (std::min)(drive.budget, 1 + (level.size() - 1) / drive.max_pumps);
@@ -102,7 +102,8 @@ struct run_state {
     run_workspace(std::shared_ptr<graph_data> data,
                   const std::optional<scheduler_state::executor_drive>& drive)
         : graph(std::move(data)), indegrees(graph->indegrees), taken(indegrees.size()),
-          remaining(indegrees.size()) {
+          resolved_nodes(0), remaining(indegrees.size()) {
+      // 接纳阶段的空向量也使用长度构造，使 MSVC Debug 迭代器代理的分配失败可展开。
       resolved_nodes.reserve(remaining);
       if (drive)
         automatic.emplace(*graph, *drive);
@@ -425,16 +426,18 @@ scheduler::~scheduler() {
 }
 result<job_run, job_error> scheduler::submit(const job_graph& graph) {
   auto& s = *state_;
-  if (!graph.data_)
+  // 预留许可会调用宿主执行器。即使它替换了传入的句柄，接纳和释放也必须针对同一张图。
+  const auto data = graph.data_;
+  if (!data)
     return unexpected{job_error::invalid};
   {
     std::lock_guard lock{s.mutex};
     if (s.closed)
       return unexpected{job_error::closed};
-    if (graph.data_->busy)
+    if (data->busy)
       return unexpected{job_error::busy};
   }
-  auto run = std::make_shared<detail::run_state>(state_, graph.data_);
+  auto run = std::make_shared<detail::run_state>(state_, data);
   if (auto& schedule = run->work->automatic; schedule) {
     schedule->permits.reserve(schedule->batches.size());
     for (std::size_t i = 0; i < schedule->batches.size(); ++i) {
@@ -453,7 +456,7 @@ result<job_run, job_error> scheduler::submit(const job_graph& graph) {
     if (s.closed)
       return unexpected{job_error::closed};
     s.runs.push_back(run);
-    if (graph.data_->busy.exchange(true)) {
+    if (data->busy.exchange(true)) {
       s.runs.pop_back();
       return unexpected{job_error::busy};
     }
