@@ -12,6 +12,13 @@ CAORS 使用 `ctrack` 作为轻量 benchmark / profiling 工具，按需从锁�
 
 ## 构建和运行
 
+静态 Release 构建提供 `caors_jobs_driver_benchmarks`，比较普通函数、Inline、手动推进和执行器驱动。Windows 的执行器使用两个 worker，单线程 Web 由 Node 宿主轮询队列。五种图各用 64 个节点，每个组合先预热 32 次，再记录 256 个样本，并单独执行一次分配计数。每一轮检查全部节点输出。开启 `CAORS_BUILD_BENCHMARKS` 后构建该目标，直接运行原生程序或用 Node 运行生成的 JS，将标准输出重定向到 CSV。每个平台单独执行三次，再汇总各轮的均值、分位数、构图和提交耗时以及调用线程的分配次数。
+
+```powershell
+python benchmarks/execution/summarize_jobs.py windows native-1.csv native-2.csv native-3.csv > windows-summary.csv
+python benchmarks/execution/summarize_jobs.py web web-1.csv web-2.csv web-3.csv > web-summary.csv
+```
+
 原生平台可构建 `caors_foundation_benchmarks`，直接启动可执行文件，测量不可变 Value 的共享复制、叶节点补丁与差异，以及同一静态作业图在 1、2、4 个 worker 上的吞吐与提交到完成的 P95、P99 延迟。初版五轮样本和输入规模见[版本性能对照](../../benchmarks/results/2026-12-06-windows-msvc-foundation-release.md)。
 
 原生平台同时启用 `CAORS_BUILD_TESTING` 和 `CAORS_BUILD_BENCHMARKS` 时可构建
