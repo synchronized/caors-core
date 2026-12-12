@@ -12,6 +12,8 @@ struct scheduler_state;
 }
 /** @brief 一次图执行的状态。失败和取消都须等待已经开始的节点退出。 */
 enum class job_status { pending, running, succeeded, cancelled, failed };
+/** @brief 在调用线程同步执行指定图并返回终态。图已被占用时返回 busy，作业内调用返回 forbidden。 */
+[[nodiscard]] CAORS_API result<job_status, job_error> execute_inline(const job_graph& graph);
 /** @brief 可复制的执行句柄；丢弃句柄不会取消图。 */
 class CAORS_API job_run {
 public:
@@ -31,16 +33,25 @@ private:
   explicit job_run(std::shared_ptr<detail::run_state> state) : state_(std::move(state)) {}
   std::shared_ptr<detail::run_state> state_;
 };
-/** @brief 在借用的执行器上分批驱动静态图，宿主也可显式协助执行。 */
+/** @brief 选择由宿主直接推进节点的调度方式。 */
+struct manual_drive_t {
+  explicit constexpr manual_drive_t() = default;
+};
+/** @brief 构造无执行器的手动调度器。 */
+inline constexpr manual_drive_t manual_drive{};
+
+/** @brief 管理静态图的接纳、推进与排空。 */
 class CAORS_API scheduler {
 public:
   /** @brief batch_size 限制每轮节点数，max_pumps 限制每个图同时排入执行器的轮数，均须为正。 */
   explicit scheduler(execution::executor_ref target, std::size_t batch_size = 32,
                      std::size_t max_pumps = 2);
+  /** @brief 由宿主调用 pump 推进就绪节点；原生外部线程也可使用 help_until。 */
+  explicit scheduler(manual_drive_t);
   scheduler(const scheduler&) = delete;
   scheduler& operator=(const scheduler&) = delete;
   ~scheduler();
-  /** @brief 为所有拓扑批次预留续体许可；失败时不执行节点，可重试。 */
+  /** @brief 接纳图；只有自动模式需要预留续体许可。空图立即完成。 */
   [[nodiscard]] result<job_run, job_error> submit(const job_graph& graph);
   /** @brief 关闭新接纳，已经提交的图继续运行。 */
   void close() noexcept;
@@ -48,6 +59,10 @@ public:
   bool drained() const noexcept;
   /** @brief 调用线程最多执行 budget 个就绪节点，允许协助不同的图。 */
   std::size_t pump(std::size_t budget) noexcept;
+  /** @brief 只推进指定运行，返回本次实际执行的节点数，最多 budget 个。没有就绪节点时立即返回。
+   *  @return 句柄无效或属于其他调度器时返回 invalid，作业内调用返回 forbidden。 */
+  [[nodiscard]] result<std::size_t, job_error> pump(const job_run& run,
+                                                    std::size_t budget) noexcept;
   /** @brief 原生外部线程协助执行至指定图结束。Web 或作业内调用返回 forbidden。 */
   [[nodiscard]] result<job_status, job_error> help_until(const job_run& run);
 

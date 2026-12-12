@@ -34,8 +34,8 @@ template <typename... Parameters> struct method_arguments {
       return {};
     }
 
-    caors::containers::vector<argument> result{
-        memory::allocator<argument>{options.scratch_resource}};
+    caors::containers::vector<argument> result(
+        0, memory::allocator<argument>{options.scratch_resource});
     result.reserve(sizeof...(Parameters));
     [[maybe_unused]] std::size_t index = 0;
     [[maybe_unused]] auto append = [&](argument prepared) {

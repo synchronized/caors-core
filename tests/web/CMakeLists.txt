@@ -5,6 +5,7 @@ if(NOT EMSCRIPTEN)
   return()
 endif()
 add_subdirectory(../async/frame async-frame)
+add_subdirectory(../jobs/admission jobs-admission)
 add_executable(caors_web_protocol_test
   ../memory/debug_tracking/observer_test.cpp
   ../containers/slot_map/slot_map_test.cpp
@@ -27,6 +28,8 @@ add_executable(caors_web_protocol_test
   ../integration/memory_containers/memory_containers_test.cpp
   ../integration/events_async/events_async_test.cpp
   ../integration/events_execution/events_execution_test.cpp
+  ../jobs/scheduler/baseline_test.cpp
+  ../jobs/scheduler/manual_drive_test.cpp
   ../jobs/scheduler/scheduler_test.cpp
   ../serialization/messagepack/map_key_test.cpp
   ../serialization/value_depth/record_depth_test.cpp

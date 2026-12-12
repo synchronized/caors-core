@@ -10,8 +10,8 @@ namespace {
 // 转换值先于其借用视图构造、后于视图销毁。精确位置调用直接使用调用方的 span。
 struct call_frame {
   explicit call_frame(memory::memory_resource* resource)
-      : owners(memory::allocator<any>{resource}), arguments(memory::allocator<argument>{resource}) {
-  }
+      : owners(0, memory::allocator<any>{resource}),
+        arguments(0, memory::allocator<argument>{resource}) {}
   caors::containers::vector<any> owners;
   caors::containers::vector<argument> arguments;
 };
@@ -82,7 +82,7 @@ argument_match_rank rank_bound_arguments(const method_data& method, std::span<co
                                          argument_resolution_options options) {
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
-  containers::vector<argument> storage{memory::allocator<argument>{scratch.resource()}};
+  containers::vector<argument> storage(0, memory::allocator<argument>{scratch.resource()});
   const auto ordered = method.parameters.bind(method.signature(), arguments, storage, options);
   return ordered ? method.ops->rank(*ordered, options) : argument_match_rank::none;
 }

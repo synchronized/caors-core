@@ -9,6 +9,19 @@
 
 - [资源、资产与 IO 移除记录](2026-11-27-application-modules-removal.md)。
 
+## Jobs
+
+- [JOB-000 现有源码审计](2026-12-09-jobs-source-audit.md)覆盖图的接纳、执行与排空，列出 CJ 契约差距和 JOB-001 测试清单。
+- [Jobs 基线测试前置验收](2026-12-09-jobs-baseline-preflight.md)记录线程池故障栈、修复和本机矩阵。
+- [JOB-001 自动驱动行为基线](2026-12-09-jobs-behavior-baseline.md)记录接纳、重提、通知与排空的测试，以及下一步要处理的存储和析构问题。
+- [JOB-002 节点执行核心](2026-12-09-jobs-execution-core.md)记录两条驱动入口共用的执行路径、终态工作区回收与锁外析构验证。
+- [JOB-004 同步执行](2026-12-12-jobs-inline.md)记录指定图独占执行和嵌套调用的 Windows/Web 验证。
+- [JOB-003 手动调度](2026-12-09-jobs-manual-drive.md)记录无 Executor 接纳、逐帧预算、跨模式 Busy 和 Async 恢复验证。
+- [JOB-005 定向推进](2026-12-12-jobs-targeted-pump.md)记录单次运行的预算、归属校验、句柄替换和自动轮次排空验证。
+- [JOB-006 接纳回滚与运行一致性](2026-12-12-jobs-admission-consistency.md)记录图句柄重入、MSVC Debug 分配失败和 Windows/Web 的逐点注入结果。
+- [JOB-007 Windows 与单线程 Web 阶段验收](2026-12-12-jobs-platform-acceptance.md)记录全量 CTest、安装包迁移、浏览器验证和 Linux 缺口。
+- [JOB-009 功能分支源码候选](2026-12-12-jobs-source-candidate.md)记录归档身份、解包后的安装消费与主线发布前缺口。
+
 ## v0.10.0 架构原型
 
 - [P00 组件消费与共享 Runtime 实验](2026-12-06-greenfield-p00.md)记录链接拓扑、依赖反例与旧 Map 键对照。

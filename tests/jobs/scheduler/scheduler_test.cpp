@@ -46,6 +46,10 @@ TEST_CASE("静态图接纳失败可重试，关闭后仍兑现后继，协程在
   auto held = q.reserve_continuation();
   REQUIRE(held);
   CHECK(s.submit(*graph).error() == job_error::full);
+  CHECK(q.poll() == 0);
+  CHECK(value == 0);
+  CHECK(s.drained());
+  CHECK(q.reserve_continuation());
   held->reset();
   auto run = s.submit(*graph);
   REQUIRE(run);
@@ -76,7 +80,10 @@ TEST_CASE("取消或失败跳过后继，完成回调恰好一次且可重入查
   bool ran{}, nested_rejected{};
   std::optional<job_run> handle;
   auto a = builder.add([&](job_context& ctx) noexcept {
-    nested_rejected = !handle->wait() && !s.help_until(*handle) && s.pump(1) == 0;
+    const auto waited = handle->wait();
+    const auto helped = s.help_until(*handle);
+    nested_rejected = !waited && waited.error() == job_error::forbidden && !helped &&
+                      helped.error() == job_error::forbidden && s.pump(1) == 0;
     ctx.fail();
   });
   auto b = builder.add([&](job_context&) noexcept { ran = true; });
@@ -488,7 +495,9 @@ TEST_CASE("图提交遇到续体扩容失败时归还已预约的席位，允许
   manual_executor host{0, continuation_slots::growing(1), storage};
   scheduler s{executor_ref{host}, 1};
   job_graph_builder builder;
-  auto a = builder.add(nop), b = builder.add(nop);
+  int calls{};
+  auto count = [&](job_context&) noexcept { ++calls; };
+  auto a = builder.add(count), b = builder.add(count);
   REQUIRE(builder.precede(a, b));
   auto graph = std::move(builder).build();
   REQUIRE(graph);
@@ -497,13 +506,16 @@ TEST_CASE("图提交遇到续体扩容失败时归还已预约的席位，允许
   REQUIRE_FALSE(failed);
   CHECK(failed.error() == job_error::out_of_memory);
   CHECK(s.drained());
+  CHECK(host.poll() == 0);
+  CHECK(calls == 0);
   auto run = s.submit(*graph);
   REQUIRE(run);
   s.close();
   host.close();
   while (host.poll()) {
   }
-  CHECK(run->ready());
+  CHECK(run->status() == job_status::succeeded);
+  CHECK(calls == 2);
   CHECK(s.drained());
 }
 #endif
