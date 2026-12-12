@@ -175,3 +175,7 @@ math benchmark 分成两类：
 
 
 资源与来源快照基准已移除，旧测量只保留在历史结果中。
+
+### Jobs 扩展对照
+
+静态构建的 `caors_jobs_driver_benchmarks --extensions` 输出原始 CSV。固定同一负载比较每帧重建和复用 Binding、不同 grain 的静态分块与 Joined 子图、一次性和持续 Driver 的长链。计时与调用线程普通分配数分轮测量。Lane 混合负载分别记录两类任务的入队到开始时间、总耗时和各工作项运行时间之和，可由此计算排队 P95/P99、吞吐及 worker 利用率。单线程 Web 用 Node 执行同一目标生成的 JavaScript。

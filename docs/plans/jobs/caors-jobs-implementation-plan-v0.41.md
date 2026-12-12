@@ -2,9 +2,9 @@
 document_id: caors.jobs-implementation-plan
 version: "0.41"
 design_status: confirmed_direction_candidate_release_schedule
-implementation_status: stage_a_released
+implementation_status: stages_b_to_f_candidate
 caors_release_baseline: "0.10.0"
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 # Caors Jobs Implementation Plan — v0.41
 
@@ -12,20 +12,20 @@ updated: 2026-12-12
 
 本文件面向 synchronized/caors-core 独立仓库。与 [Caors Jobs Design](caors-jobs-design-v0.41.md) 一起提供给 Codex；后者 CJ01–CJ140 是目标契约，最新一致性决议优先于历史草案。Gneiss 文档仅供接入背景，不是 Caors 编译依赖。已知发布基线 v0.10.0，固定验收 commit `17b41c6e04be28e286e8517363c13ac6a88793eb`；实施前核对当前 HEAD、工作树及全库 Roadmap，禁止覆盖用户已有改动。候选 API 不是当前接口。不得假设内部源码路径或测试命令；先从 CMake、CI、目录树定位。保留 C++20、snake_case、现有错误/内存约定和模块依赖。不得自行提交、推送、发布版本或修改 Gneiss。
 
-每次只实施一个任务或明确授权的一组任务；先列实际文件与差距，再做最小修改，运行相关测试及回归，记录结果。遇到设计冲突、ABI 变更、无法验证的平台或异常策略，记录阻塞并请求决策，不以静默降级代替契约。未运行的测试不得标为通过。
+每次只实施一个任务或明确授权的一组任务；先列实际文件与差距，再做最小修改，编写对应测试并记录编译结果，执行时机见版本页。遇到设计冲突、ABI 变更、无法验证的平台或异常策略，记录阻塞并请求决策，不以静默降级代替契约。未运行的测试不得标为通过。
 
 ## 2. 阶段与发布建议
 
-| 阶段 | 任务 | 候选软件版本 | Gneiss 门禁 |
+| 阶段 | 任务 | 软件版本 | Gneiss 门禁 |
 |---|---|---|---|
 | A 基础驱动 | JOB-000–009 | v0.11 | 基础 Jobs 接入 |
 | B 复用与算法 | JOB-010–015 | v0.12 | 推荐，非最小原型门禁 |
-| C 执行协议 | JOB-020–024 | v0.13 候选 | 否 |
-| D 动态子图 | JOB-030–033 | v0.13 或后续 | 否 |
-| E Lane | JOB-040–044 | 后续 | 否 |
-| F 多执行域 | JOB-050–054 | 后续 | 否 |
+| C 执行协议 | JOB-020–024 | v0.12 | 否 |
+| D 动态子图 | JOB-030–033 | v0.12 | 否 |
+| E Lane | JOB-040–044 | v0.12 | 否 |
+| F 多执行域 | JOB-050–054 | v0.12 | 否 |
 
-版本号仅为建议，不覆盖 Caors 全库发布规划。阶段 B/C 可独立推进；D 可先使用一次性许可，持续 Driver 非必要前提；E/F 不必等待 D。F 的动态域映射依赖 D。Reentrant Graph、Work Stealing、Tree Reduction、Sort、物理 Worker 隔离按测量另立任务。
+阶段 B–F 的统一验收及发布出口见 [v0.12.0](../../versions/v0.12.0.md)。阶段 B/C 可独立推进；D 可先使用一次性许可，持续 Driver 非必要前提；E/F 不必等待 D。F 的动态域映射依赖 D。Reentrant Graph、Work Stealing、Tree Reduction、Sort、物理 Worker 隔离按测量另立任务。
 
 ## 3. 阶段 A：基础执行（CJ01–13、CJ128–140）
 
@@ -125,4 +125,11 @@ updated: 2026-12-12
 
 ## 11. 状态
 
-[v0.11.0 版本范围](../../versions/v0.11.0.md)采用阶段 A。[JOB-000 审计](../../records/2026-12-09-jobs-source-audit.md)、[JOB-001 自动驱动基线](../../records/2026-12-09-jobs-behavior-baseline.md)、[JOB-002 节点执行核心](../../records/2026-12-09-jobs-execution-core.md)、[JOB-003 手动调度](../../records/2026-12-09-jobs-manual-drive.md)、[JOB-004 同步执行](../../records/2026-12-12-jobs-inline.md)、[JOB-005 定向推进](../../records/2026-12-12-jobs-targeted-pump.md)与 [JOB-006 接纳回滚](../../records/2026-12-12-jobs-admission-consistency.md)已完成。[JOB-007 平台验收](../../records/2026-12-12-jobs-platform-acceptance.md)通过 Windows x64 与单线程 Web，Linux 六组按本轮范围留缺。[JOB-008 性能对照](../../../benchmarks/results/2026-12-12-jobs-drivers.md)已记录两端同负载的驱动、构图和分配成本。[JOB-009 源码候选](../../records/2026-12-12-jobs-source-candidate.md)已固定功能分支归档并整理升级说明。阶段 A 已随 v0.11.0 发布，最终主线 Linux、Windows、Web、并发专项与公开下载证据见[发布记录](../../records/2026-12-12-v0-11-0-acceptance.md)。既有故障和 Windows/Web 前置矩阵见[前置验收](../../records/2026-12-09-jobs-baseline-preflight.md)，后续阶段版本仍为候选。
+[v0.11.0 版本范围](../../versions/v0.11.0.md)采用阶段 A。[JOB-000 审计](../../records/2026-12-09-jobs-source-audit.md)、[JOB-001 自动驱动基线](../../records/2026-12-09-jobs-behavior-baseline.md)、[JOB-002 节点执行核心](../../records/2026-12-09-jobs-execution-core.md)、[JOB-003 手动调度](../../records/2026-12-09-jobs-manual-drive.md)、[JOB-004 同步执行](../../records/2026-12-12-jobs-inline.md)、[JOB-005 定向推进](../../records/2026-12-12-jobs-targeted-pump.md)与 [JOB-006 接纳回滚](../../records/2026-12-12-jobs-admission-consistency.md)已完成。[JOB-007 平台验收](../../records/2026-12-12-jobs-platform-acceptance.md)通过 Windows x64 与单线程 Web，Linux 六组按本轮范围留缺。[JOB-008 性能对照](../../../benchmarks/results/2026-12-12-jobs-drivers.md)已记录两端同负载的驱动、构图和分配成本。[JOB-009 源码候选](../../records/2026-12-12-jobs-source-candidate.md)已固定功能分支归档并整理升级说明。阶段 A 已随 v0.11.0 发布，最终主线 Linux、Windows、Web、并发专项与公开下载证据见[发布记录](../../records/2026-12-12-v0-11-0-acceptance.md)。既有故障和 Windows/Web 前置矩阵见[前置验收](../../records/2026-12-09-jobs-baseline-preflight.md)，后续阶段已纳入 v0.12.0。
+
+
+### v0.12 功能候选
+
+阶段 B–F 的代码、用例和测量入口已进入同一功能分支。阶段 B 的运行参数、片段、扫描与变换归约见 [Jobs 接口](../../../include/caors/jobs)。阶段 C 的第三方许可、可选持续驱动和阶段 E 的 Lane 共用 [Execution](../../../include/caors/execution)。阶段 D 与 F 共用同一个调度器，按提交预算管理结构化子图并执行局部域绑定。参数所有权、子图预算和二进制重编要求见 [Jobs 参考](../../reference/jobs.md)与[版本页](../../versions/v0.12.0.md)。
+
+集中验收包括 [Jobs 行为和接纳故障用例](../../../tests/jobs)、[Execution 用例](../../../tests/execution)、跨平台安装消费及[扩展基准](../../guides/benchmarking.md)。功能提交 `8d362c8e` 的原生 MSVC 共享 Debug 全量 CTest 为 132/132，单线程 Web 为 12/12。MSVC 静态 Debug 上调度器与逐次分配故障注入另有 2/2 通过。集中验收发现并修复手动执行器配置可见性与调试迭代器代理分配失败，覆盖动态子图构建回滚。原生及 Web 各三轮的[测量结果](../../../benchmarks/results/2026-12-13-jobs-extensions.md)保留分位数、调用线程分配次数及混合负载吞吐。最终发布提交另行跨平台复核。

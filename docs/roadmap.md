@@ -9,6 +9,8 @@
 单项任务的范围与状态由[计划索引](plans/README.md)指向的 Plan 维护，当前能力见
 [文档中心](README.md)，稳定性边界见[API 政策](reference/api-stability.md)。
 
+下一版 [v0.12.0 Jobs 扩展](versions/v0.12.0.md)统一承载阶段 B–F。
+
 最新版本为 [v0.11.0 Jobs 基础驱动](versions/v0.11.0.md)，
 已发布 alpha 源码并完成验收与公开下载复核；详细范围与发布证据由版本页关联。
 [v0.3.0：异步 loader 与宿主 I/O 接入](versions/v0.3.0.md)保留其范围及发布证据。

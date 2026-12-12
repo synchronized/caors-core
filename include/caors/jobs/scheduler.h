@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/execution/executor_ref.h"
+#include "caors/execution/driver.h"
 #include "caors/jobs/graph.h"
 
 namespace caors::jobs {
@@ -12,8 +12,30 @@ struct scheduler_state;
 }
 /** @brief 一次图执行的状态。失败和取消都须等待已经开始的节点退出。 */
 enum class job_status { pending, running, succeeded, cancelled, failed };
+/** @brief 单次顶层运行可接纳的动态节点预算，空子图占一份席位。根图深度为零。 */
+struct subgraph_limits {
+  std::size_t max_live_nodes{};  ///< 尚未结束的子图占用的节点总数。
+  std::size_t max_total_nodes{}; ///< 本次顶层运行累计接纳的动态节点数。
+  std::size_t max_depth{};       ///< 根图深度为零，直接子图深度为一。
+};
+/** @brief 将静态图的一个局部域绑定到宿主执行器。执行器须活到相关投递排空。 */
+struct job_domain_binding {
+  job_domain_id domain;
+  execution::executor_ref target;
+};
+/** @brief 提交时显式设置动态工作预算，默认零预算，spawn_joined 返回 full。 */
+struct job_run_options {
+  subgraph_limits subgraphs{};
+  std::span<const job_domain_binding> domains{};
+};
 /** @brief 在调用线程同步执行指定图并返回终态。图已被占用时返回 busy，作业内调用返回 forbidden。 */
 [[nodiscard]] CAORS_API result<job_status, job_error> execute_inline(const job_graph& graph);
+/** @brief 在调用线程使用指定运行预算执行。 */
+[[nodiscard]] CAORS_API result<job_status, job_error> execute_inline(const job_graph&,
+                                                                     job_run_options);
+template <class T>
+[[nodiscard]] result<job_status, job_error> execute_inline(const job_graph_for<T>&,
+                                                           run_binding<T>&&, job_run_options = {});
 /** @brief 可复制的执行句柄；丢弃句柄不会取消图。 */
 class CAORS_API job_run {
 public:
@@ -40,6 +62,13 @@ struct manual_drive_t {
 /** @brief 构造无执行器的手动调度器。 */
 inline constexpr manual_drive_t manual_drive{};
 
+/** @brief 每轮节点预算、调度器持续席位总数及单次 Run 的自动并发上限。 */
+struct job_driver_options {
+  std::size_t batch_size = 32;
+  std::size_t slots = 2;
+  std::size_t max_pumps_per_run = 2;
+};
+
 /** @brief 管理静态图的接纳、推进与排空。 */
 class CAORS_API scheduler {
 public:
@@ -48,11 +77,24 @@ public:
                      std::size_t max_pumps = 2);
   /** @brief 由宿主调用 pump 推进就绪节点；原生外部线程也可使用 help_until。 */
   explicit scheduler(manual_drive_t);
+  /** @brief 一次预留全部持续席位，各次提交复用。预留失败归还此前取得的席位。 */
+  [[nodiscard]] static result<std::unique_ptr<scheduler>, job_error>
+  with_drivers(execution::driver_executor_ref target, job_driver_options options = {});
   scheduler(const scheduler&) = delete;
   scheduler& operator=(const scheduler&) = delete;
   ~scheduler();
   /** @brief 接纳图；只有自动模式需要预留续体许可。空图立即完成。 */
   [[nodiscard]] result<job_run, job_error> submit(const job_graph& graph);
+  /** @brief 按本次运行的预算接纳图。 */
+  [[nodiscard]] result<job_run, job_error> submit(const job_graph&, job_run_options);
+  /** @brief 接纳带参数的图。接纳成功才转移 binding，类型必须与构图时一致。 */
+  template <class T>
+  [[nodiscard]] result<job_run, job_error>
+  submit(const job_graph_for<T>& graph, run_binding<T>&& binding, job_run_options options = {}) {
+    if (!binding)
+      return unexpected{job_error::invalid};
+    return submit_bound(graph.graph_, binding.value_, options);
+  }
   /** @brief 关闭新接纳，已经提交的图继续运行。 */
   void close() noexcept;
   /** @brief 检查活动图和已排队的自动执行轮次是否都已清理。 */
@@ -67,6 +109,27 @@ public:
   [[nodiscard]] result<job_status, job_error> help_until(const job_run& run);
 
 private:
+  friend CAORS_API result<job_status, job_error> execute_inline(const job_graph&, job_run_options);
+  template <class T>
+  friend result<job_status, job_error> execute_inline(const job_graph_for<T>&, run_binding<T>&&,
+                                                      job_run_options);
+  template <class T>
+  static result<job_status, job_error>
+  inline_typed(const job_graph_for<T>& graph, run_binding<T>& binding, job_run_options options) {
+    if (!binding)
+      return unexpected{job_error::invalid};
+    return inline_bound(graph.graph_, binding.value_, options);
+  }
+  static result<job_status, job_error> inline_bound(const job_graph&, std::shared_ptr<const void>&,
+                                                    job_run_options);
+  result<job_run, job_error> submit_bound(const job_graph&, std::shared_ptr<const void>&,
+                                          job_run_options);
   std::shared_ptr<detail::scheduler_state> state_;
 };
+/** @brief 在当前线程用指定参数执行图，接纳失败时保留参数。 */
+template <class T>
+[[nodiscard]] result<job_status, job_error>
+execute_inline(const job_graph_for<T>& graph, run_binding<T>&& binding, job_run_options options) {
+  return scheduler::inline_typed(graph, binding, options);
+}
 } // namespace caors::jobs

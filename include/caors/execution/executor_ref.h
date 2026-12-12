@@ -60,6 +60,25 @@ public:
   }
   ~continuation_permit() { reset(); }
 
+  /** @brief 接管第三方执行器已独占预留的席位，不分配内存。
+   *  调用方保证 reservation 地址稳定，不重复交付，适配代码和分配资源活到兑现或放弃。
+   *  post 在关闭后也须无条件接管有效任务并排队，release 归还未使用的席位。 */
+  template <class Reservation>
+    requires requires(Reservation& slot, work_item&& item) {
+      { slot.post(std::move(item)) } noexcept -> std::same_as<void>;
+      { slot.release() } noexcept -> std::same_as<void>;
+    }
+  [[nodiscard]] static continuation_permit adopt(Reservation& reservation) noexcept {
+    return continuation_permit{std::addressof(reservation),
+                               [](void* address, work_item* item) noexcept {
+                                 auto& slot = *static_cast<Reservation*>(address);
+                                 if (item)
+                                   slot.post(std::move(*item));
+                                 else
+                                   slot.release();
+                               }};
+  }
+
   /** @brief 投递一个续体并消费许可；空任务或空许可返回 invalid，保留原有资源。 */
   [[nodiscard]] result<void, submit_error> try_post(work_item&& item) noexcept {
     if (!token_ || !item)

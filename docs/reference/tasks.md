@@ -142,3 +142,11 @@ auto handle = scene.spawn(std::move(task), game_executor);
 | `submit_request`、`spawn`、`async_wait` | 返回值与取消进入 Async。需要汇合一次时消费 join 句柄；需要向多个等待者广播结果时使用共享完成通知。 |
 
 取消请求和实际清理完成是两个时刻。原来通过清空队列或销毁上下文丢弃工作的位置，应改为请求取消并继续驱动至排空。外部调用方需更新头文件和源码并重新编译。
+
+## 持续执行席位与逻辑队列
+
+手动执行器和线程池都可调用 `reserve_driver` 接管无异常回调，返回独占的 `driver_slot`。每轮回调返回 `driver_action::idle`、`again` 或 `stop`。同一席位至多运行一个轮次；`request_schedule()` 合并唤醒，运行期间的唤醒可触发下一轮。空闲席位仍计入排空，宿主应完成业务收尾后调用 `stop()` 或销毁句柄。执行器及回调代码须活过在途轮次。
+
+第三方执行器可用 `continuation_permit::adopt(reservation)` 交付已成功预留的稳定席位。适配对象须提供无异常的 `post(work_item&&)` 和 `release()`，负责一次兑现或归还，并保证关闭后仍能兑现。工厂本身直接借用席位；执行器在接纳前完成资源分配，负责失败回滚。
+
+`create_lane(options)` 返回执行器拥有的稳定指针，可转为 `executor_ref` 或 `driver_executor_ref`。独立关闭 Lane 后仍会执行已接纳工作，关闭宿主则同时关闭所有 Lane。线程池由已有 worker 执行所有 Lane，单线程宿主统一轮询 manual_executor。权重与并发上限须为正值。

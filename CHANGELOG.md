@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- Jobs 支持类型化运行参数、分块算法组合、变换与前缀扫描，以及显式预算内的结构化子图。静态图可在提交时绑定多个执行域。
+- Execution 增加第三方续体席位、持续 Driver 及带容量、权重与并发限制的 Lane。升级时用同一版本头文件和运行库重编宿主与插件。[Jobs 使用参考](docs/reference/jobs.md)
+
 ## v0.11.0 — 2026-12-12（alpha 源码）
 
 - Jobs 新增手动调度器 `scheduler{manual_drive}`、同步执行 `execute_inline(graph)` 和定向推进 `scheduler::pump(run, budget)`。既有执行器构造与跨图 `pump(budget)` 可继续使用。宿主和插件请随库重编，新入口需要配套的运行库。[升级指南](docs/guides/upgrade-v0-11.md)

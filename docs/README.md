@@ -44,6 +44,8 @@ Math 的仓内实现与本机验证已完成，范围和结果见 [Math 仓内�
 
 ## 当前版本
 
+下一版开发范围见 [v0.12.0 Jobs 扩展](versions/v0.12.0.md)。
+
 当前发布 [v0.11.0 Jobs 基础驱动](versions/v0.11.0.md)，alpha 源码和公开下载复核已完成，详细证据见[发布记录](records/2026-12-12-v0-11-0-acceptance.md)。
 
 上一发布 [v0.7.0：Emscripten 单线程平台接入](versions/v0.7.0.md)的 CAORS 平台集成已完成，已发布独立平台 alpha 源码，Gneiss 联调延期；构建与调度见 [Web 指南](guides/emscripten.md)，验收进展见[集成记录](records/2026-10-20-emscripten-integration.md)。
