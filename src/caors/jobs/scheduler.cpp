@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -497,6 +498,16 @@ std::size_t scheduler::pump(std::size_t budget) noexcept {
     ++done;
   }
   return done;
+}
+result<job_status, job_error> execute_inline(const job_graph& graph) {
+  if (executing_job)
+    return unexpected{job_error::forbidden};
+  scheduler local{manual_drive};
+  auto run = local.submit(graph);
+  if (!run)
+    return unexpected{run.error()};
+  local.pump((std::numeric_limits<std::size_t>::max)());
+  return run->status();
 }
 result<job_status, job_error> scheduler::help_until(const job_run& run) {
   if (run.state_->owner != state_)

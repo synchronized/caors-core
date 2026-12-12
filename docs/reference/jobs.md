@@ -13,6 +13,7 @@ Jobs 运行同步、无异常的 CPU 工作。宿主可以提供 Execution 执�
 
 ## 驱动与关闭
 
+- 需要在当前调用中完成一张图时，调用 `caors::jobs::execute_inline(graph)`。它只在调用线程执行这张图，返回值中的 `job_status::failed` 表示节点报告了失败。图已被占用时返回 `job_error::busy`，在作业内调用返回 `job_error::forbidden`。Web 上也可以使用，调用会持续到整张图执行完毕。
 - `scheduler(target, batch_size, max_pumps)` 借用目标执行器，每个图同时最多安排 `max_pumps` 个自动执行轮次，每轮最多执行 `batch_size` 个节点。单个节点不可抢占。
 - 游戏主循环可以持有 `caors::jobs::scheduler jobs{caors::jobs::manual_drive};`。提交非空图后，每帧调用一次 `jobs.pump(4)`，在调用线程上最多执行四个就绪节点，返回实际执行数。手动模式无需 Executor 和续体席位。原生线程只调用 `wait()` 时，需要另有线程负责推进。
 - `pump(n)` 让调用线程跨活动图轮换，最多运行 n 个就绪节点。原生外部线程可调用 `run.wait()` 纯等待，或调用 `scheduler.help_until(run)` 协助执行。作业内拒绝嵌套驱动或阻塞等待。单线程 Web 由宿主按帧预算轮询手动执行器或协助运行节点，`wait/help_until` 返回 `forbidden`。

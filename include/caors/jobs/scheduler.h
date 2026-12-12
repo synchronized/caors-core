@@ -12,6 +12,8 @@ struct scheduler_state;
 }
 /** @brief 一次图执行的状态。失败和取消都须等待已经开始的节点退出。 */
 enum class job_status { pending, running, succeeded, cancelled, failed };
+/** @brief 在调用线程同步执行指定图并返回终态。图已被占用时返回 busy，作业内调用返回 forbidden。 */
+[[nodiscard]] CAORS_API result<job_status, job_error> execute_inline(const job_graph& graph);
 /** @brief 可复制的执行句柄；丢弃句柄不会取消图。 */
 class CAORS_API job_run {
 public:

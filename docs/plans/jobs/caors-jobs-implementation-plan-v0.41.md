@@ -2,9 +2,9 @@
 document_id: caors.jobs-implementation-plan
 version: "0.41"
 design_status: confirmed_direction_candidate_release_schedule
-implementation_status: ready_for_job_004
+implementation_status: ready_for_job_005
 caors_release_baseline: "0.10.0"
-updated: 2026-12-09
+updated: 2026-12-12
 ---
 # Caors Jobs Implementation Plan — v0.41
 
@@ -125,4 +125,4 @@ updated: 2026-12-09
 
 ## 11. 状态
 
-[v0.11.0 版本范围](../../versions/v0.11.0.md)采用阶段 A。[JOB-000 审计](../../records/2026-12-09-jobs-source-audit.md)、[JOB-001 自动驱动基线](../../records/2026-12-09-jobs-behavior-baseline.md)、[JOB-002 节点执行核心](../../records/2026-12-09-jobs-execution-core.md)与 [JOB-003 手动调度](../../records/2026-12-09-jobs-manual-drive.md)已完成。下一项 JOB-004 在调用线程独占执行指定图至终态。既有故障和 Windows/Web 前置矩阵见[前置验收](../../records/2026-12-09-jobs-baseline-preflight.md)。Linux 六组留到 JOB-007，后续阶段版本仍为候选。
+[v0.11.0 版本范围](../../versions/v0.11.0.md)采用阶段 A。[JOB-000 审计](../../records/2026-12-09-jobs-source-audit.md)、[JOB-001 自动驱动基线](../../records/2026-12-09-jobs-behavior-baseline.md)、[JOB-002 节点执行核心](../../records/2026-12-09-jobs-execution-core.md)、[JOB-003 手动调度](../../records/2026-12-09-jobs-manual-drive.md)与 [JOB-004 同步执行](../../records/2026-12-12-jobs-inline.md)已完成。下一项 JOB-005 为已提交的 Run 增加按节点预算定向推进的入口。既有故障和 Windows/Web 前置矩阵见[前置验收](../../records/2026-12-09-jobs-baseline-preflight.md)。Linux 六组留到 JOB-007，后续阶段版本仍为候选。

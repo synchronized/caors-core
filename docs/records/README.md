@@ -15,6 +15,7 @@
 - [Jobs 基线测试前置验收](2026-12-09-jobs-baseline-preflight.md)记录线程池故障栈、修复和本机矩阵。
 - [JOB-001 自动驱动行为基线](2026-12-09-jobs-behavior-baseline.md)记录接纳、重提、通知与排空的测试，以及下一步要处理的存储和析构问题。
 - [JOB-002 节点执行核心](2026-12-09-jobs-execution-core.md)记录两条驱动入口共用的执行路径、终态工作区回收与锁外析构验证。
+- [JOB-004 同步执行](2026-12-12-jobs-inline.md)记录指定图独占执行和嵌套调用的 Windows/Web 验证。
 - [JOB-003 手动调度](2026-12-09-jobs-manual-drive.md)记录无 Executor 接纳、逐帧预算、跨模式 Busy 和 Async 恢复验证。
 
 ## v0.10.0 架构原型

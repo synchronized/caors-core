@@ -14,6 +14,61 @@ namespace {
 using namespace caors::jobs;
 using namespace caors::execution;
 
+TEST_CASE("Inline 只在调用线程执行指定图，终态后可以重用", "[jobs.inline]") {
+  auto empty = job_graph_builder{}.build();
+  REQUIRE(empty);
+  REQUIRE(execute_inline(*empty).value() == job_status::succeeded);
+
+  scheduler manual{manual_drive};
+  job_graph_builder other_builder;
+  int other_calls{};
+  other_builder.add([&](job_context&) noexcept { ++other_calls; });
+  auto other = std::move(other_builder).build();
+  REQUIRE(other);
+  auto pending = manual.submit(*other);
+  REQUIRE(pending);
+  CHECK(execute_inline(*other).error() == job_error::busy);
+
+  static thread_local int thread_marker;
+  const int* caller = &thread_marker;
+  int value{};
+  bool same_thread{}, forbidden{};
+  job_graph_builder builder;
+  auto first = builder.add([&](job_context&) noexcept {
+    same_thread = (&thread_marker == caller);
+    auto nested = execute_inline(*empty);
+    forbidden = !nested && nested.error() == job_error::forbidden;
+    ++value;
+  });
+  auto second = builder.add([&](job_context&) noexcept { value *= 2; });
+  REQUIRE(builder.precede(first, second));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  REQUIRE(execute_inline(*graph).value() == job_status::succeeded);
+  CHECK(value == 2);
+  REQUIRE(execute_inline(*graph).value() == job_status::succeeded);
+  CHECK(value == 6);
+  CHECK(same_thread);
+  CHECK(forbidden);
+  CHECK(other_calls == 0);
+  CHECK(pending->status() == job_status::pending);
+  CHECK(manual.pump(1) == 1);
+}
+
+TEST_CASE("Inline 返回失败终态，跳过依赖失败节点的后继", "[jobs.inline]") {
+  job_graph_builder builder;
+  int skipped{}, independent{};
+  auto fail = builder.add([](job_context& ctx) noexcept { ctx.fail(); });
+  auto child = builder.add([&](job_context&) noexcept { ++skipped; });
+  builder.add([&](job_context&) noexcept { ++independent; });
+  REQUIRE(builder.precede(fail, child));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  REQUIRE(execute_inline(*graph).value() == job_status::failed);
+  CHECK(skipped == 0);
+  CHECK(independent == 1);
+}
+
 TEST_CASE("手动推进按节点计费，关闭后两张图仍按预算完成", "[jobs.manual]") {
   scheduler jobs{manual_drive};
   int left{}, right{};
