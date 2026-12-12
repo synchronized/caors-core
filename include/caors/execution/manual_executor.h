@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/config.h"
 #include "caors/execution/executor_lane.h"
 #include "caors/execution/work_observer.h"
 #include "caors/memory/default_resource.h"

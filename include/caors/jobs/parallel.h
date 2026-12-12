@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/config.h"
 #include "caors/jobs/scheduler.h"
 #include <algorithm>
 #include <functional>
