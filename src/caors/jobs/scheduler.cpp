@@ -14,6 +14,7 @@
 
 namespace caors::jobs {
 namespace {
+void dispatch(const std::shared_ptr<detail::run_state>& run) noexcept;
 bool terminal(job_status s) noexcept {
   return s == job_status::succeeded || s == job_status::cancelled || s == job_status::failed;
 }
@@ -27,7 +28,17 @@ bool may_block() noexcept {
 }
 }
 namespace detail {
+struct joined_group {
+  std::shared_ptr<run_state> parent;
+  std::shared_ptr<run_state> first;
+  job_id node{};
+  std::size_t remaining{};
+  bool failed{};
+};
 struct node_execution {
+  run_state* run{};
+  job_id id{};
+  std::shared_ptr<joined_group> children;
   const void* binding{};
   std::atomic<bool> failed{};
   std::optional<memory::arena_scope> scratch;
@@ -75,7 +86,7 @@ struct scheduler_state {
     changed.notify_all();
   }
 };
-struct run_state {
+struct run_state : std::enable_shared_from_this<run_state> {
   struct batch_cursor {
     std::size_t pos{}, end{};
   };
@@ -216,11 +227,20 @@ struct run_state {
   std::unique_ptr<run_workspace> work;
   std::unique_ptr<completion_node> callbacks;
   completion_node* last_callback{};
+  run_state* root = this;
+  std::shared_ptr<run_state> root_owner;
+  job_run_options options;
+  std::size_t live_nodes{}, total_nodes{}, depth{}, charge{};
+  std::shared_ptr<joined_group> joined;
+  std::shared_ptr<run_state> sibling;
+  bool held{};
   std::size_t active_pumps{};
   job_status status{job_status::pending};
   std::atomic<bool> cancel_requested{};
 
-  bool available() const noexcept { return work && !cancel_requested && work->ready_count; }
+  bool available() const noexcept {
+    return work && !held && !cancel_requested && work->ready_count;
+  }
 
   // 调用方持调度锁。成功认领后 running 保证工作区一直存活到 resolve。
   std::optional<job_id> claim(batch_cursor* preferred = nullptr) noexcept {
@@ -232,22 +252,42 @@ struct run_state {
 
   void execute(job_id id) noexcept {
     bool failed;
+    std::shared_ptr<joined_group> children;
     {
       job_guard guard;
       node_execution node;
+      node.run = this;
+      node.id = id;
       node.binding = work->binding.get();
       job_context ctx{cancel_requested, node};
       work->graph->jobs[id](ctx);
       failed = node.failed;
+      children = std::move(node.children);
     }
     std::unique_lock lock{owner->mutex};
+    if (children && children->remaining) {
+      children->failed = failed;
+      // Scratch 已回收；逐个开放接纳的子图。每个未开放的子图都占用剩余计数。
+      auto child = std::move(children->first);
+      while (child) {
+        auto next = std::move(child->sibling);
+        child->held = false;
+        if (failed || cancel_requested)
+          child->cancel_requested = true;
+        child->finish_if_ready(std::move(lock));
+        dispatch(child);
+        child = std::move(next);
+        lock = std::unique_lock{owner->mutex};
+      }
+      return;
+    }
     work->resolve(id, failed, cancel_requested);
     owner->changed.notify_all();
     finish_if_ready(std::move(lock));
   }
 
   void finish_if_ready(std::unique_lock<std::mutex> lock) noexcept {
-    if (!work || work->running || (work->remaining && !cancel_requested))
+    if (held || !work || work->running || (work->remaining && !cancel_requested))
       return;
     const auto final = work->any_failed   ? job_status::failed
                        : cancel_requested ? job_status::cancelled
@@ -275,6 +315,18 @@ struct run_state {
     lock.lock();
     std::erase_if(owner->runs, [this](const auto& run) { return run.get() == this; });
     owner->changed.notify_all();
+    auto group = std::move(joined);
+    if (group) {
+      root->live_nodes -= charge;
+      group->failed |= final == job_status::failed;
+      if (!--group->remaining) {
+        auto& parent = *group->parent;
+        parent.work->resolve(group->node, group->failed, parent.cancel_requested);
+        parent.finish_if_ready(std::move(lock));
+        dispatch(group->parent);
+        return;
+      }
+    }
     owner->release_idle_drivers(lock);
   }
 };
@@ -288,8 +340,9 @@ void wake_shared_locked(detail::scheduler_state& s) noexcept {
   std::size_t demand{};
   for (auto& r : s.runs) {
     if (r->available())
-      demand += (std::min)({r->work->ready_count, drive.options.max_pumps_per_run - r->active_pumps,
-                            drive.slots.size() - demand});
+      demand +=
+          (std::min)({r->work->ready_count, drive.options.max_pumps_per_run - r->root->active_pumps,
+                      drive.slots.size() - demand});
   }
   for (std::size_t i = 0; i < drive.slots.size() && demand; ++i) {
     if (drive.active[i])
@@ -310,9 +363,10 @@ execution::driver_action shared_turn(detail::scheduler_state& s, std::size_t ind
     for (std::size_t i = 0; i < s.runs.size(); ++i) {
       s.cursor %= s.runs.size();
       auto& candidate = s.runs[s.cursor++];
-      if (candidate->active_pumps < drive.options.max_pumps_per_run && (id = candidate->claim())) {
+      if (candidate->root->active_pumps < drive.options.max_pumps_per_run &&
+          (id = candidate->claim())) {
         run = candidate;
-        ++run->active_pumps;
+        ++run->root->active_pumps;
         break;
       }
     }
@@ -321,14 +375,14 @@ execution::driver_action shared_turn(detail::scheduler_state& s, std::size_t ind
     lock.unlock();
     run->execute(*id);
     lock.lock();
-    --run->active_pumps;
+    --run->root->active_pumps;
     wake_shared_locked(s);
     lock.unlock();
     run.reset();
     lock.lock();
   }
   for (auto& r : s.runs)
-    if (r->available() && r->active_pumps < drive.options.max_pumps_per_run)
+    if (r->available() && r->root->active_pumps < drive.options.max_pumps_per_run)
       return execution::driver_action::again;
   drive.active[index] = false;
   --s.deliveries;
@@ -337,8 +391,8 @@ execution::driver_action shared_turn(detail::scheduler_state& s, std::size_t ind
   return execution::driver_action::idle;
 }
 // 每组完全就绪的节点提供一次有预算的驱动机会。普通队列满或关闭后仍可兑现。
-void dispatch(const std::shared_ptr<run_state>& run) noexcept {
-  auto& s = *run->owner;
+void dispatch(const std::shared_ptr<run_state>& requested) noexcept {
+  auto& s = *requested->owner;
   if (!s.automatic) {
     std::lock_guard lock{s.mutex};
     if (s.shared)
@@ -346,12 +400,27 @@ void dispatch(const std::shared_ptr<run_state>& run) noexcept {
     return;
   }
   for (;;) {
+    auto run = requested;
     execution::continuation_permit permit;
     run_state::batch_cursor cursor;
     {
       std::lock_guard lock{s.mutex};
-      if (!run->work || run->cancel_requested || run->active_pumps == s.automatic->max_pumps)
+      if (requested->root->active_pumps >= s.automatic->max_pumps)
         return;
+      auto pending = [](const auto& r) {
+        return r->work && !r->held && !r->cancel_requested &&
+               r->work->automatic->next_batch < r->work->automatic->posted.size();
+      };
+      if (!pending(run)) {
+        if (!requested->root->total_nodes)
+          return;
+        auto other = std::find_if(s.runs.begin(), s.runs.end(), [&](const auto& r) {
+          return r->root == requested->root && pending(r);
+        });
+        if (other == s.runs.end())
+          return;
+        run = *other;
+      }
       auto& work = *run->work->automatic;
       if (work.next_batch == work.posted.size())
         return;
@@ -362,7 +431,7 @@ void dispatch(const std::shared_ptr<run_state>& run) noexcept {
       cursor = {batch.begin, batch.end};
       permit = std::move(work.permits[index]);
       ++s.deliveries;
-      ++run->active_pumps;
+      ++run->root->active_pumps;
     }
     execution::work_item pump{[run, cursor]() mutable noexcept {
       auto& s = *run->owner;
@@ -378,7 +447,7 @@ void dispatch(const std::shared_ptr<run_state>& run) noexcept {
       }
       {
         std::lock_guard lock{s.mutex};
-        --run->active_pumps;
+        --run->root->active_pumps;
       }
       dispatch(run);
       std::lock_guard lock{s.mutex};
@@ -391,6 +460,93 @@ void dispatch(const std::shared_ptr<run_state>& run) noexcept {
 }
 } // namespace
 
+namespace {
+result<std::shared_ptr<detail::run_state>, job_error>
+prepare_run(const std::shared_ptr<detail::scheduler_state>& owner,
+            const std::shared_ptr<detail::graph_data>& data) {
+  auto& s = *owner;
+  auto run = std::make_shared<detail::run_state>(owner, data);
+  if (auto& schedule = run->work->automatic; schedule) {
+    schedule->permits.reserve(schedule->batches.size());
+    for (std::size_t i = 0; i < schedule->batches.size(); ++i) {
+      auto permit = s.automatic->target.reserve_continuation();
+      if (!permit) {
+        if (permit.error() == execution::submit_error::out_of_memory)
+          return unexpected{job_error::out_of_memory};
+        return unexpected{permit.error() == execution::submit_error::closed ? job_error::closed
+                                                                            : job_error::full};
+      }
+      schedule->permits.push_back(std::move(*permit));
+    }
+  }
+  return run;
+}
+}
+result<void, job_error> job_context::spawn_joined(const job_graph& graph) noexcept {
+  auto& parent = *node_.run;
+  auto& root = *parent.root;
+  const auto data = graph.data_;
+  if (!data)
+    return unexpected{job_error::invalid};
+  const auto charge = (std::max)(std::size_t{1}, data->jobs.size());
+  const auto limits = root.options.subgraphs;
+  auto check = [&]() -> result<void, job_error> {
+    if (parent.cancel_requested || node_.failed)
+      return unexpected{job_error::closed};
+    if (parent.depth >= limits.max_depth || charge > limits.max_live_nodes - root.live_nodes ||
+        charge > limits.max_total_nodes - root.total_nodes)
+      return unexpected{job_error::full};
+    if (data->busy)
+      return unexpected{job_error::busy};
+    return {};
+  };
+  {
+    std::lock_guard lock{parent.owner->mutex};
+    auto allowed = check();
+    if (!allowed)
+      return allowed;
+  }
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    auto prepared = prepare_run(parent.owner, data);
+    if (!prepared)
+      return unexpected{prepared.error()};
+    auto child = std::move(*prepared);
+    if (!node_.children) {
+      auto group = std::make_shared<detail::joined_group>();
+      group->parent = parent.shared_from_this();
+      group->node = node_.id;
+      node_.children = std::move(group);
+    }
+    std::lock_guard lock{parent.owner->mutex};
+    auto allowed = check();
+    if (!allowed)
+      return allowed;
+    parent.owner->runs.push_back(child);
+    if (data->busy.exchange(true)) {
+      parent.owner->runs.pop_back();
+      return unexpected{job_error::busy};
+    }
+    child->root = &root;
+    child->root_owner = root.shared_from_this();
+    child->depth = parent.depth + 1;
+    child->held = true;
+    child->joined = node_.children;
+    child->charge = charge;
+    root.live_nodes += charge;
+    root.total_nodes += charge;
+    ++node_.children->remaining;
+    child->sibling = std::exchange(node_.children->first, child);
+    return {};
+#if CAORS_HAS_EXCEPTIONS
+  } catch (const std::bad_alloc&) {
+    return unexpected{job_error::out_of_memory};
+  } catch (const std::length_error&) {
+    return unexpected{job_error::full};
+  }
+#endif
+}
 job_id job_graph_builder::add(job_function job) {
   const auto id = jobs_.size();
   edges_.emplace_back();
@@ -486,7 +642,21 @@ bool job_run::request_cancel() const noexcept {
   std::unique_lock lock{run->owner->mutex};
   if (terminal(run->status) || run->cancel_requested.exchange(true))
     return false;
-  run->finish_if_ready(std::move(lock));
+  for (auto& r : run->owner->runs)
+    if (r->root == run.get())
+      r->cancel_requested = true;
+  for (;;) {
+    std::shared_ptr<detail::run_state> ready;
+    for (auto& r : run->owner->runs)
+      if (r->root == run.get() && r->work && !r->held && !r->work->running) {
+        ready = r;
+        break;
+      }
+    if (!ready)
+      break;
+    ready->finish_if_ready(std::move(lock));
+    lock = std::unique_lock{run->owner->mutex};
+  }
   return true;
 }
 result<job_status, job_error> job_run::wait() const {
@@ -570,10 +740,15 @@ scheduler::~scheduler() {
 }
 result<job_run, job_error> scheduler::submit(const job_graph& graph) {
   std::shared_ptr<const void> empty;
-  return submit_bound(graph, empty);
+  return submit_bound(graph, empty, {});
+}
+result<job_run, job_error> scheduler::submit(const job_graph& graph, job_run_options options) {
+  std::shared_ptr<const void> empty;
+  return submit_bound(graph, empty, options);
 }
 result<job_run, job_error> scheduler::submit_bound(const job_graph& graph,
-                                                   std::shared_ptr<const void>& binding) {
+                                                   std::shared_ptr<const void>& binding,
+                                                   job_run_options options) {
   auto& s = *state_;
   // 预留许可会调用宿主执行器。即使它替换了传入的句柄，接纳和释放也必须针对同一张图。
   const auto data = graph.data_;
@@ -588,20 +763,11 @@ result<job_run, job_error> scheduler::submit_bound(const job_graph& graph,
     if (data->busy)
       return unexpected{job_error::busy};
   }
-  auto run = std::make_shared<detail::run_state>(state_, data);
-  if (auto& schedule = run->work->automatic; schedule) {
-    schedule->permits.reserve(schedule->batches.size());
-    for (std::size_t i = 0; i < schedule->batches.size(); ++i) {
-      auto permit = s.automatic->target.reserve_continuation();
-      if (!permit) {
-        if (permit.error() == execution::submit_error::out_of_memory)
-          return unexpected{job_error::out_of_memory};
-        return unexpected{permit.error() == execution::submit_error::closed ? job_error::closed
-                                                                            : job_error::full};
-      }
-      schedule->permits.push_back(std::move(*permit));
-    }
-  }
+  auto prepared = prepare_run(state_, data);
+  if (!prepared)
+    return unexpected{prepared.error()};
+  auto run = std::move(*prepared);
+  run->options = options;
   {
     std::unique_lock lock{s.mutex};
     if (s.closed)
@@ -669,28 +835,41 @@ result<std::size_t, job_error> scheduler::pump(const job_run& handle, std::size_
   std::size_t done{};
   while (done < budget) {
     std::optional<job_id> id;
+    std::shared_ptr<detail::run_state> target = run;
     {
       std::lock_guard lock{run->owner->mutex};
       id = run->claim();
+      if (!id && run->work && run->total_nodes) {
+        for (auto& candidate : run->owner->runs) {
+          if (candidate->root == run.get() && (id = candidate->claim())) {
+            target = candidate;
+            break;
+          }
+        }
+      }
     }
     if (!id)
       break;
-    run->execute(*id);
-    dispatch(run);
+    target->execute(*id);
+    dispatch(target);
     ++done;
   }
   return done;
 }
 result<job_status, job_error> execute_inline(const job_graph& graph) {
+  return execute_inline(graph, job_run_options{});
+}
+result<job_status, job_error> execute_inline(const job_graph& graph, job_run_options options) {
   std::shared_ptr<const void> empty;
-  return scheduler::inline_bound(graph, empty);
+  return scheduler::inline_bound(graph, empty, options);
 }
 result<job_status, job_error> scheduler::inline_bound(const job_graph& graph,
-                                                      std::shared_ptr<const void>& binding) {
+                                                      std::shared_ptr<const void>& binding,
+                                                      job_run_options options) {
   if (executing_job)
     return unexpected{job_error::forbidden};
   scheduler local{manual_drive};
-  auto run = local.submit_bound(graph, binding);
+  auto run = local.submit_bound(graph, binding, options);
   if (!run)
     return unexpected{run.error()};
   local.pump((std::numeric_limits<std::size_t>::max)());

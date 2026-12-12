@@ -11,6 +11,7 @@
 #include <vector>
 
 namespace caors::jobs {
+class job_graph;
 template <class T> class job_graph_builder_for;
 namespace detail {
 struct graph_data;
@@ -35,6 +36,8 @@ public:
   bool stop_requested() const noexcept;
   /** @brief 标记本节点失败。其依赖后继会跳过，独立分支可继续。 */
   void fail() noexcept;
+  /** @brief 接纳本节点的结构化子图。回调与 Scratch 结束后才允许启动，父后继等待全部子图。 */
+  [[nodiscard]] result<void, job_error> spawn_joined(const job_graph& graph) noexcept;
   /** @brief 借用节点执行线程的临时资源。回调返回前须销毁临时对象，借用不得传给其他线程或后继。 */
   [[nodiscard]] memory::memory_resource& scratch_resource() const noexcept;
 
@@ -55,6 +58,7 @@ using job_id = std::size_t;
 class job_graph {
   friend class scheduler;
   friend class job_graph_builder;
+  friend class job_context;
   explicit job_graph(std::shared_ptr<detail::graph_data> data) : data_(std::move(data)) {}
   std::shared_ptr<detail::graph_data> data_;
 };

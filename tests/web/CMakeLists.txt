@@ -30,6 +30,7 @@ add_executable(caors_web_protocol_test
   ../integration/events_execution/events_execution_test.cpp
   ../jobs/scheduler/baseline_test.cpp
   ../jobs/scheduler/binding_test.cpp
+  ../jobs/scheduler/joined_test.cpp
   ../jobs/scheduler/manual_drive_test.cpp
   ../jobs/scheduler/scheduler_test.cpp
   ../serialization/messagepack/map_key_test.cpp

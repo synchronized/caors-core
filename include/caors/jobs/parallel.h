@@ -8,6 +8,7 @@
 #include <functional>
 #include <optional>
 #include <span>
+#include <stdexcept>
 
 namespace caors::jobs {
 namespace detail {
@@ -80,6 +81,27 @@ result<job_graph, job_error> make_parallel_for_blocks_graph(std::size_t count, s
   job_graph_builder builder;
   detail::build_blocks(builder, count, grain, std::move(fn));
   return std::move(builder).build();
+}
+/** @brief 在节点回调内接纳结构化分块子图，构图分配失败转换为 out_of_memory。 */
+template <class F>
+  requires std::is_nothrow_invocable_v<const F&, job_context&, index_range> &&
+           std::is_nothrow_move_constructible_v<F>
+result<void, job_error> parallel_for_joined(job_context& parent, std::size_t count,
+                                            std::size_t grain, F fn) noexcept {
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    auto graph = make_parallel_for_blocks_graph(count, grain, std::move(fn));
+    if (!graph)
+      return unexpected{graph.error()};
+    return parent.spawn_joined(*graph);
+#if CAORS_HAS_EXCEPTIONS
+  } catch (const std::bad_alloc&) {
+    return unexpected{job_error::out_of_memory};
+  } catch (const std::length_error&) {
+    return unexpected{job_error::full};
+  }
+#endif
 }
 /** @brief 提交分块图，各块可同时调用同一回调并独立使用节点 Scratch。 */
 template <class F>

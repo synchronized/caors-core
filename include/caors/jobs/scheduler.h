@@ -12,8 +12,22 @@ struct scheduler_state;
 }
 /** @brief 一次图执行的状态。失败和取消都须等待已经开始的节点退出。 */
 enum class job_status { pending, running, succeeded, cancelled, failed };
+/** @brief 单次顶层运行可接纳的动态节点预算，空子图占一份席位。根图深度为零。 */
+struct subgraph_limits {
+  std::size_t max_live_nodes{}, max_total_nodes{}, max_depth{};
+};
+/** @brief 本次运行使用的动态工作预算。 */
+struct job_run_options {
+  subgraph_limits subgraphs{};
+};
 /** @brief 在调用线程同步执行指定图并返回终态。图已被占用时返回 busy，作业内调用返回 forbidden。 */
 [[nodiscard]] CAORS_API result<job_status, job_error> execute_inline(const job_graph& graph);
+/** @brief 在调用线程使用指定运行预算执行。 */
+[[nodiscard]] CAORS_API result<job_status, job_error> execute_inline(const job_graph&,
+                                                                     job_run_options);
+template <class T>
+[[nodiscard]] result<job_status, job_error> execute_inline(const job_graph_for<T>&,
+                                                           run_binding<T>&&, job_run_options = {});
 /** @brief 可复制的执行句柄；丢弃句柄不会取消图。 */
 class CAORS_API job_run {
 public:
@@ -63,13 +77,15 @@ public:
   ~scheduler();
   /** @brief 接纳图；只有自动模式需要预留续体许可。空图立即完成。 */
   [[nodiscard]] result<job_run, job_error> submit(const job_graph& graph);
+  /** @brief 按本次运行的预算接纳图。 */
+  [[nodiscard]] result<job_run, job_error> submit(const job_graph&, job_run_options);
   /** @brief 接纳带参数的图。接纳成功才转移 binding，类型必须与构图时一致。 */
   template <class T>
-  [[nodiscard]] result<job_run, job_error> submit(const job_graph_for<T>& graph,
-                                                  run_binding<T>&& binding) {
+  [[nodiscard]] result<job_run, job_error>
+  submit(const job_graph_for<T>& graph, run_binding<T>&& binding, job_run_options options = {}) {
     if (!binding)
       return unexpected{job_error::invalid};
-    return submit_bound(graph.graph_, binding.value_);
+    return submit_bound(graph.graph_, binding.value_, options);
   }
   /** @brief 关闭新接纳，已经提交的图继续运行。 */
   void close() noexcept;
@@ -85,24 +101,27 @@ public:
   [[nodiscard]] result<job_status, job_error> help_until(const job_run& run);
 
 private:
-  friend CAORS_API result<job_status, job_error> execute_inline(const job_graph&);
+  friend CAORS_API result<job_status, job_error> execute_inline(const job_graph&, job_run_options);
   template <class T>
-  friend result<job_status, job_error> execute_inline(const job_graph_for<T>&, run_binding<T>&&);
+  friend result<job_status, job_error> execute_inline(const job_graph_for<T>&, run_binding<T>&&,
+                                                      job_run_options);
   template <class T>
-  static result<job_status, job_error> inline_typed(const job_graph_for<T>& graph,
-                                                    run_binding<T>& binding) {
+  static result<job_status, job_error>
+  inline_typed(const job_graph_for<T>& graph, run_binding<T>& binding, job_run_options options) {
     if (!binding)
       return unexpected{job_error::invalid};
-    return inline_bound(graph.graph_, binding.value_);
+    return inline_bound(graph.graph_, binding.value_, options);
   }
-  static result<job_status, job_error> inline_bound(const job_graph&, std::shared_ptr<const void>&);
-  result<job_run, job_error> submit_bound(const job_graph&, std::shared_ptr<const void>&);
+  static result<job_status, job_error> inline_bound(const job_graph&, std::shared_ptr<const void>&,
+                                                    job_run_options);
+  result<job_run, job_error> submit_bound(const job_graph&, std::shared_ptr<const void>&,
+                                          job_run_options);
   std::shared_ptr<detail::scheduler_state> state_;
 };
 /** @brief 在当前线程用指定参数执行图，接纳失败时保留参数。 */
 template <class T>
-[[nodiscard]] result<job_status, job_error> execute_inline(const job_graph_for<T>& graph,
-                                                           run_binding<T>&& binding) {
-  return scheduler::inline_typed(graph, binding);
+[[nodiscard]] result<job_status, job_error>
+execute_inline(const job_graph_for<T>& graph, run_binding<T>&& binding, job_run_options options) {
+  return scheduler::inline_typed(graph, binding, options);
 }
 } // namespace caors::jobs

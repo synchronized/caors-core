@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/execution/manual_executor.h"
+#include "caors/jobs/parallel.h"
+#include <catch2/catch_all.hpp>
+
+namespace {
+using namespace caors::jobs;
+TEST_CASE("父回调接纳子图后才收尾，定向预算覆盖子图", "[jobs.joined]") {
+  job_graph_builder b;
+  int phase{};
+  bool accepted{};
+  auto parent = b.add([&](job_context& ctx) noexcept {
+    (void)ctx.scratch_resource();
+    accepted = parallel_for_joined(ctx, 2, 1, [&](job_context&, index_range) noexcept {
+                 ++phase;
+               }).has_value();
+    phase = 10;
+  });
+  auto after = b.add([&](job_context&) noexcept { phase *= 2; });
+  REQUIRE(b.precede(parent, after));
+  auto graph = std::move(b).build();
+  REQUIRE(graph);
+  scheduler s{manual_drive};
+  int unrelated{};
+  job_graph_builder other;
+  other.add([&](job_context&) noexcept { ++unrelated; });
+  auto elsewhere = std::move(other).build();
+  REQUIRE(elsewhere);
+  auto independent = s.submit(*elsewhere);
+  auto run = s.submit(*graph, job_run_options{{2, 2, 1}});
+  REQUIRE(run);
+  s.close();
+  REQUIRE(s.pump(*run, 1).value() == 1);
+  REQUIRE(accepted);
+  CHECK(phase == 10);
+  REQUIRE(s.pump(*run, 2).value() == 2);
+  CHECK(phase == 12);
+  REQUIRE(s.pump(*run, 1).value() == 1);
+  CHECK(phase == 24);
+  CHECK(run->status() == job_status::succeeded);
+  CHECK(unrelated == 0);
+  REQUIRE(independent);
+  REQUIRE(s.pump(1) == 1);
+  CHECK(s.drained());
+}
+TEST_CASE("父失败回收未发布子图，接纳预算不足无执行", "[jobs.joined]") {
+  int calls{};
+  job_graph_builder cb;
+  cb.add([&](job_context&) noexcept { ++calls; });
+  auto child = std::move(cb).build();
+  REQUIRE(child);
+  const bool enough = GENERATE(false, true);
+  bool accepted{};
+  job_graph_builder pb;
+  pb.add([&](job_context& ctx) noexcept {
+    accepted = ctx.spawn_joined(*child).has_value();
+    ctx.fail();
+  });
+  auto parent = std::move(pb).build();
+  REQUIRE(parent);
+  CHECK(execute_inline(*parent, job_run_options{{1, enough ? 1u : 0u, 1}}).value() ==
+        job_status::failed);
+  CHECK(accepted == enough);
+  CHECK(calls == 0);
+  CHECK(execute_inline(*child).value() == job_status::succeeded);
+}
+TEST_CASE("自动子图取消等待未消费的执行轮次排空", "[jobs.joined]") {
+  caors::execution::manual_executor q{0, 4};
+  scheduler s{caors::execution::executor_ref{q}, 1, 1};
+  int called{};
+  bool accepted{};
+  job_graph_builder b;
+  b.add([&](job_context& ctx) noexcept {
+    accepted = parallel_for_joined(ctx, 1, 1, [&](job_context&, index_range) noexcept {
+                 ++called;
+               }).has_value();
+  });
+  auto g = std::move(b).build();
+  REQUIRE(g);
+  auto run = s.submit(*g, job_run_options{{1, 1, 1}});
+  REQUIRE(run);
+  REQUIRE(q.poll_n(1) == 1);
+  REQUIRE(accepted);
+  REQUIRE(run->request_cancel());
+  CHECK(run->status() == job_status::cancelled);
+  while (!s.drained())
+    REQUIRE(q.poll() > 0);
+  CHECK(called == 0);
+}
+} // namespace
