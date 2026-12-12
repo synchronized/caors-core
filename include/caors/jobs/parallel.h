@@ -96,14 +96,15 @@ result<job_graph, job_error> make_parallel_for_blocks_graph(std::size_t count, s
 }
 /** @brief 在节点回调内接纳结构化分块子图，构图分配失败转换为 out_of_memory。 */
 template <class F>
-  requires std::is_nothrow_invocable_v<const F&, job_context&, index_range> &&
-           std::is_nothrow_move_constructible_v<F>
+  requires std::is_nothrow_invocable_v<const std::decay_t<F>&, job_context&, index_range> &&
+           std::is_nothrow_constructible_v<std::decay_t<F>, F&&> &&
+           std::is_nothrow_move_constructible_v<std::decay_t<F>>
 result<void, job_error> parallel_for_joined(job_context& parent, std::size_t count,
-                                            std::size_t grain, F fn) noexcept {
+                                            std::size_t grain, F&& fn) noexcept {
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
-    auto graph = make_parallel_for_blocks_graph(count, grain, std::move(fn));
+    auto graph = make_parallel_for_blocks_graph(count, grain, std::forward<F>(fn));
     if (!graph)
       return unexpected{graph.error()};
     return parent.spawn_joined(*graph);

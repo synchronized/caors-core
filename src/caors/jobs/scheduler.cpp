@@ -15,6 +15,21 @@
 namespace caors::jobs {
 namespace {
 void dispatch(const std::shared_ptr<detail::run_state>& run) noexcept;
+// MSVC 调试迭代器会在 vector 的 noexcept 移动构造内分配代理。
+// 先准备所有空边表，再交换已有内容，任何分配失败都保留原拓扑。
+void reserve_lists(std::vector<std::vector<job_id>>& lists, std::size_t needed) {
+  if (needed <= lists.capacity())
+    return;
+  std::vector<std::vector<job_id>> replacement(0);
+  const auto capacity = lists.capacity();
+  const auto growth = (std::min)(capacity, lists.max_size() - capacity);
+  replacement.reserve((std::max)(needed, capacity + growth));
+  for (std::size_t i = 0; i < lists.size(); ++i)
+    replacement.emplace_back(std::size_t{0});
+  for (std::size_t i = 0; i < lists.size(); ++i)
+    replacement[i].swap(lists[i]);
+  replacement.swap(lists);
+}
 bool terminal(job_status s) noexcept {
   return s == job_status::succeeded || s == job_status::cancelled || s == job_status::failed;
 }
@@ -684,6 +699,7 @@ job_id job_graph_builder::add(job_function job) {
   const auto id = jobs_.size();
   if (!affinities_.empty())
     domains_.resize(id + 1);
+  reserve_lists(edges_, id + 1);
   edges_.emplace_back(std::size_t{0});
 #if CAORS_HAS_EXCEPTIONS
   try {
@@ -734,7 +750,7 @@ result<job_id, job_error> job_graph_builder::append(job_graph_builder&& fragment
   if (domain_base || !fragment.affinities_.empty())
     domains_.resize(offset + count);
   jobs_.reserve(offset + count);
-  edges_.reserve(offset + count);
+  reserve_lists(edges_, offset + count);
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
@@ -787,8 +803,9 @@ result<job_graph, job_error> job_graph_builder::build() && {
       for (auto to : edges_[id])
         if (!--counts[to])
           next.push_back(to);
-    data->levels.push_back(std::move(level));
-    level = std::move(next);
+    reserve_lists(data->levels, data->levels.size() + 1);
+    data->levels.emplace_back(std::size_t{0}).swap(level);
+    level.swap(next);
   }
   if (visited != jobs_.size())
     return unexpected{job_error::cycle};

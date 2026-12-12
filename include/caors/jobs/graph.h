@@ -87,7 +87,7 @@ template <class T> class job_graph_for {
 class CAORS_API job_graph_builder {
 public:
   job_graph_builder() : affinities_(0), domains_(0), jobs_(0), edges_(0) {}
-  job_graph_builder(job_graph_builder&&) noexcept = default;
+  job_graph_builder(job_graph_builder&& other) : job_graph_builder() { *this = std::move(other); }
   job_graph_builder& operator=(job_graph_builder&&) noexcept = default;
   job_graph_builder(const job_graph_builder&) = delete;
   job_graph_builder& operator=(const job_graph_builder&) = delete;
