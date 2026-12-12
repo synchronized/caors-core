@@ -20,6 +20,7 @@
 - [JOB-005 定向推进](2026-12-12-jobs-targeted-pump.md)记录单次运行的预算、归属校验、句柄替换和自动轮次排空验证。
 - [JOB-006 接纳回滚与运行一致性](2026-12-12-jobs-admission-consistency.md)记录图句柄重入、MSVC Debug 分配失败和 Windows/Web 的逐点注入结果。
 - [JOB-007 Windows 与单线程 Web 阶段验收](2026-12-12-jobs-platform-acceptance.md)记录全量 CTest、安装包迁移、浏览器验证和 Linux 缺口。
+- [JOB-009 功能分支源码候选](2026-12-12-jobs-source-candidate.md)记录归档身份、解包后的安装消费与主线发布前缺口。
 
 ## v0.10.0 架构原型
 

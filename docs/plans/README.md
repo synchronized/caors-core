@@ -15,7 +15,7 @@
 
 ### Jobs v0.41 设计与实施
 
-- [设计契约](jobs/caors-jobs-design-v0.41.md)与[实施计划](jobs/caors-jobs-implementation-plan-v0.41.md)定义任务边界；基线证据及下一步测试见 [JOB-000 源码审计](../records/2026-12-09-jobs-source-audit.md)。
+- [设计契约](jobs/caors-jobs-design-v0.41.md)与[实施计划](jobs/caors-jobs-implementation-plan-v0.41.md)定义任务边界；阶段 A 的源码交付与剩余发布门槛见 [JOB-009 候选记录](../records/2026-12-12-jobs-source-candidate.md)。
 
 ### v0.10.0 完整架构调整（已发布）
 
