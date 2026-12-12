@@ -499,6 +499,28 @@ std::size_t scheduler::pump(std::size_t budget) noexcept {
   }
   return done;
 }
+result<std::size_t, job_error> scheduler::pump(const job_run& handle, std::size_t budget) noexcept {
+  // 节点或完成回调可能替换宿主持有的句柄，本轮始终推进入口处的 Run。
+  const auto run = handle.state_;
+  if (!run || run->owner != state_)
+    return unexpected{job_error::invalid};
+  if (executing_job)
+    return unexpected{job_error::forbidden};
+  std::size_t done{};
+  while (done < budget) {
+    std::optional<job_id> id;
+    {
+      std::lock_guard lock{run->owner->mutex};
+      id = run->claim();
+    }
+    if (!id)
+      break;
+    run->execute(*id);
+    dispatch(run);
+    ++done;
+  }
+  return done;
+}
 result<job_status, job_error> execute_inline(const job_graph& graph) {
   if (executing_job)
     return unexpected{job_error::forbidden};

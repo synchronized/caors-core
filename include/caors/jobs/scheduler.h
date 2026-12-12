@@ -59,6 +59,10 @@ public:
   bool drained() const noexcept;
   /** @brief 调用线程最多执行 budget 个就绪节点，允许协助不同的图。 */
   std::size_t pump(std::size_t budget) noexcept;
+  /** @brief 只推进指定运行，返回本次实际执行的节点数，最多 budget 个。没有就绪节点时立即返回。
+   *  @return 句柄无效或属于其他调度器时返回 invalid，作业内调用返回 forbidden。 */
+  [[nodiscard]] result<std::size_t, job_error> pump(const job_run& run,
+                                                    std::size_t budget) noexcept;
   /** @brief 原生外部线程协助执行至指定图结束。Web 或作业内调用返回 forbidden。 */
   [[nodiscard]] result<job_status, job_error> help_until(const job_run& run);
 

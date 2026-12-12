@@ -17,6 +17,7 @@ Jobs 运行同步、无异常的 CPU 工作。宿主可以提供 Execution 执�
 - `scheduler(target, batch_size, max_pumps)` 借用目标执行器，每个图同时最多安排 `max_pumps` 个自动执行轮次，每轮最多执行 `batch_size` 个节点。单个节点不可抢占。
 - 游戏主循环可以持有 `caors::jobs::scheduler jobs{caors::jobs::manual_drive};`。提交非空图后，每帧调用一次 `jobs.pump(4)`，在调用线程上最多执行四个就绪节点，返回实际执行数。手动模式无需 Executor 和续体席位。原生线程只调用 `wait()` 时，需要另有线程负责推进。
 - `pump(n)` 让调用线程跨活动图轮换，最多运行 n 个就绪节点。原生外部线程可调用 `run.wait()` 纯等待，或调用 `scheduler.help_until(run)` 协助执行。作业内拒绝嵌套驱动或阻塞等待。单线程 Web 由宿主按帧预算轮询手动执行器或协助运行节点，`wait/help_until` 返回 `forbidden`。
+- 要把本帧预算留给某次运行，可调用 `jobs.pump(run, 4)`。本次调用只执行该 Run 中至多四个就绪节点，返回实际执行数。返回零可能表示节点仍在其他线程执行，可用 `run.ready()` 判断是否完成。单个节点会运行到返回，预算只限制节点数。自动模式下，执行器仍可独立推进。无效或属于其他调度器的句柄返回 `invalid`，作业内对本调度器的嵌套调用返回 `forbidden`。
 - 节点调用 `ctx.fail()` 标记自身失败。调度器跳过直接或间接依赖它的节点，包括同时依赖成功与失败前驱的汇合节点。独立分支继续运行，全部收尾后图报告 `job_status::failed`。
 - `run.request_cancel()` 作用于整张图。尚未开始的节点都跳过，在途节点可用 `ctx.stop_requested()` 检查取消并自行收尾。自己的 `ctx.fail()` 也使本节点的查询返回真。已有节点报告失败时，最终状态为 `failed`；其余被取消的图报告 `cancelled`。已产生的副作用由业务管理。
 - `run.on_complete(...)` 的回调在锁外执行一次，已完成时在登记线程立即调用。观察到终态后可以重提同一张图。历史 `job_run` 可继续查询状态；调度器在终态发布后于锁外释放本次执行的图引用和工作区。宿主保留的 `job_graph` 副本继续拥有图及其捕获。

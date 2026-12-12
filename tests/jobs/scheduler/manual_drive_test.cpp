@@ -69,6 +69,78 @@ TEST_CASE("Inline 返回失败终态，跳过依赖失败节点的后继", "[job
   CHECK(independent == 1);
 }
 
+TEST_CASE("定向推进校验归属，按实际运行节点数扣除预算", "[jobs.targeted]") {
+  scheduler jobs{manual_drive}, foreign{manual_drive};
+  int other_calls{}, skipped{};
+  job_graph_builder other_builder;
+  other_builder.add([&](job_context&) noexcept { ++other_calls; });
+  auto other_graph = std::move(other_builder).build();
+  REQUIRE(other_graph);
+  auto other = jobs.submit(*other_graph);
+  REQUIRE(other);
+
+  bool nested_forbidden{};
+  job_graph_builder builder;
+  auto first = builder.add([&](job_context& ctx) noexcept {
+    auto nested = jobs.pump(*other, 1);
+    nested_forbidden = !nested && nested.error() == job_error::forbidden;
+    ctx.fail();
+  });
+  auto child = builder.add([&](job_context&) noexcept { ++skipped; });
+  builder.add([](job_context&) noexcept {});
+  REQUIRE(builder.precede(first, child));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  jobs.close();
+  auto target = std::move(*run);
+  CHECK(jobs.pump(*run, 1).error() == job_error::invalid);
+  CHECK(foreign.pump(target, 0).error() == job_error::invalid);
+  CHECK(jobs.pump(target, 0).value() == 0);
+  CHECK(target.status() == job_status::pending);
+  CHECK(jobs.pump(target, 1).value() == 1);
+  CHECK_FALSE(target.ready());
+  CHECK(jobs.pump(target, 8).value() == 1);
+  CHECK(nested_forbidden);
+  CHECK(target.status() == job_status::failed);
+  CHECK(jobs.pump(target, 1).value() == 0);
+  CHECK(skipped == 0);
+  CHECK(other_calls == 0);
+  CHECK(other->status() == job_status::pending);
+  CHECK(jobs.pump(1) == 1);
+  CHECK(other_calls == 1);
+}
+
+TEST_CASE("定向推进固定入口句柄，自动轮次独立排空", "[jobs.targeted]") {
+  manual_executor queue{0, 2};
+  scheduler jobs{executor_ref{queue}};
+  int calls{};
+  job_graph_builder builder;
+  builder.add([&](job_context&) noexcept { ++calls; });
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  const auto original = *run;
+  original.on_complete(
+      caors::core::unique_function<void(job_status) noexcept>{[&](job_status) noexcept {
+        auto again = jobs.submit(*graph);
+        if (again)
+          *run = std::move(*again);
+      }});
+  CHECK(jobs.pump(*run, 8).value() == 1);
+  CHECK(original.ready());
+  CHECK(run->status() == job_status::pending);
+  CHECK(jobs.pump(original, 1).value() == 0);
+  CHECK(calls == 1);
+  CHECK_FALSE(jobs.drained());
+  queue.poll();
+  CHECK(calls == 2);
+  CHECK(run->ready());
+  CHECK(jobs.drained());
+}
+
 TEST_CASE("手动推进按节点计费，关闭后两张图仍按预算完成", "[jobs.manual]") {
   scheduler jobs{manual_drive};
   int left{}, right{};
@@ -229,6 +301,7 @@ TEST_CASE("手动节点执行期间关闭并取消，实际退出后才排空", 
   std::size_t executed{};
   std::jthread host{[&] { executed = jobs.pump(2); }};
   entered.wait();
+  CHECK(jobs.pump(*run, 2).value() == 0);
   jobs.close();
   CHECK(run->request_cancel());
   CHECK_FALSE(run->ready());
