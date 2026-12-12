@@ -3,6 +3,7 @@
 
 #include "caors/execution/detail/bounded_queue.h"
 #include "caors/execution/current.h"
+#include "caors/memory/resource.h"
 #include "scoped_binding.h"
 
 #include <algorithm>
@@ -69,7 +70,7 @@ struct driver_state {
       return;
     }
     current = phase::running;
-    auto* observer = owner.observer_;
+    auto* observer = owner.parent_ ? owner.parent_->observer_ : owner.observer_;
     lock.unlock();
     driver_action action;
     {
@@ -106,7 +107,8 @@ bounded_queue::reserve_driver(driver_callback&& callback) noexcept {
   try {
 #endif
     auto state = std::allocate_shared<driver_state>(
-        std::pmr::polymorphic_allocator<driver_state>{normal_slots_.get_allocator().resource()}, *this);
+        std::pmr::polymorphic_allocator<driver_state>{normal_slots_.get_allocator().resource()},
+        *this);
     {
       std::lock_guard lock{mutex_};
       if (closed_)
@@ -126,11 +128,13 @@ bounded_queue::reserve_driver(driver_callback&& callback) noexcept {
 bounded_queue::bounded_queue(executor_ref executor, std::size_t queue_capacity,
                              continuation_slots continuation_capacity,
                              caors::memory::memory_resource& resource,
-                             std::condition_variable* wake, executor_ref* serial)
+                             std::condition_variable* wake, executor_ref* serial,
+                             bounded_queue* parent)
     : executor_(executor), normal_slots_(queue_capacity, &resource),
       initial_slots_(continuation_capacity.initial_capacity, &resource),
       // MSVC 的迭代器调试会分配容器代理。用零元素构造，让这次分配失败能传回调用方。
-      extra_blocks_(0, &resource), allow_growth_(continuation_capacity.allow_growth), wake_(wake),
+      extra_blocks_(0, &resource), allow_growth_(continuation_capacity.allow_growth),
+      mutex_(parent ? parent->mutex_ : local_mutex_), parent_(parent), wake_(wake),
       serial_(serial) {
   for (auto& entry : normal_slots_)
     entry.next = std::exchange(normal_free_, &entry);
@@ -145,8 +149,56 @@ void bounded_queue::link_continuations(std::span<continuation_slot> slots) noexc
   }
 }
 
+struct lane_storage {
+  executor_lane handle;
+  bounded_queue queue;
+  lane_storage* next{};
+  lane_storage(bounded_queue& root, executor_lane_options options,
+               memory::memory_resource& resource)
+      : handle(queue), queue(executor_ref{handle}, options.queue_capacity,
+                             options.continuation_capacity, resource, root.wake_, nullptr, &root) {
+    queue.weight_ = options.weight;
+    queue.max_concurrency_ = options.max_concurrency;
+  }
+};
+result<executor_lane*, submit_error> bounded_queue::create_lane(executor_lane_options options) {
+  if (!options.weight || !options.max_concurrency || parent_ || serial_)
+    return unexpected{submit_error::invalid};
+  {
+    std::lock_guard lock{mutex_};
+    if (closed_)
+      return unexpected{submit_error::closed};
+  }
+  auto* resource = normal_slots_.get_allocator().resource();
+  lane_storage* storage;
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    storage = caors::make<lane_storage>(resource, *this, options, *resource);
+#if CAORS_HAS_EXCEPTIONS
+  } catch (const std::bad_alloc&) {
+    return unexpected{submit_error::out_of_memory};
+  } catch (const std::length_error&) {
+    return unexpected{submit_error::full};
+  }
+#endif
+  std::unique_lock lock{mutex_};
+  if (closed_) {
+    lock.unlock();
+    caors::destroy(storage, resource);
+    return unexpected{submit_error::closed};
+  }
+  storage->next = std::exchange(owned_lanes_, storage);
+  storage->queue.next_lane_ = std::exchange(next_lane_, &storage->queue);
+  return &storage->handle;
+}
 bounded_queue::~bounded_queue() {
-  if (outstanding_ || polling_)
+  while (owned_lanes_) {
+    auto* node = owned_lanes_;
+    owned_lanes_ = node->next;
+    caors::destroy(node, normal_slots_.get_allocator().resource());
+  }
+  if (outstanding_ || polling_ || in_flight_)
     CAORS_FATAL("bounded_queue destroyed with outstanding work");
 }
 
@@ -311,6 +363,9 @@ void bounded_queue::complete() noexcept {
 void bounded_queue::close() noexcept {
   std::lock_guard lock{mutex_};
   closed_ = true;
+  if (!parent_)
+    for (auto* p = next_lane_; p != this; p = p->next_lane_)
+      p->closed_ = true;
   if (wake_)
     wake_->notify_all();
 }
@@ -319,7 +374,7 @@ executor_state bounded_queue::state() const noexcept {
   std::lock_guard lock{mutex_};
   if (!closed_)
     return executor_state::accepting;
-  return outstanding_ || polling_ ? executor_state::draining : executor_state::stopped;
+  return outstanding_locked() ? executor_state::draining : executor_state::stopped;
 }
 
 void bounded_queue::set_work_observer(work_observer* observer) noexcept {
@@ -336,7 +391,7 @@ void bounded_queue::execute_front(std::unique_lock<std::mutex>& lock) noexcept {
     entry->driver->execute(lock);
     return;
   }
-  auto* observer = observer_;
+  auto* observer = parent_ ? parent_->observer_ : observer_;
   lock.unlock();
   {
     scoped_binding context{active_executor, executor_};
@@ -361,35 +416,87 @@ void bounded_queue::execute_front(std::unique_lock<std::mutex>& lock) noexcept {
     complete();
 }
 
+bool bounded_queue::outstanding_locked() const noexcept {
+  if (outstanding_ || polling_ || in_flight_)
+    return true;
+  if (!parent_)
+    for (auto* p = next_lane_; p != this; p = p->next_lane_)
+      if (p->outstanding_ || p->in_flight_)
+        return true;
+  return false;
+}
+bounded_queue* bounded_queue::select_lane(bool snapshot) noexcept {
+  auto* first = selected_;
+  do {
+    auto* candidate = selected_;
+    if (candidate->head_ && candidate->in_flight_ < candidate->max_concurrency_ &&
+        (!snapshot || candidate->snapshot_)) {
+      if (!--credit_) {
+        selected_ = candidate->next_lane_;
+        credit_ = selected_->weight_;
+      }
+      return candidate;
+    }
+    selected_ = candidate->next_lane_;
+    credit_ = selected_->weight_;
+  } while (selected_ != first);
+  return nullptr;
+}
+void bounded_queue::run_lane(bounded_queue& lane, std::unique_lock<std::mutex>& lock) noexcept {
+  ++lane.in_flight_;
+  lane.execute_front(lock);
+  --lane.in_flight_;
+  if (wake_ && (closed_ || lane.head_))
+    wake_->notify_all();
+}
 #if CAORS_HAS_BACKGROUND_THREADS
 void bounded_queue::run_worker() noexcept {
   std::unique_lock lock{mutex_};
   for (;;) {
-    wake_->wait(lock, [this] { return head_ || (closed_ && outstanding_ == 0); });
-    if (!head_)
+    if (auto* lane = select_lane(false))
+      run_lane(*lane, lock);
+    else if (closed_ && !outstanding_locked())
       return;
-    execute_front(lock);
+    else
+      wake_->wait(lock);
   }
 }
 #endif
-
 std::size_t bounded_queue::poll_batch(std::size_t count, const clock::duration* budget) noexcept {
   const auto start = budget ? clock::now() : clock::time_point{};
   std::unique_lock lock{mutex_};
   if (polling_)
     return 0;
   polling_ = true;
-  count = (std::min)(count, queued_);
-  std::size_t executed = 0;
+  auto* p = this;
+  do {
+    p->snapshot_ = p->queued_;
+    p = p->next_lane_;
+  } while (p != this);
+  std::size_t executed{};
   while (executed < count && (!budget || clock::now() - start < *budget)) {
-    execute_front(lock);
+    auto* lane = select_lane(true);
+    if (!lane)
+      break;
+    --lane->snapshot_;
+    run_lane(*lane, lock);
     ++executed;
   }
   polling_ = false;
   return executed;
 }
-
 } // namespace detail
+result<void, submit_error> executor_lane::try_post(work_item&& w) noexcept {
+  return queue_->try_post(std::move(w));
+}
+result<continuation_permit, submit_error> executor_lane::reserve_continuation() noexcept {
+  return queue_->reserve_continuation();
+}
+result<driver_slot, submit_error> executor_lane::reserve_driver(driver_callback&& cb) noexcept {
+  return queue_->reserve_driver(std::move(cb));
+}
+void executor_lane::close() noexcept { queue_->close(); }
+executor_state executor_lane::state() const noexcept { return queue_->state(); }
 driver_slot::~driver_slot() { stop(); }
 driver_slot& driver_slot::operator=(driver_slot&& other) noexcept {
   if (this != &other) {

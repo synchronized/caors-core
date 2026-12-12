@@ -16,6 +16,26 @@ static_assert(!std::is_constructible_v<work_item, decltype([] {})>);
 static_assert(std::is_nothrow_invocable_v<work_item&>);
 static_assert(!std::is_copy_constructible_v<continuation_permit>);
 
+TEST_CASE("手动 Lane 按加权机会分配轮次，关闭一个队列仍可兑现其许可", "[execution.lane]") {
+  manual_executor host{8, 0};
+  auto lane = host.create_lane({8, 1, 1, 2});
+  REQUIRE(lane);
+  auto reserved = (*lane)->reserve_continuation();
+  REQUIRE(reserved);
+  std::array<int, 7> order{};
+  std::size_t used{};
+  for (int i = 0; i < 3; ++i) {
+    REQUIRE(host.try_post(work_item{[&]() noexcept { order[used++] = 0; }}));
+    REQUIRE((*lane)->try_post(work_item{[&]() noexcept { order[used++] = 1; }}));
+  }
+  (*lane)->close();
+  REQUIRE(reserved->try_post(work_item{[&]() noexcept { order[used++] = 1; }}));
+  host.close();
+  REQUIRE(host.poll() == 7);
+  CHECK(order == std::array{0, 1, 1, 0, 1, 1, 0});
+  CHECK(host.state() == executor_state::stopped);
+  CHECK((*lane)->state() == executor_state::stopped);
+}
 TEST_CASE("持续席位合并运行中唤醒，关闭后兑现并排空", "[execution.driver]") {
   manual_executor q{0, 0};
   driver_slot slot;

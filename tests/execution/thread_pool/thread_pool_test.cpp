@@ -19,6 +19,26 @@
 namespace {
 using namespace caors::execution;
 
+TEST_CASE("一个 Lane 占满并发额度后其他 Lane 仍可运行", "[execution.lane]") {
+  thread_pool pool{{.worker_count = 2, .queue_capacity = 1}};
+  auto lane = pool.create_lane({2, 0, 1, 1});
+  REQUIRE(lane);
+  std::latch started{1}, release{1}, independent{1};
+  std::atomic<int> count{};
+  REQUIRE((*lane)->try_post(work_item{[&]() noexcept {
+    ++count;
+    started.count_down();
+    release.wait();
+  }}));
+  started.wait();
+  REQUIRE((*lane)->try_post(work_item{[&]() noexcept { ++count; }}));
+  REQUIRE(pool.try_post(work_item{[&]() noexcept { independent.count_down(); }}));
+  independent.wait();
+  CHECK(count == 1);
+  release.count_down();
+  REQUIRE(pool.join());
+  CHECK(count == 2);
+}
 TEST_CASE("两个 worker 同时运行，队列满保留任务，已关闭的池仍执行预留回调", "[pool.capacity]") {
   thread_pool pool{{.worker_count = 2, .queue_capacity = 1, .continuation_capacity = 1}};
   executor_ref port{pool};

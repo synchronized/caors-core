@@ -138,6 +138,9 @@ result<continuation_permit, submit_error> thread_pool::reserve_continuation() no
 result<driver_slot, submit_error> thread_pool::reserve_driver(driver_callback&& callback) noexcept {
   return impl_->queue.reserve_driver(std::move(callback));
 }
+result<executor_lane*, submit_error> thread_pool::create_lane(executor_lane_options options) {
+  return impl_->queue.create_lane(options);
+}
 void thread_pool::set_work_observer(work_observer* observer) noexcept {
   impl_->queue.set_work_observer(observer);
 }

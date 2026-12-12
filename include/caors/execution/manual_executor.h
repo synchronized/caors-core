@@ -3,7 +3,8 @@
 
 #pragma once
 
-#include "caors/execution/detail/bounded_queue.h"
+#include "caors/execution/executor_lane.h"
+#include "caors/execution/work_observer.h"
 #include "caors/memory/default_resource.h"
 
 #include <chrono>
@@ -29,6 +30,8 @@ public:
   /** @brief 预留一个可重复唤醒的席位，空闲期间也计入排空。失败保留回调。 */
   [[nodiscard]] result<driver_slot, submit_error>
   reserve_driver(driver_callback&& callback) noexcept;
+  /** @brief 在当前执行器中创建独立容量的逻辑队列，返回宿主持有的稳定地址。 */
+  [[nodiscard]] result<executor_lane*, submit_error> create_lane(executor_lane_options options);
   /** @brief 拒绝新的任务和许可，既有任务继续由宿主轮询。可重复关闭。 */
   void close() noexcept;
   /** @brief 线程安全的瞬时状态。停止表示已关闭且队列、在途工作和许可均已排空。 */
@@ -41,7 +44,7 @@ public:
   std::size_t poll_for(std::chrono::steady_clock::duration budget) noexcept;
 
 private:
-  detail::bounded_queue queue_;
+  std::unique_ptr<detail::bounded_queue> queue_;
 };
 
 } // namespace caors::execution
