@@ -7,6 +7,38 @@
 
 namespace {
 using namespace caors::jobs;
+TEST_CASE("同一图逐次配置子图预算，默认拒绝动态接纳", "[jobs.joined.budget]") {
+  job_graph_builder cb;
+  int calls{};
+  cb.add([&](job_context&) noexcept { ++calls; });
+  auto child = std::move(cb).build().value();
+  bool accepted{};
+  job_error refusal{};
+  job_graph_builder b;
+  b.add([&](job_context& ctx) noexcept {
+    auto attempt = ctx.spawn_joined(child);
+    accepted = attempt.has_value();
+    if (!attempt)
+      refusal = attempt.error();
+  });
+  auto graph = std::move(b).build().value();
+  scheduler s{manual_drive};
+  auto first = s.submit(graph);
+  REQUIRE(first);
+  REQUIRE(s.pump(1) == 1);
+  CHECK(first->status() == job_status::succeeded);
+  CHECK_FALSE(accepted);
+  CHECK(refusal == job_error::full);
+  CHECK(calls == 0);
+  auto next = s.submit(
+      graph,
+      job_run_options{.subgraphs = {.max_live_nodes = 1, .max_total_nodes = 1, .max_depth = 1}});
+  REQUIRE(next);
+  REQUIRE(s.pump(2) == 2);
+  CHECK(accepted);
+  CHECK(calls == 1);
+  CHECK(next->status() == job_status::succeeded);
+}
 TEST_CASE("父回调接纳子图后才收尾，定向预算覆盖子图", "[jobs.joined]") {
   job_graph_builder b;
   int phase{};

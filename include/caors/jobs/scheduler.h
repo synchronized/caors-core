@@ -14,14 +14,16 @@ struct scheduler_state;
 enum class job_status { pending, running, succeeded, cancelled, failed };
 /** @brief 单次顶层运行可接纳的动态节点预算，空子图占一份席位。根图深度为零。 */
 struct subgraph_limits {
-  std::size_t max_live_nodes{}, max_total_nodes{}, max_depth{};
+  std::size_t max_live_nodes{};  ///< 尚未结束的子图占用的节点总数。
+  std::size_t max_total_nodes{}; ///< 本次顶层运行累计接纳的动态节点数。
+  std::size_t max_depth{};       ///< 根图深度为零，直接子图深度为一。
 };
 /** @brief 将静态图的一个局部域绑定到宿主执行器。执行器须活到相关投递排空。 */
 struct job_domain_binding {
   job_domain_id domain;
   execution::executor_ref target;
 };
-/** @brief 本次运行使用的动态工作预算。 */
+/** @brief 提交时显式设置动态工作预算，默认零预算，spawn_joined 返回 full。 */
 struct job_run_options {
   subgraph_limits subgraphs{};
   std::span<const job_domain_binding> domains{};
