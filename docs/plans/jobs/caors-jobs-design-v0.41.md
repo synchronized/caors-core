@@ -22,9 +22,9 @@ updated: 2026-12-09
 - CJ137 保持 execution、async、jobs、async_jobs Target 边界，Integration 组合，不提前拆细 Target。
 - CJ138 Gneiss 在基础 Jobs 验收后即可迁移，不等待高级能力；Run Binding 与算法扩展按需接入。
 - CJ139 先实际源码审计、行为基线测试，再重构及 Benchmark；不一次性改造所有模块。
-- CJ140 分阶段发布及独立验收；基础驱动、Binding/Algorithms、Execution 扩展、Dynamic/Lane/Multi-domain 分期。
+- CJ140 分阶段实施并保留各阶段验收条件。基础驱动已独立发布，阶段 B–F 按 v0.12.0 统一执行验收和发布。
 
-阶段 A 对应 v0.11.0 Jobs 基础驱动，后续阶段的版本归属仍为候选。任务进度和平台证据见[实施计划](caors-jobs-implementation-plan-v0.41.md)。
+阶段 A 对应 v0.11.0 Jobs 基础驱动，后续范围见 [v0.12.0](../../versions/v0.12.0.md)。任务进度和平台证据见[实施计划](caors-jobs-implementation-plan-v0.41.md)。
 
 
 ## v0.40 已确认决议：Multi Executor Graph
