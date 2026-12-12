@@ -44,11 +44,25 @@ struct node_execution {
   std::optional<memory::arena_scope> scratch;
 };
 struct graph_data {
+  graph_data() : affinities(0), domains(0), jobs(0), edges(0), indegrees(0), levels(0) {}
+  std::vector<job_affinity> affinities;
+  std::vector<job_domain_id> domains;
   std::vector<job_function> jobs;
   std::vector<std::vector<job_id>> edges;
   std::vector<std::size_t> indegrees;
   std::vector<std::vector<job_id>> levels;
   std::atomic<bool> busy{};
+};
+struct execution_route {
+  std::optional<execution::executor_ref> target;
+  bool required{};
+};
+struct domain_routes {
+  explicit domain_routes(std::size_t count, std::size_t nodes)
+      : domains(count + 1), permits(nodes) {}
+  std::vector<execution_route> domains;
+  std::vector<execution::continuation_permit> permits;
+  std::size_t next_post{}, assist_ready{};
 };
 struct scheduler_state {
   struct executor_drive {
@@ -73,6 +87,7 @@ struct scheduler_state {
   std::condition_variable changed;
   std::vector<std::shared_ptr<run_state>> runs;
   std::size_t cursor{}, deliveries{};
+  bool inline_only{};
   bool closed{};
   void release_idle_drivers(std::unique_lock<std::mutex>& lock) noexcept {
     if (!closed || !runs.empty() || deliveries || !shared)
@@ -133,12 +148,13 @@ struct run_state : std::enable_shared_from_this<run_state> {
 
   struct run_workspace {
     run_workspace(std::shared_ptr<graph_data> data,
-                  const std::optional<scheduler_state::executor_drive>& drive)
+                  const std::optional<scheduler_state::executor_drive>& drive,
+                  std::unique_ptr<domain_routes> route_table)
         : graph(std::move(data)), indegrees(graph->indegrees), taken(indegrees.size()),
-          resolved_nodes(0), remaining(indegrees.size()) {
+          resolved_nodes(0), routes(std::move(route_table)), remaining(indegrees.size()) {
       // 接纳阶段的空向量也使用长度构造，使 MSVC Debug 迭代器代理的分配失败可展开。
       resolved_nodes.reserve(remaining);
-      if (drive)
+      if (drive && !routes)
         automatic.emplace(*graph, *drive);
       for (job_id id = 0; id < indegrees.size(); ++id)
         if (!indegrees[id])
@@ -150,10 +166,16 @@ struct run_state : std::enable_shared_from_this<run_state> {
     std::vector<bool> taken;
     std::vector<job_id> resolved_nodes;
     std::optional<executor_batches> automatic;
+    std::unique_ptr<domain_routes> routes;
     std::size_t next_node{}, ready_count{}, remaining{}, running{};
     bool any_failed{};
 
+    const execution_route& route(job_id id) const noexcept {
+      return routes->domains[graph->domains.empty() ? 0 : graph->domains[id].index];
+    }
     void make_ready(job_id id) noexcept {
+      if (routes && !route(id).required)
+        ++routes->assist_ready;
       resolved_nodes.push_back(id);
       ++ready_count;
       if (automatic)
@@ -168,16 +190,22 @@ struct run_state : std::enable_shared_from_this<run_state> {
       if (preferred && preferred->pos < preferred->end) {
         id = automatic->members[preferred->pos++];
       } else {
-        while (taken[resolved_nodes[next_node]])
+        while (taken[resolved_nodes[next_node]] ||
+               (routes && route(resolved_nodes[next_node]).required))
           ++next_node;
         id = resolved_nodes[next_node++];
       }
+      take(id);
+      return id;
+    }
+    void take(job_id id) noexcept {
+      if (routes && !route(id).required)
+        --routes->assist_ready;
       taken[id] = true;
       --ready_count;
       if (automatic)
         --automatic->batches[automatic->batch_of[id]].available;
       ++running;
-      return id;
     }
     void skip_dependents(job_id failed) noexcept {
       // 每个节点仅在可运行或确定跳过时入列一次。用新增的尾部逐层传播失败，无需递归或额外分配。
@@ -220,9 +248,10 @@ struct run_state : std::enable_shared_from_this<run_state> {
     std::unique_ptr<completion_node> next;
   };
 
-  run_state(std::shared_ptr<scheduler_state> scheduler, std::shared_ptr<graph_data> graph)
-      : owner(std::move(scheduler)),
-        work(std::make_unique<run_workspace>(std::move(graph), owner->automatic)) {}
+  run_state(std::shared_ptr<scheduler_state> scheduler, std::shared_ptr<graph_data> graph,
+            std::unique_ptr<domain_routes> routes)
+      : owner(std::move(scheduler)), work(std::make_unique<run_workspace>(
+                                         std::move(graph), owner->automatic, std::move(routes))) {}
   std::shared_ptr<scheduler_state> owner;
   std::unique_ptr<run_workspace> work;
   std::unique_ptr<completion_node> callbacks;
@@ -233,13 +262,14 @@ struct run_state : std::enable_shared_from_this<run_state> {
   std::size_t live_nodes{}, total_nodes{}, depth{}, charge{};
   std::shared_ptr<joined_group> joined;
   std::shared_ptr<run_state> sibling;
-  bool held{};
+  bool held{}, multi_domain{};
   std::size_t active_pumps{};
   job_status status{job_status::pending};
   std::atomic<bool> cancel_requested{};
 
   bool available() const noexcept {
-    return work && !held && !cancel_requested && work->ready_count;
+    return work && !held && !cancel_requested &&
+           (work->routes ? work->routes->assist_ready : work->ready_count);
   }
 
   // 调用方持调度锁。成功认领后 running 保证工作区一直存活到 resolve。
@@ -287,8 +317,22 @@ struct run_state : std::enable_shared_from_this<run_state> {
   }
 
   void finish_if_ready(std::unique_lock<std::mutex> lock) noexcept {
+    std::shared_ptr<run_state> parent;
+    auto* current = this;
+    while (auto next = current->finish_one(lock)) {
+      parent = std::move(next);
+      current = parent.get();
+    }
+    if (parent) {
+      lock.unlock();
+      dispatch(parent);
+    }
+  }
+
+  // 沿父链逐层交付完成，不消耗与用户配置的嵌套深度成正比的调用栈。
+  std::shared_ptr<run_state> finish_one(std::unique_lock<std::mutex>& lock) noexcept {
     if (held || !work || work->running || (work->remaining && !cancel_requested))
-      return;
+      return {};
     const auto final = work->any_failed   ? job_status::failed
                        : cancel_requested ? job_status::cancelled
                                           : job_status::succeeded;
@@ -322,12 +366,11 @@ struct run_state : std::enable_shared_from_this<run_state> {
       if (!--group->remaining) {
         auto& parent = *group->parent;
         parent.work->resolve(group->node, group->failed, parent.cancel_requested);
-        parent.finish_if_ready(std::move(lock));
-        dispatch(group->parent);
-        return;
+        return std::move(group->parent);
       }
     }
     owner->release_idle_drivers(lock);
+    return {};
   }
 };
 } // namespace detail
@@ -390,9 +433,49 @@ execution::driver_action shared_turn(detail::scheduler_state& s, std::size_t ind
   s.release_idle_drivers(lock);
   return execution::driver_action::idle;
 }
+void dispatch_domains(const std::shared_ptr<run_state>& run) noexcept {
+  auto& s = *run->owner;
+  for (;;) {
+    execution::continuation_permit permit;
+    job_id id{};
+    {
+      std::lock_guard lock{s.mutex};
+      if (!run->work || run->held || run->cancel_requested || !run->work->routes)
+        return;
+      auto& w = *run->work;
+      auto& routes = *w.routes;
+      if (routes.next_post >= w.resolved_nodes.size())
+        return;
+      id = w.resolved_nodes[routes.next_post++];
+      if (w.taken[id] || !w.route(id).target)
+        continue;
+      permit = std::move(routes.permits[id]);
+      ++s.deliveries;
+    }
+    execution::work_item turn{[run, id]() noexcept {
+      auto& s = *run->owner;
+      std::unique_lock lock{s.mutex};
+      if (run->work && !run->cancel_requested && !run->work->taken[id]) {
+        run->status = job_status::running;
+        run->work->take(id);
+        lock.unlock();
+        run->execute(id);
+        dispatch(run);
+        lock.lock();
+      }
+      --s.deliveries;
+      s.changed.notify_all();
+      s.release_idle_drivers(lock);
+    }};
+    if (!permit.try_post(std::move(turn)))
+      CAORS_FATAL("invalid domain permit");
+  }
+}
 // 每组完全就绪的节点提供一次有预算的驱动机会。普通队列满或关闭后仍可兑现。
 void dispatch(const std::shared_ptr<run_state>& requested) noexcept {
   auto& s = *requested->owner;
+  if (requested->multi_domain)
+    dispatch_domains(requested);
   if (!s.automatic) {
     std::lock_guard lock{s.mutex};
     if (s.shared)
@@ -408,7 +491,7 @@ void dispatch(const std::shared_ptr<run_state>& requested) noexcept {
       if (requested->root->active_pumps >= s.automatic->max_pumps)
         return;
       auto pending = [](const auto& r) {
-        return r->work && !r->held && !r->cancel_requested &&
+        return r->work && r->work->automatic && !r->held && !r->cancel_requested &&
                r->work->automatic->next_batch < r->work->automatic->posted.size();
       };
       if (!pending(run)) {
@@ -461,11 +544,38 @@ void dispatch(const std::shared_ptr<run_state>& requested) noexcept {
 } // namespace
 
 namespace {
+job_error from_submit_error(execution::submit_error error) noexcept {
+  switch (error) {
+  case execution::submit_error::invalid:
+    return job_error::invalid;
+  case execution::submit_error::closed:
+    return job_error::closed;
+  case execution::submit_error::full:
+    return job_error::full;
+  case execution::submit_error::out_of_memory:
+    return job_error::out_of_memory;
+  }
+  return job_error::invalid;
+}
 result<std::shared_ptr<detail::run_state>, job_error>
 prepare_run(const std::shared_ptr<detail::scheduler_state>& owner,
-            const std::shared_ptr<detail::graph_data>& data) {
+            const std::shared_ptr<detail::graph_data>& data,
+            std::unique_ptr<detail::domain_routes> routes) {
   auto& s = *owner;
-  auto run = std::make_shared<detail::run_state>(owner, data);
+  if (routes) {
+    for (job_id i = 0; i < data->jobs.size(); ++i) {
+      const auto index = data->domains.empty() ? 0 : data->domains[i].index;
+      auto& route = routes->domains[index];
+      if (route.target) {
+        auto permit = route.target->reserve_continuation();
+        if (!permit)
+          return unexpected{from_submit_error(permit.error())};
+        routes->permits[i] = std::move(*permit);
+      }
+    }
+  }
+  auto run = std::make_shared<detail::run_state>(owner, data, std::move(routes));
+  run->multi_domain = static_cast<bool>(run->work->routes);
   if (auto& schedule = run->work->automatic; schedule) {
     schedule->permits.reserve(schedule->batches.size());
     for (std::size_t i = 0; i < schedule->batches.size(); ++i) {
@@ -482,7 +592,9 @@ prepare_run(const std::shared_ptr<detail::scheduler_state>& owner,
   return run;
 }
 }
-result<void, job_error> job_context::spawn_joined(const job_graph& graph) noexcept {
+result<void, job_error>
+job_context::spawn_joined(const job_graph& graph,
+                          std::span<const job_domain_mapping> mapping) noexcept {
   auto& parent = *node_.run;
   auto& root = *parent.root;
   const auto data = graph.data_;
@@ -509,7 +621,28 @@ result<void, job_error> job_context::spawn_joined(const job_graph& graph) noexce
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
-    auto prepared = prepare_run(parent.owner, data);
+    std::unique_ptr<detail::domain_routes> routes;
+    if (mapping.size() != data->affinities.size())
+      return unexpected{job_error::invalid};
+    if (parent.multi_domain || !mapping.empty()) {
+      if (!parent.multi_domain)
+        return unexpected{job_error::invalid};
+      routes = std::make_unique<detail::domain_routes>(mapping.size(), data->jobs.size());
+      routes->domains[0] = parent.work->route(node_.id);
+      std::vector<bool> mapped(mapping.size() + 1);
+      for (auto [child, source] : mapping) {
+        if (!child.index || child.index > mapping.size() || mapped[child.index] ||
+            source.index >= parent.work->routes->domains.size())
+          return unexpected{job_error::invalid};
+        mapped[child.index] = true;
+        auto& route = routes->domains[child.index];
+        route = parent.work->routes->domains[source.index];
+        route.required |= data->affinities[child.index - 1] == job_affinity::required;
+        if (route.required && (!route.target || parent.owner->inline_only))
+          return unexpected{job_error::forbidden};
+      }
+    }
+    auto prepared = prepare_run(parent.owner, data, std::move(routes));
     if (!prepared)
       return unexpected{prepared.error()};
     auto child = std::move(*prepared);
@@ -549,7 +682,9 @@ result<void, job_error> job_context::spawn_joined(const job_graph& graph) noexce
 }
 job_id job_graph_builder::add(job_function job) {
   const auto id = jobs_.size();
-  edges_.emplace_back();
+  if (!affinities_.empty())
+    domains_.resize(id + 1);
+  edges_.emplace_back(std::size_t{0});
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
@@ -560,6 +695,20 @@ job_id job_graph_builder::add(job_function job) {
     throw;
   }
 #endif
+  return id;
+}
+job_domain_id job_graph_builder::add_domain(job_affinity affinity) {
+  if (affinities_.empty())
+    domains_.resize(jobs_.size());
+  affinities_.push_back(affinity);
+  return {affinities_.size()};
+}
+result<job_id, job_error> job_graph_builder::add(job_function fn, job_domain_id domain) {
+  if (domain.index > affinities_.size())
+    return unexpected{job_error::invalid};
+  const auto id = add(std::move(fn));
+  if (domain.index)
+    domains_[id] = domain;
   return id;
 }
 result<void, job_error> job_graph_builder::precede(job_id before, job_id after) {
@@ -578,19 +727,45 @@ result<job_id, job_error> job_graph_builder::append(job_graph_builder&& fragment
       count > edges_.max_size() - offset)
     return unexpected{job_error::invalid};
   // 两次扩容完成后仅交换边表和移动无异常回调，不发布半个片段。
+  if (fragment.affinities_.size() > affinities_.max_size() - affinities_.size())
+    return unexpected{job_error::invalid};
+  const auto domain_base = affinities_.size();
+  affinities_.reserve(domain_base + fragment.affinities_.size());
+  if (domain_base || !fragment.affinities_.empty())
+    domains_.resize(offset + count);
   jobs_.reserve(offset + count);
-  edges_.resize(offset + count);
+  edges_.reserve(offset + count);
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    while (edges_.size() < offset + count)
+      edges_.emplace_back(std::size_t{0});
+#if CAORS_HAS_EXCEPTIONS
+  } catch (...) {
+    while (edges_.size() > offset)
+      edges_.pop_back();
+    throw;
+  }
+#endif
+  affinities_.insert(affinities_.end(), fragment.affinities_.begin(), fragment.affinities_.end());
   for (job_id i = 0; i < count; ++i) {
+    if (!fragment.affinities_.empty() && fragment.domains_[i].index)
+      domains_[offset + i] = {domain_base + fragment.domains_[i].index};
     for (auto& successor : fragment.edges_[i])
       successor += offset;
     edges_[offset + i].swap(fragment.edges_[i]);
     jobs_.push_back(std::move(fragment.jobs_[i]));
   }
+  fragment.domains_.clear();
+  fragment.affinities_.clear();
   fragment.edges_.clear();
   fragment.jobs_.clear();
   return offset;
 }
 result<job_graph, job_error> job_graph_builder::build() && {
+  for (auto affinity : affinities_)
+    if (affinity != job_affinity::required && affinity != job_affinity::preferred)
+      return unexpected{job_error::invalid};
   auto data = std::make_shared<detail::graph_data>();
   data->indegrees.resize(jobs_.size());
   for (job_id i = 0; i < jobs_.size(); ++i) {
@@ -600,14 +775,14 @@ result<job_graph, job_error> job_graph_builder::build() && {
       ++data->indegrees[to];
   }
   auto counts = data->indegrees;
-  std::vector<job_id> level;
+  std::vector<job_id> level(0);
   for (job_id i = 0; i < counts.size(); ++i)
     if (!counts[i])
       level.push_back(i);
   std::size_t visited{};
   while (!level.empty()) {
     visited += level.size();
-    std::vector<job_id> next;
+    std::vector<job_id> next(0);
     for (auto id : level)
       for (auto to : edges_[id])
         if (!--counts[to])
@@ -617,6 +792,9 @@ result<job_graph, job_error> job_graph_builder::build() && {
   }
   if (visited != jobs_.size())
     return unexpected{job_error::cycle};
+  domains_.resize(affinities_.empty() ? 0 : jobs_.size());
+  data->domains = std::move(domains_);
+  data->affinities = std::move(affinities_);
   data->jobs = std::move(jobs_);
   data->edges = std::move(edges_);
   return job_graph{std::move(data)};
@@ -660,7 +838,7 @@ bool job_run::request_cancel() const noexcept {
   return true;
 }
 result<job_status, job_error> job_run::wait() const {
-  if (!may_block())
+  if (!may_block() || state_->multi_domain)
     return unexpected{job_error::forbidden};
   auto& s = *state_->owner;
   std::unique_lock lock{s.mutex};
@@ -763,11 +941,37 @@ result<job_run, job_error> scheduler::submit_bound(const job_graph& graph,
     if (data->busy)
       return unexpected{job_error::busy};
   }
-  auto prepared = prepare_run(state_, data);
+  const auto count = data->affinities.size();
+  if ((!s.inline_only || !options.domains.empty()) && options.domains.size() != count)
+    return unexpected{job_error::invalid};
+  std::unique_ptr<detail::domain_routes> routes;
+  if (count) {
+    routes = std::make_unique<detail::domain_routes>(count, data->jobs.size());
+    if (s.automatic)
+      routes->domains[0].target = s.automatic->target;
+    for (auto& b : options.domains) {
+      if (!b.domain.index || b.domain.index > count || routes->domains[b.domain.index].target)
+        return unexpected{job_error::invalid};
+      routes->domains[b.domain.index].target = b.target;
+    }
+    for (std::size_t i = 1; i <= count; ++i) {
+      auto& route = routes->domains[i];
+      const auto affinity = data->affinities[i - 1];
+      if (affinity != job_affinity::required && affinity != job_affinity::preferred)
+        return unexpected{job_error::invalid};
+      route.required = affinity == job_affinity::required;
+      if (s.inline_only) {
+        if (route.required)
+          return unexpected{job_error::forbidden};
+        route.target.reset();
+      }
+    }
+  }
+  auto prepared = prepare_run(state_, data, std::move(routes));
   if (!prepared)
     return unexpected{prepared.error()};
   auto run = std::move(*prepared);
-  run->options = options;
+  run->options.subgraphs = options.subgraphs;
   {
     std::unique_lock lock{s.mutex};
     if (s.closed)
@@ -869,6 +1073,7 @@ result<job_status, job_error> scheduler::inline_bound(const job_graph& graph,
   if (executing_job)
     return unexpected{job_error::forbidden};
   scheduler local{manual_drive};
+  local.state_->inline_only = true;
   auto run = local.submit_bound(graph, binding, options);
   if (!run)
     return unexpected{run.error()};
@@ -878,7 +1083,7 @@ result<job_status, job_error> scheduler::inline_bound(const job_graph& graph,
 result<job_status, job_error> scheduler::help_until(const job_run& run) {
   if (run.state_->owner != state_)
     return unexpected{job_error::invalid};
-  if (!may_block())
+  if (!may_block() || run.state_->multi_domain)
     return unexpected{job_error::forbidden};
   while (!run.ready()) {
     if (pump(1))

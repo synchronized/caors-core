@@ -8,6 +8,7 @@
 #include "caors/memory/memory_resource.h"
 #include <atomic>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace caors::jobs {
@@ -29,6 +30,17 @@ enum class job_error {
   forbidden,
   out_of_memory
 };
+/** @brief 图内执行域编号，零表示默认域。 */
+struct job_domain_id {
+  std::size_t index{};
+  friend bool operator==(job_domain_id, job_domain_id) = default;
+};
+/** @brief Required 只允许在绑定入口执行，Preferred 允许宿主协助。 */
+enum class job_affinity { required, preferred };
+/** @brief 将子图的显式域映射到本次父图已有的域。 */
+struct job_domain_mapping {
+  job_domain_id child, parent;
+};
 /** @brief 单个节点在本次执行中的协作取消和失败入口，仅在调用期间有效。 */
 class CAORS_API job_context {
 public:
@@ -37,7 +49,8 @@ public:
   /** @brief 标记本节点失败。其依赖后继会跳过，独立分支可继续。 */
   void fail() noexcept;
   /** @brief 接纳本节点的结构化子图。回调与 Scratch 结束后才允许启动，父后继等待全部子图。 */
-  [[nodiscard]] result<void, job_error> spawn_joined(const job_graph& graph) noexcept;
+  [[nodiscard]] result<void, job_error>
+  spawn_joined(const job_graph& graph, std::span<const job_domain_mapping> mapping = {}) noexcept;
   /** @brief 借用节点执行线程的临时资源。回调返回前须销毁临时对象，借用不得传给其他线程或后继。 */
   [[nodiscard]] memory::memory_resource& scratch_resource() const noexcept;
 
@@ -73,7 +86,7 @@ template <class T> class job_graph_for {
 /** @brief 登记节点和有向依赖，构建时检查环。 */
 class CAORS_API job_graph_builder {
 public:
-  job_graph_builder() = default;
+  job_graph_builder() : affinities_(0), domains_(0), jobs_(0), edges_(0) {}
   job_graph_builder(job_graph_builder&&) noexcept = default;
   job_graph_builder& operator=(job_graph_builder&&) noexcept = default;
   job_graph_builder(const job_graph_builder&) = delete;
@@ -81,6 +94,13 @@ public:
   /** @brief 接管一个 CPU 回调，返回图内编号。 */
   job_id add(job_function job);
   template <class F> job_id add(F&& f) { return add(job_function{std::forward<F>(f)}); }
+  /** @brief 登记图内执行域，在每次提交时绑定实际执行器。 */
+  job_domain_id add_domain(job_affinity affinity);
+  /** @brief 在指定局部域中登记节点，非法编号返回 invalid。 */
+  [[nodiscard]] result<job_id, job_error> add(job_function job, job_domain_id domain);
+  template <class F> [[nodiscard]] result<job_id, job_error> add(F&& fn, job_domain_id domain) {
+    return add(job_function{std::forward<F>(fn)}, domain);
+  }
   /** @brief 登记先后关系；重复边、自环及越界编号返回错误。 */
   [[nodiscard]] result<void, job_error> precede(job_id before, job_id after);
   /** @brief 将独立构建的节点和边整体追加，返回首节点编号。失败时保留双方已有拓扑。 */
@@ -89,6 +109,8 @@ public:
   [[nodiscard]] result<job_graph, job_error> build() &&;
 
 private:
+  std::vector<job_affinity> affinities_;
+  std::vector<job_domain_id> domains_;
   std::vector<job_function> jobs_;
   std::vector<std::vector<job_id>> edges_;
 };
@@ -105,6 +127,18 @@ public:
     return builder_.add([fn = std::forward<F>(fn)](job_context& ctx) mutable noexcept {
       std::invoke(fn, ctx, *static_cast<const T*>(ctx.binding_address()));
     });
+  }
+  /** @brief 登记局部执行域。 */
+  job_domain_id add_domain(job_affinity affinity) { return builder_.add_domain(affinity); }
+  /** @brief 将带类型参数的节点登记到指定域。 */
+  template <class F>
+    requires std::is_nothrow_invocable_v<std::decay_t<F>&, job_context&, const T&>
+  [[nodiscard]] result<job_id, job_error> add(F&& fn, job_domain_id domain) {
+    return builder_.add(
+        [fn = std::forward<F>(fn)](job_context& ctx) mutable noexcept {
+          std::invoke(fn, ctx, *static_cast<const T*>(ctx.binding_address()));
+        },
+        domain);
   }
   /** @brief 登记节点之间的有向依赖。 */
   [[nodiscard]] result<void, job_error> precede(job_id before, job_id after) {

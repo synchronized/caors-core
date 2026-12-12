@@ -16,9 +16,15 @@ enum class job_status { pending, running, succeeded, cancelled, failed };
 struct subgraph_limits {
   std::size_t max_live_nodes{}, max_total_nodes{}, max_depth{};
 };
+/** @brief 将静态图的一个局部域绑定到宿主执行器。执行器须活到相关投递排空。 */
+struct job_domain_binding {
+  job_domain_id domain;
+  execution::executor_ref target;
+};
 /** @brief 本次运行使用的动态工作预算。 */
 struct job_run_options {
   subgraph_limits subgraphs{};
+  std::span<const job_domain_binding> domains{};
 };
 /** @brief 在调用线程同步执行指定图并返回终态。图已被占用时返回 busy，作业内调用返回 forbidden。 */
 [[nodiscard]] CAORS_API result<job_status, job_error> execute_inline(const job_graph& graph);

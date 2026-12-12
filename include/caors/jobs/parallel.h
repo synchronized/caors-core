@@ -249,8 +249,8 @@ result<job_run, job_error> parallel_transform_reduce(scheduler& s, std::span<I, 
       for (const auto& v : block.subspan(1)) {
         if (ctx.stop_requested())
           return;
-        sum = static_cast<T>(
-            std::invoke(*fn, std::as_const(sum), static_cast<T>(std::invoke(*map, v))));
+        const T value = static_cast<T>(std::invoke(*map, v));
+        sum = static_cast<T>(std::invoke(*fn, std::as_const(sum), value));
       }
       (*partial)[i].emplace(sum);
     });
