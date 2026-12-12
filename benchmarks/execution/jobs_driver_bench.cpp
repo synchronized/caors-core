@@ -3,7 +3,9 @@
 
 #include "caors/execution/manual_executor.h"
 #include "caors/execution/thread_pool.h"
-#include "caors/jobs/scheduler.h"
+#include "caors/jobs/parallel.h"
+#include <algorithm>
+#include <string_view>
 
 #include <array>
 #include <chrono>
@@ -214,9 +216,134 @@ void measure(shape topology, drivers& host) {
     }
   }
 }
+// 每行保留同一负载的一次原始样本，分配单独测量以免改变计时轮。
+template <class F> void extension_samples(const char* name, std::size_t grain, F fn) {
+  for (int i = -warmups; i < iterations; ++i) {
+    const auto start = clock_type::now();
+    fn();
+    const auto ns = elapsed(start);
+    if (i < 0)
+      continue;
+    allocations = 0;
+    count_allocations = true;
+    fn();
+    count_allocations = false;
+    std::printf("%s,%zu,%d,%lld,%zu\n", name, grain, i, ns, allocations);
+  }
+}
+void measure_extensions() {
+  std::puts("operation,grain,sample,total_ns,caller_new_calls");
+  scheduler manual{manual_drive};
+  std::array<unsigned, 256> values{};
+  struct frame {
+    std::span<unsigned> values;
+    unsigned seed;
+  };
+  auto make_frame = [] {
+    job_graph_builder_for<frame> builder;
+    for (std::size_t i = 0; i < 8; ++i)
+      builder.add([i](job_context&, const frame& f) noexcept {
+        for (std::size_t j = i * 32; j < (i + 1) * 32; ++j)
+          f.values[j] = f.seed + static_cast<unsigned>(j);
+      });
+    return std::move(builder).build().value();
+  };
+  auto reused = make_frame();
+  frame f{values, 0};
+  for (bool rebuild : {false, true})
+    extension_samples(rebuild ? "binding_rebuild" : "binding_reuse", 32, [&] {
+      ++f.seed;
+      auto bound = run_binding<frame>::borrow(std::cref(f));
+      require(execute_inline(rebuild ? make_frame() : reused, std::move(bound)).value() ==
+              job_status::succeeded);
+      require(values.back() == f.seed + 255);
+    });
+  for (auto grain : {1u, 8u, 32u, 128u}) {
+    auto block = [&](job_context&, index_range range) noexcept {
+      for (auto i = range.first; i < range.last; ++i)
+        values[i] = static_cast<unsigned>(i);
+    };
+    extension_samples("static_blocks", grain, [&] {
+      auto run = parallel_for_blocks(manual, values.size(), grain, block).value();
+      manual.pump(values.size());
+      require(run.status() == job_status::succeeded);
+    });
+    job_graph_builder parent;
+    parent.add([&](job_context& ctx) noexcept {
+      if (!parallel_for_joined(ctx, values.size(), grain, block))
+        ctx.fail();
+    });
+    auto graph = std::move(parent).build().value();
+    extension_samples("joined_blocks", grain, [&] {
+      require(execute_inline(graph, job_run_options{{256, 256, 1}}).value() ==
+              job_status::succeeded);
+    });
+  }
+  manual_executor backend{0, nodes};
+  scheduler one_shot{executor_ref{backend}, 8, 2};
+  auto persistent = scheduler::with_drivers(driver_executor_ref{backend}, {8, 2, 2}).value();
+  workload chain{shape::chain};
+  auto long_graph = chain.build();
+  for (bool shared : {false, true})
+    extension_samples(shared ? "persistent_chain" : "once_chain", 8, [&] {
+      auto& scheduler = shared ? *persistent : one_shot;
+      auto run = scheduler.submit(long_graph).value();
+      while (!scheduler.drained())
+        require(backend.poll() > 0);
+      require(run.status() == job_status::succeeded);
+    });
+}
+template <class Host> void measure_lanes(Host& host, unsigned workers) {
+  constexpr std::size_t count = 256;
+  auto* lane = host.create_lane({count, 0, 1, 2}).value();
+  std::array<long long, count> delays{}, busy{};
+  std::array<unsigned, count> checks{};
+  const auto start = clock_type::now();
+  for (std::size_t i = 0; i < count; ++i) {
+    const auto queued = clock_type::now();
+    work_item item{[&, i, queued]() noexcept {
+      const auto begin = clock_type::now();
+      delays[i] = std::chrono::duration_cast<std::chrono::nanoseconds>(begin - queued).count();
+      auto value = static_cast<unsigned>(i);
+      for (unsigned k = 0; k < (i % 2 ? 2000u : 200u); ++k)
+        value = value * 1664525u + 1013904223u;
+      checks[i] = value;
+      busy[i] = elapsed(begin);
+    }};
+    require((i % 2 ? lane->try_post(std::move(item)) : host.try_post(std::move(item))).has_value());
+  }
+  host.close();
+  if constexpr (std::same_as<Host, manual_executor>) {
+    while (host.poll()) {
+    }
+  } else
+    require(host.join());
+  const auto total = elapsed(start);
+  long long active{};
+  unsigned checksum{};
+  for (std::size_t i = 0; i < count; ++i) {
+    active += busy[i];
+    checksum ^= checks[i];
+    std::printf("%s,%d,%zu,%lld,0\n", i % 2 ? "lane_queue_delay" : "default_queue_delay", workers,
+                i, delays[i]);
+  }
+  std::printf("lane_mixed_total,%u,%zu,%lld,0\nlane_worker_busy,%u,%zu,%lld,0\n", workers, count,
+              total, workers, count, active);
+  require(checksum != 0);
+}
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  if (argc == 2 && std::string_view{argv[1]} == "--extensions") {
+    measure_extensions();
+    manual_executor manual{256};
+    measure_lanes(manual, 1);
+#if CAORS_HAS_BACKGROUND_THREADS
+    thread_pool pool{{.worker_count = 2, .queue_capacity = 256}};
+    measure_lanes(pool, 2);
+#endif
+    return 0;
+  }
   drivers host;
   std::puts("shape,drive,graph,sample,build_ns,submit_ns,total_ns,caller_new_calls");
   for (auto topology :

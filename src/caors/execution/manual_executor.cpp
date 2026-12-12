@@ -4,6 +4,7 @@
 #include "caors/execution/manual_executor.h"
 
 #include "caors/execution/detail/bounded_queue.h"
+#include "caors/memory/resource.h"
 #include <limits>
 
 namespace caors::execution {
@@ -11,8 +12,13 @@ namespace caors::execution {
 manual_executor::manual_executor(std::size_t queue_capacity,
                                  continuation_slots continuation_capacity,
                                  caors::memory::memory_resource& resource)
-    : queue_(std::make_unique<detail::bounded_queue>(executor_ref{*this}, queue_capacity,
-                                                     continuation_capacity, resource)) {}
+    : queue_(caors::make<detail::bounded_queue>(&resource, executor_ref{*this}, queue_capacity,
+                                                continuation_capacity, resource),
+             queue_deleter{&resource}) {}
+
+void manual_executor::queue_deleter::operator()(detail::bounded_queue* queue) const noexcept {
+  caors::destroy(queue, resource);
+}
 
 manual_executor::~manual_executor() = default;
 

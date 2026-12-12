@@ -37,5 +37,22 @@ int main() {
   if (!frame)
     return 6;
   auto executed = manual.pump(*frame, 1);
-  return executed && *executed == 1 && count == 2 && frame->ready() && manual.drained() ? 0 : 7;
+  if (!executed || *executed != 1 || count != 2 || !frame->ready() || !manual.drained())
+    return 7;
+  jobs::job_graph_builder_for<int> typed;
+  auto domain = typed.add_domain(jobs::job_affinity::required);
+  if (!typed.add([&](jobs::job_context&, const int& increment) noexcept { count += increment; },
+                 domain))
+    return 8;
+  auto plan = std::move(typed).build();
+  execution::manual_executor worker{0};
+  auto lane = worker.create_lane({1, 1, 1, 1});
+  if (!plan || !lane)
+    return 9;
+  std::array bindings{jobs::job_domain_binding{domain, execution::executor_ref{**lane}}};
+  auto pending =
+      manual.submit(*plan, jobs::run_binding<int>::own(5), jobs::job_run_options{{}, bindings});
+  if (!pending || worker.poll() != 1)
+    return 10;
+  return count == 7 && pending->ready() && manual.drained() ? 0 : 11;
 }

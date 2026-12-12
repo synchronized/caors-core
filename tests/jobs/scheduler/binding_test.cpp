@@ -112,6 +112,23 @@ TEST_CASE("组合分块片段使用父图端点并覆盖尾块", "[jobs.algorith
   CHECK(partition_grain(5, 2).value() == 3);
   CHECK(partition_grain(0, 0).error() == job_error::invalid);
 }
+TEST_CASE("归约片段依赖上游逐元素变换，空输入写出初值", "[jobs.algorithms]") {
+  std::array<int, 5> data{};
+  const auto n = GENERATE(0u, 5u);
+  job_graph_builder builder;
+  auto fill = add_parallel_for(builder, n, 2,
+                               [&](std::size_t i) noexcept { data[i] = static_cast<int>(i + 1); });
+  REQUIRE(fill);
+  int sum{};
+  auto reduce = add_parallel_reduce(builder, std::span<const int>{data}.first(n), 2, 7, sum,
+                                    [](int a, int b) noexcept { return a + b; });
+  REQUIRE(reduce);
+  REQUIRE(builder.precede(fill->exit, reduce->entry));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  REQUIRE(execute_inline(*graph).value() == job_status::succeeded);
+  CHECK(sum == (n ? 22 : 7));
+}
 TEST_CASE("前缀扫描原位输出及区间重叠检查", "[jobs.algorithms]") {
   scheduler s{manual_drive};
   std::array<int, 5> values{1, 2, 3, 4, 5};

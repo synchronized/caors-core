@@ -19,6 +19,35 @@
 namespace {
 using namespace caors::execution;
 
+TEST_CASE("运行中跨线程唤醒不会丢失，停止释放空闲许可", "[pool.driver]") {
+  thread_pool host{{.worker_count = 2, .queue_capacity = 0}};
+  std::latch first{1}, allow{1}, second{1};
+  std::atomic<unsigned> calls{0}, active{0}, overlap{0};
+  driver_callback callback{[&]() noexcept {
+    if (++active != 1)
+      ++overlap;
+    if (++calls == 1) {
+      first.count_down();
+      allow.wait();
+    } else
+      second.count_down();
+    --active;
+    return driver_action::idle;
+  }};
+  auto slot = host.reserve_driver(std::move(callback));
+  REQUIRE(slot);
+  REQUIRE(slot->request_schedule());
+  first.wait();
+  host.close();
+  REQUIRE(slot->request_schedule());
+  REQUIRE(slot->request_schedule());
+  allow.count_down();
+  second.wait();
+  slot->stop();
+  REQUIRE(host.join());
+  CHECK(calls == 2);
+  CHECK(overlap == 0);
+}
 TEST_CASE("一个 Lane 占满并发额度后其他 Lane 仍可运行", "[execution.lane]") {
   thread_pool pool{{.worker_count = 2, .queue_capacity = 1}};
   auto lane = pool.create_lane({2, 0, 1, 1});

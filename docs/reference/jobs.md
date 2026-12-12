@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 
-# Jobs 静态任务图
+# Jobs 作业图
 
 Jobs 运行同步、无异常的 CPU 工作。宿主可以提供 Execution 执行器自动推进，也可以直接在调用线程按节点预算推进。需要等待外部 I/O 的代码使用 [Async](tasks.md)。图拥有节点的可调用对象，调用方负责保活其中借用的数据。
 
@@ -40,3 +40,27 @@ v0.10.0 使用者可按[升级指南](../guides/upgrade-v0-11.md)选择线程池
 `caors/jobs/parallel.h` 提供 `parallel_for`、`parallel_for_each` 和 `parallel_reduce`，均返回图执行句柄，grain 必须大于零。归约先按连续固定分块求局部结果，再按块编号从小到大与初值合并。输入区间、输出引用及借用对象须活到 run 终态，归约输出在末节点写入。相同输入和 grain 的合并次序固定。
 
 安装包可通过 `find_package(caors CONFIG REQUIRED COMPONENTS jobs)` 请求作业调度，链接 `caors::jobs`。协程等待作业时，请求 `async_jobs` 并链接 `caors::async_jobs`。包含 `caors/integration/await_job.h`，在协程中用 `co_await caors::integration::await_job(run)` 取得图的终态。取消观察者会撤回本次等待。需要停止 CPU 工作时显式调用 `run.request_cancel()`；运行时登记的外部生产者保留到图的实际完成回调。
+
+## 运行参数和算法组合
+
+用 `job_graph_builder_for<T>` 登记接收 `(job_context&, const T&)` 的节点。先用 `run_binding<T>::own(...)` 构造一次提交的参数，或用 `borrow(std::cref(value))` 借用参数，再调用 `submit(graph, std::move(binding))` 或同形式的 `execute_inline`。成功才转移句柄，拒绝接纳或分配异常时可重试。借用的数据须活到终态。对参数中指针、引用和 `reference_wrapper` 指向的可变数据，由宿主同步访问。
+
+`parallel_for_blocks` 将节点上下文与半开区间传给回调。宿主可使用 `partition_grain` 按并发度提示计算粒度，块内用 `stop_requested()` 协作取消。`add_parallel_for_blocks` 返回可连接到前驱与后继的两个端点。`parallel_transform` 和 `parallel_scan` 允许等长、互不重叠的区间以及同类型的原位输出。取消时输出可能已经部分修改。`parallel_transform_reduce` 按块编号合并，前缀扫描支持 inclusive 与 exclusive，两者均采用调用方给定的初值。宿主在需要事务性更新时使用独立输出缓冲区。
+
+## 结构化子图的预算
+
+```cpp
+caors::jobs::job_run_options options{
+    .subgraphs = {.max_live_nodes = 128, .max_total_nodes = 512, .max_depth = 2}};
+auto frame = scheduler.submit(graph, options);
+```
+
+三个额度只用于本次 Run，所有后代共享。每个被接纳的子图按节点数计入活跃和累计额度，空子图占一份。子图终态归还活跃额度，累计额度保留至本次运行结束。直接子图的深度为一。普通 `submit(graph)` 的额度均为零；静态图照常执行，节点尝试 `ctx.spawn_joined(child)` 返回 `job_error::full`。父节点决定是否调用 `ctx.fail()`。同步执行和带绑定的提交同样接受 `job_run_options`。
+
+子图在父回调返回且 Scratch 回收后才能开始，父后继等待已接纳子图的终态。父回调失败会撤回尚未发布的子图。顶层取消覆盖整棵运行树，调度器关闭后，已有 Run 仍可在剩余预算内接纳子图，目标执行器关闭时新申请的一次性许可可能遭拒。`parallel_for_joined` 复用相同的接纳规则。
+
+## 持续驱动、Lane 与执行域
+
+`scheduler::with_drivers(driver_executor_ref{executor}, options)` 在创建时预留整个调度器共享的持续席位，选项分别控制每轮节点数、全局席位数及单 Run 自动并发度。使用后先关闭调度器并推进至排空，再释放执行器。手动执行器和线程池可以创建稳定的 `executor_lane`；普通容量、续体容量、并发上限和轮转权重各自配置。权重决定调度机会，任务开始后自行运行到返回。宿主主动 pump 的节点由宿主管理并发。
+
+使用 `builder.add_domain(job_affinity::required)` 或 `preferred` 取得局部编号，登记节点时传入该编号。在 `job_run_options::domains` 中为每个显式域提供一个宿主执行入口；绑定表仅在提交期间借用，执行器本身须活到投递排空。Required 节点只经绑定入口执行。Preferred 允许宿主协助。同步执行可运行全 Preferred 图，遇到 Required 域返回 forbidden。多域 Run 的 `wait` 和 `help_until` 返回 forbidden，宿主可用完成回调或 Async 等待。子图默认域继承父节点的执行域，子图的显式域要映射到父图已绑定的域。

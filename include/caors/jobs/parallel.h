@@ -71,6 +71,17 @@ result<job_fragment, job_error> add_parallel_for_blocks(job_graph_builder& graph
     return unexpected{offset.error()};
   return job_fragment{*offset + entry, *offset + exit};
 }
+/** @brief 组合逐元素算法并返回片段端点。每次进入元素前检查取消。 */
+template <class F>
+  requires std::is_nothrow_invocable_v<const F&, std::size_t>
+result<job_fragment, job_error> add_parallel_for(job_graph_builder& graph, std::size_t count,
+                                                 std::size_t grain, F fn) {
+  return add_parallel_for_blocks(
+      graph, count, grain, [fn = std::move(fn)](job_context& ctx, index_range range) noexcept {
+        for (auto i = range.first; i < range.last && !ctx.stop_requested(); ++i)
+          std::invoke(fn, i);
+      });
+}
 /** @brief 构建可供同步或调度执行的分块图。块内协作取消由回调处理。 */
 template <class F>
   requires std::is_nothrow_invocable_v<const F&, job_context&, index_range>
@@ -227,21 +238,16 @@ result<job_run, job_error> parallel_scan(scheduler& s, std::span<I, N> input,
   return detail::submit_parallel(s, std::move(graph));
 }
 
-/** @brief 先在固定块内从左至右归约，再按块序与 initial 合并。输入及 output 须活到终态。 */
+namespace detail {
 template <class I, std::size_t N, class T, class Map, class F>
-  requires(std::is_nothrow_invocable_r_v<T, const Map&, const I&> &&
-           std::is_nothrow_copy_constructible_v<T> && std::is_nothrow_move_assignable_v<T> &&
-           std::is_nothrow_invocable_r_v<T, const F&, const T&, const T&>)
-result<job_run, job_error> parallel_transform_reduce(scheduler& s, std::span<I, N> items,
-                                                     std::size_t grain, T initial, T& output,
-                                                     Map transform, F combine) {
-  if (!grain)
-    return unexpected{job_error::invalid};
+job_id build_reduction(job_graph_builder& graph, std::span<I, N> items, std::size_t grain,
+                       T initial, T& output, Map transform, F combine, bool connect_entry) {
   const auto blocks = items.empty() ? 0 : 1 + (items.size() - 1) / grain;
   auto partial = std::make_shared<std::vector<std::optional<T>>>(blocks);
   auto map = std::make_shared<const Map>(std::move(transform));
   auto fn = std::make_shared<const F>(std::move(combine));
-  job_graph_builder graph;
+  if (connect_entry)
+    graph.add([](job_context&) noexcept {});
   for (std::size_t i = 0; i < blocks; ++i) {
     auto block = items.subspan(i * grain, (std::min)(grain, items.size() - i * grain));
     graph.add([partial, fn, map, block, i](job_context& ctx) noexcept {
@@ -264,9 +270,49 @@ result<job_run, job_error> parallel_transform_reduce(scheduler& s, std::span<I, 
     }
     output = std::move(sum);
   });
-  for (job_id i = 0; i < blocks; ++i)
-    (void)graph.precede(i, last);
+  const job_id begin = connect_entry ? 1 : 0;
+  for (job_id id = begin; id < last; ++id) {
+    if (connect_entry)
+      (void)graph.precede(0, id);
+    (void)graph.precede(id, last);
+  }
+  if (connect_entry && !blocks)
+    (void)graph.precede(0, last);
+  return last;
+}
+}
+/** @brief 先在固定块内从左至右归约，再按块序与 initial 合并。输入及 output 须活到终态。 */
+template <class I, std::size_t N, class T, class Map, class F>
+  requires(std::is_nothrow_invocable_r_v<T, const Map&, const I&> &&
+           std::is_nothrow_copy_constructible_v<T> && std::is_nothrow_move_assignable_v<T> &&
+           std::is_nothrow_invocable_r_v<T, const F&, const T&, const T&>)
+result<job_run, job_error> parallel_transform_reduce(scheduler& s, std::span<I, N> items,
+                                                     std::size_t grain, T initial, T& output,
+                                                     Map transform, F combine) {
+  if (!grain)
+    return unexpected{job_error::invalid};
+  job_graph_builder graph;
+  detail::build_reduction(graph, items, grain, initial, output, std::move(transform),
+                          std::move(combine), false);
   return detail::submit_parallel(s, std::move(graph));
+}
+/** @brief 原子追加静态归约片段。每次运行按固定块序写入调用方持有的输出。 */
+template <class T, std::size_t N, class F>
+  requires(std::is_nothrow_copy_constructible_v<T> && std::is_nothrow_move_assignable_v<T> &&
+           std::is_nothrow_invocable_r_v<T, const F&, const T&, const T&>)
+result<job_fragment, job_error> add_parallel_reduce(job_graph_builder& graph,
+                                                    std::span<const T, N> input, std::size_t grain,
+                                                    T initial, T& output, F combine) {
+  if (!grain)
+    return unexpected{job_error::invalid};
+  job_graph_builder part;
+  auto last = detail::build_reduction(
+      part, input, grain, initial, output, [](const T& v) noexcept -> const T& { return v; },
+      std::move(combine), true);
+  auto base = graph.append(std::move(part));
+  if (!base)
+    return unexpected{base.error()};
+  return job_fragment{*base, *base + last};
 }
 /** @brief 按块内从左到右和块编号顺序归约，取消可能与最终写出竞争。 */
 template <class T, std::size_t N, class F>

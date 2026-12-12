@@ -44,7 +44,11 @@ public:
   std::size_t poll_for(std::chrono::steady_clock::duration budget) noexcept;
 
 private:
-  std::unique_ptr<detail::bounded_queue> queue_;
+  struct queue_deleter {
+    memory::memory_resource* resource;
+    void operator()(detail::bounded_queue* queue) const noexcept;
+  };
+  std::unique_ptr<detail::bounded_queue, queue_deleter> queue_;
 };
 
 } // namespace caors::execution

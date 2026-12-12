@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/execution/manual_executor.h"
-#include "caors/jobs/scheduler.h"
+#include "caors/jobs/parallel.h"
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -77,6 +77,36 @@ bool sweep(bool automatic) {
       return false;
   }
 }
+// 在 noexcept 节点内部逐点注入分配失败，已接纳的父图应可报告失败并释放子图资源。
+bool sweep_joined() {
+  for (std::size_t n = 1;; ++n) {
+    std::size_t nodes{};
+    bool accepted{};
+    job_error reason{};
+    job_graph_builder builder;
+    builder.add([&](job_context& context) noexcept {
+      attempts = 0;
+      fail_at = n;
+      auto result =
+          parallel_for_joined(context, 3, 1, [&](job_context&, index_range) noexcept { ++nodes; });
+      fail_at = 0;
+      accepted = result.has_value();
+      if (!accepted) {
+        reason = result.error();
+        context.fail();
+      }
+    });
+    auto graph = std::move(builder).build().value();
+    const auto before = live_blocks;
+    const auto status = execute_inline(graph, job_run_options{{3, 3, 1}});
+    if (!status || before != live_blocks)
+      return false;
+    if (accepted)
+      return *status == job_status::succeeded && nodes == 3 && attempts < n;
+    if (*status != job_status::failed || reason != job_error::out_of_memory || nodes)
+      return false;
+  }
+}
 } // namespace
 #endif
 
@@ -86,7 +116,7 @@ int main() {
     std::fprintf(stderr, "terminate at allocation %zu/%zu\n", attempts, fail_at);
     std::abort();
   });
-  return sweep(false) && sweep(true) ? 0 : 1;
+  return sweep(false) && sweep(true) && sweep_joined() ? 0 : 1;
 #else
   return 77;
 #endif
