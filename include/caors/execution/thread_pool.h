@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/config.h"
-#include "caors/execution/executor_ref.h"
+#include "caors/execution/driver.h"
 #include "caors/execution/work_observer.h"
 #include "caors/memory/default_resource.h"
 
@@ -42,6 +42,9 @@ public:
   [[nodiscard]] result<void, submit_error> try_post(work_item&& item) noexcept;
   /** @brief 预留一个关闭后仍可使用的续体席位。 */
   [[nodiscard]] result<continuation_permit, submit_error> reserve_continuation() noexcept;
+  /** @brief 预留一个可重复唤醒的席位，空闲期间也计入排空。失败保留回调。 */
+  [[nodiscard]] result<driver_slot, submit_error>
+  reserve_driver(driver_callback&& callback) noexcept;
   /** @brief 停止接纳新工作并唤醒 worker，可由任何线程重复调用。 */
   void close() noexcept;
   /** @brief 查询工作是否排空；线程退出由 join 确认。 */

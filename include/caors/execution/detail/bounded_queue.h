@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/config.h"
-#include "caors/execution/executor_ref.h"
+#include "caors/execution/driver.h"
 #include "caors/execution/work_observer.h"
 
 #include <array>
@@ -19,6 +19,8 @@ namespace caors::execution::detail {
 
 // 普通提交和预留续体共用 FIFO。仅线程池提供唤醒条件变量。
 class bounded_queue final {
+  friend struct driver_state;
+
 public:
   using clock = std::chrono::steady_clock;
   bounded_queue(executor_ref executor, std::size_t capacity, continuation_slots continuations,
@@ -28,6 +30,7 @@ public:
   void set_work_observer(work_observer* observer) noexcept;
   result<void, submit_error> try_post(work_item&& item) noexcept;
   result<continuation_permit, submit_error> reserve_continuation() noexcept;
+  result<driver_slot, submit_error> reserve_driver(driver_callback&& callback) noexcept;
   void close() noexcept;
   executor_state state() const noexcept;
   std::size_t poll_batch(std::size_t count, const clock::duration* budget) noexcept;
@@ -38,6 +41,7 @@ public:
 private:
   enum class serial_phase : unsigned char { unpublished, waiting, ready };
   struct slot {
+    driver_state* driver{};
     bounded_queue* owner{};
     slot* next{};
     work_item item;

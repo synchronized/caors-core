@@ -26,6 +26,9 @@ public:
   [[nodiscard]] result<void, submit_error> try_post(work_item&& item) noexcept;
   /** @brief 成功后即使执行器关闭，仍能使用该席位投递一个续体。 */
   [[nodiscard]] result<continuation_permit, submit_error> reserve_continuation() noexcept;
+  /** @brief 预留一个可重复唤醒的席位，空闲期间也计入排空。失败保留回调。 */
+  [[nodiscard]] result<driver_slot, submit_error>
+  reserve_driver(driver_callback&& callback) noexcept;
   /** @brief 拒绝新的任务和许可，既有任务继续由宿主轮询。可重复关闭。 */
   void close() noexcept;
   /** @brief 线程安全的瞬时状态。停止表示已关闭且队列、在途工作和许可均已排空。 */

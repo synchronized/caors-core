@@ -20,6 +20,10 @@ result<void, submit_error> manual_executor::try_post(work_item&& item) noexcept 
 result<continuation_permit, submit_error> manual_executor::reserve_continuation() noexcept {
   return queue_.reserve_continuation();
 }
+result<driver_slot, submit_error>
+manual_executor::reserve_driver(driver_callback&& callback) noexcept {
+  return queue_.reserve_driver(std::move(callback));
+}
 void manual_executor::set_work_observer(work_observer* observer) noexcept {
   queue_.set_work_observer(observer);
 }

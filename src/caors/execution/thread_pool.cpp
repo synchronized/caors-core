@@ -135,6 +135,9 @@ result<void, submit_error> thread_pool::try_post(work_item&& item) noexcept {
 result<continuation_permit, submit_error> thread_pool::reserve_continuation() noexcept {
   return impl_->queue.reserve_continuation();
 }
+result<driver_slot, submit_error> thread_pool::reserve_driver(driver_callback&& callback) noexcept {
+  return impl_->queue.reserve_driver(std::move(callback));
+}
 void thread_pool::set_work_observer(work_observer* observer) noexcept {
   impl_->queue.set_work_observer(observer);
 }

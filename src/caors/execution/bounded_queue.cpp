@@ -19,6 +19,110 @@ std::optional<executor_ref> current_executor() noexcept {
 
 namespace detail {
 
+// 队列锁保护轮次状态。排队时链表借用稳定地址，最后一次完成后在锁外销毁回调。
+struct driver_state {
+  enum class phase { idle, queued, running, released };
+  explicit driver_state(bounded_queue& queue) noexcept : owner(queue) { entry.driver = this; }
+  bounded_queue& owner;
+  bounded_queue::slot entry;
+  phase current = phase::idle;
+  bool wake{}, stopping{};
+  driver_callback callback;
+  std::shared_ptr<driver_state> keep_alive;
+  void enqueue() noexcept {
+    current = phase::queued;
+    owner.append(entry);
+    if (owner.wake_)
+      owner.wake_->notify_one();
+  }
+  bool schedule() noexcept {
+    std::lock_guard lock{owner.mutex_};
+    if (stopping || current == phase::released)
+      return false;
+    if (current == phase::idle)
+      enqueue();
+    else if (current == phase::running)
+      wake = true;
+    return true;
+  }
+  void retire(std::unique_lock<std::mutex>& lock) noexcept {
+    current = phase::released;
+    lock.unlock();
+    auto* queue = &owner;
+    auto self = std::move(keep_alive);
+    {
+      driver_callback retired{std::move(callback)};
+    }
+    self.reset();
+    lock.lock();
+    queue->complete();
+  }
+  void stop() noexcept {
+    std::unique_lock lock{owner.mutex_};
+    stopping = true;
+    if (current == phase::idle)
+      retire(lock);
+  }
+  void execute(std::unique_lock<std::mutex>& lock) noexcept {
+    if (stopping) {
+      retire(lock);
+      return;
+    }
+    current = phase::running;
+    auto* observer = owner.observer_;
+    lock.unlock();
+    driver_action action;
+    {
+      scoped_binding context{active_executor, owner.executor_};
+      const auto start =
+          observer ? bounded_queue::clock::now() : bounded_queue::clock::time_point{};
+      action = callback();
+      if (observer)
+        observer->completed(start, bounded_queue::clock::now());
+    }
+    lock.lock();
+    if (stopping || action == driver_action::stop) {
+      retire(lock);
+      return;
+    }
+    const auto again = std::exchange(wake, false);
+    if (again || action == driver_action::again)
+      enqueue();
+    else
+      current = phase::idle;
+  }
+};
+
+result<driver_slot, submit_error>
+bounded_queue::reserve_driver(driver_callback&& callback) noexcept {
+  if (!callback || serial_)
+    return unexpected{submit_error::invalid};
+  {
+    std::lock_guard lock{mutex_};
+    if (closed_)
+      return unexpected{submit_error::closed};
+  }
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    auto state = std::allocate_shared<driver_state>(
+        std::pmr::polymorphic_allocator<driver_state>{normal_slots_.get_allocator().resource()}, *this);
+    {
+      std::lock_guard lock{mutex_};
+      if (closed_)
+        return unexpected{submit_error::closed};
+      ++outstanding_;
+    }
+    state->callback = std::move(callback);
+    state->keep_alive = state;
+    return driver_slot{std::move(state)};
+#if CAORS_HAS_EXCEPTIONS
+  } catch (const std::bad_alloc&) {
+    return unexpected{submit_error::out_of_memory};
+  }
+#endif
+}
+
 bounded_queue::bounded_queue(executor_ref executor, std::size_t queue_capacity,
                              continuation_slots continuation_capacity,
                              caors::memory::memory_resource& resource,
@@ -228,6 +332,10 @@ void bounded_queue::execute_front(std::unique_lock<std::mutex>& lock) noexcept {
   if (!head_)
     tail_ = nullptr;
   --queued_;
+  if (entry->driver) {
+    entry->driver->execute(lock);
+    return;
+  }
   auto* observer = observer_;
   lock.unlock();
   {
@@ -282,4 +390,17 @@ std::size_t bounded_queue::poll_batch(std::size_t count, const clock::duration* 
 }
 
 } // namespace detail
+driver_slot::~driver_slot() { stop(); }
+driver_slot& driver_slot::operator=(driver_slot&& other) noexcept {
+  if (this != &other) {
+    stop();
+    state_ = std::move(other.state_);
+  }
+  return *this;
+}
+bool driver_slot::request_schedule() const noexcept { return state_ && state_->schedule(); }
+void driver_slot::stop() const noexcept {
+  if (state_)
+    state_->stop();
+}
 } // namespace caors::execution

@@ -16,6 +16,55 @@ static_assert(!std::is_constructible_v<work_item, decltype([] {})>);
 static_assert(std::is_nothrow_invocable_v<work_item&>);
 static_assert(!std::is_copy_constructible_v<continuation_permit>);
 
+TEST_CASE("持续席位合并运行中唤醒，关闭后兑现并排空", "[execution.driver]") {
+  manual_executor q{0, 0};
+  driver_slot slot;
+  int rounds{};
+  bool accepted{};
+  driver_callback cb{[&]() noexcept {
+    ++rounds;
+    if (rounds == 1) {
+      accepted = slot.request_schedule() && slot.request_schedule();
+      return driver_action::idle;
+    }
+    return driver_action::stop;
+  }};
+  auto driver = driver_executor_ref{q}.reserve_driver(std::move(cb));
+  REQUIRE(driver);
+  slot = std::move(*driver);
+  q.close();
+  CHECK(q.state() == executor_state::draining);
+  REQUIRE(slot.request_schedule());
+  REQUIRE(slot.request_schedule());
+  REQUIRE(q.poll() == 1);
+  REQUIRE(accepted);
+  REQUIRE(q.poll() == 1);
+  CHECK(rounds == 2);
+  CHECK_FALSE(slot.request_schedule());
+  CHECK(q.state() == executor_state::stopped);
+}
+TEST_CASE("第三方已预留席位只兑现或归还一次", "[execution.permit]") {
+  struct reservation {
+    int released{};
+    work_item queued;
+    void post(work_item&& item) noexcept { queued = std::move(item); }
+    void release() noexcept { ++released; }
+  } reserved;
+  auto permit = continuation_permit::adopt(reserved);
+  CHECK(permit.try_post(work_item{}).error() == submit_error::invalid);
+  int n{};
+  REQUIRE(permit.try_post(work_item{[&]() noexcept { ++n; }}));
+  REQUIRE(reserved.queued);
+  reserved.queued();
+  permit.reset();
+  CHECK(n == 1);
+  CHECK(reserved.released == 0);
+  {
+    auto abandoned = continuation_permit::adopt(reserved);
+  }
+  CHECK(reserved.released == 1);
+}
+
 TEST_CASE("队列满时保留原任务，重试成功后只在下一轮执行") {
   manual_executor owner{1, 0};
   const executor_ref executor{owner};
