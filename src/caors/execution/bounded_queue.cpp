@@ -155,8 +155,9 @@ struct lane_storage {
   lane_storage* next{};
   lane_storage(bounded_queue& root, executor_lane_options options,
                memory::memory_resource& resource)
-      : handle(queue), queue(executor_ref{handle}, options.queue_capacity,
-                             options.continuation_capacity, resource, root.wake_, nullptr, &root) {
+      : queue(executor_ref{handle}, options.queue_capacity, options.continuation_capacity, resource,
+              root.wake_, nullptr, &root) {
+    handle.queue_ = &queue;
     queue.weight_ = options.weight;
     queue.max_concurrency_ = options.max_concurrency;
   }

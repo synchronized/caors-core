@@ -36,7 +36,7 @@ public:
   executor_state state() const noexcept;
 
 private:
-  explicit executor_lane(detail::bounded_queue& queue) noexcept : queue_(&queue) {}
-  detail::bounded_queue* queue_;
+  executor_lane() noexcept = default;
+  detail::bounded_queue* queue_{};
 };
 } // namespace caors::execution
