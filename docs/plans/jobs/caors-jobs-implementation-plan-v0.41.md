@@ -2,7 +2,7 @@
 document_id: caors.jobs-implementation-plan
 version: "0.41"
 design_status: confirmed_direction_candidate_release_schedule
-implementation_status: ready_for_job_008_linux_validation_pending
+implementation_status: ready_for_job_009_linux_validation_pending
 caors_release_baseline: "0.10.0"
 updated: 2026-12-12
 ---
@@ -125,4 +125,4 @@ updated: 2026-12-12
 
 ## 11. 状态
 
-[v0.11.0 版本范围](../../versions/v0.11.0.md)采用阶段 A。[JOB-000 审计](../../records/2026-12-09-jobs-source-audit.md)、[JOB-001 自动驱动基线](../../records/2026-12-09-jobs-behavior-baseline.md)、[JOB-002 节点执行核心](../../records/2026-12-09-jobs-execution-core.md)、[JOB-003 手动调度](../../records/2026-12-09-jobs-manual-drive.md)、[JOB-004 同步执行](../../records/2026-12-12-jobs-inline.md)、[JOB-005 定向推进](../../records/2026-12-12-jobs-targeted-pump.md)与 [JOB-006 接纳回滚](../../records/2026-12-12-jobs-admission-consistency.md)已完成。[JOB-007 平台验收](../../records/2026-12-12-jobs-platform-acceptance.md)通过 Windows x64 与单线程 Web，Linux 六组按本轮范围留缺。下一项 JOB-008 对照普通函数、Inline、Manual 与自动驱动的成本。既有故障和 Windows/Web 前置矩阵见[前置验收](../../records/2026-12-09-jobs-baseline-preflight.md)，后续阶段版本仍为候选。
+[v0.11.0 版本范围](../../versions/v0.11.0.md)采用阶段 A。[JOB-000 审计](../../records/2026-12-09-jobs-source-audit.md)、[JOB-001 自动驱动基线](../../records/2026-12-09-jobs-behavior-baseline.md)、[JOB-002 节点执行核心](../../records/2026-12-09-jobs-execution-core.md)、[JOB-003 手动调度](../../records/2026-12-09-jobs-manual-drive.md)、[JOB-004 同步执行](../../records/2026-12-12-jobs-inline.md)、[JOB-005 定向推进](../../records/2026-12-12-jobs-targeted-pump.md)与 [JOB-006 接纳回滚](../../records/2026-12-12-jobs-admission-consistency.md)已完成。[JOB-007 平台验收](../../records/2026-12-12-jobs-platform-acceptance.md)通过 Windows x64 与单线程 Web，Linux 六组按本轮范围留缺。[JOB-008 性能对照](../../../benchmarks/results/2026-12-12-jobs-drivers.md)已记录两端同负载的驱动、构图和分配成本。下一项 JOB-009 整理升级说明和源码发布候选。既有故障和 Windows/Web 前置矩阵见[前置验收](../../records/2026-12-09-jobs-baseline-preflight.md)，后续阶段版本仍为候选。
