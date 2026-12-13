@@ -2,7 +2,7 @@
 document_id: caors.jobs-implementation-plan
 version: "0.41"
 design_status: confirmed_direction_candidate_release_schedule
-implementation_status: stages_b_to_f_candidate
+implementation_status: stages_a_to_f_released
 caors_release_baseline: "0.10.0"
 updated: 2026-12-13
 ---
@@ -132,4 +132,4 @@ updated: 2026-12-13
 
 阶段 B–F 的代码、用例和测量入口已进入同一功能分支。阶段 B 的运行参数、片段、扫描与变换归约见 [Jobs 接口](../../../include/caors/jobs)。阶段 C 的第三方许可、可选持续驱动和阶段 E 的 Lane 共用 [Execution](../../../include/caors/execution)。阶段 D 与 F 共用同一个调度器，按提交预算管理结构化子图并执行局部域绑定。参数所有权、子图预算和二进制重编要求见 [Jobs 参考](../../reference/jobs.md)与[版本页](../../versions/v0.12.0.md)。
 
-集中验收包括 [Jobs 行为和接纳故障用例](../../../tests/jobs)、[Execution 用例](../../../tests/execution)、跨平台安装消费及[扩展基准](../../guides/benchmarking.md)。功能提交 `8d362c8e` 的原生 MSVC 共享 Debug 全量 CTest 为 132/132，单线程 Web 为 12/12。MSVC 静态 Debug 上调度器与逐次分配故障注入另有 2/2 通过。集中验收发现并修复手动执行器配置可见性与调试迭代器代理分配失败，覆盖动态子图构建回滚。原生及 Web 各三轮的[测量结果](../../../benchmarks/results/2026-12-13-jobs-extensions.md)保留分位数、调用线程分配次数及混合负载吞吐。最终发布提交另行跨平台复核。
+集中验收包括 [Jobs 行为和接纳故障用例](../../../tests/jobs)、[Execution 用例](../../../tests/execution)、跨平台安装消费及[扩展基准](../../guides/benchmarking.md)。功能提交 `8d362c8e` 的原生 MSVC 共享 Debug 全量 CTest 为 132/132，单线程 Web 为 12/12。MSVC 静态 Debug 上调度器与逐次分配故障注入另有 2/2 通过。集中验收发现并修复手动执行器配置可见性与调试迭代器代理分配失败，覆盖动态子图构建回滚。原生及 Web 各三轮的[测量结果](../../../benchmarks/results/2026-12-13-jobs-extensions.md)保留分位数、调用线程分配次数及混合负载吞吐。最终主线提交的验收与发布结果见[发布记录](../../records/2026-12-13-v0-12-0-acceptance.md)。
