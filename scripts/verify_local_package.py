@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tarfile
 import zipfile
@@ -84,14 +85,18 @@ def check_sdk(sdk, source, dep, shared):
 
 
 def verify(args):
-    sha = subprocess.check_output(["git", "rev-parse", "--verify", "HEAD"], text=True).strip()
+    repository = Path(__file__).resolve().parents[1]
+    git = ["git", "-C", repository]
+    sha = subprocess.check_output([*git, "rev-parse", "--verify", "HEAD"], text=True).strip()
+    require(not subprocess.check_output([*git, "status", "--porcelain", "--untracked-files=no"]),
+            "请从没有已跟踪文件改动的检出运行，以固定脚本与源码身份")
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
     delivery = root / "artifacts"
     delivery.mkdir()
     source, build = root / "src", root / "producer"
     src_zip = delivery / "source.zip"
-    run("git", "archive", "--format=zip", "-o", src_zip, sha)
+    run(*git, "archive", "--format=zip", "-o", src_zip, sha)
     with zipfile.ZipFile(src_zip) as archive:
         archive.extractall(source)
     version = setting(source / "cmake/caors_version.cmake", "CAORS_PROJECT_VERSION")
@@ -113,7 +118,8 @@ def verify(args):
     run("cmake", "--install", build, "--prefix", sdk)
     run("cmake", "--install", build, "--prefix", modules, "--component", "CaorsBuild")
     runtime = check_sdk(sdk, source, dep, shared)
-    require((modules / "share/doc/caors/LICENSE").is_file(), "独立构建模块缺失许可")
+    require((modules / "share/doc/caors/LICENSE").read_bytes() == (source / "LICENSE").read_bytes(),
+            "独立构建模块许可与项目不一致")
     artifacts = [inspect_zip(src_zip, "source"), inspect_zip(offline, "offline")]
     if runtime:
         write_zip(delivery / "runtime.zip", sdk, runtime)
@@ -142,10 +148,26 @@ def verify(args):
             run("ctest", "--test-dir", consumer, "--output-on-failure", "--no-tests=error",
                 "--timeout", "90")
 
+    if runtime:
+        # 仅复制宿主程序，在运行时包目录单独启动，不能依赖 SDK 中的链接库或头文件。
+        target = root / "check-runtime"
+        with zipfile.ZipFile(delivery / "runtime.zip") as z:
+            z.extractall(target)
+        for kind in ("consumer", "coroutine_consumer"):
+            name = "caors_installed_" + kind + ".exe"
+            shutil.copyfile(root / "check-sdk/consumer" / name, target / "bin" / name)
+            subprocess.run([target / "bin" / name], cwd=target / "bin", timeout=90, check=True)
+
+    components = set()
+    for file in (root / "moved-sdk/lib/cmake/caors").glob("*Targets.cmake"):
+        text = file.read_text(encoding="utf-8")
+        components.update(re.findall(r"add_library\(caors::([a-zA-Z0-9_.-]+) ", text))
+    require({"caors", "base", "math", "jobs"} <= components, "缺少必要的导出目标")
     manifest = dict(version=version, commit=sha, purpose="local-verification",
                     platform="Windows", arch=setting(compiler, "CMAKE_CXX_COMPILER_ARCHITECTURE_ID"),
                     toolchain="MSVC " + setting(compiler, "CMAKE_CXX_COMPILER_VERSION"),
                     abi="MSVC C++20", config="Release", linkage=args.linkage,
+                    components=sorted(components),
                     dependencies={"glm": dep}, artifacts=artifacts)
     path = delivery / "release-manifest.json"
     path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
