@@ -15,7 +15,7 @@ public:
 };
 
 namespace detail {
-using timer_clock = execution::timer_service::clock;
+using timer_clock = caors::timer_service::clock;
 
 inline timer_clock::time_point deadline_after(timer_clock::duration delay) noexcept {
   const auto now = timer_clock::now();
@@ -92,9 +92,9 @@ private:
       resume(next);
   }
 
-  execution::timer_service* service_;
+  caors::timer_service* service_;
   std::stop_source* child_;
-  execution::timer_handle handle_;
+  caors::timer_handle handle_;
   std::atomic<timer_outcome> outcome_{timer_outcome::pending};
   std::mutex mutex_;
   bool delivered_{};
@@ -114,7 +114,7 @@ struct cancel_timer {
 } // namespace detail
 
 /** @brief 等到单调时钟的截止时间。请求取消或定时服务关闭时报告 operation_cancelled。 */
-inline task<void> sleep_until(execution::timer_service::clock::time_point deadline) {
+inline task<void> sleep_until(caors::timer_service::clock::time_point deadline) {
   auto& p = co_await detail::timer_environment{};
   if (p.token.stop_requested())
     detail::raise(operation_cancelled{});
@@ -128,13 +128,13 @@ inline task<void> sleep_until(execution::timer_service::clock::time_point deadli
 }
 
 /** @brief 从协程开始执行时计算相对时长，非正时长可立即完成。 */
-inline task<void> sleep_for(execution::timer_service::clock::duration delay) {
+inline task<void> sleep_for(caors::timer_service::clock::duration delay) {
   co_await sleep_until(detail::deadline_after(delay));
 }
 
 /** @brief 限制子任务的执行时长，超时请求协作取消，等子任务及定时回调清理后报告超时。 */
 template <class T>
-task<T> with_timeout(task<T> input, execution::timer_service::clock::duration delay) {
+task<T> with_timeout(task<T> input, caors::timer_service::clock::duration delay) {
   auto& p = co_await detail::timer_environment{};
   if (p.token.stop_requested())
     detail::raise(operation_cancelled{});

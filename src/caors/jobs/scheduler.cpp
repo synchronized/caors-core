@@ -39,7 +39,7 @@ struct job_guard {
   ~job_guard() { executing_job = previous; }
 };
 bool may_block() noexcept {
-  return config::has_background_threads && !executing_job && !execution::current_executor();
+  return config::has_background_threads && !executing_job && !caors::current_executor();
 }
 }
 namespace detail {
@@ -69,23 +69,23 @@ struct graph_data {
   std::atomic<bool> busy{};
 };
 struct execution_route {
-  std::optional<execution::executor_ref> target;
+  std::optional<caors::executor_ref> target;
   bool required{};
 };
 struct domain_routes {
   explicit domain_routes(std::size_t count, std::size_t nodes)
       : domains(count + 1), permits(nodes) {}
   std::vector<execution_route> domains;
-  std::vector<execution::continuation_permit> permits;
+  std::vector<caors::continuation_permit> permits;
   std::size_t next_post{}, assist_ready{};
 };
 struct scheduler_state {
   struct executor_drive {
-    execution::executor_ref target;
+    caors::executor_ref target;
     std::size_t budget, max_pumps;
   };
   scheduler_state() = default;
-  scheduler_state(execution::executor_ref executor, std::size_t size, std::size_t width)
+  scheduler_state(caors::executor_ref executor, std::size_t size, std::size_t width)
       : automatic(executor_drive{executor, size, width}) {}
   struct shared_drive {
     explicit shared_drive(job_driver_options opts)
@@ -93,7 +93,7 @@ struct scheduler_state {
       slots.reserve(opts.slots);
     }
     job_driver_options options;
-    std::vector<execution::driver_slot> slots;
+    std::vector<caors::driver_slot> slots;
     std::vector<bool> active;
   };
   std::unique_ptr<shared_drive> shared;
@@ -148,7 +148,7 @@ struct run_state : std::enable_shared_from_this<run_state> {
     std::vector<job_id> members;
     std::vector<batch> batches;
     std::vector<std::size_t> posted;
-    std::vector<execution::continuation_permit> permits;
+    std::vector<caors::continuation_permit> permits;
     std::size_t next_batch{};
 
     void resolve_member(job_id id, bool ready) noexcept {
@@ -412,7 +412,7 @@ void wake_shared_locked(detail::scheduler_state& s) noexcept {
     --demand;
   }
 }
-execution::driver_action shared_turn(detail::scheduler_state& s, std::size_t index) noexcept {
+caors::driver_action shared_turn(detail::scheduler_state& s, std::size_t index) noexcept {
   std::unique_lock lock{s.mutex};
   auto& drive = *s.shared;
   for (std::size_t n = 0; n < drive.options.batch_size; ++n) {
@@ -441,17 +441,17 @@ execution::driver_action shared_turn(detail::scheduler_state& s, std::size_t ind
   }
   for (auto& r : s.runs)
     if (r->available() && r->root->active_pumps < drive.options.max_pumps_per_run)
-      return execution::driver_action::again;
+      return caors::driver_action::again;
   drive.active[index] = false;
   --s.deliveries;
   s.changed.notify_all();
   s.release_idle_drivers(lock);
-  return execution::driver_action::idle;
+  return caors::driver_action::idle;
 }
 void dispatch_domains(const std::shared_ptr<run_state>& run) noexcept {
   auto& s = *run->owner;
   for (;;) {
-    execution::continuation_permit permit;
+    caors::continuation_permit permit;
     job_id id{};
     {
       std::lock_guard lock{s.mutex};
@@ -467,7 +467,7 @@ void dispatch_domains(const std::shared_ptr<run_state>& run) noexcept {
       permit = std::move(routes.permits[id]);
       ++s.deliveries;
     }
-    execution::work_item turn{[run, id]() noexcept {
+    caors::work_item turn{[run, id]() noexcept {
       auto& s = *run->owner;
       std::unique_lock lock{s.mutex};
       if (run->work && !run->cancel_requested && !run->work->taken[id]) {
@@ -499,7 +499,7 @@ void dispatch(const std::shared_ptr<run_state>& requested) noexcept {
   }
   for (;;) {
     auto run = requested;
-    execution::continuation_permit permit;
+    caors::continuation_permit permit;
     run_state::batch_cursor cursor;
     {
       std::lock_guard lock{s.mutex};
@@ -531,7 +531,7 @@ void dispatch(const std::shared_ptr<run_state>& requested) noexcept {
       ++s.deliveries;
       ++run->root->active_pumps;
     }
-    execution::work_item pump{[run, cursor]() mutable noexcept {
+    caors::work_item pump{[run, cursor]() mutable noexcept {
       auto& s = *run->owner;
       for (std::size_t i = 0; i < s.automatic->budget; ++i) {
         std::optional<job_id> id;
@@ -559,15 +559,15 @@ void dispatch(const std::shared_ptr<run_state>& requested) noexcept {
 } // namespace
 
 namespace {
-job_error from_submit_error(execution::submit_error error) noexcept {
+job_error from_submit_error(caors::submit_error error) noexcept {
   switch (error) {
-  case execution::submit_error::invalid:
+  case caors::submit_error::invalid:
     return job_error::invalid;
-  case execution::submit_error::closed:
+  case caors::submit_error::closed:
     return job_error::closed;
-  case execution::submit_error::full:
+  case caors::submit_error::full:
     return job_error::full;
-  case execution::submit_error::out_of_memory:
+  case caors::submit_error::out_of_memory:
     return job_error::out_of_memory;
   }
   return job_error::invalid;
@@ -596,9 +596,9 @@ prepare_run(const std::shared_ptr<detail::scheduler_state>& owner,
     for (std::size_t i = 0; i < schedule->batches.size(); ++i) {
       auto permit = s.automatic->target.reserve_continuation();
       if (!permit) {
-        if (permit.error() == execution::submit_error::out_of_memory)
+        if (permit.error() == caors::submit_error::out_of_memory)
           return unexpected{job_error::out_of_memory};
-        return unexpected{permit.error() == execution::submit_error::closed ? job_error::closed
+        return unexpected{permit.error() == caors::submit_error::closed ? job_error::closed
                                                                             : job_error::full};
       }
       schedule->permits.push_back(std::move(*permit));
@@ -886,7 +886,7 @@ void job_run::on_complete(caors::unique_function<void(job_status) noexcept> cb) 
   lock.unlock();
   node->notify(final);
 }
-scheduler::scheduler(execution::executor_ref target, std::size_t budget, std::size_t width)
+scheduler::scheduler(caors::executor_ref target, std::size_t budget, std::size_t width)
     : state_(std::make_shared<detail::scheduler_state>(target, budget, width)) {
   if (!budget || !width) {
 #if CAORS_HAS_EXCEPTIONS
@@ -898,26 +898,26 @@ scheduler::scheduler(execution::executor_ref target, std::size_t budget, std::si
 }
 scheduler::scheduler(manual_drive_t) : state_(std::make_shared<detail::scheduler_state>()) {}
 result<std::unique_ptr<scheduler>, job_error>
-scheduler::with_drivers(execution::driver_executor_ref target, job_driver_options opts) {
+scheduler::with_drivers(caors::driver_executor_ref target, job_driver_options opts) {
   if (!opts.batch_size || !opts.slots || !opts.max_pumps_per_run)
     return unexpected{job_error::invalid};
   auto instance = std::make_unique<scheduler>(manual_drive);
   auto drive = std::make_unique<detail::scheduler_state::shared_drive>(opts);
   std::weak_ptr<detail::scheduler_state> owner = instance->state_;
   for (std::size_t i = 0; i < opts.slots; ++i) {
-    execution::driver_callback cb{[owner, i]() noexcept {
+    caors::driver_callback cb{[owner, i]() noexcept {
       if (auto s = owner.lock())
         return shared_turn(*s, i);
-      return execution::driver_action::stop;
+      return caors::driver_action::stop;
     }};
     auto slot = target.reserve_driver(std::move(cb));
     if (!slot) {
       switch (slot.error()) {
-      case execution::submit_error::closed:
+      case caors::submit_error::closed:
         return unexpected{job_error::closed};
-      case execution::submit_error::full:
+      case caors::submit_error::full:
         return unexpected{job_error::full};
-      case execution::submit_error::out_of_memory:
+      case caors::submit_error::out_of_memory:
         return unexpected{job_error::out_of_memory};
       default:
         return unexpected{job_error::invalid};

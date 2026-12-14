@@ -6,7 +6,7 @@
 #include "caors/execution/detail/bounded_queue.h"
 #include "caors/memory/default_resource.h"
 
-namespace caors::execution {
+namespace caors {
 
 /** @brief 在借用的执行器上按发布顺序逐个执行任务。多个生产者可并发投递，线程归属由底层决定。 */
 class CAORS_API serial_executor final {
@@ -33,4 +33,4 @@ private:
   detail::bounded_queue queue_;
 };
 
-} // namespace caors::execution
+} // namespace caors

@@ -8,7 +8,7 @@
 #include <array>
 
 namespace {
-using namespace caors::execution;
+using namespace caors;
 TEST_CASE("手动 Lane 按加权机会分配轮次，关闭一个队列仍可兑现其许可", "[execution.lane]") {
   manual_executor host{8, 0};
   auto lane = host.create_lane({8, 1, 1, 2});

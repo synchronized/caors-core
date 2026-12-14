@@ -5,7 +5,7 @@
 
 #include <chrono>
 
-namespace caors::execution {
+namespace caors {
 
 /** @brief 同步观察执行器中一次实际工作项调用。多个 worker 可并发使用同一观察器。 */
 class work_observer {
@@ -16,4 +16,4 @@ public:
                          std::chrono::steady_clock::time_point end) noexcept = 0;
 };
 
-} // namespace caors::execution
+} // namespace caors

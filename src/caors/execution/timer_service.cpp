@@ -13,7 +13,7 @@
 #include <thread>
 #endif
 
-namespace caors::execution {
+namespace caors {
 
 struct timer_service::impl {
   struct entry {
@@ -227,4 +227,4 @@ void timer_service::close() noexcept {
   }
 }
 
-} // namespace caors::execution
+} // namespace caors

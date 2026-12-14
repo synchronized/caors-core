@@ -11,7 +11,7 @@
 #include <future>
 
 namespace {
-using namespace caors::execution;
+using namespace caors;
 using namespace std::chrono_literals;
 using clock_type = timer_service::clock;
 } // namespace

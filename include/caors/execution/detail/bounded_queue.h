@@ -15,7 +15,7 @@
 #include <span>
 #include <vector>
 
-namespace caors::execution::detail {
+namespace caors::detail {
 
 // 普通提交和预留续体共用 FIFO。仅线程池提供唤醒条件变量。
 class bounded_queue final {
@@ -98,4 +98,4 @@ private:
   bool polling_{};
 };
 
-} // namespace caors::execution::detail
+} // namespace caors::detail

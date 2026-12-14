@@ -10,7 +10,7 @@ namespace caors::integration {
 
 /** @brief 将工作项执行区间转发到指定接收端。借用的名称和接收端须活过观察器，
  * 观察器须活过执行器的在途任务。多个执行器可分别命名。 */
-class execution_trace final : public execution::work_observer {
+class execution_trace final : public caors::work_observer {
 public:
   execution_trace(diagnostics::trace_sink& sink, std::string_view name) noexcept
       : sink_(sink), name_(name) {}

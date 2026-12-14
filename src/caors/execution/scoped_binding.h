@@ -5,7 +5,7 @@
 
 #include <utility>
 
-namespace caors::execution::detail {
+namespace caors::detail {
 
 template <class T> class scoped_binding final {
 public:
@@ -20,4 +20,4 @@ private:
   const T* previous_;
 };
 
-} // namespace caors::execution::detail
+} // namespace caors::detail

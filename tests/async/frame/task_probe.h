@@ -6,7 +6,7 @@
 #include "caors/async/runtime.h"
 
 namespace frame_probe {
-using namespace caors::execution;
+using caors::executor_ref;
 using task = caors::task<void>;
 using switch_to = caors::schedule_on;
 struct lifetime {

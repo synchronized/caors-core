@@ -7,7 +7,7 @@
 #include "caors/memory/resource.h"
 #include <limits>
 
-namespace caors::execution {
+namespace caors {
 
 manual_executor::manual_executor(std::size_t queue_capacity,
                                  continuation_slots continuation_capacity,
@@ -54,4 +54,4 @@ std::size_t manual_executor::poll_for(std::chrono::steady_clock::duration budget
   return queue_->poll_batch((std::numeric_limits<std::size_t>::max)(), &budget);
 }
 
-} // namespace caors::execution
+} // namespace caors

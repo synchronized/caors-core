@@ -32,7 +32,7 @@ void operator delete(void* p, std::size_t) noexcept { ::operator delete(p); }
 
 namespace {
 using namespace caors::jobs;
-using namespace caors::execution;
+using namespace caors;
 
 bool sweep(bool automatic) {
   int calls{};

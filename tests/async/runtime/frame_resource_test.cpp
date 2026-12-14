@@ -13,7 +13,6 @@
 
 namespace {
 using namespace caors;
-using namespace caors::execution;
 
 // 每个用例在该资源上最多保有一个帧，线程池测试在 join 后读取释放记录。
 struct frame_probe final : caors::memory_resource {

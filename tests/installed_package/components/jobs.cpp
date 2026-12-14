@@ -8,8 +8,8 @@
 
 int main() {
   using namespace caors;
-  execution::manual_executor queue{1};
-  jobs::scheduler scheduler{execution::executor_ref{queue}};
+  caors::manual_executor queue{1};
+  jobs::scheduler scheduler{caors::executor_ref{queue}};
   std::array<unsigned, 4> calls{};
   auto run =
       jobs::parallel_for(scheduler, calls.size(), 2, [&](std::size_t i) noexcept { ++calls[i]; });
@@ -45,11 +45,11 @@ int main() {
                  domain))
     return 8;
   auto plan = std::move(typed).build();
-  execution::manual_executor worker{0};
+  caors::manual_executor worker{0};
   auto lane = worker.create_lane({1, 1, 1, 1});
   if (!plan || !lane)
     return 9;
-  std::array bindings{jobs::job_domain_binding{domain, execution::executor_ref{**lane}}};
+  std::array bindings{jobs::job_domain_binding{domain, caors::executor_ref{**lane}}};
   auto pending =
       manual.submit(*plan, jobs::run_binding<int>::own(5), jobs::job_run_options{{}, bindings});
   if (!pending || worker.poll() != 1)

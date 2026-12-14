@@ -5,7 +5,7 @@
 
 #include "caors/execution/executor_ref.h"
 
-namespace caors::execution {
+namespace caors {
 namespace detail {
 struct driver_state;
 }
@@ -56,4 +56,4 @@ private:
   void* object_;
   result<driver_slot, submit_error> (*reserve_)(void*, driver_callback&&) noexcept;
 };
-} // namespace caors::execution
+} // namespace caors

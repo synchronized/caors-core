@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <new>
 
-namespace caors::execution {
+namespace caors {
 namespace {
 thread_local const executor_ref* active_executor = nullptr;
 }
@@ -511,4 +511,4 @@ void driver_slot::stop() const noexcept {
   if (state_)
     state_->stop();
 }
-} // namespace caors::execution
+} // namespace caors

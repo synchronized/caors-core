@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <string_view>
 
-namespace caors::execution {
+namespace caors {
 
 /** @brief 固定线程池配置。普通队列席位在启动 worker 前分配。 */
 struct thread_pool_options {
@@ -59,4 +59,4 @@ private:
   impl* impl_;
 };
 
-} // namespace caors::execution
+} // namespace caors

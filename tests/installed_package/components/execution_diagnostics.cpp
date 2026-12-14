@@ -17,9 +17,9 @@ struct receiver final : caors::diagnostics::trace_sink {
 int main() {
   receiver sink;
   caors::integration::execution_trace observer{sink, "frame"};
-  caors::execution::manual_executor main{1};
+  caors::manual_executor main{1};
   main.set_work_observer(&observer);
-  if (!main.try_post(caors::execution::work_item{
+  if (!main.try_post(caors::work_item{
           [&]() noexcept { caors::diagnostics::scoped_zone update{&sink, "update"}; }}))
     return 1;
   main.close();

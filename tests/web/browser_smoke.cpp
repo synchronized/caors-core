@@ -10,7 +10,6 @@
 
 namespace {
 using namespace caors;
-using namespace caors::execution;
 
 static_assert(!config::has_background_threads);
 

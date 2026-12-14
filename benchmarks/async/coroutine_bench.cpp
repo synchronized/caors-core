@@ -32,7 +32,7 @@ caors::task<void> wait_once(caors::shared_operation<void> operation) { co_await 
 void run_waits(std::size_t iterations, caors::memory_resource* resource, std::size_t count,
                bool early) {
   caors::async_runtime runtime{{.resource = *resource}};
-  execution::manual_executor queue{count, count, *resource};
+  caors::manual_executor queue{count, count, *resource};
   for (std::size_t i = 0; i < iterations; ++i) {
     auto completion = caors::make_completion(runtime);
     if (!completion)
@@ -41,7 +41,7 @@ void run_waits(std::size_t iterations, caors::memory_resource* resource, std::si
       std::abort();
     for (std::size_t n = 0; n < count; ++n)
       if (!runtime.root_scope().spawn(wait_once(completion->second),
-                                      execution::executor_ref{queue}))
+                                      caors::executor_ref{queue}))
         std::abort();
     if (queue.poll() != count)
       std::abort();

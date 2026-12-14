@@ -58,7 +58,7 @@ struct counting_trace_sink final : caors::diagnostics::trace_sink {
 } // namespace
 
 int main() {
-  using namespace caors::execution;
+  using namespace caors;
   measure("manual.lifecycle", [](caors::memory_resource* resource) {
     manual_executor queue{1, 0, *resource};
     bool ran{};

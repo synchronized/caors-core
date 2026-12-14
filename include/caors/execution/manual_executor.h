@@ -10,7 +10,7 @@
 
 #include <chrono>
 
-namespace caors::execution {
+namespace caors {
 
 /** @brief 多生产者、单轮询者的有界执行器。宿主在销毁前应驱动完队列并释放全部许可。 */
 class CAORS_API manual_executor final {
@@ -52,4 +52,4 @@ private:
   std::unique_ptr<detail::bounded_queue, queue_deleter> queue_;
 };
 
-} // namespace caors::execution
+} // namespace caors

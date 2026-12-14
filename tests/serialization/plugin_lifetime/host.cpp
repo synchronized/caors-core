@@ -39,7 +39,7 @@ struct load_trace {
   }
 };
 
-bool schedule_load(execution::thread_pool& pool, decltype(&register_save) setup, load_trace& trace,
+bool schedule_load(caors::thread_pool& pool, decltype(&register_save) setup, load_trace& trace,
                    bool reject, bool& result_matches) {
   meta::registry_builder types;
   if (!setup(types, {&trace, &load_trace::notify})) {
@@ -63,7 +63,7 @@ bool schedule_load(execution::thread_pool& pool, decltype(&register_save) setup,
 
   // 函数返回后，任务独占最后一份计划集。单个 plan 与 type 都借用这一代。
   return bool(pool.try_post(
-      execution::work_item{[owner = std::move(*plans), player, reject, &result_matches]() noexcept {
+      caors::work_item{[owner = std::move(*plans), player, reject, &result_matches]() noexcept {
         auto plan = owner.find(player);
         if (plan) {
           auto target = meta::make_any(player);
@@ -84,16 +84,16 @@ bool exercise(const char* path, bool reject) {
     return false;
   auto setup = library->find_function<decltype(&register_save)>("register_save");
   bool result_matches = false;
-  execution::thread_pool pool{{.worker_count = 1, .queue_capacity = 2}};
+  caors::thread_pool pool{{.worker_count = 1, .queue_capacity = 2}};
   if (!setup || !schedule_load(pool, setup, trace, reject, result_matches))
     return false;
   const bool entered = trace.entered.try_acquire_for(std::chrono::seconds(5));
   pool.close();
-  const auto late = pool.try_post(execution::work_item{[]() noexcept {}});
-  const bool draining = pool.state() == execution::executor_state::draining && trace.events == 1;
+  const auto late = pool.try_post(caors::work_item{[]() noexcept {}});
+  const bool draining = pool.state() == caors::executor_state::draining && trace.events == 1;
   trace.resume.release();
   const bool joined = pool.join();
-  if (!entered || !draining || late || late.error() != execution::submit_error::closed || !joined ||
+  if (!entered || !draining || late || late.error() != caors::submit_error::closed || !joined ||
       !result_matches || !trace.valid || trace.events != 4) {
     std::cerr << "进入回调=" << entered << " 排空中=" << draining << " 已等待=" << joined
               << " 读档结果符合预期=" << result_matches << " 顺序正确=" << trace.valid.load()

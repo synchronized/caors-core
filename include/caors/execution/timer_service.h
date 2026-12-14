@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace caors::execution {
+namespace caors {
 
 class timer_service;
 
@@ -62,4 +62,4 @@ private:
   impl* impl_;
 };
 
-} // namespace caors::execution
+} // namespace caors

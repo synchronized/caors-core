@@ -7,7 +7,7 @@
 
 namespace {
 using namespace caors::jobs;
-using namespace caors::execution;
+using namespace caors;
 TEST_CASE("跨域依赖在绑定入口兑现，Required 拒绝外部推进", "[jobs.domains]") {
   manual_executor host{1, 3};
   auto second = host.create_lane({1, 2, 1, 1});

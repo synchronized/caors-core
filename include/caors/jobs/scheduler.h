@@ -21,7 +21,7 @@ struct subgraph_limits {
 /** @brief 将静态图的一个局部域绑定到宿主执行器。执行器须活到相关投递排空。 */
 struct job_domain_binding {
   job_domain_id domain;
-  execution::executor_ref target;
+  caors::executor_ref target;
 };
 /** @brief 提交时显式设置动态工作预算，默认零预算，spawn_joined 返回 full。 */
 struct job_run_options {
@@ -73,13 +73,13 @@ struct job_driver_options {
 class CAORS_API scheduler {
 public:
   /** @brief batch_size 限制每轮节点数，max_pumps 限制每个图同时排入执行器的轮数，均须为正。 */
-  explicit scheduler(execution::executor_ref target, std::size_t batch_size = 32,
+  explicit scheduler(caors::executor_ref target, std::size_t batch_size = 32,
                      std::size_t max_pumps = 2);
   /** @brief 由宿主调用 pump 推进就绪节点；原生外部线程也可使用 help_until。 */
   explicit scheduler(manual_drive_t);
   /** @brief 一次预留全部持续席位，各次提交复用。预留失败归还此前取得的席位。 */
   [[nodiscard]] static result<std::unique_ptr<scheduler>, job_error>
-  with_drivers(execution::driver_executor_ref target, job_driver_options options = {});
+  with_drivers(caors::driver_executor_ref target, job_driver_options options = {});
   scheduler(const scheduler&) = delete;
   scheduler& operator=(const scheduler&) = delete;
   ~scheduler();

@@ -79,8 +79,8 @@ bool run_scene(decltype(&register_scene) setup, bool& unloaded) {
   if (!plan)
     return failure("查找存档计划失败");
 
-  execution::manual_executor jobs_queue{1}, game{1};
-  jobs::scheduler scheduler{execution::executor_ref{jobs_queue}};
+  caors::manual_executor jobs_queue{1}, game{1};
+  jobs::scheduler scheduler{caors::executor_ref{jobs_queue}};
   caors::async_runtime runtime;
   jobs::job_graph_builder graph;
   graph.add([&](jobs::job_context& job) noexcept {
@@ -103,7 +103,7 @@ bool run_scene(decltype(&register_scene) setup, bool& unloaded) {
   if (!run)
     return failure("提交作业图失败");
   auto wait =
-      runtime.root_scope().spawn(integration::await_job(*run), execution::executor_ref{game});
+      runtime.root_scope().spawn(integration::await_job(*run), caors::executor_ref{game});
   const bool waiting = game.poll() == 1 && wait && !wait->ready();
   game.close();
   jobs_queue.close();
