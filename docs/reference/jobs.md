@@ -22,7 +22,8 @@ v0.10.0 使用者可按[升级指南](../guides/upgrade-v0-11.md)选择线程池
 - 游戏主循环可以持有 `caors::jobs::scheduler jobs{caors::jobs::manual_drive};`。提交非空图后，每帧调用一次 `jobs.pump(4)`，在调用线程上最多执行四个就绪节点，返回实际执行数。手动模式无需 Executor 和续体席位。原生线程只调用 `wait()` 时，需要另有线程负责推进。
 - `pump(n)` 让调用线程跨活动图轮换，最多运行 n 个就绪节点。原生外部线程可调用 `run.wait()` 纯等待，或调用 `scheduler.help_until(run)` 协助执行。作业内拒绝嵌套驱动或阻塞等待。单线程 Web 由宿主按帧预算轮询手动执行器或协助运行节点，`wait/help_until` 返回 `forbidden`。
 - 要把本帧预算留给某次运行，可调用 `jobs.pump(run, 4)`。本次调用只执行该 Run 中至多四个就绪节点，返回实际执行数。返回零可能表示节点仍在其他线程执行，可用 `run.ready()` 判断是否完成。单个节点会运行到返回，预算只限制节点数。自动模式下，执行器仍可独立推进。无效或属于其他调度器的句柄返回 `invalid`，作业内对本调度器的嵌套调用返回 `forbidden`。
-- 节点调用 `ctx.fail()` 标记自身失败。调度器跳过直接或间接依赖它的节点，包括同时依赖成功与失败前驱的汇合节点。独立分支继续运行，全部收尾后图报告 `job_status::failed`。
+- 节点调用 `ctx.fail()` 标记自身失败。调度器跳过直接或间接依赖它的节点，包括同时依赖成功与失败前驱的汇合节点。默认策略 `job_failure_policy::continue_independent` 允许独立分支继续运行，全部收尾后图报告 `job_status::failed`。
+- 将 `job_run_options::failure_policy` 设为 `job_failure_policy::cancel_remaining` 后，调度器在节点退出、持锁观察失败时停止领取该运行树的剩余节点，向在途节点请求取消。子图失败同样作用于根图，其他运行不受影响。调用 `ctx.fail()` 到节点返回之间，其他线程仍可领取节点。失败不会回滚已发生的写入。
 - `run.request_cancel()` 作用于整张图。尚未开始的节点都跳过，在途节点可用 `ctx.stop_requested()` 检查取消并自行收尾。自己的 `ctx.fail()` 也使本节点的查询返回真。已有节点报告失败时，最终状态为 `failed`；其余被取消的图报告 `cancelled`。已产生的副作用由业务管理。
 - `run.on_complete(...)` 的回调在锁外执行一次，已完成时在登记线程立即调用。观察到终态后可以重提同一张图。历史 `job_run` 可继续查询状态；调度器在终态发布后于锁外释放本次执行的图引用和工作区。宿主保留的 `job_graph` 副本继续拥有图及其捕获。
 - `scheduler.close()` 关闭新接纳。继续驱动到 `scheduler.drained()`，等候终态前已登记的完成通知和此前排队的自动执行轮次收尾，然后销毁调度器和执行器。
@@ -45,6 +46,27 @@ v0.10.0 使用者可按[升级指南](../guides/upgrade-v0-11.md)选择线程池
 根作用域拒绝完成通知时，返回 `admission_rejected` 及 `submission` 中的接纳错误。
 等待撤回返回 `cancelled`，图本身失败或取消则由成功观察到的 `job_status` 表达。
 观察失败不停止调用方已经提交的图。
+
+## 作用域持有的作业
+
+使用同一个 `async_jobs` 组件。调用 `caors::integration::submit_job(owner, scheduler, graph, options)`
+可以让 `scope` 跟踪整次执行。带参数的图在 `graph` 后传入 `std::move(binding)`。
+先登记作用域，再提交图。失败返回的 `scoped_job_error` 用 `std::variant` 区分
+`submit_error`（活动接纳或准备时内存不足）与 `jobs::job_error`（调度器拒绝）。
+启用异常时，准备阶段的 `std::bad_alloc` 转成 `submit_error::out_of_memory`。
+失败会归还预留的活动，参数仍由调用方持有。
+
+成功时的 `scoped_job` 提供两种观察方式。
+
+- `run` 提供图终态、协作取消和完成通知。图可能在提交返回前完成。
+- `retired` 是共享操作，调度器释放执行工作区、交付并销毁终态前已登记的回调后，发布同一个
+  `job_status`，随后归还作用域活动。丢弃句柄或撤回等待不会解除跟踪。
+
+`owner.close()` 关闭新接纳，`owner.request_cancel()` 向已登记的运行树传播取消。
+作用域已请求取消但仍开放时，可以接纳并直接返回已取消的运行。
+等待 `owner.join()` 时仍须推进所需执行域。作用域不跟踪终态之后另行登记的同步回调、
+其他持有者保留的图捕获，或回调自行启动的外部设备工作。销毁执行器之前仍须检查
+`scheduler.drained()`，因为此前排队的轮次可能还没有返回。
 
 ## 运行参数和算法组合
 

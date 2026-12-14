@@ -269,6 +269,14 @@ struct run_state : std::enable_shared_from_this<run_state> {
                                          std::move(graph), owner->automatic, std::move(routes))) {}
   std::shared_ptr<scheduler_state> owner;
   std::unique_ptr<run_workspace> work;
+  struct lifetime_state {
+    using cancel_fn = caors::unique_function<void() noexcept>;
+    completion_node::callback retired;
+    std::stop_callback<cancel_fn> cancel;
+    lifetime_state(job_lifetime&& hooks, cancel_fn fn)
+        : retired(std::move(hooks.on_retired)), cancel(hooks.cancellation, std::move(fn)) {}
+  };
+  std::unique_ptr<lifetime_state> lifetime;
   std::unique_ptr<completion_node> callbacks;
   completion_node* last_callback{};
   run_state* root = this;
@@ -295,6 +303,28 @@ struct run_state : std::enable_shared_from_this<run_state> {
     return work->claim(preferred);
   }
 
+  // 总是从根运行发出。清理未开始的子图可能临时解锁，调用者持有根或仍在运行的节点。
+  bool cancel_tree(std::unique_lock<std::mutex>& lock) noexcept {
+    if (terminal(status) || cancel_requested.exchange(true))
+      return false;
+    for (auto& r : owner->runs)
+      if (r->root == this)
+        r->cancel_requested = true;
+    for (;;) {
+      std::shared_ptr<detail::run_state> ready;
+      for (auto& r : owner->runs)
+        if (r->root == this && r->work && !r->held && !r->work->running) {
+          ready = r;
+          break;
+        }
+      if (!ready)
+        break;
+      ready->finish_if_ready(std::move(lock));
+      lock = std::unique_lock{owner->mutex};
+    }
+    return true;
+  }
+
   void execute(job_id id) noexcept {
     bool failed;
     std::shared_ptr<joined_group> children;
@@ -310,6 +340,9 @@ struct run_state : std::enable_shared_from_this<run_state> {
       children = std::move(node.children);
     }
     std::unique_lock lock{owner->mutex};
+    // 以调度锁下观察失败为界，先封住领取，再发布子图或结算当前节点。
+    if (failed && root->options.failure_policy == job_failure_policy::cancel_remaining)
+      root->cancel_tree(lock);
     if (children && children->remaining) {
       children->failed = failed;
       // Scratch 已回收；逐个开放接纳的子图。每个未开放的子图都占用剩余计数。
@@ -370,6 +403,14 @@ struct run_state : std::enable_shared_from_this<run_state> {
     while (notify) {
       auto node = std::move(notify);
       notify = std::move(node->next);
+    }
+    if (lifetime) {
+      auto done = std::move(lifetime->retired);
+      // 注销可能等待另一个线程的取消回调，不能持有调度锁。
+      lifetime.reset();
+      job_guard guard;
+      if (done)
+        done(final);
     }
     lock.lock();
     std::erase_if(owner->runs, [this](const auto& run) { return run.get() == this; });
@@ -835,24 +876,7 @@ bool job_run::ready() const noexcept { return terminal(status()); }
 bool job_run::request_cancel() const noexcept {
   auto run = state_;
   std::unique_lock lock{run->owner->mutex};
-  if (terminal(run->status) || run->cancel_requested.exchange(true))
-    return false;
-  for (auto& r : run->owner->runs)
-    if (r->root == run.get())
-      r->cancel_requested = true;
-  for (;;) {
-    std::shared_ptr<detail::run_state> ready;
-    for (auto& r : run->owner->runs)
-      if (r->root == run.get() && r->work && !r->held && !r->work->running) {
-        ready = r;
-        break;
-      }
-    if (!ready)
-      break;
-    ready->finish_if_ready(std::move(lock));
-    lock = std::unique_lock{run->owner->mutex};
-  }
-  return true;
+  return run->cancel_tree(lock);
 }
 result<job_status, job_error> job_run::wait() const {
   if (!may_block() || state_->multi_domain)
@@ -944,12 +968,19 @@ result<job_run, job_error> scheduler::submit(const job_graph& graph, job_run_opt
 result<job_run, job_error> scheduler::submit_bound(const job_graph& graph,
                                                    std::shared_ptr<const void>& binding,
                                                    job_run_options options) {
+  return submit_tracked_bound(graph, binding, options, {});
+}
+result<job_run, job_error> scheduler::submit_tracked_bound(const job_graph& graph,
+                                                           std::shared_ptr<const void>& binding,
+                                                           job_run_options options,
+                                                           job_lifetime lifetime) {
   auto& s = *state_;
   // 预留许可会调用宿主执行器。即使它替换了传入的句柄，接纳和释放也必须针对同一张图。
   const auto data = graph.data_;
   const auto* original_address = binding.get();
   const std::weak_ptr<const void> original_binding = binding;
-  if (!data)
+  if (!data || (options.failure_policy != job_failure_policy::continue_independent &&
+                options.failure_policy != job_failure_policy::cancel_remaining))
     return unexpected{job_error::invalid};
   {
     std::lock_guard lock{s.mutex};
@@ -988,7 +1019,17 @@ result<job_run, job_error> scheduler::submit_bound(const job_graph& graph,
   if (!prepared)
     return unexpected{prepared.error()};
   auto run = std::move(*prepared);
+  if (lifetime.on_retired || lifetime.cancellation.stop_possible()) {
+    // 令牌可能已经取消，登记会同步回调。此时尚未发布，只会标记本次运行。
+    run->lifetime = std::make_unique<detail::run_state::lifetime_state>(
+        std::move(lifetime),
+        detail::run_state::lifetime_state::cancel_fn{[weak = std::weak_ptr{run}]() noexcept {
+          if (auto live = weak.lock())
+            job_run{std::move(live)}.request_cancel();
+        }});
+  }
   run->options.subgraphs = options.subgraphs;
+  run->options.failure_policy = options.failure_policy;
   {
     std::unique_lock lock{s.mutex};
     if (s.closed)

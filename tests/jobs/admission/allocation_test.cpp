@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/execution/manual_executor.h"
+#include "caors/integration/await_job.h"
 #include "caors/jobs/parallel.h"
 #include <cstdio>
 #include <cstdlib>
@@ -77,6 +78,86 @@ bool sweep(bool automatic) {
       return false;
   }
 }
+// 构建片段和并入父图时分别可能分配。失败后原拓扑仍能依序执行，重试只追加一次。
+bool sweep_fragment() {
+  const auto before = live_blocks;
+  for (std::size_t n = 1;; ++n) {
+    if (live_blocks != before)
+      return false;
+    unsigned mask{};
+    job_graph_builder builder;
+    auto first = builder.add([&](job_context&) noexcept { mask = 1; });
+    auto append = [&] {
+      return add_parallel_for_blocks(builder, 5, 2, [&](job_context&, index_range range) noexcept {
+        for (auto i = range.first; i < range.last; ++i)
+          mask |= 2u << i;
+      });
+    };
+    bool injected{};
+    job_fragment part{};
+    attempts = 0;
+    fail_at = n;
+    try {
+      auto result = append();
+      fail_at = 0;
+      if (!result || !attempts || attempts >= n)
+        return false;
+      part = *result;
+    } catch (const std::bad_alloc&) {
+      fail_at = 0;
+      injected = true;
+      auto retry = append();
+      if (!retry)
+        return false;
+      part = *retry;
+    }
+    if (part.entry != first + 1 || !builder.precede(first, part.entry))
+      return false;
+    bool published{};
+    auto last = builder.add([&](job_context&) noexcept { published = mask == 63; });
+    if (!builder.precede(part.exit, last))
+      return false;
+    auto graph = std::move(builder).build();
+    if (!graph || execute_inline(*graph).value() != job_status::succeeded || !published)
+      return false;
+    if (!injected) {
+      std::printf("fragment: %zu\n", attempts);
+      return true;
+    }
+  }
+}
+
+// 覆盖生命周期登记和最后一次活动列表扩容，确保失败时尚未移交参数。
+bool sweep_scoped() {
+  int calls{};
+  job_graph_builder_for<int> builder;
+  builder.add([&](job_context&, const int& value) noexcept { calls += value; });
+  auto graph = std::move(builder).build().value();
+  async_runtime runtime;
+  auto& owner = runtime.root_scope();
+  for (std::size_t n = 1;; ++n) {
+    scheduler jobs{manual_drive};
+    auto binding = run_binding<int>::own(1);
+    calls = 0;
+    const auto before = live_blocks;
+    attempts = 0;
+    fail_at = n;
+    auto job = integration::submit_job(owner, jobs, graph, std::move(binding));
+    fail_at = 0;
+    if (job) {
+      std::printf("scoped: %zu\n", attempts);
+      return attempts && attempts < n && !binding && jobs.pump(1) == 1 && calls == 1 &&
+             job->retired.ready() && runtime.drained() && jobs.drained();
+    }
+    auto* reason = std::get_if<submit_error>(&job.error());
+    if (!reason || *reason != submit_error::out_of_memory || live_blocks != before ||
+        !binding || !runtime.drained() || !jobs.drained() || calls)
+      return false;
+    auto retry = integration::submit_job(owner, jobs, graph, std::move(binding));
+    if (!retry || jobs.pump(1) != 1 || calls != 1 || !runtime.drained() || !jobs.drained())
+      return false;
+  }
+}
 // 在 noexcept 节点内部逐点注入分配失败，已接纳的父图应可报告失败并释放子图资源。
 bool sweep_joined() {
   for (std::size_t n = 1;; ++n) {
@@ -116,7 +197,8 @@ int main() {
     std::fprintf(stderr, "terminate at allocation %zu/%zu\n", attempts, fail_at);
     std::abort();
   });
-  return sweep(false) && sweep(true) && sweep_joined() ? 0 : 1;
+  return sweep(false) && sweep(true) && sweep_fragment() && sweep_scoped() && sweep_joined() ? 0
+                                                                                             : 1;
 #else
   return 77;
 #endif

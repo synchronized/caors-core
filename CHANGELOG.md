@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- [作业调度](docs/reference/jobs.md#作用域持有的作业)新增作用域提交、清理通知与可选的失败取消策略。
+  `job_run_options` 布局改变，使用作业接口的库、插件与调用方须一起重编译。
+
 - 新增[拥有型诊断报告](docs/reference/error.md#跨模块诊断报告)，支持有界原因链、UTF-8 截断及插件卸载后的诊断读取。
 
 - [异步任务](docs/reference/tasks.md#睡眠与超时)新增非抛出睡眠、超时及动态共享操作组合，
