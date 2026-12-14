@@ -203,7 +203,7 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | CAORS-087 | **Verification** | 已完成本地竞争验证。复用[续体排空](../../../tests/async/runtime/continuation_drain_test.cpp)，补充[终态竞争与未领取归还](../../../tests/async/runtime/outcome_test.cpp)。 |
 | CAORS-088 | **Implementation** | 已用[后端写入测试](../../../tests/async/runtime/write_completion_test.cpp)及组合撤回测试区分生产者终态和观察者退出。真实设备接入时再验证设备相关寿命。 |
 | CAORS-089 | **Research** | [异构观察研究](../../design/async.md)保留既有 join 组合，动态共享操作先采用同类型集合。 |
-| CAORS-090 | **Implementation** | Extend / Verify：与105共享实施批次；先预留 Scope activity 和必要观察交付，再提交 Run；失败回滚，取消传播及真实清理后释放；复用074/088/102 |
+| CAORS-090 | **Implementation** | 已与 105 共用[作用域提交](../../reference/jobs.md#作用域持有的作业)，验证祖先容量拒绝、取消传播、清理与汇合顺序。 |
 | CAORS-091 | **Verification** | Verify：复用现有 Executor/Async 测试，映射固定发布 SHA、Native/Web、固定/增长容量、Timer 与关闭；未测不通过；非异常正常取消及接纳失败实际运行，与078–088共享证据。 |
 
 ## M5 Jobs
@@ -211,14 +211,14 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-100 | **Integration** | Integration：JOB-000–009 历史归档，B–F 共25项 Verify；仅映射证据，不重复 JOB 实施 |
-| CAORS-101 | **Implementation** | Extend / Verify：CJI26–29，保留 Continue Independent，核验现有传播并补可选 Cancel Remaining；JOB-006 历史归档仅作证据，不重做；失败取消竞争及已开始节点退出 |
+| CAORS-100 | **Integration** | JOB-000–009 见[历史验收](../../records/2026-12-12-jobs-platform-acceptance.md)。B–F 共 25 项按下方专项映射与[复验计划](jobs-implementation-plan.md)逐项核验，历史记录不作为本轮通过证据。 |
+| CAORS-101 | **Implementation** | 已实现可选 cancel_remaining，默认继续独立分支。已验证调度器观察失败后停止领取、子图失败传播、在途协作取消和不同运行隔离，见[调度测试](../../../tests/jobs/scheduler/manual_drive_test.cpp)。 |
 | CAORS-102 | **Implementation** | 已增加 [try_await_job](../../reference/jobs.md)，作用域接纳失败及撤回不取消已提交图。[手动调度回归](../../../tests/jobs/scheduler/manual_drive_test.cpp)与无异常调用方验证 full 及实际终态。 |
-| CAORS-103 | **Implementation** | Extend / Verify：复用 allocation_test.cpp 的 manual/automatic submit 逐点 bad_alloc、Busy/permit 回收及 joined OOM 扫描；异常关闭时返回 77，不能证明无异常恢复；剩余 Run/Graph/Scratch 预算与接纳契约按原设计核验。 |
+| CAORS-103 | **Implementation** | 已在静态宿主运行[逐点分配失败测试](../../../tests/jobs/admission/allocation_test.cpp)，覆盖分片追加、手动、自动、作用域提交和动态子图的失败回收。禁异常时跳过该注入，仍需分别核验运行容量和临时内存契约。 |
 | CAORS-104 | **Implementation** | Extend / Verify：CJI45–48；复用 JOB-008 历史基准及 Trace/Counter，和193共享观测实施；区分依赖等待与执行时间，核验可选粒度及禁用开销 |
-| CAORS-105 | **Implementation** | Extend / Verify：与090共享实施批次，不重复 Scope 机制；Jobs Core 不依赖 Async，验收 Scope cancel/join、提交失败、立即终态、回调及旧轮次排空边界 |
-| CAORS-106 | **Integration** | Caors 独立 ECS 型消费者验证 Run Binding、分片、Domain 与 Scope；真实 Gneiss ECS 验收归 Gneiss 阶段。 |
-| CAORS-107 | **Integration** | Caors 独立 Recording 型消费者验证 Job Graph、Callable、失败及完成；真实 Granit Recording 验收归 Granit 阶段。 |
+| CAORS-105 | **Implementation** | 已与 090 一同实现。Jobs 只接收取消令牌和清理通知，Integration 负责作用域。已验证拒绝回滚、立即完成、参数与回调释放、未消费投递独立排空。 |
+| CAORS-106 | **Integration** | 已在[组件消费者](../../../tests/installed_package/components/async_jobs.cpp)验证独立 ECS 型两帧绑定、尾部分片、必需执行域及作用域。真实 ECS 验收留给 Gneiss。 |
+| CAORS-107 | **Integration** | 已在[组件消费者](../../../tests/installed_package/components/async_jobs.cpp)验证 CPU 录制图、只移动回调、失败不发布及复用成功。真实录制验收留给 Granit。 |
 
 ## M6 Data
 契约：CDI37–76（正式设计契约）；CAI14–19 是上游审计主题编号，不是实施任务编号，也不单独表示实现缺口或 Release Gate。
