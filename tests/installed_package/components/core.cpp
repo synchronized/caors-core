@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/byte_buffer.h"
 #include "caors/core/owned_object.h"
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
@@ -22,6 +23,24 @@ struct object : first, view {
 } // namespace
 
 int main() {
+  caors::memory_budget budget{8};
+  caors::shared_byte_buffer slice;
+  {
+    caors::byte_buffer bytes{budget};
+    if (!bytes.try_reserve(8) || bytes.try_reserve(9))
+      return 2;
+    bytes.push_back(std::byte{42});
+    auto frozen = std::move(bytes).freeze();
+    if (!frozen)
+      return 3;
+    slice = frozen->slice(0, 1).value();
+  }
+  if (budget.used() != 8 || slice.view().front() != std::byte{42})
+    return 4;
+  slice = {};
+  if (budget.used() != 0)
+    return 5;
+
   int destructions = 0;
   auto owner = caors::make_owned_as<view, object>(destructions);
   if (!owner || owner->y != 2)
