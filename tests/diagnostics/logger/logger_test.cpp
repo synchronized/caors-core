@@ -3,6 +3,7 @@
 
 #include "caors/config.h"
 #include "caors/diagnostics/log_buffer.h"
+#include "caors/diagnostics/log_route.h"
 #include "caors/memory/memory_tag.h"
 #include "caors/memory/tracking.h"
 
@@ -168,5 +169,129 @@ TEST_CASE("diagnostics - producer can publish while consumer is inside a sink") 
   }};
   CHECK(buffer.drain(next) == 1);
   CHECK(buffer.dropped() == 0);
+}
+#endif
+
+namespace {
+constexpr log_emitter network{"net.http.client"};
+struct route_reset {
+  ~route_reset() { set_default_log_route({}); }
+};
+}
+
+TEST_CASE("静态入口跟随默认路由，绑定入口保留频道和旧目标，按最长分段过滤",
+          "[diagnostics][route]") {
+  route_reset reset;
+  auto old = std::make_shared<log_buffer>(3, 96);
+  auto next = std::make_shared<log_buffer>(2, 64);
+  auto first = std::make_shared<log_route>(
+      old, log_level::error,
+      caors::vector<channel_filter>{{"net", log_level::warning}, {"net.http", log_level::info}});
+  auto second = std::make_shared<log_route>(next);
+  CHECK_FALSE(first->enabled("net.http2", log_level::info));
+  CHECK_FALSE(first->enabled("network", log_level::warning));
+  CHECK(first->enabled("net.http.client", log_level::info));
+  set_default_log_route(first);
+  std::string dynamic = "net.http.client";
+  bound_logger bound{dynamic, first};
+  dynamic.clear();
+  int called = 0;
+  auto format = [&] {
+    ++called;
+    return "x";
+  };
+  network.write({log_level::debug, "net.http"}, format);
+  network.format({log_level::debug, "net.http"}, [&](int) { return format(); }, 1);
+  CHECK(called == 0);
+  network.write({log_level::info, "a"}, [&] {
+    set_default_log_route(second);
+    return "old";
+  });
+  network.write({log_level::info, "a"}, format);
+  bound.write({log_level::info, "a"}, format);
+  bound.format({log_level::info, "a"}, [](int n) { return std::to_string(n); }, 42);
+  CHECK(old->flush() == 3);
+  CHECK(next->flush() == 1);
+  CHECK(first->close());
+  bound.write({log_level::error, "a"}, format);
+  first.reset();
+  bound.write({log_level::error, "a"}, format);
+  second.reset();
+  network.write({log_level::error, "a"}, format);
+  CHECK(called == 2);
+}
+
+TEST_CASE("结构化日志复制字段、保留 UTF-8 码点并区分接纳和回调完成", "[diagnostics][route]") {
+  caors::tracking_resource storage;
+  const auto result = caors::error{caors::errc::invalid_argument};
+  std::string name = result.code().category().name();
+  log_buffer buffer{1, 3 + name.size() + 4, log_overflow::truncate_utf8, &storage};
+  auto allocations = storage.statistics().allocation_count;
+  logger log;
+  log.set_sink(&buffer);
+  std::string channel = "a", source = "b", category = "c", message = "好世界";
+  log.write(log_message{log_level::error, category, source, {42, 17}, result}, channel,
+            [&] { return std::string_view{message}; });
+  channel[0] = source[0] = category[0] = message[0] = 'z';
+  auto mark = buffer.flush();
+  REQUIRE(mark == 1);
+  CHECK(buffer.truncated() == 1);
+  CHECK_FALSE(buffer.flushed(mark));
+  log.write(log_level::info, "", [] { return ""; });
+  CHECK(buffer.dropped(log_drop::full) == 1);
+  receiver sink{[&](const log_record& record) {
+    CHECK_FALSE(buffer.flushed(mark));
+    CHECK(record.channel == "a");
+    CHECK(record.source == "b");
+    CHECK(record.category == "c");
+    CHECK(record.text == "好");
+    CHECK(record.truncated);
+    CHECK(record.result_category == name);
+    CHECK(record.result_value == result.code().value());
+    CHECK(record.context.trace == 42);
+    CHECK(record.context.span == 17);
+    CHECK(record.sequence == 1);
+  }};
+  CHECK(buffer.drain(sink) == 1);
+  CHECK(buffer.flushed(mark));
+  log.write(log_level::info, "", [] { return "\x80"; });
+  CHECK(buffer.dropped(log_drop::invalid_utf8) == 1);
+  log.write(log_level::info, "", [] { return "final"; });
+  auto end = buffer.close();
+  CHECK(end == 2);
+  log.write(log_level::info, "", [] { return ""; });
+  CHECK(buffer.dropped(log_drop::closed) == 1);
+  receiver last{[](const log_record& r) { CHECK(r.text == "final"); }};
+  CHECK(buffer.drain(last) == 1);
+  CHECK(buffer.flushed(end));
+  CHECK(buffer.dropped() == 3);
+  CHECK(storage.statistics().allocation_count == allocations);
+}
+
+#if !defined(__EMSCRIPTEN__)
+TEST_CASE("并发关闭不等待在途回调，替换不销毁其接收端", "[diagnostics][route]") {
+  route_reset reset;
+  std::atomic<bool> entered{}, resume{};
+  auto callback = [&](const log_record&) {
+    entered.store(true);
+    while (!resume.load())
+      std::this_thread::yield();
+  };
+  auto sink = std::make_shared<receiver<decltype(callback)>>(callback);
+  std::weak_ptr<log_sink> observer = sink;
+  auto route = std::make_shared<log_route>(std::move(sink));
+  set_default_log_route(route);
+  std::thread producer{[] { network.write({log_level::info, ""}, [] { return "start"; }); }};
+  while (!entered.load())
+    std::this_thread::yield();
+  auto closed = route->close();
+  set_default_log_route({});
+  route.reset();
+  const auto retained = !observer.expired();
+  resume.store(true);
+  producer.join();
+  CHECK_FALSE(closed);
+  CHECK(retained);
+  CHECK(observer.expired());
 }
 #endif

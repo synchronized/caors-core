@@ -5,6 +5,8 @@
 
 #include "caors/async/runtime.h"
 #include "caors/core/diagnostic_report.h"
+#include "caors/diagnostics/log_buffer.h"
+#include "caors/diagnostics/log_route.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/memory/tracking.h"
 #include "caors/platform/shared_library.h"
@@ -86,7 +88,20 @@ bool exercise(const char* path, bool cancel) {
   if (observed.calls != 0 || observed.destructions != 0 || observed.unloads != 0) {
     return false;
   }
-  if (queue.poll() != 1) {
+#if !defined(CAORS_STATIC_DEFINE)
+  using namespace caors::diagnostics;
+  auto records = std::make_shared<log_buffer>(1, 128);
+  auto route = std::make_shared<log_route>(records);
+  set_default_log_route(route);
+#endif
+  const auto count = queue.poll();
+#if !defined(CAORS_STATIC_DEFINE)
+  set_default_log_route({});
+  if (!route->close())
+    return false;
+  route.reset();
+#endif
+  if (count != 1) {
     return false;
   }
   if (!request->ready() || !runtime.drained() || request->cancelled() != cancel)
@@ -95,6 +110,22 @@ bool exercise(const char* path, bool cancel) {
     std::move(*request).get();
   if (observed.unloads != 1)
     return false;
+#if !defined(CAORS_STATIC_DEFINE)
+  // 插件已卸载，接收端只能读取宿主缓冲中拥有的字段。
+  struct reader final : log_sink {
+    bool ok{};
+    void write(const log_record& record) override {
+      ok = record.channel == "module.callback" && record.text == "module text" &&
+           record.category == "payload" && record.source == "fixture" &&
+           record.context.trace == 3 && record.result_value == 7 &&
+           record.result_category == "fixture";
+    }
+  } receiver;
+  const auto mark = records->close();
+  if (mark != (cancel ? 0U : 1U) || records->drain(receiver) != mark || receiver.ok == cancel ||
+      !records->flushed(mark))
+    return false;
+#endif
   const auto saved = report.at(0);
   return observed.calls == (cancel ? 0 : 1) && observed.destructions == 1 &&
          observed.destructions_at_unload == 1 && saved && saved->value == 7 &&

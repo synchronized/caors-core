@@ -3,6 +3,8 @@
 
 #include "fixture.h"
 
+#include "caors/diagnostics/log_route.h"
+
 #include <new>
 #include <string>
 
@@ -63,6 +65,18 @@ extern "C" FIXTURE_EXPORT const std::error_category* get_category() { return &ca
 extern "C" FIXTURE_EXPORT void make_callback(lifetime_observation* observed, module_callback* out) {
   lifetime.observed = observed;
   *out = {new (std::nothrow) payload{*observed},
-          [](void* data) { ++static_cast<payload*>(data)->observed.calls; },
+          [](void* data) {
+            ++static_cast<payload*>(data)->observed.calls;
+#if !defined(CAORS_STATIC_DEFINE)
+            using namespace caors::diagnostics;
+            static constexpr log_emitter events{"module.callback"};
+            events.write({log_level::error,
+                          "payload",
+                          "fixture",
+                          {3, 4},
+                          caors::error{std::error_code{7, category}}},
+                         [] { return "module text"; });
+#endif
+          },
           [](void* data) { delete static_cast<payload*>(data); }};
 }
