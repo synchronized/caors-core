@@ -5,6 +5,7 @@
 #include "caors/async/completion.h"
 #include "caors/core/byte_writer.h"
 #include "caors/execution/manual_executor.h"
+#include "caors/memory.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -26,6 +27,47 @@ template <class T> task<async_outcome<T>> consume(unique_operation<T> operation)
 
 task<async_outcome<void>> watch(shared_operation<void> operation) {
   co_return co_await operation.observe();
+}
+
+TEST_CASE("共享观察撤回中间和尾部后仍可追加，登记与发布不分配", "[async][outcome]") {
+  tracking_resource resource{&default_resource()};
+  async_runtime runtime{{resource}};
+  manual_executor executor{4, 4};
+  auto pair = make_completion(runtime).value();
+  auto start = [&] {
+    return runtime.root_scope().spawn(watch(pair.second), executor_ref{executor}).value();
+  };
+  auto first = start();
+  auto middle = start();
+  auto tail = start();
+  const auto before = resource.statistics().allocation_count;
+  REQUIRE(executor.poll() == 3);
+  REQUIRE(middle.request_cancel());
+  REQUIRE(tail.request_cancel());
+  REQUIRE(executor.poll() == 2);
+  CHECK(resource.statistics().allocation_count == before);
+  for (auto* handle : {&middle, &tail}) {
+    auto result = std::move(*handle).try_get();
+    REQUIRE(result);
+    REQUIRE_FALSE(*result);
+    CHECK(result->error().code == operation_errc::cancelled);
+  }
+  auto last = start();
+  const auto after = resource.statistics().allocation_count;
+  REQUIRE(executor.poll() == 1);
+  executor.close();
+  REQUIRE(pair.first.try_set_value());
+  REQUIRE(executor.poll_n(1) == 1);
+  CHECK(first.ready());
+  CHECK_FALSE(last.ready());
+  REQUIRE(executor.poll() == 1);
+  CHECK(resource.statistics().allocation_count == after);
+  for (auto* handle : {&first, &last}) {
+    auto result = std::move(*handle).try_get();
+    REQUIRE(result);
+    REQUIRE(*result);
+  }
+  CHECK(runtime.drained());
 }
 
 task<async_outcome<int>> join_once(join_handle<int> handle) {

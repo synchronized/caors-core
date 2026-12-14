@@ -41,13 +41,15 @@ int main() {
   if (budget.used() || resource.statistics().bytes_in_use)
     return 4;
 
-  caors::async_runtime runtime;
+  caors::async_runtime runtime{{resource}};
   caors::manual_executor executor{1, 1};
   auto pair = caors::make_unique_completion(runtime);
   if (!pair)
     return 6;
   auto work = runtime.root_scope().spawn(observe_cancel(std::move(pair->second)),
                                          caors::executor_ref{executor});
+  // 续体席位已预备。登记、撤回和终态交付不能再依赖运行时资源分配。
+  const auto allocations = resource.statistics().allocation_count;
   if (!work || executor.poll() != 1 || !work->request_cancel() || executor.poll() != 1)
     return 7;
   auto observed = std::move(*work).try_get();
@@ -55,4 +57,6 @@ int main() {
   if (!observed || !*observed || runtime.drained() || !pair->first.try_set_cancelled() ||
       !runtime.drained())
     return 8;
+  if (resource.statistics().allocation_count != allocations)
+    return 9;
 }

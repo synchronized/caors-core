@@ -61,6 +61,11 @@ struct waiter {
       CAORS_FATAL("invalid async continuation permit");
   }
 };
+// 等待节点随协程帧存活，登记和发布均无需向运行时资源申请临时存储。
+struct waiter_link {
+  waiter pending{};
+  waiter_link* next{};
+};
 struct group_progress {
   explicit group_progress(std::size_t count) : remaining(count) {}
   std::optional<waiter> arrive(std::size_t slot, bool cancel = false) noexcept {
@@ -277,14 +282,15 @@ template <class T> struct operation_state : completion_state {
   }
   explicit operation_state(scope& owner)
       : completion_state(owner.runtime_.root_scope().stop_.get_token()), home(owner),
-        on_error(owner.options_.on_unhandled_error), waiters(&owner.options_.resource) {}
+        on_error(owner.options_.on_unhandled_error) {}
   ~operation_state() {
     if (error && !observed && on_error)
       on_error(error);
   }
   scope& home;
   void (*on_error)(std::exception_ptr) noexcept;
-  std::pmr::vector<waiter> waiters;
+  waiter_link* first{};
+  waiter_link* last{};
   std::optional<value_type> value;
   std::exception_ptr error;
   std::atomic<bool> observed{};
@@ -292,23 +298,26 @@ template <class T> struct operation_state : completion_state {
   std::optional<std::stop_callback<propagate_stop>> parent_stop;
   bool cancelled{};
   void publish() noexcept {
+    waiter_link* notify;
     {
-      std::pmr::vector<waiter> notify{&home.options_.resource};
-      {
-        std::unique_lock lock{mutex};
-        notify.swap(waiters);
-        ready.store(true, std::memory_order_release);
-        while (observers) {
-          auto* entry = std::exchange(observers, observers->next);
-          if (auto wake = entry->group->arrive(entry->index)) {
-            lock.unlock();
-            wake->notify();
-            lock.lock();
-          }
+      std::unique_lock lock{mutex};
+      notify = std::exchange(first, nullptr);
+      last = nullptr;
+      ready.store(true, std::memory_order_release);
+      while (observers) {
+        auto* entry = std::exchange(observers, observers->next);
+        if (auto wake = entry->group->arrive(entry->index)) {
+          lock.unlock();
+          wake->notify();
+          lock.lock();
         }
       }
-      for (auto& entry : notify)
-        entry.notify();
+    }
+    // 投递后接收线程可立即销毁当前帧，先移出许可并读取下一项。
+    while (notify) {
+      auto pending = std::move(notify->pending);
+      notify = notify->next;
+      pending.notify();
     }
     home.release();
   }
@@ -390,23 +399,30 @@ async_outcome<T> take_outcome(std::shared_ptr<operation_state<T>>& state) noexce
 
 template <class T, bool Shared, bool Withdraw, bool Observe> struct result_awaiter {
   std::shared_ptr<operation_state<T>> state;
+  waiter_link link{};
   struct unsubscribe {
     result_awaiter* self;
-    std::coroutine_handle<> handle;
     void operator()() const noexcept {
-      std::optional<waiter> pending;
+      waiter pending{};
       {
-        std::lock_guard lock{self->state->mutex};
-        auto& entries = self->state->waiters;
-        auto it = std::find_if(entries.begin(), entries.end(),
-                               [this](const waiter& w) { return w.continuation.handle == handle; });
-        if (it == entries.end())
+        auto& op = *self->state;
+        std::lock_guard lock{op.mutex};
+        // 注册时可能已收到取消，也可能由发布者先摘走整条链。
+        waiter_link* previous{};
+        auto** entry = &op.first;
+        while (*entry && *entry != &self->link) {
+          previous = *entry;
+          entry = &previous->next;
+        }
+        if (!*entry)
           return;
+        *entry = self->link.next;
+        if (op.last == &self->link)
+          op.last = previous;
         self->withdrawn = true;
-        pending.emplace(std::move(*it));
-        entries.erase(it);
+        pending = std::move(self->link.pending);
       }
-      pending->notify();
+      pending.notify();
     }
   };
   bool withdrawn{};
@@ -443,7 +459,7 @@ template <class T, bool Shared, bool Withdraw, bool Observe> struct result_await
       return false;
     auto permit = p.executor->reserve_continuation();
     if constexpr (Withdraw)
-      registration.emplace(p.token, unsubscribe{this, h});
+      registration.emplace(p.token, unsubscribe{this});
     std::lock_guard lock{state->mutex};
     if (state->ready.load(std::memory_order_relaxed))
       return false;
@@ -462,7 +478,12 @@ template <class T, bool Shared, bool Withdraw, bool Observe> struct result_await
         raise(std::runtime_error{"cannot reserve async continuation"});
       }
     }
-    state->waiters.push_back({std::move(*permit), {h, &p}});
+    link.pending = {std::move(*permit), {h, &p}};
+    if (state->last)
+      state->last->next = &link;
+    else
+      state->first = &link;
+    state->last = &link;
     return true;
   }
   auto await_resume() noexcept(Observe) {
