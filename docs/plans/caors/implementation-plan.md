@@ -123,7 +123,7 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | Task | 工作类型 | 范围 |
 |---|---|---|
 | CAORS-010 | **Implementation** | 实施中。已提取 CaorsBuild 的目标与宿主探测、编译器信息、私有警告、链接类型及可选 CTest 属性模块。保留 source_location 探针和 Web 拒绝检查。按 CMB01–18、TST01–04/12 继续验证 sanitizer 链接、C/CXX 工具链与依赖和打包辅助范围。 |
-| CAORS-011 | **Research** | 先检索 Environment 等价入口；确认缺失后按 CPB 原规格实施，重新分类，不授权直接新增 API |
+| CAORS-011 | **Implementation** | 已核验 a5a28893 的 include、src、tests，无 getenv、GetEnvironmentVariable 或等价读取入口。线程池转码只处理线程名。按 [CPB01–10](../../design/platform-build.md) 转入只读环境实现，暂不增加写入或配置解析。 |
 | CAORS-012 | **Implementation** | Extend / Verify：复用 src/caors/core/utf8.h 的严格校验；补齐 Windows UTF-16 转换及错误边界，保留内嵌 NUL 校验与环境名称规则的区别。 |
 | CAORS-013 | **Verification** | 环境读取缺失/空值/Unicode/非法名称测试；依赖 011 调查与实际能力 |
 | CAORS-014 | **Research** | 核验 Web 虚拟环境与浏览器宿主环境来源；不从线程或 DLL 能力推导环境能力 |
