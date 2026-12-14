@@ -26,6 +26,14 @@ endif()
 
 message(STATUS "使用 CAORS package: ${caors_DIR}")
 
+add_executable(caors_installed_type_id stable_type_id.cpp)
+target_compile_features(caors_installed_type_id PRIVATE cxx_std_20)
+target_link_libraries(caors_installed_type_id PRIVATE caors::caors)
+add_test(NAME caors.installed_type_write COMMAND caors_installed_type_id write)
+add_test(NAME caors.installed_type_read COMMAND caors_installed_type_id read)
+set_tests_properties(caors.installed_type_write PROPERTIES FIXTURES_SETUP stable_id)
+set_tests_properties(caors.installed_type_read PROPERTIES FIXTURES_REQUIRED stable_id)
+
 add_executable(caors_installed_consumer main.cpp)
 target_compile_features(caors_installed_consumer PRIVATE cxx_std_20)
 target_link_libraries(caors_installed_consumer PRIVATE caors::caors)
@@ -81,6 +89,8 @@ if(CAORS_INSTALLED_SHARED)
     CONSUMER_TEST
     IN ITEMS
       caors.installed_consumer
+      caors.installed_type_write
+      caors.installed_type_read
       caors.installed_execution_consumer
       caors.installed_coroutine_consumer
       caors.installed_shared_host_consumer

@@ -24,6 +24,8 @@ struct migration_step {
   }
 };
 struct record_migration_data {
+  // steps 中 std::function 的析构代码也可能在插件内，所有者必须最后释放。
+  std::shared_ptr<const void> callback_owner;
   caors::vector<migration_step> steps;
 };
 }
@@ -249,6 +251,8 @@ path_migration_result remap(const migration_step& s, std::span<const value_step>
         auto tail = s.revision.transform_path(path.subspan(i));
         if (tail.status == removed || tail.status == unresolved)
           return {tail.status, {}};
+        if (tail.path.empty() || (tail.status != unchanged && tail.status != remapped))
+          return {unresolved, {}};
         result.path.insert(result.path.end(), tail.path.begin(), tail.path.end());
         if (!valid_path(s.target, s.target.root(), result.path))
           return {unresolved, {}};
@@ -364,9 +368,16 @@ changed_result rewrite(const migration_step& s, std::size_t i, const value& v) {
 result<record_migration, migration_error>
 record_migration::build(std::span<const data_schema> snapshots,
                         std::span<const record_revision> revisions) {
+  return build(snapshots, revisions, {});
+}
+result<record_migration, migration_error>
+record_migration::build(std::span<const data_schema> snapshots,
+                        std::span<const record_revision> revisions,
+                        std::shared_ptr<const void> callback_owner) {
   if (snapshots.size() < 2 || revisions.size() != snapshots.size() - 1)
     return issue(errc::invalid_argument);
   auto data = std::make_shared<detail::record_migration_data>();
+  data->callback_owner = std::move(callback_owner);
   for (std::size_t i = 0; i < revisions.size(); ++i) {
     auto& step =
         data->steps.emplace_back(migration_step{snapshots[i], snapshots[i + 1], revisions[i], {}});

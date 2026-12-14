@@ -22,6 +22,10 @@ public:
   [[nodiscard]] CAORS_API meta::type resolve(meta::type source) const;
   /** @brief 按运行期 ID 查询本代已登记类型，未命中返回空视图。 */
   [[nodiscard]] CAORS_API meta::type resolve(type_id id) const;
+  /** @brief 按持久类型身份在本代重新绑定。空身份或未登记时返回空视图。 */
+  [[nodiscard]] meta::type resolve(stable_type_id id) const {
+    return id ? resolve(id.value()) : meta::type{};
+  }
   /** @brief 按稳定 GUID 查询本代已登记类型，未命中返回空视图。 */
   [[nodiscard]] CAORS_API meta::type resolve(caors::guid id) const;
   /** @brief 按名称查询本代已登记类型，未命中的名称不会被驻留。 */

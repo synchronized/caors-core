@@ -10,6 +10,7 @@
 #include "caors/serialization/error.h"
 
 #include <functional>
+#include <memory>
 
 namespace caors::serialization {
 
@@ -40,7 +41,7 @@ struct record_revision {
   caors::vector<caors::record_field> insertions{};
   /** @brief 自定义迁移接管整个旧记录，返回目标记录。回调及其捕获须能安全用于并发调用。 */
   std::function<result<caors::value>(const caors::value&)> transform{};
-  /** @brief 自定义转换可显式映射记录内的路径；省略时内部路径返回 unresolved。 */
+  /** @brief 自定义转换可显式映射记录内的路径；省略或对非空尾部返回空路径时报告 unresolved。 */
   std::function<path_migration_result(std::span<const caors::value_step>)> transform_path{};
 };
 
@@ -62,12 +63,19 @@ namespace detail {
 struct record_migration_data;
 }
 
-/** @brief 可共享的相邻版本迁移。拥有执行所需的逻辑契约，与注册代和原生代码寿命无关。 */
+/** @brief 可共享的相邻版本迁移。逻辑契约独立于注册代，自定义回调的代码须存活至回调析构完成。 */
 class record_migration final {
 public:
   /** @brief 按调用方指定的中间快照编译前向链。每个相邻快照对应一个修订，契约随结果共享持有。 */
   [[nodiscard]] static CAORS_API result<record_migration, migration_error>
   build(std::span<const data_schema> snapshots, std::span<const record_revision> revisions);
+
+  /** @brief 共享持有自定义回调的代码所有者，最后一份链销毁时先析构回调再释放所有者。
+   * 调用方保留的 revisions 仍须在卸载前释放。多模块由宿主聚合为一个所有者。
+   */
+  [[nodiscard]] static CAORS_API result<record_migration, migration_error>
+  build(std::span<const data_schema> snapshots, std::span<const record_revision> revisions,
+        std::shared_ptr<const void> callback_owner);
 
   /** @brief 验证并迁移不可变根。缺失的非必需字段保持缺失，失败时原值可继续使用。 */
   [[nodiscard]] CAORS_API result<caors::value, migration_error>

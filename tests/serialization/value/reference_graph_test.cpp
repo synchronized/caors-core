@@ -187,6 +187,12 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
     CHECK((*hits)[2].path == caors::vector<caors::string>{"1", "links", "0"});
     CHECK((*hits)[3].path == caors::vector<caors::string>{"1", "links", "1"});
     for (const auto& hit : *hits) {
+      auto location = hit.locate(input);
+      REQUIRE(location);
+      CHECK_FALSE(location->map_key);
+      auto target = caors::read_path(*decoded, location->path);
+      REQUIRE(target);
+      CHECK(*target == caors::value{hit.id});
       CHECK(hit.domain == caors::type_id_of<graph_test::domain>());
       CHECK(hit.target_type == registry.resolve<graph_test::node>().id());
     }
@@ -224,6 +230,12 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   REQUIRE(mapped_hits);
   REQUIRE(mapped_hits->size() == 1);
   CHECK(mapped_hits->front().id == b);
+  auto location = mapped_hits->front().locate(reader_node{*mapped_value});
+  REQUIRE(location);
+  REQUIRE(location->path.size() == 1);
+  CHECK(std::holds_alternative<caors::key_step>(location->path.front()));
+  CHECK(caors::read_path(*mapped_value, location->path).value() == caors::value{b});
+  CHECK_FALSE(mapped_hits->front().locate(reader_node{*decoded}));
   CHECK(mapped_hits->front().path == caors::vector<caors::string>{"1", "value"});
 
   auto restored = root.construct(*decoded);
@@ -231,4 +243,37 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   const auto* copy = restored->try_cast<const graph>();
   REQUIRE(copy);
   CHECK(*copy == nodes);
+}
+
+TEST_CASE("复合引用地址区分实例路径、对象身份和映射键", "[serialization][capability]") {
+  using namespace caors;
+  namespace ser = caors::serialization;
+  constexpr auto id = guid::literal("3cb9de47-4650-46e6-81dc-f1f96a57608c");
+  constexpr auto instance = guid::literal("487f1419-bbe1-4fe5-982a-54984c74bac6");
+  std::array fields{
+      record_field{"object_id", caors::value{id}},
+      record_field{"instance_path", *encode_value_path(value_path{identity_step{instance}})}};
+  auto record = caors::value::record({}, fields);
+  REQUIRE(record);
+  auto branch = caors::value::tagged(scoped_tag{instance, 7}, *record);
+  REQUIRE(branch);
+  std::array elements{sequence_element{instance, *branch}};
+  auto root = caors::value::sequence(sequence_mode::identified, elements);
+  REQUIRE(root);
+  ser::reference_occurrence hit{id, {}, {}, {"0", "7", "object_id"}};
+  auto location = hit.locate(ser::reader_node{*root});
+  REQUIRE(location);
+  REQUIRE(location->path.size() == 3);
+  CHECK(std::get<identity_step>(location->path[0]).identity == instance);
+  CHECK(read_path(*root, location->path).value() == caors::value{id});
+  hit.path[1] = "8";
+  CHECK_FALSE(hit.locate(ser::reader_node{*root}));
+  std::array entries{map_entry{caors::value{id}, caors::value{false}}};
+  auto mapping = caors::value::map(entries);
+  REQUIRE(mapping);
+  hit.path = {"0", "key"};
+  auto key = hit.locate(ser::reader_node{*mapping});
+  REQUIRE(key);
+  CHECK(key->map_key);
+  CHECK(std::get<key_step>(key->path.back()).key == caors::value{id});
 }

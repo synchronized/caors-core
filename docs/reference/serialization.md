@@ -404,6 +404,27 @@ auto field = property.metadata().find<caors::serialization::field>();
 
 对已注册的独占多态对象调用 `json::restore_into(plan, owner, text)`。冻结计划根据类型 GUID 选择当前注册代允许的派生类型，验证并构造载荷后替换目标。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
 
+### 引用位置与迁移
+
+`scan_references` 分别报告每处非空引用，允许重复和未加载目标，不递归加载目标。
+没有声明扫描契约的 Codec 返回 unsupported。可用 Record 或委托字段分别承载
+`instance_path` 和 `object_id`。对同一输入调用 `reference_occurrence::locate`，
+从字段、下标和分支恢复拥有型逻辑位置，核对最终 GUID。身份序列保存元素身份，
+映射保存严格键。若 `map_key` 为真，引用是末步的键本身，普通 `read_path` 则读取映射值。
+原始扫描文本不能单独作为另一个快照的持久地址。见[引用图测试](../../tests/serialization/value/reference_graph_test.cpp)。
+
+`record_migration::build` 按显式给出的相邻快照编译线性链。
+声明式改名、删除和常量插入针对旧字段同时解释，拆分和类型转换可用整记录回调。
+源数据先校验，每步在候选值上执行并校验目标，失败不修改输入。
+源契约之外的字段会被拒绝。需要保留的扩展数据须在契约中声明并由转换显式带入。
+跳过未知字段无法恢复原文。缺步拒绝，不搜索替代路线。
+
+路径结果分别为 unchanged、remapped、removed 和 unresolved。
+自定义转换缺少路径映射，或把非空尾部错误地映射成空路径时，返回 unresolved。
+含插件回调时，可向 build 的第三参数传入宿主持有的模块所有者，最后一份链先析构回调、
+再释放所有者。调用方自己的修订副本也必须在卸载前销毁。两参数入口由调用方保证代码寿命。
+见[相邻迁移测试](../../tests/serialization/value/record_migration_test.cpp)。
+
 ### 格式用途和预算
 
 Authoring 可用具名字段的普通 JSON，Runtime 可按冻结契约读取普通 MessagePack。

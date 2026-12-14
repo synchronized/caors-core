@@ -505,4 +505,76 @@ TEST_CASE("完整快照保留未版本化记录、可空字段和定长序列", 
   auto scalar = frozen.find(registry.resolve<int>()).value().export_schema().value();
   CHECK(std::get<kind>(scalar.nodes()[scalar.root()]) == kind::int64);
 }
+
+TEST_CASE("相邻链显式拆分和转换，保留扩展字段，回调先于代码所有者析构",
+          "[serialization][migration]") {
+  using enum ser::path_mapping_status;
+  auto snapshot = [](unsigned version, caors::vector<ser::schema_field> fields) {
+    std::array<ser::schema_node, 4> nodes{
+        ser::schema_record{stats_guid, version, std::move(fields)}, kind::int64, kind::uint64,
+        kind::string};
+    return ser::data_schema::build(nodes).value();
+  };
+  std::array schemas{
+      snapshot(1, {{"packed", 1, true}, {"extension", 3, true}}),
+      snapshot(2, {{"major", 2, true}, {"minor", 2, true}, {"extension", 3, true}}),
+      snapshot(3, {{"version", 2, true}, {"minor", 2, true}, {"extension", 3, true}})};
+  auto source = ser::json::decode(schemas[0], R"({"packed":42,"extension":"future"})").value();
+  auto original = source;
+  bool destroyed_while_loaded = false;
+  std::weak_ptr<int> lifetime;
+  {
+    auto owner = std::make_shared<int>(1);
+    lifetime = owner;
+    std::array revisions{ser::record_revision{stats_guid, 1, 2},
+                         ser::record_revision{stats_guid, 2, 3, {{"major", "version"}}}};
+    auto& split = revisions[0];
+    auto token = std::shared_ptr<int>(owner.get(),
+                                      [&](int*) { destroyed_while_loaded = !lifetime.expired(); });
+    split.transform = [token](const caors::value& input) -> result<caors::value> {
+      (void)token;
+      const auto n = *input.find_field("packed")->content.get_if<std::int64_t>();
+      if (n < 0)
+        return caors::unexpected{caors::error{ser::errc::invalid_argument}};
+      const auto v = static_cast<std::uint64_t>(n);
+      std::array fields{record_field{"major", caors::value{v / 10}},
+                        record_field{"minor", caors::value{v % 10}},
+                        *input.find_field("extension")};
+      return caors::value::record(stats_guid, fields);
+    };
+    token.reset();
+    CHECK_FALSE(ser::record_migration::build(schemas, std::span{revisions}.first(1)));
+    {
+      auto missing_path = ser::record_migration::build(schemas, revisions, owner).value();
+      CHECK(missing_path.migrate_path(path({"packed"})).status == unresolved);
+      split.transform_path = [](auto) { return ser::path_migration_result{remapped, {}}; };
+      auto empty = ser::record_migration::build(schemas, revisions, owner).value();
+      CHECK(empty.migrate_path(path({"packed"})).status == unresolved);
+    }
+    split.transform_path = [](std::span<const value_step> tail) {
+      if (std::get<property_step>(tail.front()).name == "packed")
+        return ser::path_migration_result{remapped, path({"major"})};
+      return ser::path_migration_result{unchanged, {tail.begin(), tail.end()}};
+    };
+    auto chain = ser::record_migration::build(schemas, revisions, owner).value();
+    split.transform = {};
+    split.transform_path = {};
+    owner.reset();
+    REQUIRE_FALSE(lifetime.expired());
+    auto migrated = chain.migrate(source);
+    REQUIRE(migrated);
+    auto mapped = chain.migrate_path(path({"packed"}));
+    REQUIRE(mapped.status == remapped);
+    CHECK(read_path(*migrated, mapped.path).value() == caors::value{4U});
+    CHECK(read_path(*migrated, path({"minor"})).value() == caors::value{2U});
+    CHECK(read_path(*migrated, path({"extension"})).value() == *caors::value::text("future"));
+    auto invalid = replace_path(source, path({"packed"}), caors::value{-1}).value();
+    CHECK_FALSE(chain.migrate(invalid));
+    CHECK(read_path(invalid, path({"packed"})).value() == caors::value{-1});
+    CHECK(source == original);
+    CHECK_FALSE(destroyed_while_loaded);
+  }
+  CHECK(destroyed_while_loaded);
+  CHECK(lifetime.expired());
+}
 } // namespace

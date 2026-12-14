@@ -5,6 +5,7 @@
 
 #include "caors/base/export.h"
 #include "caors/identity/guid.h"
+#include "caors/meta/stable_type_id.h"
 #include "caors/identity/string_name.h"
 #include "caors/identity/type_id.h"
 #include "caors/memory/memory_resource.h"
@@ -90,6 +91,8 @@ public:
   /** @brief 取得登记名或原生名称。首次驻留原生名称遇到额度限制时返回空，可稍后重试。 */
   [[nodiscard]] string_name name() const noexcept;
   [[nodiscard]] caors::guid guid() const noexcept;
+  /** @brief 当前登记或原生声明的持久身份，无声明返回空身份。 */
+  [[nodiscard]] stable_type_id stable_id() const noexcept { return stable_type_id{guid()}; }
   /** @brief 按登记顺序借用所有直接基类；没有登记基类时范围为空。 */
   [[nodiscard]] base_range bases() const noexcept;
   /** @brief 查询本代绑定的标量分类；缺少绑定时返回 none。 */

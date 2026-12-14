@@ -42,6 +42,25 @@ View 的 `index()` 在 valueless 状态返回空；`value()` 固定当前分支�
 `alternative(i)` 可在该分支尚未激活时创建位置。切换分支后，原位置暂不可用；
 切回同一下标后可从位置重新借用当前值。所有候选均能安装时，标准适配才提供切换操作。
 
+## 持久类型身份
+
+`caors/meta/stable_type_id.h` 的 `caors::meta::stable_type_id` 只保存一个 GUID。
+默认构造得到 nil，表示未指定。用 `declared_stable_type_id<T>()` 读取已有
+`type_guid_traits` 声明，或用显式构造包装宿主指定的类型 GUID。复制和比较无需分配。
+`std::hash` 用于进程内容器，持久化使用 `value()` 取得原 GUID。
+
+`registry_builder::stable_type<T>(id, name)` 沿用现有注册冲突检查。
+`type::stable_id()` 读取已登记或原生声明的身份，`registry_ref::resolve(id)`
+在当前代查找，空值或未命中返回空视图。重命名时保留同一声明，跨代必须重新绑定。
+原生 type_id、对象实例 GUID、版本和契约指纹各自独立。
+
+为兼容既有记录和离线消费者，`value_record::type`、`schema_record::type`、
+`record_revision::type` 仍保存 GUID，在反射边界显式转换。历史归档不改写。
+引入 `caors/serialization/cap/codec/stable_type_id.h` 并通过
+`builder.extend<stable_type_id>().capability(serialization::cap::codec::of<stable_type_id>()).commit()`
+登记后，冻结计划按 GUID 标量保存身份，保留 nil，读取不隐式加载模块。
+见[独立进程读写](../../tests/installed_package/consumer/stable_type_id.cpp)。
+
 ## 身份引用
 
 `caors/meta/cap/identity_reference.h` 提供单 GUID 引用协议。领域适配声明宿主类型、
