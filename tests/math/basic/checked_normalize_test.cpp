@@ -24,3 +24,22 @@ TEST_CASE("浮点向量和四元数在不同量级下均能归一化", "[math]")
   CHECK_FALSE(try_normalize(vec4{1, 2, 3, std::numeric_limits<float>::quiet_NaN()}));
   CHECK_FALSE(try_normalize(dquat{std::numeric_limits<double>::infinity(), 1, 2, 3}));
 }
+
+TEST_CASE("旋转等价按归一化后的最短弦长判定，分量比较仍区分正负", "[math]") {
+  using namespace caors::math;
+  const dquat q{1, 0, 0, 0};
+  CHECK_FALSE(nearly_equal(q, -q));
+  CHECK(rotation_equivalent(q, -q, 0.));
+  CHECK(rotation_equivalent(q * std::numeric_limits<double>::max(),
+                            -q * std::numeric_limits<double>::min()));
+  CHECK_FALSE(rotation_equivalent(q, dquat{0, 1, 0, 0}));
+  CHECK(rotation_equivalent(q, dquat{1, 0.001, 0, 0}, 0.002));
+  CHECK_FALSE(rotation_equivalent(q, dquat{1, 0.001, 0, 0}, 0.0001));
+  CHECK_FALSE(rotation_equivalent(q, dquat{0, 0, 0, 0}));
+  CHECK_FALSE(rotation_equivalent(q, q, -1.));
+  for (auto invalid :
+       {std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()}) {
+    CHECK_FALSE(rotation_equivalent(q, q, invalid));
+    CHECK_FALSE(rotation_equivalent(dquat{invalid, 0, 0, 0}, q));
+  }
+}

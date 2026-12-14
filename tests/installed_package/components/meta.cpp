@@ -26,6 +26,13 @@ int main() {
   if (!registry)
     return 1;
   const auto type = registry->resolve<inventory>();
+  meta::registry_builder next;
+  const meta::stable_type_id stable{inventory_id};
+  if (next.stable_type<inventory>(stable).property<&inventory::counts>("counts").commit().failed())
+    return 2;
+  const auto foreign = next.build();
+  if (!foreign || !foreign->resolve(stable) || type.same_context_type(foreign->resolve(stable)))
+    return 2;
   auto owned = meta::make_any(type);
   auto descriptor = meta::make_any<meta::type>(type);
   auto* items = owned.try_cast<inventory>();
@@ -35,7 +42,7 @@ int main() {
   const auto root = owned.borrow();
   const meta::value_path path{meta::property_step{"counts"}, meta::identity_step{item_id}};
   const auto slot = meta::resolve_path<meta::cap::access::read_write>(*registry, root, path);
-  if (!slot)
+  if (!slot || meta::resolve_path<meta::cap::access::read_write>(*foreign, root, path))
     return 1;
   const auto set_count = [&](double count) {
     return meta::scalar_convert(*slot, meta::make_any_ref(registry->resolve<double>(), count));

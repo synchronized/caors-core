@@ -7,6 +7,8 @@
 
 #include <glm/gtc/quaternion.hpp>
 
+#include <cmath>
+
 namespace caors::math {
 
 using glm::conjugate;
@@ -39,6 +41,24 @@ template <typename T>
   if (!unit)
     return std::nullopt;
   return quat_t<T>{unit->w, unit->x, unit->y, unit->z};
+}
+
+/**
+ * @brief 归一化后按单位四元数的最短弦长比较旋转，q 与 -q 等价。
+ * 零四元数、非有限输入或负容差返回 false。容差无量纲，不是旋转角。
+ */
+template <typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] inline bool rotation_equivalent(const quat_t<T>& lhs, const quat_t<T>& rhs,
+                                              T tolerance = static_cast<T>(0.00001)) noexcept {
+  if (!std::isfinite(tolerance) || tolerance < 0)
+    return false;
+  const auto a = try_normalize(lhs);
+  const auto b = try_normalize(rhs);
+  if (!a || !b)
+    return false;
+  const auto delta = glm::dot(*a, *b) < 0 ? *a + *b : *a - *b;
+  return std::hypot(std::hypot(delta.x, delta.y), std::hypot(delta.z, delta.w)) <= tolerance;
 }
 
 /** @brief 对两个单位四元数做最短弧归一化线性插值，参数须位于 [0, 1]。 */

@@ -464,3 +464,28 @@ TEST_CASE("math - traits expose scalar and component access", "[math]") {
   CHECK(caors::math::frustum_traits<caors::math::frustum>::near_plane(frustum) ==
         caors::math::plane{});
 }
+
+TEST_CASE("受检包围盒变换区分空盒、奇异仿射、投影及数值溢出", "[math][aabb]") {
+  using namespace caors::math;
+  const aabb box{vec3{-2}, vec3{2}};
+  mat4 matrix{1};
+  const auto empty = try_transform_aabb(matrix, aabb::empty());
+  REQUIRE(empty);
+  CHECK(empty->is_empty());
+  matrix[0][0] = 0;
+  const auto flat = try_transform_aabb(matrix, box);
+  REQUIRE(flat);
+  CHECK_FALSE(flat->is_empty());
+  CHECK(flat->min.x == flat->max.x);
+  matrix[0][0] = std::numeric_limits<float>::max();
+  CHECK_FALSE(try_transform_aabb(matrix, box));
+  matrix = mat4{1};
+  matrix[1][3] = 0.125f;
+  CHECK_FALSE(try_transform_aabb(matrix, box));
+  matrix = mat4{1};
+  auto bad = box;
+  bad.min.x = std::numeric_limits<float>::infinity();
+  CHECK_FALSE(try_transform_aabb(matrix, bad));
+  matrix[3][2] = std::numeric_limits<float>::quiet_NaN();
+  CHECK_FALSE(try_transform_aabb(matrix, aabb::empty()));
+}

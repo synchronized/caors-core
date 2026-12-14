@@ -45,6 +45,22 @@ TEST_CASE("反向透视保持近面精度并允许无限远面", "[math][reverse
     REQUIRE(left);
     for (double sign : {-1., 1.}) {
       const auto& matrix = sign < 0 ? *right : *left;
+      const auto frustum = extract_reverse_z_frustum(matrix);
+      const auto point = [&](double depth) {
+        const dvec3 p{0, 0, sign * depth};
+        return daabb{p, p};
+      };
+      CHECK(frustum.near_plane.signed_distance(dvec3{0, 0, sign * 0.5}) < 0);
+      CHECK(classify(frustum, point(0.5)) == containment::outside);
+      CHECK(classify(frustum, point(2.0)) == containment::inside);
+      CHECK(classify(frustum, daabb{{-100, -1, -2}, {100, 1, 2}}) == containment::intersecting);
+      if (far_z == inf) {
+        CHECK(frustum.far_plane.normal == dvec3{0});
+        CHECK(classify(frustum, point(1.e10)) == containment::inside);
+      } else {
+        CHECK(frustum.far_plane.signed_distance(dvec3{0, 0, sign * 9.0}) < 0);
+        CHECK(classify(frustum, point(9.0)) == containment::outside);
+      }
       const auto depth = [&](double d) {
         const auto clip = matrix * dvec4{0., 0., sign * d, 1.};
         return clip.z / clip.w;
