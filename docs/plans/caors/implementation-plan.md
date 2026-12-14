@@ -141,22 +141,22 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-030 | **Verification** | Verify：复用 allocator_test.cpp、block_test.cpp：显式资源、嵌套传播、原始释放参数、零字节、跨资源移动已具断言；剩余 copy/move propagation 边界、跨模块及无异常实际运行。 |
-| CAORS-031 | **Verification** | 待验收。byte_buffer_test.cpp 已覆盖默认资源转移、自身追加、切片溢出与独立寿命、临时资源拒绝、可写别名隔离、等价非同一资源及扩容失败。继续核对适用平台配置。 |
-| CAORS-032 | **Implementation** | Extend：已读 byte_buffer/shared_byte_buffer 与 memory_block 实现无内置 Reservation；按 CBS16–21 增加可选预算 Backing 组合，保留普通 Buffer，不强制全局预算 allocator；CBS16–21：Reservation 随实际 Backing 保活，释放顺序及移动赋值不得提前归还额度。 |
-| CAORS-033 | **Implementation** | Extend/Verify：现有 Slice aliasing shared_ptr 与零长度不保活已实现；仅验收预算 Backing 单次计费及最后释放顺序，不重写 Slice |
-| CAORS-034 | **Implementation** | Extend/Verify：现有 reserve/append 先分配新块再复制并替换；仅补预算峰值接纳及失败归还，保留旧块及额度 |
-| CAORS-035 | **Implementation** | Extend：现有 resize_uninitialized 不是受控固定 Writer；按 CBS06–12 补独占 Writer，先核验其他模块是否已有等价设施 |
-| CAORS-036 | **Implementation** | Extend/Verify：现有 resize_uninitialized 由调用者负责初始化；受控 Writer 验证实际完成长度及 backend terminal，不发布未初始化字节 |
-| CAORS-037 | **Research** | 控制块预分配研究 |
-| CAORS-038 | **Implementation** | Extend：固定 const limit + CAS 改为联合线性化状态；超额时先比较再减，保留 reservation 所有权，mutex 为首版候选；降额不撤销已接纳额度，超额期间拒绝新增正额度。 |
-| CAORS-039 | **Implementation** | Extend：与038共享状态同步，提供一致 limit/used/available/overcommitted 快照，保留既有查询语义 |
-| CAORS-040 | **Implementation** | Extend/Verify：复用现有固定 continuation_slots 与 executor_ref；预算 FIFO 等待容量独立，先检索现有等价实现 |
-| CAORS-041 | **Implementation** | Extend/Verify：复用 Scope/Permit 与实际唯一交付机制；不阻塞 worker，不以 yield 循环等待；不强制 Unique Operation |
-| CAORS-042 | **Implementation** | Extend/Verify：复用单次完成及锁外投递模式；独立验证预算 grant/cancel/close、未交付额度归还 |
-| CAORS-043 | **Verification** | Verify：复用 memory_budget::reservation 组合；CBE29–30，逐项失败回滚、零额度、并发及无部分持有等待；不默认新增公共 API |
-| CAORS-044 | **Research** | Budgeted Resource 研究 |
-| CAORS-045 | **Verification** | CBS/CBE 综合验收：实际 Backing 与 Slice 容量分离、峰值接纳、动态降额、等待取消及关闭、Try-all 回滚；共享030–043证据。 |
+| CAORS-030 | **Verification** | 已完成本地验收。资源传递、释放参数和零字节见原有 allocator/block 测试，补充[复制与移动传播](../../../tests/memory/allocator/propagation_test.cpp)、DLL 边界及无异常调用方。 |
+| CAORS-031 | **Verification** | 已完成本地验收。[缓冲测试](../../../tests/core/byte_buffer/byte_buffer_test.cpp)覆盖自身追加、别名隔离、切片边界、资源寿命及扩容失败，另验证 DLL 冻结与宿主释放。 |
+| CAORS-032 | **Implementation** | 已实现[可选预算缓冲](../../reference/core.md#按容量限制字节缓冲)，析构与移动赋值先释放底层块再归还额度，普通 memory_block 不变。 |
+| CAORS-033 | **Implementation** | 复用共享所有权，补充非空嵌套切片单次计费、最后释放及空切片不保活的[回归测试](../../../tests/core/byte_buffer/byte_buffer_test.cpp)。 |
+| CAORS-034 | **Implementation** | 已实现扩容和冻结复制峰值检查、拒绝与分配失败回滚，支持 try_reserve 后重试。 |
+| CAORS-035 | **Implementation** | 已实现[固定容量写入器](../../reference/core.md#固定容量的受控写入)，独占写入、可选预算与共享交付独立于普通缓冲的可写别名机制。 |
+| CAORS-036 | **Implementation** | 已覆盖完成长度、未完成、失败与取消。[模拟后端测试](../../../tests/async/runtime/write_completion_test.cpp)区分撤回等待和后端终态。真实 IO 后端接入时仍须验证指针寿命，阻塞对应后端验收。 |
+| CAORS-037 | **Research** | [控制块准备时机](../../design/byte-storage.md#共享控制块的准备时机)研究选择创建时准备，完成时只转移共享所有权。 |
+| CAORS-038 | **Implementation** | 已实现[动态限额](../../reference/memory.md#字节预算)，降额保留已有凭证，统一同步申请、归还和调整。 |
+| CAORS-039 | **Implementation** | 已实现一致快照，保留独立查询。边界与并发验证见[预算测试](../../../tests/memory/budget/memory_budget_test.cpp)。 |
+| CAORS-040 | **Implementation** | 已实现[有界 FIFO](../../reference/tasks.md#异步字节预算)，独立限制挂起数，复用执行器续体许可，分别验证名额耗尽和许可不足。 |
+| CAORS-041 | **Implementation** | 已完成固定额度联合验收。复用 Scope、Permit 和 task，通过[单消费者外部完成](../../../tests/async/runtime/outcome_test.cpp)移交凭证，关闭后仍兑现原许可。 |
+| CAORS-042 | **Implementation** | 已实现锁内确定终态、锁外投递。[预算等待测试](../../../tests/async/runtime/budget_test.cpp)覆盖授予、撤回与关闭竞争、执行器排空和未领取额度归还。 |
+| CAORS-043 | **Verification** | [预算测试](../../../tests/memory/budget/memory_budget_test.cpp)组合现有凭证，覆盖逐项拒绝与回滚、零额度和并发反向申请。未增加公共多预算接口。 |
+| CAORS-044 | **Research** | [计费边界研究](../../design/byte-storage.md#预算资源的计费边界)建议保留显式容量计费。需要上游资源域约束时再评估包装器，不阻塞本轮验收。 |
+| CAORS-045 | **Verification** | 已完成[本地综合验收](../../records/2026-12-14-buffer-budget.md)。覆盖缓冲计费、降额后切片释放、等待竞争、额度移交及未领取归还。真实后端和发布平台另验。 |
 
 ## M3 Core
 契约：CCE/CAI03–05（阶段级映射）。
@@ -192,15 +192,15 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | CAORS-076 | **Verification** | Verify：根 frame 在 publish 前销毁；核验外部生产者清理；CAE54：Ready、生产者终态、清理及 Scope Drain 分别验收。 |
 | CAORS-077 | **Verification** | Verify：已有 PMR 状态；核验历史句柄、回调及资源寿命 |
 | CAORS-078 | **Implementation** | Extend：正常取消、timer sleep/timeout 及等待容量失败的非异常路径；现有 no_exceptions_probe 不是运行证据 |
-| CAORS-079 | **Implementation** | Extend：ready/cancelled 已有，get/await 仍抛出；补非抛出观察 |
+| CAORS-079 | **Implementation** | 已实现[非抛出观察](../../reference/tasks.md#非抛出观察)，同步读取与协程等待分别验证，保留业务结果层。 |
 | CAORS-080 | **Implementation** | Extend：保留 submit_error，分离终态与业务结果 |
 | CAORS-081 | **Implementation** | Extend：现有 variadic join_handle when_all；补动态组合 |
 | CAORS-082 | **Implementation** | Extend：现有 variadic when_any；补动态组合与选择规则 |
 | CAORS-083 | **Implementation** | Verify/Extend：已有 group cancel 撤回观察，扩展非抛出路径 |
-| CAORS-084 | **Implementation** | Extend：现有外部 completion 仅 shared；复用状态增加 unique |
-| CAORS-085 | **Implementation** | Extend：已有 join_handle 移出值；外部 unique 交付待补 |
-| CAORS-086 | **Implementation** | Verify/Extend：join_handle 丢弃不取消；source 析构取消须验证实际终态前置条件 |
-| CAORS-087 | **Verification** | Verify：atomic claim 与锁；复用 continuation_drain_test 已有满队列关闭、重复完成、固定种子交错测试，补实际证据及未覆盖竞争 |
+| CAORS-084 | **Implementation** | 已实现 [make_unique_completion](../../reference/tasks.md#外部完成通知)，与共享交付复用完成状态和生产端。 |
+| CAORS-085 | **Implementation** | 已验证只移动的观察权与额度凭证单次交付，撤回或丢弃观察不会取消生产者。 |
+| CAORS-086 | **Implementation** | 已验证后端在撤回后持有写入器至实际终态、无人领取时归还额度，以及生产端析构兜底取消。真实设备停止条件由接入方验证。 |
+| CAORS-087 | **Verification** | 已完成本地竞争验证。复用[续体排空](../../../tests/async/runtime/continuation_drain_test.cpp)，补充[终态竞争与未领取归还](../../../tests/async/runtime/outcome_test.cpp)。 |
 | CAORS-088 | **Implementation** | Verify/Extend：外部 source 报告终态，验证 backend quiescence 不由 observer 取消替代 |
 | CAORS-089 | **Research** | 异构观察研究 |
 | CAORS-090 | **Implementation** | Extend / Verify：与105共享实施批次；先预留 Scope activity 和必要观察交付，再提交 Run；失败回滚，取消传播及真实清理后释放；复用074/088/102 |

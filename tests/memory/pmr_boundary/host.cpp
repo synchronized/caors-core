@@ -460,3 +460,14 @@ TEST_CASE("宿主调用并释放 DLL 构造的不可移动回调", "[core]") {
   CHECK(destructions == 1);
   CHECK(resource.live == 0);
 }
+
+TEST_CASE("DLL 冻结后宿主持有切片并归还整份额度", "[memory][core]") {
+  caors::memory_budget budget{64};
+  auto slice = pmr_probe::make_slice(budget);
+  REQUIRE(slice.view().size() == 1);
+  CHECK(slice.view().front() == std::byte{42});
+  // DLL 取得过可写指针，冻结复制只保留两个有效字节。
+  CHECK(budget.used() == 2);
+  slice = {};
+  CHECK(budget.used() == 0);
+}

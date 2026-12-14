@@ -114,8 +114,12 @@ int main() {
     const auto reservation = budget.try_reserve(8);
     if (!reservation || budget.try_reserve(1))
       return 1;
+    budget.set_limit(4);
+    const auto info = budget.snapshot();
+    if (info.limit != 4 || info.used != 8 || info.available != 0 || !info.overcommitted)
+      return 1;
   }
-  if (budget.used() != 0)
+  if (budget.used() != 0 || budget.snapshot().available != 4)
     return 1;
   auto* object = caors::make<int>(42);
   const auto value = *object;

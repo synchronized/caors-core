@@ -9,6 +9,22 @@
 
 ## Unreleased
 
+- 新增[非抛出结果观察](docs/reference/tasks.md#非抛出观察)和
+  [单消费者外部完成](docs/reference/tasks.md#外部完成通知)，支持独占值交付。
+  `completion_source` 布局改变，完成后不再保活结果。使用这些类型的库、宿主和插件须一起重编译。
+
+- 新增 [`caors::budget_queue`](docs/reference/tasks.md#异步字节预算)，支持有界 FIFO 异步申请、
+  取消和关闭。调整限额或归还凭证时自动推进等待队列。
+
+- 新增固定容量的 [`caors::byte_writer`](docs/reference/core.md#固定容量的受控写入)，可绑定字节预算，
+  后端完成后直接发布实际写入的前缀。失败或确认取消时丢弃内容。
+
+- [字节预算](docs/reference/memory.md#字节预算)新增 `set_limit()` 和 `snapshot()`。
+  降额保留已有凭证，超额时拒绝新的正额度申请。
+
+- [字节缓冲](docs/reference/core.md#按容量限制字节缓冲)可绑定 `memory_budget`，新增 `try_reserve`。
+  扩容及冻结复制检查峰值，非空切片保留原分配的额度。`byte_buffer` 布局已变化，调用方及插件须同步重编译。
+
 - **破坏性变更**。Memory、Identity、Containers、Execution 的 C++ 声明移入 `caors`。
   例如 `caors::memory::allocator<T>` 改为 `caors::allocator<T>`，`caors::execution::executor_ref`
   改为 `caors::executor_ref`。类型名称和 GUID 的[定制点](docs/reference/traits.md)也移入根命名空间。
