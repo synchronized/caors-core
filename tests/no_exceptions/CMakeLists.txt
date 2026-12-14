@@ -10,7 +10,11 @@ else()
   set_property(SOURCE main.cpp APPEND PROPERTY COMPILE_OPTIONS -fno-exceptions)
 endif()
 add_test(NAME caors.no_exceptions.consumer COMMAND caors_no_exceptions_test)
+add_test(NAME caors.no_exceptions.fatal
+  COMMAND "${CMAKE_COMMAND}" "-DPROBE=$<TARGET_FILE:caors_no_exceptions_test>"
+    "-DEMULATOR=$<TARGET_PROPERTY:caors_no_exceptions_test,CROSSCOMPILING_EMULATOR>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/check-fatal.cmake")
 if(WIN32 AND CAORS_BUILD_SHARED)
-  set_tests_properties(caors.no_exceptions.consumer PROPERTIES
+  set_tests_properties(caors.no_exceptions.consumer caors.no_exceptions.fatal PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()

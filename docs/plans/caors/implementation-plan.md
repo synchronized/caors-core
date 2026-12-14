@@ -122,18 +122,18 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-010 | **Implementation** | 实施中。已提取 CaorsBuild 的目标与宿主探测、编译器信息、私有警告、链接类型及可选 CTest 属性模块。保留 source_location 探针和 Web 拒绝检查。按 CMB01–18、TST01–04/12 继续验证 sanitizer 链接、C/CXX 工具链与依赖和打包辅助范围。 |
+| CAORS-010 | **Implementation** | CaorsBuild 已覆盖语言与平台探测、警告、链接、依赖缓存及测试属性。新增[独立 C/C++ 消费者](../../../tests/cmake/toolchain_consumer/CMakeLists.txt)检查最终链接，远端结果按提交记录。 |
 | CAORS-011 | **Implementation** | 已核验 a5a28893 的 include、src、tests，无 getenv、GetEnvironmentVariable 或等价读取入口。线程池转码只处理线程名。按 [CPB01–10](../../design/platform-build.md) 转入只读环境实现，暂不增加写入或配置解析。 |
 | CAORS-012 | **Implementation** | 将严格 UTF-8 校验移到内部 base 层供平台、Core 与序列化共用。Windows 使用宽字符 API，验证长值、补充平面码点及非法代理项，见[环境测试](../../../tests/platform/system/environment_test.cpp)。 |
 | CAORS-013 | **Verification** | 已在 MSVC 运行[读取测试](../../../tests/platform/system/environment_test.cpp)，覆盖缺失、空值、独立副本、Unicode、非法名称及编码。 |
 | CAORS-014 | **Research** | 已在 [Chrome 宿主测试](../../../tests/web/browser_smoke.cpp)验证虚拟进程环境，URL 和本地存储同名值不进入读取结果。 |
 | CAORS-015 | **Implementation** | 已复用 build_info 提供[受控构建配置](../../reference/platform.md#跨模块构建配置)，在真实插件入口逐字段注入差异并核验长度。配置相同仍须验证运行时身份及领域依赖。 |
-| CAORS-016 | **Implementation** | 待验收。已按 CPB50/CMB10 提取 caors_resolve_linkage，区分宿主未设置与显式 OFF。继续验证实际桌面、Android 与 Web 工具链及宿主覆盖。 |
+| CAORS-016 | **Implementation** | AUTO 已区分宿主未指定与显式 OFF，本机 MSVC 以共享和静态两种模式运行独立消费者。Web 复验静态。Android 工具链按手动专项验收，不承诺设备运行。 |
 | CAORS-017 | **Implementation** | 已将[公共缓存函数](../../../cmake/caors_dependency_cache.cmake)与项目选项分开，保留锁、摘要及 staging。已有目标优先核验，缺失时显式选择 PACKAGE 或 SOURCE。已验证源码和独立安装宿主、离线与冲突，见[第三方依赖](../../guides/third-party-dependencies.md)。宿主工具与目标库的交叉编译门禁另见 022。 |
 | CAORS-018 | **Verification** | 复用 caors_glm 和 math/config.h。源码和安装配置共享[外部 GLM 检查](../../../cmake/caors_glm.cmake)。已验证父目标优先、包缺失目标及显式左手坐标系拒绝，跨模块布局还须结合数学验收。 |
 | CAORS-019 | **Verification** | 复用[双插件加载测试](../../../tests/meta/plugin_identity/plugin_identity_test.cpp)与[私有类型绑定](../../../tests/meta/plugin_identity/private_types.cpp)，MSVC 正反加载顺序、首次绑定、迟绑定冲突及重新加载通过。数学类型 GUID 与 GLM 配置另见 018。 |
 | CAORS-020 | **Verification** | 已在[浏览器测试](../../../tests/web/browser_smoke.cpp)验证宿主限次推进、超时预算、关闭后兑现与协程恢复；同步回调开始后须主动返回，预算仅限制继续领取。 |
-| CAORS-021 | **Implementation** | [无异常调用方](../../../tests/no_exceptions/main.cpp)已覆盖实际定时到期、续体不足、睡眠取消和组合撤回。已用 Web 整库与调用方同时启用 -fno-exceptions 复测该入口，包含作业分片、容量拒绝及取消。MSVC 此处仅验证禁用异常的调用方。 |
+| CAORS-021 | **Implementation** | Windows 禁用异常调用方与 Web 整库及调用方均通过[正常、拒绝与取消](../../../tests/no_exceptions/main.cpp)和[致命独立进程](../../../tests/no_exceptions/check-fatal.cmake)测试。Linux 整库检查使用构建契约专项。 |
 | CAORS-022 | **Verification** | 已完成本机 CMake 专项，覆盖纯 CMake 源码与独立安装消费、重复加载、混用来源拒绝、父目标、包模式和离线缓存。交叉编译、Sanitizer 最终链接和固定 SHA 矩阵与 250–256 共享证据，分项验收。 |
 
 ## M2 Memory
@@ -361,7 +361,7 @@ CAORS-230–241 在 Caors 阶段以独立消费者及真实公共 API/Target 验
 | CAORS-251 | **Release** | PKG11/TGT03/08–12：独立源码及安装消费者、移动安装前缀、静态最终链接依赖、组件依赖、私有 Warning 不传播；CaorsBuild 消费不需要 C++ 编译器。 |
 | CAORS-252 | **Release** | CPB/CMB10/TGT06：显式与 AUTO 链接选择、宿主覆盖、静态/共享实际消费者及 ABI。 |
 | CAORS-253 | **Release** | PLT/CI03–07/PKG09：按声明平台验收 Native/Web，Node 与浏览器宿主分别验证；未执行必需配置不得通过。 |
-| CAORS-254 | **Release** | CI08/TST09：无异常编译、合法运行、可恢复错误及预期 fatal 独立进程验收。 |
+| CAORS-254 | **Release** | 无异常调用方检查已覆盖合法、可恢复及致命终止路径。Windows 和 Web 本地 2/2，Native 整库与最终源码验收见[专项入口](../../guides/ci.md#构建契约专项)。 |
 | CAORS-255 | **Release** | CI04/TGT06/12：跨 DLL 身份、资源与代码寿命、适用 Sanitizer 及并发压力；共享019证据。 |
 | CAORS-256 | **Release** | 正式公共 API/Target 示例独立编译运行；不以示例通过替代领域契约验收。 |
 | CAORS-257 | **Release** | 已编写[从 v0.12.0 升级到开发版](../../guides/upgrade-from-v0-12.md)，涵盖实际公共符号、组件目标、链接选择、行为及重新编译边界。 |

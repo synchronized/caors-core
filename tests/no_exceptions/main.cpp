@@ -7,12 +7,17 @@
 #include "caors/base/config.h"
 #include "caors/containers/vector.h"
 #include "caors/core/byte_buffer.h"
+#include "caors/core/unique_function.h"
 #include "caors/diagnostics/log_buffer.h"
 #include "caors/diagnostics/log_route.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/integration/await_job.h"
 #include "caors/jobs/parallel.h"
 #include "caors/memory.h"
+
+#include <cstdlib>
+#include <exception>
+#include <string_view>
 
 static_assert(!CAORS_HAS_EXCEPTIONS);
 
@@ -23,7 +28,13 @@ caors::task<bool> observe_cancel(caors::unique_operation<void> operation) {
 }
 }
 
-int main() {
+int main(int argc, char** argv) {
+  if (argc == 2 && std::string_view{argv[1]} == "--fatal") {
+    std::set_terminate([] { std::_Exit(73); });
+    caors::unique_function<void()> empty;
+    empty();
+    return 1;
+  }
   {
     using namespace caors;
     auto buffer = std::make_shared<log_buffer>(1, 32);

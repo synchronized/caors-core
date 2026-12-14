@@ -82,6 +82,19 @@ Linux、Windows 和 Linux Stress 按工作流、分支或标签、触发方式�
 本机验证的 preset 与命令以构建指南为准；普通 PowerShell 中使用 MSVC 包装脚本。
 发生 OOM 时降低并行度，失败后保留日志，不排除失败测试或降低检查等级换取通过。
 
+### 构建契约专项
+
+需要复验 CaorsBuild 的语言探测、最终链接或无异常配置时，在手动 Linux 检查中添加
+`-f contracts=true`。该开关默认关闭，可以和 `-f preset=linux-gcc-static-release` 一起使用。
+常规矩阵和每周计划不额外运行专项。
+
+- GCC 静态 Debug 将整库及调用方以 `-fno-exceptions` 编译。正常执行与可恢复错误共用同一入口，
+  致命错误由独立子进程校验诊断位置、消息和终止处理器退出码。
+- [独立构建消费者](../../tests/cmake/toolchain_consumer/CMakeLists.txt)从安装前缀加载 CaorsBuild，
+  仅对静态 C 目标启用 ASan 与 UBSan，检查 C++ 最终链接和执行。
+- Android NDK 使用 arm64-v8a、API 28 交叉编译并链接相同的 C 与 C++ 消费者，检查 AUTO 默认值与
+  宿主显式 OFF。该项覆盖构建模块，不声明完整 Runtime 或设备运行通过。
+
 ## 合并与发布的提交身份
 
 日常合并记录实际测试过的提交；若之后修改了代码、配置或依赖，应按影响补验证。
