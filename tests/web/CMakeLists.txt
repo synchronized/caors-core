@@ -17,6 +17,7 @@ add_executable(caors_web_protocol_test
   ../core/byte_buffer/byte_writer_test.cpp
   ../data/value/patch_test.cpp
   ../version/version_test.cpp
+  ../async/runtime/budget_test.cpp
   ../async/runtime/continuation_drain_test.cpp
   ../async/runtime/frame_resource_test.cpp
   ../async/runtime/runtime_test.cpp

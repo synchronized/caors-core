@@ -10,6 +10,9 @@
 #include <utility>
 
 namespace caors {
+namespace detail {
+struct budget_request;
+}
 
 /** @brief 同一时刻的字节预算读数，记录凭证占用，不代表物理内存用量。 */
 struct memory_budget_snapshot {
@@ -21,6 +24,7 @@ struct memory_budget_snapshot {
 
 /** @brief 可动态调整上限的字节预算。限额变更、申请、归还与快照可并发调用。 */
 class memory_budget final {
+  friend struct detail::budget_request;
   struct state;
 
 public:
@@ -39,6 +43,7 @@ public:
 
   private:
     friend class memory_budget;
+    friend struct detail::budget_request;
     reservation(std::shared_ptr<state> owner, std::size_t bytes) noexcept
         : state_(std::move(owner)), bytes_(bytes) {}
 
