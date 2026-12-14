@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/erased_storage.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/integration/await_job.h"
 #include "caors/jobs/parallel.h"
@@ -44,7 +45,14 @@ bool update_frames() {
   if (!graph)
     return false;
   std::array routes{job_domain_binding{domain, executor_ref{workers}}};
-  std::array positions{1, 2, 3, 4, 5};
+  // 分片借用已完成迁移的组件列，所有运行退役前保持存储地址稳定。
+  using column = std::array<int, 5>;
+  erased_storage staging;
+  staging.emplace<column>(column{1, 2, 3, 4, 5});
+  erased_storage active{std::move(staging)};
+  if (staging.data() || !active.data())
+    return false;
+  auto& positions = *static_cast<column*>(active.data());
   for (int step : {2, -1}) {
     int total{};
     auto group = runtime.root_scope().make_child();
@@ -61,7 +69,7 @@ bool update_frames() {
         job->run.status() != job_status::succeeded || total != (step == 2 ? 25 : 20))
       return false;
   }
-  return jobs.drained() && runtime.drained();
+  return jobs.drained() && runtime.drained() && positions == column{2, 3, 4, 5, 6};
 }
 
 struct recording {

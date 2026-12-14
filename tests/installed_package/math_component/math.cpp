@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/math/projection.h"
+#include "caors/math/transform.h"
 
 #include <cmath>
 #include <limits>
@@ -12,6 +13,19 @@
 
 int main() {
   using namespace caors::math;
+  const caors::transform pose{{0, 0, -3}, {0, 0, 1, 0}, {1, 1, 1}};
+  const auto world = to_matrix(pose);
+  const auto local = try_inverse_affine(world);
+  const auto restored = try_decompose_trs(world);
+  if (!local || !restored || !rotation_equivalent(-pose.rotation, restored->rotation) ||
+      !nearly_equal(restored->scale, vec3{1}) ||
+      !nearly_equal(*local * (world * vec4{1, 2, 3, 1}), vec4{1, 2, 3, 1}))
+    return 4;
+  const auto bounds = try_transform_aabb(world, aabb{vec3{-0.5F}, vec3{0.5F}});
+  const auto reverse = try_reverse_z_perspective(1.0F, 1.0F, 1.0F, 10.0F);
+  if (!bounds || !reverse ||
+      classify(extract_reverse_z_frustum(*reverse), *bounds) != containment::inside)
+    return 5;
   const auto ortho = try_orthographic(-2.0F, 2.0F, 0.0F, 4.0F, 0.0F, 8.0F);
   if (!ortho || *ortho * vec4{2, 4, -8, 1} != vec4{1, 1, 1, 1})
     return 1;
