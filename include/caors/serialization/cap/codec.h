@@ -54,7 +54,7 @@ public:
     return construct(name, type_id_of<T>());
   }
   /** @brief 按 Codec 提供的稳定类型 GUID，在预声明子类型中选择字段构造计划。 */
-  [[nodiscard]] virtual result<meta::any> construct_dynamic_field(std::string_view, identity::guid) {
+  [[nodiscard]] virtual result<meta::any> construct_dynamic_field(std::string_view, caors::guid) {
     return unexpected{error{errc::unsupported}};
   }
 

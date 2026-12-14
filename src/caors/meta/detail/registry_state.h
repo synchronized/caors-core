@@ -55,8 +55,8 @@ public:
             containers::unordered_map<std::uint64_t, caors::unique_ptr<type_data>>::allocator_type{
                 resource}),
         modules(decltype(modules)::allocator_type{resource}),
-        names(containers::unordered_map<identity::string_name, type_data*>::allocator_type{resource}),
-        guids(containers::unordered_map<identity::guid, type_data*, identity::guid_hash>::allocator_type{
+        names(containers::unordered_map<caors::string_name, type_data*>::allocator_type{resource}),
+        guids(containers::unordered_map<caors::guid, type_data*, caors::guid_hash>::allocator_type{
             resource}),
         owned_candidates(containers::vector<indexed_owned_candidate>::allocator_type{resource}) {}
 
@@ -83,9 +83,9 @@ public:
     return address;
   }
   containers::unordered_map<std::uint64_t, caors::unique_ptr<type_data>> types;
-  containers::unordered_map<identity::string_name, module_data> modules;
-  containers::unordered_map<identity::string_name, type_data*> names;
-  containers::unordered_map<identity::guid, type_data*, identity::guid_hash> guids;
+  containers::unordered_map<caors::string_name, module_data> modules;
+  containers::unordered_map<caors::string_name, type_data*> names;
+  containers::unordered_map<caors::guid, type_data*, caors::guid_hash> guids;
   containers::vector<indexed_owned_candidate> owned_candidates;
   containers::vector<indexed_property> inherited_properties{
       caors::allocator<indexed_property>{resource}};

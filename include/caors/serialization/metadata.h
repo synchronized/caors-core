@@ -91,18 +91,18 @@ struct record {
   /** @brief 此 GUID 的局部存档版本。0 表示未版本化，导出迁移契约时须指定正版本。 */
   std::uint32_t version = 0;
   /** @brief 注册时按实际目标填写；冻结时据此检查普通 Record 的准入资格。 */
-  identity::type_id target{};
+  caors::type_id target{};
 
   template <typename T>
   friend void bind_metadata_target(std::type_identity<T>, record& value) noexcept {
     using native = std::remove_cvref_t<T>;
-    value.target = detail::record_target<native> ? identity::type_id_of<native>() : identity::type_id{};
+    value.target = detail::record_target<native> ? caors::type_id_of<native>() : caors::type_id{};
   }
 };
 
 /** @brief Variant 的持久化授权。非 nil 域内的稳定 ID 按原生分支下标排列，允许零值。 */
 struct variant_schema {
-  identity::guid domain;
+  caors::guid domain;
   containers::vector<std::uint32_t> alternative_ids;
 };
 
@@ -120,7 +120,7 @@ struct factory_binding {
 
 } // namespace caors::serialization
 
-namespace caors::identity::detail {
+namespace caors::detail {
 template <> inline constexpr bool runtime_provided_type<serialization::cap::codec> = true;
 template <> inline constexpr bool runtime_provided_type<serialization::field> = true;
 template <> inline constexpr bool runtime_provided_type<serialization::record> = true;

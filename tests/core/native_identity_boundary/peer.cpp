@@ -7,10 +7,10 @@
 
 extern "C" std::uint64_t CAORS_PROBE_ENTRY(bool composite,
                                            const identity_probe::shared_keys& keys) {
-  const auto status = composite ? caors::identity::bind_shared_type(keys.composite)
-                                : caors::identity::bind_shared_type(keys.value);
-  if (status != caors::identity::type_binding::added &&
-      status != caors::identity::type_binding::duplicate)
+  const auto status = composite ? caors::bind_shared_type(keys.composite)
+                                : caors::bind_shared_type(keys.value);
+  if (status != caors::type_binding::added &&
+      status != caors::type_binding::duplicate)
     return 0;
   if (composite) {
     using type = identity_probe::shared_value;

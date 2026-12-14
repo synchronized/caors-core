@@ -11,7 +11,7 @@ namespace caors {
 /** @brief 在借用的临时资源上编辑记录，发布的值独立于资源。字段名按字节比较并由构建器拥有。 */
 class CAORS_API record_builder {
 public:
-  explicit record_builder(identity::guid type = {}, caors::memory_resource* scratch = nullptr)
+  explicit record_builder(caors::guid type = {}, caors::memory_resource* scratch = nullptr)
       : type_(type), fields_(caors::allocator<record_field>{scratch}) {}
   /** @brief 插入 UTF-8 字段名；编码非法或名称重复时保留原记录并返回错误。 */
   [[nodiscard]] result<void> insert(std::string_view name, value content);
@@ -23,7 +23,7 @@ public:
   [[nodiscard]] result<value> build() &&;
 
 private:
-  identity::guid type_;
+  caors::guid type_;
   containers::vector<record_field> fields_;
 };
 

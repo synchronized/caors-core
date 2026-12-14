@@ -90,7 +90,7 @@ struct reflected_codec {
 
 extern "C" bool register_fixture_types(caors::meta::registry& draft,
                                        module_observation& observation) {
-  using namespace caors::identity;
+  using namespace caors;
   if (bind_shared_type(observation.category) != type_binding::added ||
       bind_shared_type(observation.capability) != type_binding::added ||
       bind_shared_type(observation.proxy) != type_binding::added)

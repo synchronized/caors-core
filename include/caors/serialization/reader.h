@@ -45,12 +45,12 @@ public:
   /** @brief 返回记录、序列或映射的项数，其他种类返回空。 */
   [[nodiscard]] std::optional<std::size_t> size() const noexcept;
   /** @brief 记录的类型 GUID；无类型记录返回 nil，非记录返回空。 */
-  [[nodiscard]] std::optional<identity::guid> record_type() const noexcept;
+  [[nodiscard]] std::optional<caors::guid> record_type() const noexcept;
   /** @brief 借用指定下标记录字段的名称。 */
   [[nodiscard]] std::optional<std::string_view> field_name(std::size_t i) const noexcept;
   /** @brief 读取序列模式及元素身份；位置序列的元素身份为 nil。 */
   [[nodiscard]] std::optional<caors::sequence_mode> sequence_mode() const noexcept;
-  [[nodiscard]] std::optional<identity::guid> identity_at(std::size_t i) const noexcept;
+  [[nodiscard]] std::optional<caors::guid> identity_at(std::size_t i) const noexcept;
   /** @brief 访问记录字段、序列元素或映射条目的值。错误种类或越界返回空。 */
   [[nodiscard]] std::optional<reader_node> at(std::size_t i) const noexcept;
   /** @brief 借用映射条目的逻辑键。 */
@@ -71,7 +71,7 @@ struct indexed_child {
 };
 struct indexed_container {
   caors::value_kind kind;
-  identity::guid type;
+  caors::guid type;
   containers::vector<indexed_child> children;
 };
 } // namespace detail
@@ -106,7 +106,7 @@ inline std::optional<std::size_t> reader_node::size() const noexcept {
     return m->entries.size();
   return {};
 }
-inline std::optional<identity::guid> reader_node::record_type() const noexcept {
+inline std::optional<caors::guid> reader_node::record_type() const noexcept {
   if (index_) {
     return index_->kind == caors::value_kind::record ? std::optional{index_->type} : std::nullopt;
   }
@@ -134,10 +134,10 @@ inline std::optional<caors::sequence_mode> reader_node::sequence_mode() const no
     return s->mode;
   return {};
 }
-inline std::optional<identity::guid> reader_node::identity_at(std::size_t i) const noexcept {
+inline std::optional<caors::guid> reader_node::identity_at(std::size_t i) const noexcept {
   if (index_) {
     return index_->kind == caors::value_kind::sequence && i < index_->children.size()
-               ? std::optional{identity::guid{}}
+               ? std::optional{caors::guid{}}
                : std::nullopt;
   }
   if (auto* s = value_->as_sequence(); s && i < s->elements.size())

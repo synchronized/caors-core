@@ -16,15 +16,15 @@ template <typename Traits>
 struct model<identity_reference, Traits> {
   using native = typename Traits::value_type;
   static binding<identity_reference> make() {
-    const auto domain = identity::type_id_of<typename Traits::domain_type>();
+    const auto domain = caors::type_id_of<typename Traits::domain_type>();
     identity_reference_ops ops{};
-    ops.read = [](const void* p) -> identity::guid {
+    ops.read = [](const void* p) -> caors::guid {
       return Traits::read(*static_cast<const native*>(p));
     };
-    if constexpr (requires(native& ref, identity::guid id) {
+    if constexpr (requires(native& ref, caors::guid id) {
                     { Traits::write(ref, id) } -> std::convertible_to<bool>;
                   })
-      ops.write = [](void* p, identity::guid id) -> bool {
+      ops.write = [](void* p, caors::guid id) -> bool {
         return Traits::write(*static_cast<native*>(p), id);
       };
     return {ops, {domain, &detail::related_type<typename Traits::target_type>}};

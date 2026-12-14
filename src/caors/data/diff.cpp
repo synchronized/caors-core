@@ -139,7 +139,7 @@ private:
     if (!spend(after.elements.size()) || !spend(before.elements.size()) ||
         !spend(after.elements.size()))
       return;
-    containers::set<identity::guid> wanted;
+    containers::set<caors::guid> wanted;
     for (const auto& item : after.elements)
       wanted.insert(item.identity);
     containers::vector<const sequence_element*> order;

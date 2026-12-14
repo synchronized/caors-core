@@ -43,7 +43,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
     if (text.size() > options.max_string_bytes)
       return failed(std::make_error_code(std::errc::value_too_large));
     if (node.reference || (!node.enumeration && kind == none)) {
-      auto id = identity::guid::parse(text);
+      auto id = caors::guid::parse(text);
       if (!id)
         return failed(errc::invalid_argument);
       return value{*id};
@@ -212,7 +212,7 @@ private:
     return reader_node{container};
   }
 
-  detail::indexed_container& add_container(caors::value_kind kind, identity::guid guid) {
+  detail::indexed_container& add_container(caors::value_kind kind, caors::guid guid) {
     document_.containers.push_back(
         {kind, guid,
          containers::vector<detail::indexed_child>{

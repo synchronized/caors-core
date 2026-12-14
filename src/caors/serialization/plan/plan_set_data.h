@@ -69,14 +69,14 @@ struct plan_alternative {
 };
 
 struct plan_owned_candidate {
-  identity::guid tag;
+  caors::guid tag;
   std::size_t child;
   const meta::cap::detail::owned_candidate* factory;
 };
 
 struct codec_dependency {
   std::size_t child;
-  identity::guid registered_guid;
+  caors::guid registered_guid;
 };
 
 struct plan_node {
@@ -90,7 +90,7 @@ struct plan_node {
   meta::cap::representation_facade representation;
   const meta::cap::binding<meta::cap::enumeration>* enumeration = nullptr;
   const meta::cap::binding<meta::cap::identity_reference>* reference = nullptr;
-  identity::type_id reference_target{};
+  caors::type_id reference_target{};
   const meta::cap::variant_ops* variant = nullptr;
   containers::vector<plan_alternative> alternatives;
   plan_nullability nullability = plan_nullability::unknown;
@@ -98,7 +98,7 @@ struct plan_node {
   meta::type native;
   const caors::storage_ops* storage = nullptr;
   const meta::native_type_ops* native_ops = nullptr;
-  identity::guid guid{};
+  caors::guid guid{};
   std::uint32_t record_version = 0;
   caors::value_kind scalar_kind{};
   scalar_reader scalar = nullptr;

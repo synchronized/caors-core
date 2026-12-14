@@ -28,7 +28,7 @@ struct frame {
   kind type;
   std::size_t count;
   std::size_t written = 0;
-  identity::guid id{};
+  caors::guid id{};
   caors::sequence_mode mode{};
   caors::value_tag tag{};
   std::optional<containers::string> name;
@@ -127,7 +127,7 @@ public:
   error write_u64(std::uint64_t v) override { return atom(caors::value{v}); }
   error write_f32(float v) override { return atom(caors::value{v}); }
   error write_f64(double v) override { return atom(caors::value{v}); }
-  error write_guid(identity::guid v) override { return atom(caors::value{v}); }
+  error write_guid(caors::guid v) override { return atom(caors::value{v}); }
   error write_string(std::string_view s) override {
     if (!start())
       return error_;
@@ -147,7 +147,7 @@ public:
     append(caors::value{caors::shared_byte_buffer::copy(b)});
     return {};
   }
-  error begin_record(identity::guid id, std::size_t n) override {
+  error begin_record(caors::guid id, std::size_t n) override {
     if (begin(kind::record, n))
       stack_.back().id = id;
     return error_;
@@ -168,7 +168,7 @@ public:
       stack_.back().mode = mode;
     return error_;
   }
-  error element_identity(identity::guid id) override {
+  error element_identity(caors::guid id) override {
     if (!at(kind::sequence) || stack_.back().mode != caors::sequence_mode::identified || !id ||
         stack_.back().id)
       return fail(errc::invalid_argument);

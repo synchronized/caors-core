@@ -13,14 +13,14 @@ namespace caors::meta::cap {
 /** @brief 稳定元素身份操作。新增元素必须同时提交 GUID 和值。 */
 struct sequence_identity_ops {
   bool operator==(const sequence_identity_ops&) const = default;
-  identity::guid (*identity_at)(const void*, std::size_t) noexcept = nullptr;
-  std::optional<std::size_t> (*find_index)(const void*, identity::guid) noexcept = nullptr;
-  bool (*insert)(void*, std::size_t, identity::guid, void*) = nullptr;
+  caors::guid (*identity_at)(const void*, std::size_t) noexcept = nullptr;
+  std::optional<std::size_t> (*find_index)(const void*, caors::guid) noexcept = nullptr;
+  bool (*insert)(void*, std::size_t, caors::guid, void*) = nullptr;
 };
 struct sequence_identity;
 /** @brief 按序列和身份两份绑定选择批量安装，GUID 与元素必须一一对应。 */
 struct sequence_identity_data {
-  using replace_fn = bool (*)(void*, std::span<const identity::guid>, std::span<void* const>);
+  using replace_fn = bool (*)(void*, std::span<const caors::guid>, std::span<void* const>);
   replace_fn (*select_replace)(const binding<sequence>&,
                                const binding<sequence_identity>&) = nullptr;
   bool operator==(const sequence_identity_data&) const = default;

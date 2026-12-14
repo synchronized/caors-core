@@ -80,7 +80,7 @@ TEST_CASE("驻留表对节点与长文本计费，命中后查询无需再次分
 }
 
 TEST_CASE("驻留名称的空值与二进制文本遵循字节字典序", "[core]") {
-  using caors::identity::string_name;
+  using caors::string_name;
   const auto empty = string_name::find({});
   REQUIRE(empty.has_value());
   CHECK(empty->empty());
@@ -99,10 +99,10 @@ TEST_CASE("驻留名称的空值与二进制文本遵循字节字典序", "[core
 }
 
 TEST_CASE("共享名称表的最后一个名额只发布一次，条数与字节独立计费", "[core]") {
-  using caors::identity::string_name;
+  using caors::string_name;
   const auto baseline = string_name::statistics();
   struct reset_limits {
-    caors::identity::name_limits limits;
+    caors::name_limits limits;
     ~reset_limits() { (void)string_name::set_limits(limits); }
   } reset{baseline.limits};
   constexpr std::array names{std::string_view{"race.a"}, std::string_view{"race.b"}};

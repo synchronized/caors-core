@@ -56,19 +56,19 @@ private:
   friend owned_object<View> make_owned_as(Args&&... args);
 
   using destroy_fn = void (*)(void*) noexcept;
-  owned_object(void* address, T* view, identity::type_id actual, destroy_fn destroy) noexcept
+  owned_object(void* address, T* view, caors::type_id actual, destroy_fn destroy) noexcept
       : object_(address, destroy), view_(view), actual_(actual) {}
 
   std::unique_ptr<void, destroy_fn> object_{nullptr, nullptr};
   T* view_ = nullptr;
-  identity::type_id actual_{};
+  caors::type_id actual_{};
 };
 
 namespace detail {
 // 反射必须把完整对象地址与实际类型一同使用，不得从调整后的基类指针推测地址。
 struct owned_object_access {
-  template <typename T> static identity::type_id dynamic_id(const owned_object<T>& owner) noexcept {
-    return owner ? owner.actual_ : identity::type_id{};
+  template <typename T> static caors::type_id dynamic_id(const owned_object<T>& owner) noexcept {
+    return owner ? owner.actual_ : caors::type_id{};
   }
   template <typename T> static const void* address(const owned_object<T>& owner) noexcept {
     return owner.object_.get();

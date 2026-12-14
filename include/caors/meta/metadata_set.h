@@ -16,7 +16,7 @@ namespace detail {
 struct type_data;
 struct extension_entry;
 struct metadata_entry {
-  identity::type_id id;
+  caors::type_id id;
   caors::erased_storage payload;
 };
 } // namespace detail

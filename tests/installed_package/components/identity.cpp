@@ -15,22 +15,22 @@
 
 struct actor {};
 
-template <> struct caors::identity::type_name_traits<actor> {
+template <> struct caors::type_name_traits<actor> {
   static constexpr std::string_view value = "game.actor";
 };
 
-template <> struct caors::identity::type_guid_traits<actor> {
+template <> struct caors::type_guid_traits<actor> {
   static constexpr auto value = caors::guid::literal("2148d12b-9da2-4582-967a-5703297b465c");
 };
 
 int main() {
-  constexpr auto name = caors::identity::declared_type_name<const actor&>();
+  constexpr auto name = caors::declared_type_name<const actor&>();
   static_assert(name == "game.actor");
-  static_assert(caors::identity::declared_type_name<caors::string>() == "caors.string");
+  static_assert(caors::declared_type_name<caors::string>() == "caors.string");
   struct unnamed {};
-  static_assert(caors::identity::declared_type_name<unnamed>().empty());
-  static_assert(caors::identity::declared_type_guid<const actor&>() ==
-                caors::identity::type_guid_traits<actor>::value);
+  static_assert(caors::declared_type_name<unnamed>().empty());
+  static_assert(caors::declared_type_guid<const actor&>() ==
+                caors::type_guid_traits<actor>::value);
   using namespace caors;
   if (set_memory_tag_limits({0, 0}))
     return 2;
@@ -47,15 +47,15 @@ int main() {
   if (statistics(string_tag).allocation_count <= strings_before ||
       statistics(type_tag).allocation_count != types_before)
     return 4;
-  if (caors::identity::string_name::find(name) != interned || interned.view() != name)
+  if (caors::string_name::find(name) != interned || interned.view() != name)
     return 1;
   using caors::guid;
-  static_assert(!caors::identity::compiler_type_name<int>().empty());
-  const caors::identity::type_id id = caors::identity::type_id_of<int>();
+  static_assert(!caors::compiler_type_name<int>().empty());
+  const caors::type_id id = caors::type_id_of<int>();
   if (!id || caors::type_id_of<const int&>() != id || caors::type_id_of<void>())
     return 1;
-  const auto key = caors::identity::declare_shared_type<actor>();
-  if (!key || caors::identity::bind_shared_type(key) != caors::identity::type_binding::duplicate ||
+  const auto key = caors::declare_shared_type<actor>();
+  if (!key || caors::bind_shared_type(key) != caors::type_binding::duplicate ||
       !caors::type_id_of<actor>() || caors::type_id_of<actor>() == id)
     return 1;
   const auto usage = memory_tag_table_statistics();

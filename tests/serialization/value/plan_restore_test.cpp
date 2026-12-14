@@ -256,31 +256,31 @@ TEST_CASE("驻留名称恢复显式授权，未知输入失败后不产生驻留
   meta::registry_builder types;
   auto registry = types.build().value();
   plan_set_builder builder{registry};
-  REQUIRE(builder.add_root<identity::string_name>(plan_operation::restore_into).ok());
+  REQUIRE(builder.add_root<caors::string_name>(plan_operation::restore_into).ok());
   auto set = builder.build().value();
-  auto type = registry.resolve<identity::string_name>();
+  auto type = registry.resolve<caors::string_name>();
   auto root = set.find(type).value();
-  identity::string_name name{};
+  caors::string_name name{};
   auto target = meta::make_any_ref(type, name);
   const auto text = guid::v4().value().string();
   const auto input = caors::value::text(text).value();
-  REQUIRE_FALSE(identity::string_name::find(text));
+  REQUIRE_FALSE(caors::string_name::find(text));
   CHECK_FALSE(root.restore_into(target, input));
-  CHECK_FALSE(identity::string_name::find(text));
-  const auto used = identity::string_name::statistics();
+  CHECK_FALSE(caors::string_name::find(text));
+  const auto used = caors::string_name::statistics();
   struct restore_limits {
-    identity::name_limits limits;
-    ~restore_limits() { (void)identity::string_name::set_limits(limits); }
+    caors::name_limits limits;
+    ~restore_limits() { (void)caors::string_name::set_limits(limits); }
   } reset{used.limits};
-  REQUIRE(identity::string_name::set_limits({used.entries, used.text_bytes}).ok());
+  REQUIRE(caors::string_name::set_limits({used.entries, used.text_bytes}).ok());
   auto denied = root.restore_into(target, input, {.allow_intern = true});
   REQUIRE_FALSE(denied);
   CHECK(denied.error().cause.code() == std::errc::no_buffer_space);
   CHECK(name.empty());
-  CHECK_FALSE(identity::string_name::find(text));
+  CHECK_FALSE(caors::string_name::find(text));
   meta::registry_builder plugin;
   CHECK(plugin.module(text).result().code() == std::errc::no_buffer_space);
-  REQUIRE(identity::string_name::set_limits(used.limits).ok());
+  REQUIRE(caors::string_name::set_limits(used.limits).ok());
   REQUIRE(root.restore_into(target, input, {.allow_intern = true}));
   CHECK(name.view() == text);
 }

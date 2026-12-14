@@ -11,7 +11,7 @@
 namespace caors::meta::cap {
 /** @brief 借用完整对象、查询实际类型和移交独占句柄的操作表。 */
 struct owned_object_ops {
-  identity::type_id (*dynamic_id)(const void*) noexcept = nullptr;
+  caors::type_id (*dynamic_id)(const void*) noexcept = nullptr;
   const void* (*address)(const void*) noexcept = nullptr;
   void* (*mutable_address)(void*) noexcept = nullptr;
   void (*reset)(void*) noexcept = nullptr;

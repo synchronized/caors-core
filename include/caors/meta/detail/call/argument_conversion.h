@@ -137,7 +137,7 @@ try_get_argument_string_view(const argument& value) noexcept {
   if (const auto* text = value.try_get<containers::string>(); text != nullptr) {
     return std::string_view{text->data(), text->size()};
   }
-  if (const auto* text = value.try_get<identity::string_name>(); text != nullptr) {
+  if (const auto* text = value.try_get<caors::string_name>(); text != nullptr) {
     return text->view();
   }
 
@@ -249,8 +249,8 @@ template <typename Target>
     }
 
     return any::copy_from_raw(target, &parsed, resource);
-  } else if constexpr (std::is_same_v<target_type, identity::string_name>) {
-    const identity::string_name parsed{*text};
+  } else if constexpr (std::is_same_v<target_type, caors::string_name>) {
+    const caors::string_name parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
   } else if constexpr (std::is_same_v<target_type, containers::string>) {
     const containers::string parsed{*text};
@@ -258,8 +258,8 @@ template <typename Target>
   } else if constexpr (std::is_same_v<target_type, std::string>) {
     const std::string parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
-  } else if constexpr (std::is_same_v<target_type, identity::guid>) {
-    const std::optional<identity::guid> parsed = identity::guid::parse(*text);
+  } else if constexpr (std::is_same_v<target_type, caors::guid>) {
+    const std::optional<caors::guid> parsed = caors::guid::parse(*text);
     return parsed.has_value() ? std::optional<any>{any::copy_from_raw(target, &*parsed, resource)}
                               : std::nullopt;
   } else if constexpr (std::is_enum_v<target_type>) {

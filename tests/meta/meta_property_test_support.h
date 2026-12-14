@@ -45,13 +45,13 @@ template <typename T> struct custom_sequence {
 
 } // namespace test_meta
 
-namespace caors::identity {
+namespace caors {
 
 template <> struct type_name_traits<test_meta::named_field_value> {
   static constexpr std::string_view value = "caors.test.meta.named_field_value";
 };
 
-} // namespace caors::identity
+} // namespace caors
 
 namespace caors::meta::cap {
 

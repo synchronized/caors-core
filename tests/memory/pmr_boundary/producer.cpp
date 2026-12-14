@@ -13,8 +13,8 @@ caors::memory_block make_resource_block(std::pmr::memory_resource& resource) {
   return caors::allocate_block(320, 128, &resource);
 }
 
-caors::result<caors::identity::string_name> intern_name(std::string_view text) {
-  return caors::identity::string_name::try_intern(text);
+caors::result<caors::string_name> intern_name(std::string_view text) {
+  return caors::string_name::try_intern(text);
 }
 
 caors::result<caors::memory_tag, std::error_code> try_tag(std::string_view name) {

@@ -15,7 +15,7 @@
 #include <new>
 #include <string_view>
 
-namespace caors::identity {
+namespace caors {
 
 struct string_name::entry {
   using allocator_type = caors::allocator<char>;
@@ -189,4 +189,4 @@ bool operator!=(string_name lhs, std::string_view rhs) noexcept { return !(lhs =
 
 bool operator!=(std::string_view lhs, string_name rhs) noexcept { return !(lhs == rhs); }
 
-} // namespace caors::identity
+} // namespace caors

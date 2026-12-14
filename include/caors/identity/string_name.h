@@ -16,7 +16,7 @@
 #include <string>
 #include <string_view>
 
-namespace caors::identity {
+namespace caors {
 
 /** @brief 同一 Runtime 内所有宿主和插件共用的非空名称额度，文本按原始字节计费。 */
 struct name_limits {
@@ -115,21 +115,13 @@ struct string_name::hash {
 [[nodiscard]] CAORS_API bool operator!=(string_name lhs, std::string_view rhs) noexcept;
 [[nodiscard]] CAORS_API bool operator!=(std::string_view lhs, string_name rhs) noexcept;
 
-} // namespace caors::identity
-
-namespace caors {
-
-using identity::operator!=;
-using identity::operator==;
-using identity::string_name;
-
 } // namespace caors
 
 namespace std {
 
-template <> struct hash<caors::identity::string_name> {
-  [[nodiscard]] std::size_t operator()(caors::identity::string_name name) const noexcept {
-    return caors::identity::string_name::hash{}(name);
+template <> struct hash<caors::string_name> {
+  [[nodiscard]] std::size_t operator()(caors::string_name name) const noexcept {
+    return caors::string_name::hash{}(name);
   }
 };
 

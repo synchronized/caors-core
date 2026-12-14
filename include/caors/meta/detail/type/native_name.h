@@ -58,7 +58,7 @@ std::string indexed_type_name(std::string_view prefix, std::index_sequence<I...>
 
 template <typename T> [[nodiscard]] std::string native_type_name_text() {
   using type = std::remove_cvref_t<T>;
-  if (const auto declared = identity::declared_type_name<type>(); !declared.empty())
+  if (const auto declared = caors::declared_type_name<type>(); !declared.empty())
     return std::string{declared};
 
   if constexpr (std::is_pointer_v<type>) {
@@ -101,7 +101,7 @@ template <typename T> [[nodiscard]] std::string native_type_name_text() {
 /** @brief 校验注册代给出的名称，或驻留原生默认名。缓存只保存与注册代无关的非空名称。 */
 template <typename T>
 [[nodiscard]] result<string_name> resolve_native_name(string_name proposed) noexcept {
-  const auto declared = identity::declared_type_name<T>();
+  const auto declared = caors::declared_type_name<T>();
   if (proposed) {
     if (!declared.empty() && proposed != declared)
       return unexpected<error>{registration_errc::inconsistent_type};

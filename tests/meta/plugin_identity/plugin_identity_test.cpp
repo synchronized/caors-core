@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
   auto plugin_b = std::move(reverse_order ? *first_loaded : *second_loaded);
 
   using namespace caors::tests::plugin_identity;
-  using namespace caors::identity;
+  using namespace caors;
   const plugin_keys keys{declare_shared_type<shared_plugin_type>(),
                          declare_shared_type<marker_contract>(),
                          declare_shared_type<late_shared_type>()};

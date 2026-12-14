@@ -86,7 +86,7 @@ std::optional<schema_node> decode_node(const value& v) {
     return static_cast<kind>(scalar - scalar_names.begin());
   if (*name == "record" && size == 4) {
     schema_record record;
-    auto* id = at(1).get_if<identity::guid>();
+    auto* id = at(1).get_if<caors::guid>();
     auto* fields = array(at(3));
     if (!id || !number(at(2), record.version) || !fields)
       return {};

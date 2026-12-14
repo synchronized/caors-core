@@ -8,7 +8,7 @@
 #include <string_view>
 #include <type_traits>
 
-namespace caors::identity {
+namespace caors {
 
 /** @brief 游戏可特化 value 来声明类型名，名称文本须具有静态存储期。 */
 template <typename T> struct type_name_traits;
@@ -18,4 +18,4 @@ template <typename T> [[nodiscard]] constexpr std::string_view declared_type_nam
   return type_name_traits<std::remove_cvref_t<T>>::value;
 }
 
-} // namespace caors::identity
+} // namespace caors

@@ -28,9 +28,9 @@ constexpr plan_operation operator|(plan_operation a, plan_operation b) noexcept 
 
 /** @brief 一次非空领域引用。域和声明目标的类型 ID 仅在当前 runtime 内有效。 */
 struct reference_occurrence {
-  identity::guid id;
-  identity::type_id domain;
-  identity::type_id target_type;
+  caors::guid id;
+  caors::type_id domain;
+  caors::type_id target_type;
   /** @brief 从存档根到引用的字段名和十进制下标；映射条目另带 key/value。 */
   containers::vector<containers::string> path;
 };

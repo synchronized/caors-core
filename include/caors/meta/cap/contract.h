@@ -24,7 +24,7 @@ struct owned_candidate_declarations;
 }
 }
 
-namespace caors::identity::detail {
+namespace caors::detail {
 // 这些具体协议由 Runtime 提供；插件自定义协议通过宿主键接入。
 template <> inline constexpr bool runtime_provided_type<meta::cap::argument_conversion> = true;
 template <> inline constexpr bool runtime_provided_type<meta::cap::associative> = true;

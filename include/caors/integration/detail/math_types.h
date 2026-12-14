@@ -126,7 +126,7 @@ void add_fields(meta::registry_builder::type_registration<math::frustum_t<S>>& t
 
 template <typename T, typename Annotate>
 CAORS_LOCAL error add_math_type(meta::registry_builder& builder, Annotate annotate) {
-  auto type = builder.type<T>(identity::declared_type_guid<T>(), identity::declared_type_name<T>());
+  auto type = builder.type<T>(caors::declared_type_guid<T>(), caors::declared_type_name<T>());
   add_fields(type);
   annotate(type);
   return type.commit();

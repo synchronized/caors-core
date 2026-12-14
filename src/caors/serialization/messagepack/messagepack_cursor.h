@@ -21,7 +21,7 @@ using token = std::variant<std::monostate, bool, std::uint64_t, std::int64_t, do
 
 using logical_token =
     std::variant<std::monostate, bool, std::uint64_t, std::int64_t, float, double, std::string_view,
-                 std::span<const std::byte>, identity::guid, array_header, map_header>;
+                 std::span<const std::byte>, caors::guid, array_header, map_header>;
 
 // 游标只解码一个标记及其直接载荷，字符串借用输入。两条读取路径共用边界检查和字节序。
 template <bool Logical> class basic_cursor {
@@ -62,11 +62,11 @@ public:
       if constexpr (Logical) {
         if (bytes_.size() < 17 || bytes_[0] != std::byte{1})
           return unexpected{error{errc::invalid_argument}};
-        identity::guid::byte_array id;
+        caors::guid::byte_array id;
         for (std::size_t i = 0; i < 16; ++i)
           id[i] = std::to_integer<std::uint8_t>(bytes_[i + 1]);
         bytes_ = bytes_.subspan(17);
-        return token{identity::guid{id}};
+        return token{caors::guid{id}};
       } else
         return unexpected{error{errc::unsupported}};
     case 0xc1:

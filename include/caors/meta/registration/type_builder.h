@@ -86,7 +86,7 @@ public:
     requires(std::is_member_object_pointer_v<Member> && sizeof...(Entries) > 0 &&
              (!std::is_convertible_v<Entries, std::string_view> && ...))
   type_builder& property(std::string_view name, Member member, Entries&&... entries) {
-    const identity::string_name property_name = add_property(name, member);
+    const caors::string_name property_name = add_property(name, member);
     if (property_name) {
       (apply_property_entry(property_name, std::forward<Entries>(entries)), ...);
     }
@@ -248,7 +248,7 @@ private:
   }
 
   template <typename Member>
-  [[nodiscard]] identity::string_name add_property(std::string_view name, Member member,
+  [[nodiscard]] caors::string_name add_property(std::string_view name, Member member,
                                                std::string_view type_name = {}) {
     if (status_.failed()) {
       return {};
@@ -275,7 +275,7 @@ private:
   }
 
   template <typename M>
-  type_builder& apply_property_entry(identity::string_name property_name, M&& entry) {
+  type_builder& apply_property_entry(caors::string_name property_name, M&& entry) {
     if (status_.ok())
       status_ = pending_.mutable_find_property_ptr(property_name)
                     ->mutable_metadata()
@@ -284,7 +284,7 @@ private:
   }
 
   template <typename Getter, typename Setter>
-  [[nodiscard]] identity::string_name add_property(std::string_view name, Getter getter,
+  [[nodiscard]] caors::string_name add_property(std::string_view name, Getter getter,
                                                Setter setter) {
     if (status_.failed()) {
       return {};
@@ -309,7 +309,7 @@ private:
   }
 
   template <typename Getter>
-  [[nodiscard]] identity::string_name add_readonly_property(std::string_view name, Getter getter) {
+  [[nodiscard]] caors::string_name add_readonly_property(std::string_view name, Getter getter) {
     if (status_.failed()) {
       return {};
     }
@@ -408,7 +408,7 @@ template <typename T>
 
 /** @brief 使用类型身份声明的名称创建构建器，空名称在校验时返回错误。 */
 template <typename T> [[nodiscard]] type_builder<T> type_(meta::registry& registry) {
-  return type_<T>(registry, identity::declared_type_name<T>());
+  return type_<T>(registry, caors::declared_type_name<T>());
 }
 
 } // namespace caors::meta::registration

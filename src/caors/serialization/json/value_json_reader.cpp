@@ -238,11 +238,11 @@ private:
     return true;
   }
 
-  bool uuid(std::size_t i, identity::guid& id) {
+  bool uuid(std::size_t i, caors::guid& id) {
     containers::string text;
     if (!string_at(i, text))
       return false;
-    auto parsed = identity::guid::parse(text);
+    auto parsed = caors::guid::parse(text);
     if (!parsed)
       return fail(i);
     id = *parsed;
@@ -359,7 +359,7 @@ private:
       return shape(i, env, {"$kind"});
     if (kind == "tagged") {
       caors::value_tag tag;
-      identity::guid id;
+      caors::guid id;
       if (env.contains("$type")) {
         if (!shape(i, env, {"$kind", "$type", "$value"}) || !uuid(env.at("$type"), id))
           return false;
@@ -381,7 +381,7 @@ private:
       if (!(typed ? shape(i, env, {"$kind", "$type", "$value"})
                   : shape(i, env, {"$kind", "$value"})))
         return false;
-      identity::guid type;
+      caors::guid type;
       if (typed && (!uuid(env.at("$type"), type) || !type))
         return fail(env.at("$type"));
       const auto v = env.at("$value");
@@ -431,7 +431,7 @@ private:
     else if (kind == "f64")
       return floating<double>(v, out);
     else if (kind == "guid") {
-      identity::guid id;
+      caors::guid id;
       if (!uuid(v, id))
         return false;
       out = caors::value{id};
@@ -557,7 +557,7 @@ private:
     case float64:
       return !raw(i).starts_with('"') ? floating<double>(i, out) : fail(i);
     case guid: {
-      identity::guid id;
+      caors::guid id;
       if (!uuid(i, id))
         return false;
       out = caors::value{id};
@@ -749,7 +749,7 @@ private:
       return false;
     caors::value_tag tag;
     if (std::holds_alternative<caors::global_tag>(cases.front().tag)) {
-      identity::guid id;
+      caors::guid id;
       if (!shape(i, env, {"$type", "$value"}) || !uuid(env.at("$type"), id))
         return false;
       tag = caors::global_tag{id};

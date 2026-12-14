@@ -221,11 +221,11 @@ error scalar_value(const plan_node& node, reader_node input, void* dest,
                    const execution_options& options) {
   const auto id = node.native.id();
   if (!node.scalar_binding) {
-    const auto* guid = input.get_if<identity::guid>();
+    const auto* guid = input.get_if<caors::guid>();
     if (!guid)
       return errc::invalid_type;
     if (dest)
-      *static_cast<identity::guid*>(dest) = *guid;
+      *static_cast<caors::guid*>(dest) = *guid;
     return {};
   }
   const auto& ops = node.scalar_binding->ops;
@@ -280,13 +280,13 @@ error scalar_value(const plan_node& node, reader_node input, void* dest,
       return std::make_error_code(std::errc::value_too_large);
     if (ops.kind == character && text->size() != 1)
       return errc::invalid_argument;
-    if (id == type_id_of<identity::string_name>()) {
+    if (id == type_id_of<caors::string_name>()) {
       if (!options.allow_intern) {
-        if (!identity::string_name::find(*text))
+        if (!caors::string_name::find(*text))
           return errc::not_found;
       } else if (dest) {
         // 预检不驻留。实际写入前保留额度错误，并继续使用注册代选择的标量绑定。
-        auto name = identity::string_name::try_intern(*text);
+        auto name = caors::string_name::try_intern(*text);
         if (!name)
           return name.error();
       }
@@ -336,7 +336,7 @@ struct reference_scan {
       : path(caors::allocator<step>{options.scratch_resource}),
         hits(caors::allocator<reference_occurrence>{options.result_resource}) {}
 
-  void record(identity::guid id, const plan_node& node) {
+  void record(caors::guid id, const plan_node& node) {
     containers::vector<containers::string> location{hits.get_allocator()};
     location.reserve(path.size());
     for (const auto& part : path) {
@@ -429,7 +429,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     return child(candidate->child, *input.content(), false, "$value");
   }
   if (node.reference) {
-    const auto* id = input.get_if<identity::guid>();
+    const auto* id = input.get_if<caors::guid>();
     if (!id)
       return failure(errc::invalid_type);
     if (scan && *id)
@@ -551,7 +551,7 @@ public:
   std::optional<plan_error> issue;
 
 private:
-  result<meta::any> construct_dynamic_field(std::string_view name, identity::guid type) override {
+  result<meta::any> construct_dynamic_field(std::string_view name, caors::guid type) override {
     if (issue)
       return unexpected{issue->cause};
     if (type) {
@@ -676,7 +676,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.reference) {
-    const auto* id = input.get_if<identity::guid>();
+    const auto* id = input.get_if<caors::guid>();
     if (!id)
       return failure(errc::invalid_type);
     if (!node.reference->ops.write(target.data(), *id))
@@ -756,7 +756,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       candidates.append(std::move(*built));
     }
     if (node.replace_identified) {
-      containers::vector<identity::guid> ids{caors::allocator<identity::guid>{options.scratch_resource}};
+      containers::vector<caors::guid> ids{caors::allocator<caors::guid>{options.scratch_resource}};
       ids.reserve(count);
       for (std::size_t i = 0; i < count; ++i)
         ids.push_back(*input.identity_at(i));

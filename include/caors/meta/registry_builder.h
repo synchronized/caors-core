@@ -274,7 +274,7 @@ public:
       }
     }
 
-    type_registration(const std::shared_ptr<registry>& target, identity::guid guid,
+    type_registration(const std::shared_ptr<registry>& target, caors::guid guid,
                       result<string_name> name)
         : status_(name ? error{} : name.error()), registry_(target),
           pending_(type_id_of<T>(), name.value_or(string_name{}),
@@ -300,14 +300,14 @@ public:
   [[nodiscard]] CAORS_API module_builder module(std::string_view name);
 
   /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
-  template <typename T> [[nodiscard]] type_registration<T> type(identity::guid guid) {
+  template <typename T> [[nodiscard]] type_registration<T> type(caors::guid guid) {
     using U = std::remove_cvref_t<T>;
     return type_registration<T>{registry_, guid, default_registration_name<U>()};
   }
 
   /** @brief 使用显式名称登记原生类型。 */
   template <typename T>
-  [[nodiscard]] type_registration<T> type(identity::guid guid, std::string_view name) {
+  [[nodiscard]] type_registration<T> type(caors::guid guid, std::string_view name) {
     return type_registration<T>{registry_, guid, string_name::try_intern(name)};
   }
   /** @brief 追加一个独立扩展；可先于正式声明提交，也可只登记原生类型的能力或注解。 */
@@ -328,7 +328,7 @@ private:
   template <typename T> static result<string_name> default_registration_name() {
     auto name = detail::resolve_native_name<T>({});
     if (name && !*name)
-      return string_name::try_intern(identity::compiler_type_name<T>());
+      return string_name::try_intern(caors::compiler_type_name<T>());
     return name;
   }
 

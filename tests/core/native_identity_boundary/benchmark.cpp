@@ -19,7 +19,7 @@ bool measure(unsigned count) {
   std::vector<std::string> keys;
   for (unsigned i = 0; i < count; ++i)
     keys.emplace_back("caors.identity.fixture." + std::to_string(i));
-  caors::identity::detail::native_identity_table table{std::pmr::new_delete_resource()};
+  caors::detail::native_identity_table table{std::pmr::new_delete_resource()};
   const auto start = clock::now();
   for (unsigned i = 0; i < count; ++i) {
     if (table.intern(keys[i]) != i + 1)

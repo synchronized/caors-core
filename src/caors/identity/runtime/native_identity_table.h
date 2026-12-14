@@ -14,7 +14,7 @@
 #include <string_view>
 #include <tuple>
 
-namespace caors::identity::detail {
+namespace caors::detail {
 
 class native_identity_table {
 public:
@@ -67,4 +67,4 @@ private:
   containers::map<containers::string, std::uint64_t, std::less<>> entries_;
 };
 
-} // namespace caors::identity::detail
+} // namespace caors::detail

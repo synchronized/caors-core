@@ -171,8 +171,8 @@ concept replaceable_default_resource = requires(R* resource) { set_default_memor
 static_assert(!replaceable_default_resource<caors::callback_memory_resource>);
 static_assert(
     std::is_same_v<caors::containers::vector<int, std::allocator<int>>, std::vector<int>>);
-static_assert(caors::identity::type_name_traits<caors::containers::string>::value == "caors.string");
-static_assert(caors::identity::declared_type_guid<const int&>().is_nil());
+static_assert(caors::type_name_traits<caors::containers::string>::value == "caors.string");
+static_assert(caors::declared_type_guid<const int&>().is_nil());
 static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);
 
 struct consumer_record {
@@ -284,10 +284,10 @@ int main() {
   if (!digest || content.update(payload).failed() || content.digest() != *digest) {
     return 1;
   }
-  constexpr auto dns = caors::identity::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
-  const auto generated = caors::identity::guid::v5(dns, "www.example.com");
-  std::array<char, caors::identity::guid::text_size> buffer;
-  if (!CAORS_VERIFY(caors::identity::guid::v4()) ||
+  constexpr auto dns = caors::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
+  const auto generated = caors::guid::v5(dns, "www.example.com");
+  std::array<char, caors::guid::text_size> buffer;
+  if (!CAORS_VERIFY(caors::guid::v4()) ||
       generated.format_to(buffer) != "2ed6657d-e927-568b-95e1-2665a8aea6a2") {
     return 1;
   }
@@ -300,16 +300,16 @@ int main() {
   if (library || std::error_code{library.error()} != caors::platform::library_errc::invalid_path) {
     return 1;
   }
-  const auto name = caors::identity::string_name::intern("caors.test.installed.name");
-  caors::containers::unordered_set<caors::identity::string_name, caors::identity::string_name::hash,
+  const auto name = caors::string_name::intern("caors.test.installed.name");
+  caors::containers::unordered_set<caors::string_name, caors::string_name::hash,
                                    std::equal_to<>>
       names{name};
-  if (!names.contains(name.view()) || caors::identity::string_name::find(name.view()) != name) {
+  if (!names.contains(name.view()) || caors::string_name::find(name.view()) != name) {
     return 1;
   }
   const auto native = caors::type_id_of<const int&>();
-  static_assert(caors::identity::compiler_type_name<int>() !=
-                caors::identity::compiler_type_name<const int&>());
+  static_assert(caors::compiler_type_name<int>() !=
+                caors::compiler_type_name<const int&>());
   if (!native || native != caors::meta::resolve<int>().id()) {
     return 1;
   }
