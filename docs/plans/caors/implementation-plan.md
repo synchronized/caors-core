@@ -339,18 +339,18 @@ CAORS-230–241 在 Caors 阶段以独立消费者及真实公共 API/Target 验
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-230 | **Integration** | Granit GPU Core |
-| CAORS-231 | **Integration** | Transfer |
-| CAORS-232 | **Integration** | Graph Callable |
-| CAORS-233 | **Integration** | Verify / Extend：复用已有诊断设施，按实际下游依赖验收 |
-| CAORS-234 | **Integration** | Math |
-| CAORS-235 | **Integration** | Gneiss IO VFS |
-| CAORS-236 | **Integration** | Asset |
-| CAORS-237 | **Integration** | ECS |
-| CAORS-238 | **Integration** | Scene Prefab |
-| CAORS-239 | **Integration** | Reflection Editor |
-| CAORS-240 | **Integration** | Physics |
-| CAORS-241 | **Integration** | 三项目集成 |
+| CAORS-230 | **Integration** | 独立 [Core](../../../tests/installed_package/components/core.cpp)、[Memory](../../../tests/installed_package/components/memory.cpp) 和 [Identity](../../../tests/installed_package/components/identity.cpp) 消费者覆盖组件依赖、错误、所有权、预算和身份。 |
+| CAORS-231 | **Integration** | [传输源](../../../tests/installed_package/consumer/coroutine.cpp)验证写入器、切片及预算在最后一次读取后归还，后续完成信号独立。设备端上传与映射由 Granit 验收。 |
+| CAORS-232 | **Integration** | [录制图](../../../tests/installed_package/components/async_jobs.cpp)复用实际 Jobs 绑定与执行器，失败不发布，成功后核对汇合。 |
+| CAORS-233 | **Integration** | 独立 Core、Diagnostics、[内存诊断](../../../tests/installed_package/components/memory_diagnostics.cpp)与[作业诊断](../../../tests/installed_package/components/jobs_diagnostics.cpp)验证报告、日志、追踪与指标。代码寿命见插件宿主。 |
+| CAORS-234 | **Integration** | [数学消费者](../../../tests/installed_package/math_component/math.cpp)核对深度、投影和包围盒分类。另有独立数学身份、注册和记录组件。GPU 布局由 Granit 验收。 |
+| CAORS-235 | **Integration** | [异步读取](../../../tests/installed_package/consumer/coroutine.cpp)区分取消等待与生产者停止写入，验证预算寿命。平台能力由[平台组件](../../../tests/installed_package/components/platform.cpp)验证。真实 IO 接入由 Gneiss 验收。 |
+| CAORS-236 | **Integration** | [数据组件](../../../tests/installed_package/components/data.cpp)、[身份进程](../../../tests/installed_package/consumer/stable_type_id.cpp)与[存档工具](../../../tests/installed_package/save_inspector/inspect.cpp)覆盖补丁、稳定身份、编解码和迁移。 |
+| CAORS-237 | **Integration** | [组件列消费者](../../../tests/installed_package/components/async_jobs.cpp)迁移 erased_storage 后复用分片任务并验证两帧结果。实际 ECS 结构事务由 Gneiss 验收。 |
+| CAORS-238 | **Integration** | 独立数据与 Meta 组件验证序列锚点、身份路径及补丁。稳定身份消费者脱离注册代后校验数据。Prefab 覆盖和实例事务由 Gneiss 验收。 |
+| CAORS-239 | **Integration** | [编辑消费者](../../../tests/installed_package/components/meta.cpp)拒绝跨注册代写入。[跨进程消费者](../../../tests/installed_package/consumer/stable_type_id.cpp)保留独立 Schema，Plan 隔离外部注册代。 |
+| CAORS-240 | **Integration** | [姿态消费者](../../../tests/installed_package/math_component/math.cpp)核对单位缩放、正负四元数、矩阵逆和世界包围盒。物理引擎及刚体绑定由 Gneiss 验收。 |
+| CAORS-241 | **Integration** | 本机 MSVC 共享 Debug 使用迁移前缀单独配置 tests/installed_package，32/32 通过。命名空间变更及发布候选须重新验证。实际三项目集成由下游分别补证。 |
 
 ## M11 Release
 契约：CPB/CIP、CMB/DPM/TGT/PKG/TST/CI/EVD（见 [Platform & Build](../../design/platform-build.md)）。
