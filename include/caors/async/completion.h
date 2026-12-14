@@ -7,8 +7,13 @@
 
 namespace caors {
 
+namespace detail {
+struct shared_access;
+}
+
 /** @brief 可复制的多等待者句柄。每个等待者回到各自的执行器，非 void 结果由共享只读指针保活。 */
 template <class T> class shared_operation {
+  friend struct detail::shared_access;
   template <class U> friend result<completion_pair<U>, caors::submit_error> make_completion(scope&);
   explicit shared_operation(std::shared_ptr<detail::operation_state<T>> state)
       : state_(std::move(state)) {}

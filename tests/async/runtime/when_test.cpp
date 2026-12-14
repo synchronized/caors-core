@@ -5,6 +5,7 @@
 #include "caors/async/completion.h"
 #include "caors/async/when.h"
 #include "caors/execution/manual_executor.h"
+#include "caors/memory/tracking.h"
 #include <catch2/catch_all.hpp>
 #if CAORS_HAS_BACKGROUND_THREADS
 #include <barrier>
@@ -145,3 +146,126 @@ TEST_CASE("两个执行器竞争完成时组合等待只恢复一次") {
 }
 #endif
 } // namespace
+
+namespace {
+TEST_CASE("动态共享组合复制输入，重复观察与生产者取消均按位置计入终态", "[async][dynamic]") {
+  manual_executor executor{2, 2};
+  async_runtime runtime;
+  auto& root = runtime.root_scope();
+  auto a = make_completion<int>(runtime).value();
+  auto b = make_completion<int>(runtime).value();
+  std::vector<shared_operation<int>> list{a.second, b.second, a.second};
+  auto any = root.spawn(when_any<int>(list), executor_ref{executor}).value();
+  auto all = root.spawn(when_all<int>(list), executor_ref{executor}).value();
+  list.clear();
+  REQUIRE(executor.poll() == 2);
+  REQUIRE(b.first.try_set_cancelled());
+  REQUIRE(executor.poll() == 1);
+  auto selected = std::move(any).get();
+  REQUIRE(selected);
+  CHECK(*selected == 1);
+  CHECK_FALSE(all.ready());
+  REQUIRE(a.first.try_set_value(21));
+  REQUIRE(executor.poll() == 1);
+  REQUIRE(std::move(all).get());
+  CHECK(**a.second.try_get() == 21);
+  CHECK(b.second.try_get().error().code == operation_errc::cancelled);
+}
+
+TEST_CASE("动态组合空输入、跨运行时和已就绪选择不依赖许可", "[async][dynamic]") {
+  manual_executor executor{5, 0};
+  async_runtime runtime, foreign;
+  auto& root = runtime.root_scope();
+  auto a = make_completion(runtime).value();
+  auto b = make_completion(runtime).value();
+  auto other = make_completion(foreign).value();
+  std::array list{a.second, b.second};
+  std::array invalid{a.second, other.second};
+  auto pending = root.spawn(when_all<void>(list), executor_ref{executor}).value();
+  REQUIRE(executor.poll() == 1);
+  auto rejected = std::move(pending).get();
+  REQUIRE_FALSE(rejected);
+  CHECK(rejected.error().code == operation_errc::no_permit);
+  CHECK(rejected.error().submission == submit_error::full);
+  REQUIRE(b.first.try_set_value());
+  REQUIRE(a.first.try_set_value());
+  auto any = root.spawn(when_any<void>(list), executor_ref{executor}).value();
+  auto bad = root.spawn(when_any<void>(invalid), executor_ref{executor}).value();
+  std::span<const shared_operation<void>> empty;
+  auto none = root.spawn(when_any(empty), executor_ref{executor}).value();
+  auto all = root.spawn(when_all(empty), executor_ref{executor}).value();
+  REQUIRE(executor.poll() == 4);
+  CHECK(std::move(any).get().value() == 0);
+  CHECK(std::move(bad).get().error().code == operation_errc::invalid);
+  CHECK(std::move(none).get().error().code == operation_errc::invalid);
+  CHECK(std::move(all).get());
+}
+
+TEST_CASE("动态等待撤回后生产者仍计入祖先作用域，历史观察可活过运行时", "[async][dynamic]") {
+  manual_executor executor{1, 1};
+  caors::tracking_resource resource;
+  std::optional<shared_operation<int>> history;
+  {
+    async_runtime runtime{{resource}};
+    auto& root = runtime.root_scope();
+    auto child = root.make_child();
+    auto pair = make_completion<int>(child).value();
+    history.emplace(pair.second);
+    std::array list{pair.second};
+    auto waiter = child.spawn(when_all<int>(list), executor_ref{executor}).value();
+    REQUIRE(executor.poll() == 1);
+    root.close();
+    CHECK_FALSE(make_completion<int>(child));
+    child.request_cancel();
+    REQUIRE(executor.poll() == 1);
+    CHECK(std::move(waiter).get().error().code == operation_errc::cancelled);
+    CHECK(root.active_operations() == 1);
+    CHECK_FALSE(history->ready());
+    REQUIRE(pair.first.try_set_value(123));
+    CHECK(runtime.drained());
+  }
+  CHECK(**history->try_get() == 123);
+  CHECK(resource.statistics().bytes_in_use > 0);
+  history.reset();
+  CHECK(resource.statistics().bytes_in_use == 0);
+}
+} // namespace
+
+#if CAORS_HAS_BACKGROUND_THREADS
+namespace {
+TEST_CASE("共享组合等待竞争撤回及多个终态只投递一次", "[async][dynamic]") {
+  for (int round = 0; round < 32; ++round) {
+    manual_executor executor{1, 1};
+    async_runtime runtime;
+    auto left = make_completion(runtime).value();
+    auto right = make_completion(runtime).value();
+    std::array list{left.second, right.second};
+    auto waiter = runtime.root_scope().spawn(when_any<void>(list), executor_ref{executor}).value();
+    REQUIRE(executor.poll() == 1);
+    std::barrier gate{3};
+    {
+      std::jthread a{[&] {
+        gate.arrive_and_wait();
+        left.first.try_set_value();
+      }};
+      std::jthread b{[&] {
+        gate.arrive_and_wait();
+        right.first.try_set_cancelled();
+      }};
+      gate.arrive_and_wait();
+      (void)waiter.request_cancel();
+      executor.poll();
+    }
+    executor.poll();
+    REQUIRE(waiter.ready());
+    auto outcome = std::move(waiter).get();
+    if (outcome)
+      CHECK(*outcome < list.size());
+    else
+      CHECK(outcome.error().code == operation_errc::cancelled);
+    CHECK(runtime.drained());
+    CHECK(executor.poll() == 0);
+  }
+}
+} // namespace
+#endif
