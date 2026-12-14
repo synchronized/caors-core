@@ -263,29 +263,29 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-150 | **Verification** | Verify：现有同步 logger、trace、counter 分离；核验实现及测试 |
-| CAORS-151 | **Implementation** | Extend：复用 log_record，补结构化 context/source/result/channel/sequence |
-| CAORS-152 | **Implementation** | Extend：静态轻量 emitter；现有 logger 为宿主持有同步入口 |
-| CAORS-153 | **Implementation** | Extend：显式 Bound Logger 与 route lease |
-| CAORS-154 | **Implementation** | Extend：默认 route 与跨 DLL 唯一性 |
-| CAORS-155 | **Implementation** | Extend：显式 route 与替换寿命 |
-| CAORS-156 | **Implementation** | Extend：分段 Channel 过滤；category 不等于 channel |
-| CAORS-157 | **Implementation** | Verify / Extend：已有四级 log_level 与最低级过滤，核对目标 severity |
-| CAORS-158 | **Verification** | Verify：已有 enabled 后调用 make_text，核验禁用与异常 |
-| CAORS-159 | **Implementation** | Extend：显式 correlation context |
-| CAORS-160 | **Implementation** | Extend / Verify：现有固定槽实际复制 category/text；补结构化拥有字段 |
-| CAORS-161 | **Verification** | Verify：实际预分配、try_lock 与槽容量检查；核验边界 |
-| CAORS-162 | **Implementation** | Extend：当前超预算整条丢弃；补合法 UTF-8 截断及可观察性 |
-| CAORS-163 | **Implementation** | Extend / Verify：已有饱和 dropped/failures/reentrant；补原因分类 |
-| CAORS-164 | **Verification** | Verify：已有同步 sink |
-| CAORS-165 | **Verification** | Verify：实际入口批次、锁外交付且队首槽保留至回调返回 |
+| CAORS-150 | **Verification** | 已核对同步 logger、trace_sink、counter 独立入口，日志协议见[职责与用法](../../reference/diagnostics.md)。 |
+| CAORS-151 | **Implementation** | 已扩展 log_message、log_record 的上下文、来源、结果快照、频道和入口序号。布局变化要求共同重编译。 |
+| CAORS-152 | **Implementation** | 已提供 consteval 静态 log_emitter，保留宿主同步 logger。 |
+| CAORS-153 | **Implementation** | 已提供拥有频道名的 bound_logger，单次发射锁定指定弱绑定。 |
+| CAORS-154 | **Implementation** | 默认弱绑定存于共享 Runtime。跨库验证见[宿主用例](../../../tests/platform/callback_lifetime/host.cpp)，静态副本不保证唯一。 |
+| CAORS-155 | **Implementation** | 显式绑定在默认替换时保持原目标，旧路由关闭后停止接纳。 |
+| CAORS-156 | **Implementation** | 已按点分段最长前缀筛选，频道独立于类别。 |
+| CAORS-157 | **Implementation** | 保留 debug、info、warning、error 四级。日志不承担业务失败通知。 |
+| CAORS-158 | **Verification** | [同步与路由测试](../../../tests/diagnostics/logger/logger_test.cpp)复验禁用、延迟格式化和异常隔离。 |
+| CAORS-159 | **Implementation** | 已提供显式传递的 log_context，无隐式异步传播。 |
+| CAORS-160 | **Implementation** | 固定槽复制所有文本及错误类别名和值，插件卸载后由宿主读取。 |
+| CAORS-161 | **Verification** | 已验证预分配、零字节槽、写入竞争与槽满，回调期间保留队首。 |
+| CAORS-162 | **Implementation** | 默认整条丢弃，显式 truncate_utf8 保留完整码点，按记录和总数报告截断。 |
+| CAORS-163 | **Implementation** | 已区分竞争、满载、超长、非法正文、关闭及水位耗尽，丢弃和回调失败分别计数。 |
+| CAORS-164 | **Verification** | 已复验同步交付、异常后继续和递归丢弃。 |
+| CAORS-165 | **Verification** | 已复验单消费者锁外交付，入口批次内保留在途队首。 |
 | CAORS-166 | **Research** | 后台可选 |
-| CAORS-167 | **Implementation** | Extend：Flush 接纳水位，不等于持久化 |
-| CAORS-168 | **Implementation** | Extend：Close/Drain/Replace 与在途 lease |
-| CAORS-169 | **Verification** | Verify：实际 TLS 接收端链检测 A→B→A、条件异常隔离及饱和计数；核验测试 |
-| CAORS-170 | **Verification** | Verify：现有借用 Sink 静止期寿命；跨 DLL 在途回调与 Route Lease 联合验收 |
+| CAORS-167 | **Implementation** | flush 返回接纳水位，flushed 检查连续回调终态，无落盘承诺。 |
+| CAORS-168 | **Implementation** | 路由关闭停止接纳，宿主轮询在途回调，缓冲 close 后按最终水位 drain。 |
+| CAORS-169 | **Verification** | 已复验跨入口同接收端重入、间接递归和回调异常。 |
+| CAORS-170 | **Verification** | 保留静止期借用规则，补充在途路由保活和真实共享库卸载后的错误快照读取。 |
 | CAORS-171 | **Research** | Benchmark |
-| CAORS-172 | **Verification** | CDL 综合验收：静态/绑定入口、路由替换、在途 lease、拥有型记录、有界交付、Flush 水位、Native/Web 非阻塞关闭及跨 DLL；共享150–170证据。 |
+| CAORS-172 | **Verification** | [日志验证入口](../../reference/diagnostics.md#缓冲与关闭)覆盖静态与绑定接口、替换、固定缓冲、关闭水位及 DLL。跨平台矩阵和[热路径测量](../../../benchmarks/foundation_bench.cpp)按实际批次记录。 |
 
 ## M8 Trace
 契约：CTM（阶段级映射）。

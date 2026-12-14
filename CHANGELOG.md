@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- [日志路由](docs/reference/diagnostics.md#频道和路由)支持静态频道、显式绑定和分段过滤，固定缓冲新增正文截断、分类计数及关闭水位。日志记录和入口布局有变，宿主与插件需要一同重编译。
+
 - [持久类型身份](docs/reference/meta.md#持久类型身份)支持显式登记、跨代解析以及复用 GUID 的存档编解码。
 - [引用位置与迁移](docs/reference/serialization.md#引用位置与迁移)支持恢复结构化地址、保活迁移回调代码，拒绝把未映射字段当作根。
 

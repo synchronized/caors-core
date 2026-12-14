@@ -7,6 +7,8 @@
 #include "caors/base/config.h"
 #include "caors/containers/vector.h"
 #include "caors/core/byte_buffer.h"
+#include "caors/diagnostics/log_buffer.h"
+#include "caors/diagnostics/log_route.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/integration/await_job.h"
 #include "caors/jobs/parallel.h"
@@ -22,6 +24,15 @@ caors::task<bool> observe_cancel(caors::unique_operation<void> operation) {
 }
 
 int main() {
+  {
+    using namespace caors::diagnostics;
+    auto buffer = std::make_shared<log_buffer>(1, 32);
+    auto route = std::make_shared<log_route>(buffer);
+    bound_logger log{"worker", route};
+    log.write_text({log_level::info, "job"}, "done");
+    if (!route->close() || buffer->close() != 1)
+      return 32;
+  }
   caors::tracking_resource resource{&caors::default_resource()};
   caors::memory_budget budget{32};
   {

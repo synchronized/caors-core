@@ -2,6 +2,8 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/patch.h"
+#include "caors/diagnostics/log_buffer.h"
+#include "caors/diagnostics/log_route.h"
 #include "caors/execution/thread_pool.h"
 #include "caors/jobs/scheduler.h"
 
@@ -49,6 +51,34 @@ void measure_values() {
     require(applied && *applied == updated);
   });
   measure("value.diff_leaf", 10000, [&] { require(diff(original, updated).size() == 1); });
+}
+
+void measure_logging() {
+  using namespace caors::diagnostics;
+  struct consumer final : log_sink {
+    std::size_t count{};
+    void write(const log_record& record) override { count += record.text.size(); }
+  } sink;
+  constexpr log_emitter emitter{"bench.frame"};
+  auto buffer = std::make_shared<log_buffer>(1, 64);
+  auto route = std::make_shared<log_route>(buffer, log_level::info);
+  set_default_log_route(route);
+  bound_logger bound{"bench.frame", route};
+  constexpr int iterations = 100000;
+  measure("log.filtered", iterations, [&] {
+    emitter.write({log_level::debug, "bench"}, []() -> const char* { std::abort(); });
+  });
+  measure("log.default_enqueue_drain", iterations, [&] {
+    emitter.write_text({log_level::info, "bench"}, "tick");
+    require(buffer->drain(sink) == 1);
+  });
+  measure("log.bound_enqueue_drain", iterations, [&] {
+    bound.write_text({log_level::info, "bench"}, "tick");
+    require(buffer->drain(sink) == 1);
+  });
+  set_default_log_route({});
+  require(route->close() && buffer->flushed(buffer->close()) && !buffer->dropped());
+  require(sink.count == 8U * (iterations + 1));
 }
 
 void measure_graph(std::size_t workers) {
@@ -105,6 +135,7 @@ void measure_graph(std::size_t workers) {
 
 int main() {
   measure_values();
+  measure_logging();
   measure_graph(1);
   measure_graph(2);
   measure_graph(4);

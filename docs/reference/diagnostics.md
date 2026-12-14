@@ -19,9 +19,50 @@ buffer.drain(editor_console); // 由宿主选择时机，editor_console 实现 l
 
 通过回调传入格式化操作。未配置接收端或低于阈值时直接返回。同线程调用同一接收端时，递归写入在格式化前丢弃；不同接收端可嵌套。查看该 logger 的 `reentrant()` 和 `failures()` 可区分递归与外部回调异常。
 
-`caors/diagnostics/log_buffer.h` 提供可选的有界接收端。构造时从指定 PMR 预分配槽位和文本空间。多生产者尝试加锁，遇到竞争、槽位用尽或类别与正文超预算时整条丢弃；`dropped()` 统计三者总数。单消费者 `drain()` 按入队顺序处理入口时已有的批次，调用外部接收端时释放锁。在途槽位计入容量，回调期间其他线程接纳的新记录留到下轮。消费回调异常记入缓冲的 `failures()`，继续处理下一条。所有丢弃与失败计数均饱和。
+## 频道和路由
 
-卸载插件前先停止生产并等待在途调用退出，注销指向插件的接收端，结束所有使用插件接收端的 drain，再卸载。缓冲中已接纳的记录拥有自己的文本副本。
+`caors/diagnostics/log_route.h` 提供静态入口和绑定入口。宿主持有路由，
+路由持有共享接收端。入口只在一次调用期间取得强引用，不在内部锁中执行格式化器和接收端。
+
+```cpp
+using namespace caors::diagnostics;
+static constexpr log_emitter frame{"render.frame"};
+auto records = std::make_shared<log_buffer>(256, 65536, log_overflow::truncate_utf8);
+auto route = std::make_shared<log_route>(
+    records, log_level::warning, caors::vector<channel_filter>{{"render", log_level::info}});
+set_default_log_route(route);
+bound_logger upload{"render.upload", route};
+frame.write({log_level::info, "timing", "main", {42, 3}}, [] { return "ready"; });
+upload.write_text({log_level::warning, "resource"}, "pending");
+```
+
+静态入口只借用静态频道字面量，每条消息跟随当前默认路由。默认槽在共享 Runtime 内，
+宿主和插件须链接同一个动态库。各自静态链接的副本没有进程级唯一性。
+绑定入口拥有动态频道名且弱引用原路由。替换默认路由不关闭原路由。最长点分段前缀优先，
+例如 render 不匹配 renderer。相同前缀以后声明者为准。四级从 debug 到 error，
+日志只用于诊断，业务失败需单独返回。两类入口都支持 write_text、延迟 write 和
+`format(message, formatter, args...)`。format 延迟调用格式化器，实参仍按 C++ 规则求值。
+
+频道、类别、来源和正文独立。上下文的两个数由调用者显式传递，零表示缺省。
+错误分类只留下名称和值。序号按同步入口分配，并发生产时与缓冲接纳顺序可能不同。
+本次增加了记录字段和计数状态，跨模块使用 logger、log_record 和 log_buffer 的双方须一起重编译。
+
+## 缓冲与关闭
+
+`caors/diagnostics/log_buffer.h` 从指定 PMR 预分配固定槽。每槽预算覆盖所有文本。
+竞争、满载、字段超预算、非法 UTF-8、关闭和水位耗尽可用 `dropped(log_drop)` 分开查询。
+默认超预算整条丢弃。truncate_utf8 模式验证正文，空间不足时保留完整码点前缀，
+元数据保持完整。用记录的 truncated 和缓冲的 truncated() 查询截断。计数饱和。
+
+单消费者 drain 只处理入口批次。外部回调在锁外执行，回调返回前队首仍占槽。
+接收端抛出异常时计入 failures 并继续。flush 返回接纳水位，flushed 检查该水位及以前的
+回调是否都已结束，包括失败项。物理持久化由接收端负责。
+
+关闭时先替换或解除默认绑定，再调用旧路由 close。返回 false 表示仍有在途发射，
+宿主在后续帧重复轮询。所有生产者静止后，缓冲 close 返回最终水位并拒绝新写入。
+继续 drain 至 flushed 返回真。Web 不等待其他线程推进。
+卸载插件前还须释放插件持有的入口、相关强弱引用、格式化器和接收端，并等待插件调用退出。
+见[并发与预算测试](../../tests/diagnostics/logger/logger_test.cpp)和[共享库验证](../../tests/platform/callback_lifetime/host.cpp)。
 
 ## 把分配事件写入日志
 
