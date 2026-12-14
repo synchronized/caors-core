@@ -249,6 +249,162 @@ TEST_CASE("手动模式空图立即完成，失败分支只计实际运行的节
   CHECK(jobs.drained());
 }
 
+task<void> wait_for_jobs(scope& owner) { co_await owner.join(); }
+
+TEST_CASE("作用域先接纳再提交，拒绝时回收活动且保留参数", "[jobs.scoped]") {
+  async_runtime runtime{{.max_active_operations = 1}};
+  auto owner = runtime.root_scope().make_child();
+  scheduler jobs{manual_drive};
+  int calls{};
+  job_graph_builder_for<int> builder;
+  builder.add([&](job_context&, const int& value) noexcept { calls += value; });
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto binding = run_binding<int>::own(7);
+  auto submit = [&] { return integration::submit_job(owner, jobs, *graph, std::move(binding)); };
+  SECTION("父级已满") {
+    auto held = make_completion<void>(runtime);
+    REQUIRE(held);
+    auto result = submit();
+    REQUIRE_FALSE(result);
+    CHECK(std::get<submit_error>(result.error()) == submit_error::full);
+  }
+  SECTION("作用域已关闭") {
+    owner.close();
+    auto result = submit();
+    REQUIRE_FALSE(result);
+    CHECK(std::get<submit_error>(result.error()) == submit_error::closed);
+  }
+  SECTION("调度器已关闭") {
+    jobs.close();
+    auto result = submit();
+    REQUIRE_FALSE(result);
+    CHECK(std::get<job_error>(result.error()) == job_error::closed);
+  }
+  SECTION("图忙") {
+    auto prior = jobs.submit(*graph, run_binding<int>::own(1));
+    REQUIRE(prior);
+    auto result = submit();
+    REQUIRE_FALSE(result);
+    CHECK(std::get<job_error>(result.error()) == job_error::busy);
+    CHECK(prior->request_cancel());
+  }
+  CHECK(binding);
+  CHECK(owner.empty());
+  CHECK(runtime.drained());
+  CHECK(jobs.pump(1) == 0);
+  CHECK(calls == 0);
+}
+
+TEST_CASE("作用域汇合等待参数、回调及捕获释放", "[jobs.scoped]") {
+  async_runtime runtime;
+  auto owner = runtime.root_scope().make_child();
+  scheduler jobs{manual_drive};
+  manual_executor host{1, 1};
+  using value = std::shared_ptr<int>;
+  job_graph_builder_for<value> builder;
+  builder.add([](job_context&, const value&) noexcept {});
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto payload = std::make_shared<int>(1);
+  std::weak_ptr<int> bound = payload;
+  auto job =
+      integration::submit_job(owner, jobs, *graph, run_binding<value>::own(std::move(payload)));
+  REQUIRE(job);
+  auto capture = std::make_shared<int>(2);
+  std::weak_ptr<int> captured = capture;
+  bool callback{};
+  job->run.on_complete(unique_function<void(job_status) noexcept>{
+      [&, keep = std::move(capture)](job_status) noexcept {
+        callback = bound.expired() && *keep == 2 && !owner.empty() && !job->retired.ready();
+      }});
+  owner.close();
+  auto joined = runtime.root_scope().spawn(wait_for_jobs(owner), executor_ref{host});
+  REQUIRE(joined);
+  REQUIRE(host.poll() == 1);
+  CHECK_FALSE(joined->ready());
+  CHECK(jobs.pump(1) == 1);
+  CHECK(callback);
+  CHECK(captured.expired());
+  REQUIRE(job->retired.ready());
+  CHECK(**job->retired.try_get() == job_status::succeeded);
+  CHECK(owner.empty());
+  CHECK(host.poll() == 1);
+  CHECK(joined->ready());
+  CHECK(runtime.drained());
+}
+
+TEST_CASE("作用域取消覆盖发布前与排队阶段，空图立即归还活动", "[jobs.scoped]") {
+  async_runtime runtime;
+  auto owner = runtime.root_scope().make_child();
+  manual_executor host{2, 2};
+  scheduler jobs{executor_ref{host}};
+  int calls{};
+  job_graph_builder builder;
+  builder.add([&](job_context&) noexcept { ++calls; });
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  SECTION("立即完成") {
+    auto empty = job_graph_builder{}.build();
+    REQUIRE(empty);
+    auto job = integration::submit_job(owner, jobs, *empty);
+    REQUIRE(job);
+    CHECK(job->retired.ready());
+    CHECK(job->run.status() == job_status::succeeded);
+  }
+  SECTION("父作用域先取消") {
+    runtime.root_scope().request_cancel();
+    auto job = integration::submit_job(owner, jobs, *graph);
+    REQUIRE(job);
+    CHECK(job->run.status() == job_status::cancelled);
+  }
+  SECTION("丢弃句柄仍跟踪，旧投递由调度器排空") {
+    {
+      auto job = integration::submit_job(owner, jobs, *graph);
+      REQUIRE(job);
+    }
+    CHECK_FALSE(owner.empty());
+    owner.request_cancel();
+    CHECK(owner.empty());
+    CHECK_FALSE(jobs.drained());
+  }
+  CHECK(runtime.drained());
+  jobs.close();
+  host.poll();
+  CHECK(jobs.drained());
+  CHECK(calls == 0);
+}
+
+#if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("作用域取消必须等已开始的节点退出", "[jobs.scoped]") {
+  async_runtime runtime;
+  auto owner = runtime.root_scope().make_child();
+  scheduler jobs{manual_drive};
+  std::latch entered{1}, release{1};
+  bool cancelled{};
+  job_graph_builder builder;
+  builder.add([&](job_context& ctx) noexcept {
+    entered.count_down();
+    release.wait();
+    cancelled = ctx.stop_requested();
+  });
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto job = integration::submit_job(owner, jobs, *graph);
+  REQUIRE(job);
+  std::thread worker([&] { (void)jobs.pump(1); });
+  entered.wait();
+  owner.request_cancel();
+  CHECK_FALSE(owner.empty());
+  CHECK_FALSE(job->retired.ready());
+  release.count_down();
+  worker.join();
+  CHECK(cancelled);
+  CHECK(job->run.status() == job_status::cancelled);
+  CHECK(runtime.drained());
+}
+#endif
+
 TEST_CASE("观察作业的接纳与撤回不取消已提交的图", "[jobs.manual]") {
   scheduler jobs{manual_drive};
   manual_executor host{1, 1};

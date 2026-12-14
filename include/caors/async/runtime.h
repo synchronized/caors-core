@@ -157,6 +157,8 @@ public:
   }
   /** @brief 请求取消所有属于此 scope 的任务。尚未开始执行的任务将跳过协程体。 */
   void request_cancel() noexcept { stop_.request_stop(); }
+  /** @brief 取得本作用域的协作取消令牌，关闭接纳不会请求取消。 */
+  [[nodiscard]] std::stop_token get_stop_token() const noexcept { return stop_.get_token(); }
   /** @brief 返回尚未完成清理的根任务和外部生产者数。 */
   std::size_t active_operations() const noexcept {
     std::lock_guard lock{mutex_};

@@ -6,12 +6,19 @@
 #include "caors/execution/driver.h"
 #include "caors/jobs/graph.h"
 
+#include <stop_token>
+
 namespace caors::jobs {
 namespace detail {
 struct scheduler_state;
 }
 /** @brief 一次图执行的状态。失败和取消都须等待已经开始的节点退出。 */
 enum class job_status { pending, running, succeeded, cancelled, failed };
+/** @brief 提交前交给调度器的取消与清理通知。拒绝时只销毁回调，不发出通知。 */
+struct job_lifetime {
+  std::stop_token cancellation;
+  caors::unique_function<void(job_status) noexcept> on_retired;
+};
 /** @brief 单次顶层运行可接纳的动态节点预算，空子图占一份席位。根图深度为零。 */
 struct subgraph_limits {
   std::size_t max_live_nodes{};  ///< 尚未结束的子图占用的节点总数。
@@ -87,6 +94,21 @@ public:
   [[nodiscard]] result<job_run, job_error> submit(const job_graph& graph);
   /** @brief 按本次运行的预算接纳图。 */
   [[nodiscard]] result<job_run, job_error> submit(const job_graph&, job_run_options);
+  /** @brief 发布前绑定取消，工作区与终态前已登记的回调释放后在锁外通知一次。 */
+  [[nodiscard]] result<job_run, job_error>
+  submit_tracked(const job_graph& graph, job_lifetime lifetime, job_run_options options = {}) {
+    std::shared_ptr<const void> empty;
+    return submit_tracked_bound(graph, empty, options, std::move(lifetime));
+  }
+  /** @brief 带类型参数的受跟踪提交。接纳失败时保留参数。 */
+  template <class T>
+  [[nodiscard]] result<job_run, job_error>
+  submit_tracked(const job_graph_for<T>& graph, run_binding<T>&& binding, job_lifetime lifetime,
+                 job_run_options options = {}) {
+    if (!binding)
+      return unexpected{job_error::invalid};
+    return submit_tracked_bound(graph.graph_, binding.value_, options, std::move(lifetime));
+  }
   /** @brief 接纳带参数的图。接纳成功才转移 binding，类型必须与构图时一致。 */
   template <class T>
   [[nodiscard]] result<job_run, job_error>
@@ -122,6 +144,8 @@ private:
   }
   static result<job_status, job_error> inline_bound(const job_graph&, std::shared_ptr<const void>&,
                                                     job_run_options);
+  result<job_run, job_error> submit_tracked_bound(const job_graph&, std::shared_ptr<const void>&,
+                                                  job_run_options, job_lifetime);
   result<job_run, job_error> submit_bound(const job_graph&, std::shared_ptr<const void>&,
                                           job_run_options);
   std::shared_ptr<detail::scheduler_state> state_;

@@ -269,6 +269,14 @@ struct run_state : std::enable_shared_from_this<run_state> {
                                          std::move(graph), owner->automatic, std::move(routes))) {}
   std::shared_ptr<scheduler_state> owner;
   std::unique_ptr<run_workspace> work;
+  struct lifetime_state {
+    using cancel_fn = caors::unique_function<void() noexcept>;
+    completion_node::callback retired;
+    std::stop_callback<cancel_fn> cancel;
+    lifetime_state(job_lifetime&& hooks, cancel_fn fn)
+        : retired(std::move(hooks.on_retired)), cancel(hooks.cancellation, std::move(fn)) {}
+  };
+  std::unique_ptr<lifetime_state> lifetime;
   std::unique_ptr<completion_node> callbacks;
   completion_node* last_callback{};
   run_state* root = this;
@@ -370,6 +378,14 @@ struct run_state : std::enable_shared_from_this<run_state> {
     while (notify) {
       auto node = std::move(notify);
       notify = std::move(node->next);
+    }
+    if (lifetime) {
+      auto done = std::move(lifetime->retired);
+      // 注销可能等待另一个线程的取消回调，不能持有调度锁。
+      lifetime.reset();
+      job_guard guard;
+      if (done)
+        done(final);
     }
     lock.lock();
     std::erase_if(owner->runs, [this](const auto& run) { return run.get() == this; });
@@ -944,6 +960,12 @@ result<job_run, job_error> scheduler::submit(const job_graph& graph, job_run_opt
 result<job_run, job_error> scheduler::submit_bound(const job_graph& graph,
                                                    std::shared_ptr<const void>& binding,
                                                    job_run_options options) {
+  return submit_tracked_bound(graph, binding, options, {});
+}
+result<job_run, job_error> scheduler::submit_tracked_bound(const job_graph& graph,
+                                                           std::shared_ptr<const void>& binding,
+                                                           job_run_options options,
+                                                           job_lifetime lifetime) {
   auto& s = *state_;
   // 预留许可会调用宿主执行器。即使它替换了传入的句柄，接纳和释放也必须针对同一张图。
   const auto data = graph.data_;
@@ -988,6 +1010,15 @@ result<job_run, job_error> scheduler::submit_bound(const job_graph& graph,
   if (!prepared)
     return unexpected{prepared.error()};
   auto run = std::move(*prepared);
+  if (lifetime.on_retired || lifetime.cancellation.stop_possible()) {
+    // 令牌可能已经取消，登记会同步回调。此时尚未发布，只会标记本次运行。
+    run->lifetime = std::make_unique<detail::run_state::lifetime_state>(
+        std::move(lifetime),
+        detail::run_state::lifetime_state::cancel_fn{[weak = std::weak_ptr{run}]() noexcept {
+          if (auto live = weak.lock())
+            job_run{std::move(live)}.request_cancel();
+        }});
+  }
   run->options.subgraphs = options.subgraphs;
   {
     std::unique_lock lock{s.mutex};
