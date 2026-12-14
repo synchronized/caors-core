@@ -2,12 +2,23 @@ name: Windows
 
 on:
   workflow_dispatch:
+    inputs:
+      preset:
+        description: 选择构建预设，full 运行完整矩阵
+        type: choice
+        default: full
+        options:
+          - full
+          - windows-clang-cl-release
+          - windows-msvc-release
+          - windows-msvc-static-release
+          - windows-clang-cl-static-release
   schedule:
     # 与 Linux 相同，每周一北京时间 02:00。
     - cron: "0 18 * * 0"
 
 concurrency:
-  group: windows-${{ github.workflow }}-${{ github.ref }}
+  group: windows-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.preset || 'full' }}
   cancel-in-progress: true
 
 permissions:
@@ -24,15 +35,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - preset: windows-clang-cl-release
-            shared: ON
-          - preset: windows-msvc-release
-            shared: ON
-          - preset: windows-msvc-static-release
-            shared: OFF
-          - preset: windows-clang-cl-static-release
-            shared: OFF
+        # 只将固定预设传给构建步骤。定时运行没有输入，沿用完整矩阵。
+        preset: >-
+          ${{ fromJSON(
+            inputs.preset == 'windows-clang-cl-release' && '["windows-clang-cl-release"]' ||
+            inputs.preset == 'windows-msvc-release' && '["windows-msvc-release"]' ||
+            inputs.preset == 'windows-msvc-static-release' && '["windows-msvc-static-release"]' ||
+            inputs.preset == 'windows-clang-cl-static-release' && '["windows-clang-cl-static-release"]' ||
+            '["windows-clang-cl-release", "windows-msvc-release", "windows-msvc-static-release", "windows-clang-cl-static-release"]'
+          )}}
     steps:
       - uses: actions/checkout@v5
       - name: 准备 MSVC 14.41 工具集与配套标准库
@@ -81,7 +92,7 @@ jobs:
             -DCAORS_RELOCATION_PREFIX=build/installed-package/relocated-prefix `
             -DCAORS_RELOCATED_CONSUMER_BUILD_DIR=build/installed-package/relocated-consumer `
             -DCAORS_BUILD_CONFIG=Release `
-            -DCAORS_SHARED=${{ matrix.shared }} `
+            -DCAORS_SHARED=${{ contains(matrix.preset, '-static-') && 'OFF' || 'ON' }} `
             -P cmake/caors_verify_installed_package.cmake
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: 通用基准可运行性（不作为性能验收）

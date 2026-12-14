@@ -2,12 +2,25 @@ name: Linux
 
 on:
   workflow_dispatch:
+    inputs:
+      preset:
+        description: 选择构建预设，full 运行完整矩阵
+        type: choice
+        default: full
+        options:
+          - full
+          - linux-clang-release
+          - linux-gcc-release
+          - linux-gcc-static-release
+          - linux-clang-asan
+          - linux-clang-ubsan
+          - linux-clang-static-release
   schedule:
     # 每周一北京时间 02:00，执行精简常规矩阵。
     - cron: "0 18 * * 0"
 
 concurrency:
-  group: linux-${{ github.workflow }}-${{ github.ref }}
+  group: linux-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.preset || 'full' }}
   cancel-in-progress: true
 
 permissions:
@@ -31,25 +44,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - preset: linux-clang-release
-            shared: ON
-            sanitizer: false
-          - preset: linux-gcc-release
-            shared: ON
-            sanitizer: false
-          - preset: linux-gcc-static-release
-            shared: OFF
-            sanitizer: false
-          - preset: linux-clang-asan
-            shared: ON
-            sanitizer: true
-          - preset: linux-clang-ubsan
-            shared: ON
-            sanitizer: true
-          - preset: linux-clang-static-release
-            shared: OFF
-            sanitizer: false
+        # 只将固定预设传给构建步骤。定时运行没有输入，沿用完整矩阵。
+        preset: >-
+          ${{ fromJSON(
+            inputs.preset == 'linux-clang-release' && '["linux-clang-release"]' ||
+            inputs.preset == 'linux-gcc-release' && '["linux-gcc-release"]' ||
+            inputs.preset == 'linux-gcc-static-release' && '["linux-gcc-static-release"]' ||
+            inputs.preset == 'linux-clang-asan' && '["linux-clang-asan"]' ||
+            inputs.preset == 'linux-clang-ubsan' && '["linux-clang-ubsan"]' ||
+            inputs.preset == 'linux-clang-static-release' && '["linux-clang-static-release"]' ||
+            '["linux-clang-release", "linux-gcc-release", "linux-gcc-static-release", "linux-clang-asan", "linux-clang-ubsan", "linux-clang-static-release"]'
+          )}}
     steps:
       - name: 准备固定的编译器与标准库
         run: |
@@ -104,17 +109,17 @@ jobs:
           name: linux-benchmark-smoke
           path: build/ctrack-smoke.log
       - name: 审计动态库符号与依赖
-        if: ${{ !matrix.sanitizer && matrix.shared == 'ON' }}
+        if: ${{ matrix.preset == 'linux-clang-release' || matrix.preset == 'linux-gcc-release' }}
         run: python3 scripts/verify_shared_symbols.py build/${{ matrix.preset }}/src/libcaors.so build/symbol-audit
       - name: 上传符号与依赖证据
-        if: ${{ always() && !matrix.sanitizer && matrix.shared == 'ON' }}
+        if: ${{ always() && (matrix.preset == 'linux-clang-release' || matrix.preset == 'linux-gcc-release') }}
         uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.preset }}-symbols
           path: build/symbol-audit/
           if-no-files-found: warn
       - name: 验证安装与迁移 consumer
-        if: ${{ !matrix.sanitizer }}
+        if: ${{ endsWith(matrix.preset, '-release') }}
         run: >
           cmake
           -DCAORS_PRODUCER_BUILD_DIR=build/${{ matrix.preset }}
@@ -123,7 +128,7 @@ jobs:
           -DCAORS_RELOCATION_PREFIX=build/installed-package/relocated-prefix
           -DCAORS_RELOCATED_CONSUMER_BUILD_DIR=build/installed-package/relocated-consumer
           -DCAORS_BUILD_CONFIG=Release
-          -DCAORS_SHARED=${{ matrix.shared }}
+          -DCAORS_SHARED=${{ contains(matrix.preset, '-static-') && 'OFF' || 'ON' }}
           -P cmake/caors_verify_installed_package.cmake
       - name: 上传失败日志
         if: failure()
