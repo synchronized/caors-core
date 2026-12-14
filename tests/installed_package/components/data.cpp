@@ -18,6 +18,15 @@ int main() {
     return 1;
   if (value::text("\xc2") || value::record({}, std::array{record_field{"\xff", value{}}}))
     return 1;
+  auto sequence = value::sequence(sequence_mode::identified, {});
+  if (!sequence)
+    return 1;
+  auto insert = make_sequence_insert(*sequence, {sequence_anchor_kind::end}, {id, value{7}});
+  if (!insert || insert->index != 0)
+    return 1;
+  auto filled = apply_patch(*sequence, value_patch{{{}, *insert}});
+  if (!filled || !make_sequence_move(*filled, id, {sequence_anchor_kind::begin}))
+    return 1;
   const auto before = value::text("start").value();
   const auto after = value::text("finish").value();
   const auto patch = diff(before, after, diff_limits{32});

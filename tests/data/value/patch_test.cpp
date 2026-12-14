@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/config.h"
+#include "caors/data/identified_sequence.h"
 #include "caors/data/patch.h"
+#include "caors/memory/tracking.h"
 
 #include <algorithm>
 #include <array>
@@ -18,6 +21,141 @@ constexpr auto c = guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40303");
 
 value ordered(sequence_mode mode, std::initializer_list<sequence_element> items) {
   return value::sequence(mode, {items.begin(), items.size()}).value();
+}
+
+TEST_CASE("身份序列重排和跨资源复制保留逻辑身份", "[data.anchor]") {
+  tracking_resource first, second;
+  {
+    identified_sequence<int> items{allocator<int>{first}};
+    REQUIRE(items.emplace(0, a, 1));
+    auto* address = items.find(a);
+    REQUIRE(items.emplace(0, b, 2));
+    REQUIRE(items.move(a, 0));
+    CHECK(items.find(a) == address);
+    CHECK(items.identity_at(0) == a);
+    identified_sequence<int> copy{items, allocator<int>{second}};
+    CHECK(copy.find(a) != address);
+    CHECK(*copy.find(a) == 1);
+    CHECK(copy.find_index(b) == 1);
+    CHECK(second.statistics().bytes_in_use > 0);
+    REQUIRE(items.erase(a));
+    CHECK_FALSE(items.find(a));
+    CHECK(copy.identity_at(0) == a);
+  }
+  CHECK(first.statistics().bytes_in_use == 0);
+  CHECK(second.statistics().bytes_in_use == 0);
+}
+
+#if CAORS_HAS_EXCEPTIONS
+class sequence_resource final : public memory_resource {
+public:
+  int calls{}, fail_at{};
+  tracking_resource upstream;
+
+private:
+  void* do_allocate(std::size_t bytes, std::size_t alignment) override {
+    if (++calls == fail_at)
+      throw std::bad_alloc{};
+    return upstream.allocate(bytes, alignment);
+  }
+  void do_deallocate(void* ptr, std::size_t bytes, std::size_t alignment) override {
+    upstream.deallocate(ptr, bytes, alignment);
+  }
+  bool do_is_equal(const memory_resource& other) const noexcept override { return this == &other; }
+};
+
+TEST_CASE("身份序列首次插入逐点分配失败后回滚并允许重试", "[data.anchor]") {
+  for (int n = 1;; ++n) {
+    sequence_resource resource;
+    bool success{};
+    {
+      identified_sequence<int> items{allocator<int>{resource}};
+      resource.fail_at = resource.calls + n;
+      try {
+        success = items.emplace(0, a, 1);
+        REQUIRE(success);
+      } catch (const std::bad_alloc&) {
+        CHECK(items.empty());
+        CHECK_FALSE(items.find(a));
+        CHECK_FALSE(items.find_index(a));
+        REQUIRE(items.emplace(0, a, 2));
+        CHECK(*items.find(a) == 2);
+      }
+    }
+    CHECK(resource.upstream.statistics().bytes_in_use == 0);
+    if (success) {
+      CHECK(n > 2);
+      break;
+    }
+  }
+}
+#endif
+
+TEST_CASE("身份序列锚点按当前版本解析插入和移动，逆操作恢复原序列", "[data.anchor]") {
+  using kind = sequence_anchor_kind;
+  constexpr auto d = guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40304");
+  const auto before =
+      ordered(sequence_mode::identified, {{a, value{1}}, {b, value{2}}, {c, value{3}}});
+  const sequence_element added{d, value{4}};
+  auto insert = make_sequence_insert(before, {kind::after, b}, added);
+  REQUIRE(insert);
+  CHECK(insert->index == 2);
+  auto applied = apply_patch_with_inverse(before, value_patch{{{}, *insert}});
+  REQUIRE(applied);
+  CHECK(applied->output.as_sequence()->elements[2] == added);
+  CHECK(apply_patch(applied->output, applied->inverse).value() == before);
+  CHECK(make_sequence_insert(before, {kind::begin}, added)->index == 0);
+  CHECK(make_sequence_insert(before, {kind::end}, added)->index == 3);
+  CHECK(make_sequence_insert(ordered(sequence_mode::identified, {}), {kind::end}, added)->index ==
+        0);
+
+  auto check = [&](guid source, sequence_anchor anchor, std::size_t destination) {
+    auto op = make_sequence_move(before, source, anchor);
+    REQUIRE(op);
+    CHECK(op->destination == destination);
+    auto forward = apply_patch_with_inverse(before, value_patch{{{}, *op}});
+    REQUIRE(forward);
+    CHECK(forward->output.as_sequence()->elements[destination].identity == source);
+    CHECK(apply_patch(forward->output, forward->inverse).value() == before);
+  };
+  check(a, {kind::before, c}, 1);
+  check(a, {kind::after, c}, 2);
+  check(c, {kind::before, a}, 0);
+  check(c, {kind::after, a}, 1);
+  check(b, {kind::after, a}, 1);
+  check(b, {kind::before, c}, 1);
+  check(b, {kind::begin}, 0);
+  check(b, {kind::end}, 2);
+
+  const sequence_anchor stable{kind::before, b};
+  auto moved = make_sequence_move(before, b, {kind::end});
+  REQUIRE(moved);
+  auto reordered = apply_patch(before, value_patch{{{}, *moved}});
+  REQUIRE(reordered);
+  CHECK(make_sequence_insert(before, stable, added)->index == 1);
+  CHECK(make_sequence_insert(*reordered, stable, added)->index == 2);
+}
+
+TEST_CASE("身份序列拒绝无效锚点及模式混用", "[data.anchor]") {
+  using kind = sequence_anchor_kind;
+  auto seq = ordered(sequence_mode::identified, {{a, value{1}}});
+  const sequence_element item{b, value{2}};
+  CHECK(make_sequence_move(seq, a, {kind::end})->destination == 0);
+  CHECK(make_sequence_move(seq, b, {kind::begin}).error() == path_errc::missing);
+  CHECK(make_sequence_move(seq, {}, {kind::end}).error() == path_errc::invalid_key);
+  for (auto position : {kind::after, kind::before}) {
+    CHECK(make_sequence_move(seq, a, {position, a}).error() == path_errc::invalid_key);
+    CHECK(make_sequence_move(seq, a, {position, c}).error() == path_errc::missing);
+    CHECK(make_sequence_insert(seq, {position, c}, item).error() == path_errc::missing);
+    CHECK(make_sequence_insert(seq, {position}, item).error() == path_errc::invalid_key);
+  }
+  CHECK(make_sequence_insert(seq, {kind::end, a}, item).error() == path_errc::invalid_key);
+  CHECK(make_sequence_insert(seq, {kind::begin}, {a, value{}}).error() == path_errc::duplicate);
+  CHECK(make_sequence_insert(seq, {kind::begin}, {{}, value{}}).error() == path_errc::invalid_key);
+  auto positional = ordered(sequence_mode::positional, {});
+  CHECK(make_sequence_insert(positional, {kind::begin}, item).error() == path_errc::wrong_kind);
+  CHECK(make_sequence_move(positional, a, {kind::end}).error() == path_errc::wrong_kind);
+  CHECK(make_sequence_move(value{1}, a, {kind::end}).error() == path_errc::wrong_kind);
 }
 
 TEST_CASE("差异预算按实际扫描与移动计费，失败后可重试", "[core]") {

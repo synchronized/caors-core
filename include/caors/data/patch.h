@@ -35,6 +35,28 @@ struct sequence_move {
   sequence_selector source;
   std::size_t destination;
 };
+/** @brief 身份序列的相对位置。首尾不引用元素，前后位置以稳定 GUID 定位。 */
+enum class sequence_anchor_kind { begin, end, before, after };
+/** @brief 保存位置意图。首尾的 relative_to 必须为 nil，其余位置必须指定非空身份。 */
+struct sequence_anchor {
+  sequence_anchor_kind kind;
+  guid relative_to{};
+};
+
+/** @brief 按当前身份序列解析插入位置，返回可直接用于补丁的具体操作。
+ * 锚点缺失返回 missing，非法身份返回 invalid_key，重复元素返回 duplicate。
+ * 序列变化后须重新解析，位置序列仍使用下标。
+ */
+[[nodiscard]] CAORS_API result<sequence_insert, path_errc>
+make_sequence_insert(const value& sequence, sequence_anchor anchor,
+                     const sequence_element& element);
+
+/** @brief 排除源元素后解析最终下标。缺失源或锚点返回 missing，自引用返回 invalid_key。
+ * 只读取当前身份序列，返回的操作不跟踪之后发生的重排。
+ */
+[[nodiscard]] CAORS_API result<sequence_move, path_errc>
+make_sequence_move(const value& sequence, guid source, sequence_anchor anchor);
+
 /** @brief 插入新键或移除已有键。键种类参与匹配。 */
 struct map_insert {
   map_entry entry;
