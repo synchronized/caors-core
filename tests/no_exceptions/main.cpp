@@ -9,6 +9,7 @@
 #include "caors/core/byte_buffer.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/integration/await_job.h"
+#include "caors/jobs/parallel.h"
 #include "caors/memory.h"
 
 static_assert(!CAORS_HAS_EXCEPTIONS);
@@ -136,4 +137,31 @@ int main() {
       !limited.drained() || jobs.pump(1) != 1 ||
       run->status() != caors::jobs::job_status::succeeded)
     return 25;
+
+  // 不依赖异常处理正常的分片、容量拒绝和协作取消。
+  unsigned visited{};
+  auto blocks = caors::jobs::make_parallel_for_blocks_graph(
+      5, 2, [&](caors::jobs::job_context&, caors::jobs::index_range range) noexcept {
+        for (auto i = range.first; i < range.last; ++i)
+          visited |= 1u << i;
+      });
+  if (!blocks)
+    return 26;
+  auto& scope = limited.root_scope();
+  auto owned = caors::integration::submit_job(scope, jobs, *blocks);
+  if (!owned)
+    return 27;
+  auto denied = caors::integration::submit_job(scope, jobs, *graph);
+  if (denied || std::get_if<caors::submit_error>(&denied.error()) == nullptr ||
+      std::get<caors::submit_error>(denied.error()) != caors::submit_error::full)
+    return 28;
+  if (jobs.pump(4) != 3 || visited != 31 || !owned->retired.ready() || !limited.drained())
+    return 29;
+  auto pending = caors::integration::submit_job(scope, jobs, *blocks);
+  if (!pending)
+    return 30;
+  scope.request_cancel();
+  if (pending->run.status() != caors::jobs::job_status::cancelled || !pending->retired.ready() ||
+      !limited.drained() || !jobs.drained())
+    return 31;
 }
