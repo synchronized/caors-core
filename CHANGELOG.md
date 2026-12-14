@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- 新增[非抛出结果观察](docs/reference/tasks.md#非抛出观察)和
+  [单消费者外部完成](docs/reference/tasks.md#外部完成通知)，支持独占值交付。
+  `completion_source` 布局改变，完成后不再保活结果。使用这些类型的库、宿主和插件须一起重编译。
+
 - 新增 [`caors::budget_queue`](docs/reference/tasks.md#异步字节预算)，支持有界 FIFO 异步申请、
   取消和关闭。调整限额或归还凭证时自动推进等待队列。
 

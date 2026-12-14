@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 CAORS contributors -->
 
 # Caors Budget / Execution — v0.264
-状态：已确认 CBE01–42；[同步预算](../reference/memory.md#字节预算)已支持动态限额与快照，[固定额度异步等待](../reference/tasks.md#异步字节预算)已实现，通用单消费者交付仍待联合验收。细化 CAI06–07/13。
+状态：已确认 CBE01–42；[同步预算](../reference/memory.md#字节预算)已支持动态限额与快照，[固定额度异步等待](../reference/tasks.md#异步字节预算)已实现，额度凭证可经[单消费者外部完成](../reference/tasks.md#外部完成通知)移交。细化 CAI06–07/13。
 
 | ID | 契约 |
 |---|---|

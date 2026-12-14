@@ -16,6 +16,8 @@
 
 ## 模块范围调整
 
+[异步字节预算](reference/tasks.md#异步字节预算)与[本地验收记录](records/2026-12-14-buffer-budget.md)涵盖等待、取消及凭证移交。
+
 不可变值树、Path 和 Patch 的公共入口见 [Data 参考](reference/data.md)。
 
 游戏日志的接入、容量配置、宿主消费和任务追踪见 [Diagnostics 参考](reference/diagnostics.md)。
