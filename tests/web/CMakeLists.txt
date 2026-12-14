@@ -4,9 +4,11 @@
 if(NOT EMSCRIPTEN)
   return()
 endif()
+add_subdirectory(../no_exceptions no-exceptions)
 add_subdirectory(../async/frame async-frame)
 add_subdirectory(../jobs/admission jobs-admission)
 add_executable(caors_web_protocol_test
+  ../memory/allocator/propagation_test.cpp
   ../memory/debug_tracking/observer_test.cpp
   ../containers/slot_map/slot_map_test.cpp
   ../math/basic/checked_normalize_test.cpp

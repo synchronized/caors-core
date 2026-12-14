@@ -9,6 +9,14 @@
 
 namespace pmr_probe {
 
+caors::shared_byte_buffer make_slice(caors::memory_budget& budget) {
+  caors::byte_buffer bytes{budget};
+  bytes.reserve(32);
+  bytes.resize(2);
+  bytes.data()[1] = std::byte{42};
+  return std::move(bytes).freeze().value().slice(1, 1).value();
+}
+
 caors::memory_block make_resource_block(std::pmr::memory_resource& resource) {
   return caors::allocate_block(320, 128, &resource);
 }

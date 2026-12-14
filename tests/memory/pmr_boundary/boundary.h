@@ -7,6 +7,7 @@
 #include "caors/containers/small_vector.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
+#include "caors/core/byte_buffer.h"
 #include "caors/core/unique_function.h"
 #include "caors/memory/memory_tag.h"
 #include "caors/memory/memory_block.h"
@@ -39,6 +40,7 @@ CAORS_PMR_PROBE_API caors::result<caors::memory_tag, std::error_code>
 try_tag(std::string_view name);
 CAORS_PMR_PROBE_API std::string_view tag_name(caors::memory_tag tag);
 CAORS_PMR_PROBE_API void* make_heap_block(std::size_t bytes, caors::memory_tag tag);
+CAORS_PMR_PROBE_API caors::shared_byte_buffer make_slice(caors::memory_budget& budget);
 CAORS_PMR_PROBE_API rows make_rows(std::pmr::memory_resource& resource);
 CAORS_PMR_PROBE_API caors::memory_block make_resource_block(std::pmr::memory_resource& resource);
 CAORS_PMR_PROBE_API caors::unique_function<int()>
