@@ -23,9 +23,9 @@ struct shared_plugin_type final {
 struct marker_contract;
 struct late_shared_type {};
 struct plugin_keys {
-  identity::shared_type_key<shared_plugin_type> value;
-  identity::shared_type_key<marker_contract> contract;
-  identity::shared_type_key<late_shared_type> late;
+  caors::shared_type_key<shared_plugin_type> value;
+  caors::shared_type_key<marker_contract> contract;
+  caors::shared_type_key<late_shared_type> late;
 };
 
 using scalar_ids = std::array<std::uint64_t, 13>;

@@ -21,7 +21,7 @@ int main() {
   caors::tracking_resource storage;
   caors::diagnostics::log_buffer buffer{2, 128, &storage};
   caors::diagnostics::logger logger;
-  caors::memory::debug_tracking_resource tracked;
+  caors::debug_tracking_resource tracked;
   const auto allocations = storage.statistics().allocation_count;
   auto round_trip = [&] {
     auto* ptr = tracked.allocate(32, 16);

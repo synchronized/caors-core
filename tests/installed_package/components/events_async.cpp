@@ -15,9 +15,9 @@ caors::task<int> read_next(caors::events::dispatcher& events) {
 int main() {
   using namespace caors;
   events::dispatcher events;
-  execution::manual_executor game{2};
+  caors::manual_executor game{2};
   caors::async_runtime runtime;
-  auto wait = runtime.root_scope().spawn(read_next(events), execution::executor_ref{game});
+  auto wait = runtime.root_scope().spawn(read_next(events), caors::executor_ref{game});
   if (!wait || game.poll() != 1 || events.sink<int>().size() != 1)
     return 1;
   game.close();

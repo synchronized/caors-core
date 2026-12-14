@@ -48,7 +48,7 @@ argument method_parameters::borrow_default(const method_signature& signature, st
 
 std::optional<std::span<const argument>>
 method_parameters::bind(const method_signature& signature, std::span<const argument> input,
-                        containers::vector<argument>& ordered,
+                        caors::vector<argument>& ordered,
                         argument_resolution_options options) const {
   const auto count = signature.parameters.size();
   if (input.size() == count)
@@ -69,7 +69,7 @@ method_parameters::bind(const method_signature& signature, std::span<const argum
 
 std::optional<std::span<const argument>>
 method_parameters::bind(const method_signature& signature, std::span<const named_argument> input,
-                        containers::vector<argument>& ordered,
+                        caors::vector<argument>& ordered,
                         argument_resolution_options options) const {
   const auto count = signature.parameters.size();
   if (!options.allow_named_arguments || count == 0 || input.size() > count)

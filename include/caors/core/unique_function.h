@@ -51,13 +51,13 @@ public:
     requires(!std::same_as<std::remove_cvref_t<F>, unique_function>) &&
             (compatible<std::decay_t<F>>()) && std::constructible_from<std::decay_t<F>, F>
   explicit unique_function(F&& callable)
-      : unique_function(memory::default_resource(), std::forward<F>(callable)) {}
+      : unique_function(caors::default_resource(), std::forward<F>(callable)) {}
 
   /** @brief 借用指定的资源以保存放不进内联空间的目标。 */
   template <typename F>
     requires(!std::same_as<std::remove_cvref_t<F>, unique_function>) &&
             (compatible<std::decay_t<F>>()) && std::constructible_from<std::decay_t<F>, F>
-  unique_function(caors::memory::memory_resource& resource, F&& callable) : storage_(resource) {
+  unique_function(caors::memory_resource& resource, F&& callable) : storage_(resource) {
     using target = std::decay_t<F>;
     if constexpr (std::is_member_pointer_v<target> ||
                   std::is_pointer_v<std::remove_reference_t<F>>) {
@@ -71,7 +71,7 @@ public:
   /** @brief 直接构造指定类型的函数对象，支持不可移动目标。 */
   template <typename F, typename... Init>
     requires std::is_class_v<F> && (compatible<F>()) && std::constructible_from<F, Init...>
-  unique_function(caors::memory::memory_resource& resource, std::in_place_type_t<F>, Init&&... init)
+  unique_function(caors::memory_resource& resource, std::in_place_type_t<F>, Init&&... init)
       : storage_(resource) {
     bind<F>(std::forward<Init>(init)...);
   }
@@ -79,7 +79,7 @@ public:
   /** @brief 查询是否持有可调用对象。 */
   [[nodiscard]] explicit operator bool() const noexcept { return storage_.data() != nullptr; }
   /** @brief 返回指定的后备资源；空目标也可查询。 */
-  [[nodiscard]] caors::memory::memory_resource& resource() const noexcept {
+  [[nodiscard]] caors::memory_resource& resource() const noexcept {
     return storage_.resource();
   }
   /** @brief 释放目标并保留后备资源。 */
@@ -132,20 +132,20 @@ public:
   template <typename F>
     requires(!std::same_as<std::remove_cvref_t<F>, unique_function>) &&
             std::is_nothrow_invocable_r_v<R, std::decay_t<F>&, Args...> &&
-            std::constructible_from<function, caors::memory::memory_resource&, F>
-  unique_function(caors::memory::memory_resource& resource, F&& callable)
+            std::constructible_from<function, caors::memory_resource&, F>
+  unique_function(caors::memory_resource& resource, F&& callable)
       : target_(resource, std::forward<F>(callable)) {}
 
   template <typename F, typename... Init>
     requires std::is_nothrow_invocable_r_v<R, F&, Args...> &&
-             std::constructible_from<function, caors::memory::memory_resource&,
+             std::constructible_from<function, caors::memory_resource&,
                                      std::in_place_type_t<F>, Init...>
-  unique_function(caors::memory::memory_resource& resource, std::in_place_type_t<F> tag,
+  unique_function(caors::memory_resource& resource, std::in_place_type_t<F> tag,
                   Init&&... init)
       : target_(resource, tag, std::forward<Init>(init)...) {}
 
   [[nodiscard]] explicit operator bool() const noexcept { return static_cast<bool>(target_); }
-  [[nodiscard]] caors::memory::memory_resource& resource() const noexcept {
+  [[nodiscard]] caors::memory_resource& resource() const noexcept {
     return target_.resource();
   }
   void reset() noexcept { target_.reset(); }

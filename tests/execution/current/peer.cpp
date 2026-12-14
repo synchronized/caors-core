@@ -6,8 +6,8 @@
 namespace execution_probe {
 
 admission peer_executor() noexcept { return observe_executor(); }
-std::optional<caors::execution::worker_info> peer_worker() noexcept {
-  return caors::execution::current_worker();
+std::optional<caors::worker_info> peer_worker() noexcept {
+  return caors::current_worker();
 }
 
 } // namespace execution_probe

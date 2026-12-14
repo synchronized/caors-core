@@ -9,7 +9,7 @@
 
 namespace caors::serialization {
 
-result<containers::string, plan_error> json::encode(const plan& compiled, meta::const_any_ref host,
+result<caors::string, plan_error> json::encode(const plan& compiled, meta::const_any_ref host,
                                                     execution_options options) {
   const detail::diagnostic_context context{compiled.root_type(), plan_phase::encode};
   const auto& format = detail::format_plan::for_root(compiled);
@@ -20,9 +20,9 @@ result<containers::string, plan_error> json::encode(const plan& compiled, meta::
     auto text = json::encode(format.schema, *v, detail::format_limits(options));
     if (!text)
       return context.fail(text.error().cause);
-    return containers::string{std::move(*text), memory::allocator<char>{options.result_resource}};
+    return caors::string{std::move(*text), caors::allocator<char>{options.result_resource}};
   }
-  containers::string result{memory::allocator<char>{options.result_resource}};
+  caors::string result{caors::allocator<char>{options.result_resource}};
   json::writer output{result, {}, options.scratch_resource};
   auto written = compiled.write(output, host, options);
   if (!written)

@@ -20,8 +20,8 @@ enum class construction_source { constructor, factory };
 /** @brief 可按值复制的构造签名句柄。注册代及原生模块须活过句柄的使用。 */
 class construction final {
 public:
-  using resource_factory_fn = void* (*)(caors::memory::memory_resource*);
-  using resource_destroy_fn = void (*)(caors::memory::memory_resource*, void*) noexcept;
+  using resource_factory_fn = void* (*)(caors::memory_resource*);
+  using resource_destroy_fn = void (*)(caors::memory_resource*, void*) noexcept;
 
   [[nodiscard]] CAORS_API type_id owner() const noexcept;
   [[nodiscard]] CAORS_API std::span<const parameter_descriptor> parameters() const noexcept;
@@ -36,14 +36,14 @@ public:
    */
   [[nodiscard]] CAORS_API result<any>
   invoke(type target, std::span<const argument> arguments = {},
-         caors::memory::memory_resource* resource = nullptr) const;
+         caors::memory_resource* resource = nullptr) const;
 
   /** @brief 调用构造或工厂。参数须为同代的独立候选，按值和右值参数可被消费。
    * 构造函数不得保存对临时参数的引用，原生异常原样传播。结果资源须活过返回对象。
    */
   [[nodiscard]] CAORS_API result<any> invoke(const registry_ref& registry, type target,
                                              std::span<any> arguments,
-                                             caors::memory::memory_resource* resource) const;
+                                             caors::memory_resource* resource) const;
 
 private:
   friend class construction_range;
@@ -53,7 +53,7 @@ private:
   [[nodiscard]] bool belongs_to(type target) const noexcept;
   [[nodiscard]] bool matches(std::span<const argument> args) const noexcept;
   [[nodiscard]] result<any> call_resource_factory(type target,
-                                                  caors::memory::memory_resource* resource) const;
+                                                  caors::memory_resource* resource) const;
 
   const detail::construction_data* data_;
 };

@@ -56,7 +56,7 @@ template <typename Target, typename Source>
 
 template <typename Target, typename Source>
 [[nodiscard]] std::optional<any> try_convert_numeric_from(const argument& value, meta::type target,
-                                                          memory::memory_resource* resource) {
+                                                          caors::memory_resource* resource) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
   using source_type = std::remove_cv_t<std::remove_reference_t<Source>>;
 
@@ -78,7 +78,7 @@ template <typename Target, typename Source>
 template <typename Target>
 [[nodiscard]] std::optional<any> try_convert_numeric_argument(const argument& value,
                                                               meta::type target,
-                                                              memory::memory_resource* resource) {
+                                                              caors::memory_resource* resource) {
   if (auto converted = try_convert_numeric_from<Target, char>(value, target, resource)) {
     return converted;
   }
@@ -134,10 +134,10 @@ try_get_argument_string_view(const argument& value) noexcept {
   if (const auto* text = value.try_get<std::string_view>(); text != nullptr) {
     return *text;
   }
-  if (const auto* text = value.try_get<containers::string>(); text != nullptr) {
+  if (const auto* text = value.try_get<caors::string>(); text != nullptr) {
     return std::string_view{text->data(), text->size()};
   }
-  if (const auto* text = value.try_get<identity::string_name>(); text != nullptr) {
+  if (const auto* text = value.try_get<caors::string_name>(); text != nullptr) {
     return text->view();
   }
 
@@ -228,7 +228,7 @@ template <typename Target>
 
 template <typename Target>
 [[nodiscard]] std::optional<any> try_parse_string_argument(const argument& value, meta::type target,
-                                                           memory::memory_resource* resource) {
+                                                           caors::memory_resource* resource) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
   const std::optional<std::string_view> text = try_get_argument_string_view(value);
   if (!text.has_value()) {
@@ -249,17 +249,17 @@ template <typename Target>
     }
 
     return any::copy_from_raw(target, &parsed, resource);
-  } else if constexpr (std::is_same_v<target_type, identity::string_name>) {
-    const identity::string_name parsed{*text};
+  } else if constexpr (std::is_same_v<target_type, caors::string_name>) {
+    const caors::string_name parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
-  } else if constexpr (std::is_same_v<target_type, containers::string>) {
-    const containers::string parsed{*text};
+  } else if constexpr (std::is_same_v<target_type, caors::string>) {
+    const caors::string parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
   } else if constexpr (std::is_same_v<target_type, std::string>) {
     const std::string parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
-  } else if constexpr (std::is_same_v<target_type, identity::guid>) {
-    const std::optional<identity::guid> parsed = identity::guid::parse(*text);
+  } else if constexpr (std::is_same_v<target_type, caors::guid>) {
+    const std::optional<caors::guid> parsed = caors::guid::parse(*text);
     return parsed.has_value() ? std::optional<any>{any::copy_from_raw(target, &*parsed, resource)}
                               : std::nullopt;
   } else if constexpr (std::is_enum_v<target_type>) {
@@ -304,7 +304,7 @@ template <typename Target>
 [[nodiscard]] std::optional<any>
 try_convert_argument(const argument& value, argument_conversion_policy policy,
                      bool allow_custom_conversions, const registry* context,
-                     memory::memory_resource* resource = nullptr) {
+                     caors::memory_resource* resource = nullptr) {
   using value_type = std::remove_cvref_t<Target>;
   if constexpr (std::is_reference_v<Target>) {
     return std::nullopt;

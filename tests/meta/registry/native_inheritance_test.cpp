@@ -19,12 +19,12 @@ struct player : first_base, actor {};
 struct virtual_player : virtual actor {};
 struct ranked_player : first_base, virtual_player {};
 
-void* create_player(caors::memory::memory_resource* resource) {
-  return caors::memory::make<player>(resource);
+void* create_player(caors::memory_resource* resource) {
+  return caors::make<player>(resource);
 }
 
-void destroy_player(caors::memory::memory_resource* resource, void* object) noexcept {
-  caors::memory::destroy(static_cast<player*>(object), resource);
+void destroy_player(caors::memory_resource* resource, void* object) noexcept {
+  caors::destroy(static_cast<player*>(object), resource);
 }
 }
 
@@ -39,7 +39,7 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
                     .commit().ok());
   auto type = registry.find_type("test.player");
   REQUIRE(registry.is_a(type.id(), type_id_of<actor>()));
-  tracking_resource resource{&caors::memory::default_resource()};
+  tracking_resource resource{&caors::default_resource()};
   {
     const auto factory = type.constructions().match(meta::construction_source::factory);
     REQUIRE(factory);

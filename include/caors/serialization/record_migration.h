@@ -15,8 +15,8 @@ namespace caors::serialization {
 
 /** @brief 对同一记录的直接字段改名，两端均使用稳定逻辑名。 */
 struct rename_field {
-  containers::string from;
-  containers::string to;
+  caors::string from;
+  caors::string to;
 };
 
 /** @brief 路径在目标快照中的状态。removed 表示源路径已删除，unresolved 表示源契约无法解释该路径。
@@ -31,13 +31,13 @@ struct path_migration_result {
 
 /** @brief 一个具名记录从 from_version 到下一版的显式编辑。所有名称针对源快照同时解释。 */
 struct record_revision {
-  identity::guid type;
+  caors::guid type;
   std::uint32_t from_version;
   std::uint32_t to_version;
-  containers::vector<rename_field> renames{};
-  containers::vector<containers::string> removals{};
+  caors::vector<rename_field> renames{};
+  caors::vector<caors::string> removals{};
   /** @brief 对新增字段安装已验证的常量。 */
-  containers::vector<caors::record_field> insertions{};
+  caors::vector<caors::record_field> insertions{};
   /** @brief 自定义迁移接管整个旧记录，返回目标记录。回调及其捕获须能安全用于并发调用。 */
   std::function<result<caors::value>(const caors::value&)> transform{};
   /** @brief 自定义转换可显式映射记录内的路径；省略时内部路径返回 unresolved。 */
@@ -48,7 +48,7 @@ struct record_revision {
  */
 struct migration_error {
   error cause;
-  identity::guid type;
+  caors::guid type;
   caors::value_path path{};
 };
 

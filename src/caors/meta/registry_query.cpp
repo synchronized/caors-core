@@ -45,8 +45,8 @@ T* upcast_address(const detail::registry_state& state, type_id id, type_id base_
 
 } // namespace
 
-containers::vector<type> cap::detail::owned_candidates(const type& owner, type_id key) {
-  containers::vector<type> result;
+caors::vector<type> cap::detail::owned_candidates(const type& owner, type_id key) {
+  caors::vector<type> result;
   const auto* registry = meta::detail::type_access::registry_of(owner);
   if (!registry || !key)
     return result;
@@ -88,7 +88,7 @@ type registry::find_type(type_id id) const {
   return detail::type_access::make(this, found);
 }
 
-type registry::find_type(identity::guid guid) const {
+type registry::find_type(caors::guid guid) const {
   if (!guid) {
     return {};
   }
@@ -102,7 +102,7 @@ type registry::find_type(identity::guid guid) const {
 }
 
 type registry::find_type(std::string_view name) const {
-  std::optional<identity::string_name> interned_name = identity::string_name::find(name);
+  std::optional<caors::string_name> interned_name = caors::string_name::find(name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -110,7 +110,7 @@ type registry::find_type(std::string_view name) const {
   return find_type(*interned_name);
 }
 
-type registry::find_type(identity::string_name name) const {
+type registry::find_type(caors::string_name name) const {
   const detail::type_data* record =
       detail::read_registry_state(*state_, [name](const auto& state) {
         const auto position = state.names.find(name);

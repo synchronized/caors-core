@@ -52,7 +52,7 @@ public:
   [[nodiscard]] result<void, job_error>
   spawn_joined(const job_graph& graph, std::span<const job_domain_mapping> mapping = {}) noexcept;
   /** @brief 借用节点执行线程的临时资源。回调返回前须销毁临时对象，借用不得传给其他线程或后继。 */
-  [[nodiscard]] memory::memory_resource& scratch_resource() const noexcept;
+  [[nodiscard]] caors::memory_resource& scratch_resource() const noexcept;
 
 private:
   friend struct detail::run_state;

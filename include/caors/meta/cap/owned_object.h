@@ -13,7 +13,7 @@
 
 namespace caors::meta::cap {
 namespace detail {
-[[nodiscard]] CAORS_API containers::vector<meta::type> owned_candidates(const meta::type& owner,
+[[nodiscard]] CAORS_API caors::vector<meta::type> owned_candidates(const meta::type& owner,
                                                                         type_id key);
 inline const owned_candidate* candidate_for(const meta::type& owner, const meta::type& actual,
                                             type_id key) {
@@ -38,9 +38,9 @@ public:
   [[nodiscard]] meta::type base_type() const noexcept {
     return valid() ? binding_->data.base_type(owner_) : meta::type{};
   }
-  [[nodiscard]] containers::vector<meta::type> candidates() const {
+  [[nodiscard]] caors::vector<meta::type> candidates() const {
     return valid() ? detail::owned_candidates(owner_, binding_->data.candidate_key)
-                   : containers::vector<meta::type>{};
+                   : caors::vector<meta::type>{};
   }
 };
 /** @brief 只借用宿主；替换或清空所有者会使先前的对象借用失效。 */

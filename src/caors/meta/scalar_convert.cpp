@@ -27,7 +27,7 @@ result<Result> visit_number(const cap::scalar_ops& ops, F&& visit) {
 
 template <typename T>
 result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding,
-                           const caors::value& input, caors::memory::memory_resource* resource) {
+                           const caors::value& input, caors::memory_resource* resource) {
   auto number = caors::numeric_cast<T>(input);
   if (!number)
     return unexpected{error{std::make_error_code(std::errc::result_out_of_range)}};
@@ -61,7 +61,7 @@ result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding
 } // namespace
 
 result<void> scalar_convert(const value_ref& target, const const_any_ref& source,
-                            caors::memory::memory_resource* resource) {
+                            caors::memory_resource* resource) {
   if (!source || !target.writable())
     return unexpected{error{registration_errc::invalid_field}};
   const auto native = target.get_type();

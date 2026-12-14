@@ -18,7 +18,7 @@
 #include <thread>
 
 namespace {
-using namespace caors::execution;
+using namespace caors;
 
 TEST_CASE("底层队列已满时可用同一任务重试，回调重入投递留到下一轮") {
   manual_executor main{1, 0};

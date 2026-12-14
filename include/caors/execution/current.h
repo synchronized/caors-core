@@ -9,7 +9,7 @@
 #include <cstddef>
 #include <optional>
 
-namespace caors::execution {
+namespace caors {
 
 class thread_pool;
 
@@ -26,4 +26,4 @@ struct worker_info {
 /** @brief 返回本线程所属的 Execution 线程池 worker。池外为空，嵌套轮询不改变 worker。 */
 [[nodiscard]] CAORS_API std::optional<worker_info> current_worker() noexcept;
 
-} // namespace caors::execution
+} // namespace caors

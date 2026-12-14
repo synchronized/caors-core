@@ -22,11 +22,11 @@ struct extension_entry {
 struct extension_batch {
   const type_descriptor& native;
   string_name name;
-  containers::vector<extension_entry> entries;
+  caors::vector<extension_entry> entries;
 };
 
 struct extension_queue {
-  containers::vector<memory::unique_ptr<extension_batch>> batches;
+  caors::vector<caors::unique_ptr<extension_batch>> batches;
 };
 } // namespace caors::meta::detail
 
@@ -105,12 +105,12 @@ private:
   extension_builder(const std::shared_ptr<detail::extension_queue>& queue,
                     const detail::type_descriptor& native,
                     result<string_name> name,
-                    caors::memory::memory_resource& resource)
+                    caors::memory_resource& resource)
       : queue_(queue), resource_(&resource),
-        batch_(memory::make_unique<detail::extension_batch>(
+        batch_(caors::make_unique<detail::extension_batch>(
             &resource, native, name.value_or(string_name{}),
-            containers::vector<detail::extension_entry>(
-                0, memory::allocator<detail::extension_entry>{resource}))),
+            caors::vector<detail::extension_entry>(
+                0, caors::allocator<detail::extension_entry>{resource}))),
         status_(name ? error{} : name.error()) {}
 
   bool editable() {
@@ -141,8 +141,8 @@ private:
     return *this;
   }
   std::weak_ptr<detail::extension_queue> queue_;
-  caors::memory::memory_resource* resource_;
-  memory::unique_ptr<detail::extension_batch> batch_;
+  caors::memory_resource* resource_;
+  caors::unique_ptr<detail::extension_batch> batch_;
   error status_;
 };
 } // namespace caors::meta

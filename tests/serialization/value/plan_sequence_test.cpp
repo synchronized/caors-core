@@ -51,7 +51,7 @@ caors::value row(int n) {
       .value();
 }
 caors::value items(std::initializer_list<caors::value> values) {
-  containers::vector<caors::sequence_element> seq;
+  caors::vector<caors::sequence_element> seq;
   for (const auto& v : values)
     seq.push_back({{}, v});
   return caors::value::sequence(caors::sequence_mode::positional, seq).value();
@@ -94,7 +94,7 @@ TEST_CASE("向量按完整序列构造只移动元素，恢复保留目标资源
                                              plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
-  memory::tracking_resource scratch, output, target;
+  caors::tracking_resource scratch, output, target;
   auto options = execution_options{.scratch_resource = &scratch, .result_resource = &output};
   auto input = items({row(1), row(2)});
   auto value = root.construct(input, options);
@@ -129,7 +129,7 @@ TEST_CASE("向量按完整序列构造只移动元素，恢复保留目标资源
 TEST_CASE("拥有元素的序列按原顺序恢复，候选工厂失败时保留目标", "[serialization]") {
   auto registry = types();
   const auto input = items({row(4), row(1), row(4)});
-  memory::tracking_resource target, output;
+  caors::tracking_resource target, output;
 
   auto check = [&]<typename C>(C& values) {
     const auto native = registry.resolve<C>();
@@ -165,7 +165,7 @@ TEST_CASE("拥有元素的序列按原顺序恢复，候选工厂失败时保留
   std::pmr::deque<item> deque(&target);
   std::pmr::list<item> list(&target);
   std::pmr::forward_list<item> forward(&target);
-  containers::small_vector<item, 2> small(target);
+  caors::small_vector<item, 2> small(target);
   check(deque);
   check(list);
   check(forward);
@@ -189,7 +189,7 @@ struct copy_only_item {
 };
 
 TEST_CASE("small_vector 从候选恢复显式删除移动构造的内联元素", "[serialization]") {
-  using container = containers::small_vector<copy_only_item, 2>;
+  using container = caors::small_vector<copy_only_item, 2>;
   meta::registry_builder types;
   REQUIRE(types.type<copy_only_item>(fixture_guid)
                     .metadata(record{record_policy::all})
@@ -335,7 +335,7 @@ TEST_CASE("三维原生数组逐维恢复，形状或叶值错误在写入前报
   REQUIRE(root.restore_into(host, input));
   CHECK(std::ranges::equal(target[0][0], std::array{1, 2, 3}));
   CHECK(std::ranges::equal(target[1][0], std::array{4, 5, 6}));
-  memory::tracking_resource output;
+  caors::tracking_resource output;
   auto built = root.construct(input, {.result_resource = &output});
   REQUIRE(built);
   REQUIRE(built->try_cast<const cube>());
@@ -353,7 +353,7 @@ TEST_CASE("二维数组恢复容器叶值时保留每个目标元素的资源", 
   REQUIRE(builder.add_root(native, plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
-  memory::tracking_resource left, right, temporary;
+  caors::tracking_resource left, right, temporary;
   matrix target{{cell(&left)}, {cell(&right)}};
   auto input =
       items({items({items({caors::value{1}})}), items({items({caors::value{2}, caors::value{3}})})});
@@ -375,7 +375,7 @@ TEST_CASE("位向量计划采集和恢复布尔序列，失败保留原位与分
                                              plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
-  memory::tracking_resource resource;
+  caors::tracking_resource resource;
   bits target(&resource);
   auto host = meta::make_any_ref(native, target);
   auto input = items({caors::value{true}, caors::value{false}, caors::value{true}});

@@ -8,7 +8,7 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("memory - fixed block pool reuses released blocks", "[memory]") {
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
   caors::fixed_block_pool pool(sizeof(int), alignof(int), 2, &tracking);
 
   void* first = pool.allocate(sizeof(int), alignof(int));
@@ -78,7 +78,7 @@ TEST_CASE("memory - fixed block pool reports block and chunk statistics", "[memo
   CHECK(statistics.release_count == 1);
 
 #if CAORS_HAS_EXCEPTIONS
-  caors::memory::callback_memory_resource failing_upstream{
+  caors::callback_memory_resource failing_upstream{
       [](std::size_t, std::size_t, void*) -> void* { return nullptr; },
       [](void*, std::size_t, std::size_t, void*) {}};
   caors::fixed_block_pool failing_pool{sizeof(int), alignof(int), 2, &failing_upstream};
@@ -117,7 +117,7 @@ TEST_CASE("memory - fixed block pool resets counters without changing current wa
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("memory - tracking resource records allocation statistics", "[memory]") {
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
 
   void* ptr = tracking.allocate(80, 16);
 

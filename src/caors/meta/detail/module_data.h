@@ -12,9 +12,9 @@ namespace caors::meta::detail {
 /** @brief 注册表内部保存的 module 数据，用于全局属性和全局函数。 */
 class module_data final {
 public:
-  module_data(string_name name, memory::memory_resource* resource)
-      : name_(name), properties_(memory::allocator<property_data>{resource}),
-        methods_(memory::allocator<overload_set_data>{resource}) {}
+  module_data(string_name name, caors::memory_resource* resource)
+      : name_(name), properties_(caors::allocator<property_data>{resource}),
+        methods_(caors::allocator<overload_set_data>{resource}) {}
 
   [[nodiscard]] string_name name() const noexcept { return name_; }
   [[nodiscard]] std::span<const property_data> properties() const noexcept { return properties_; }
@@ -26,8 +26,8 @@ public:
 
 private:
   string_name name_{};
-  caors::containers::vector<property_data> properties_{};
-  caors::containers::vector<overload_set_data> methods_{};
+  caors::vector<property_data> properties_{};
+  caors::vector<overload_set_data> methods_{};
 };
 
 } // namespace caors::meta::detail

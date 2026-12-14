@@ -25,9 +25,9 @@ using module_proxy_capability =
     caors::meta::cap::proxy::builder::add_convention<module_proxy_value, int() noexcept>::build;
 
 struct module_observation {
-  caors::identity::shared_type_key<module_category> category;
-  caors::identity::shared_type_key<module_capability> capability;
-  caors::identity::shared_type_key<module_proxy_capability> proxy;
+  caors::shared_type_key<module_category> category;
+  caors::shared_type_key<module_capability> capability;
+  caors::shared_type_key<module_proxy_capability> proxy;
   std::atomic<bool> entered{false};
   std::atomic<bool> release{false};
   std::atomic<int> destructions{0};

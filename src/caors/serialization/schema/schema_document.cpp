@@ -12,7 +12,7 @@ namespace caors::serialization {
 namespace {
 using caors::value;
 using kind = caors::value_kind;
-using items = containers::vector<caors::sequence_element>;
+using items = caors::vector<caors::sequence_element>;
 constexpr std::array<std::string_view, 9> scalar_names{"null", "bool", "i64",    "u64",   "f32",
                                                        "f64",  "guid", "string", "binary"};
 
@@ -86,7 +86,7 @@ std::optional<schema_node> decode_node(const value& v) {
     return static_cast<kind>(scalar - scalar_names.begin());
   if (*name == "record" && size == 4) {
     schema_record record;
-    auto* id = at(1).get_if<identity::guid>();
+    auto* id = at(1).get_if<caors::guid>();
     auto* fields = array(at(3));
     if (!id || !number(at(2), record.version) || !fields)
       return {};
@@ -185,7 +185,7 @@ result<data_schema, schema_error> decode_schema(const value& document) {
   std::size_t root{};
   if (!rows || !number((*header)[2].content, root))
     return unexpected{schema_error{errc::invalid_argument}};
-  containers::vector<schema_node> nodes;
+  caors::vector<schema_node> nodes;
   for (const auto& row : *rows) {
     auto node = decode_node(row.content);
     if (!node)

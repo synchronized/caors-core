@@ -17,8 +17,8 @@ concept accepts_int_graph =
 static_assert(accepts_int_graph<int> && !accepts_int_graph<long>);
 
 TEST_CASE("有限持续席位推进任意长链，执行器关闭后继续兑现", "[jobs.driver]") {
-  caors::execution::manual_executor executor{0, 0};
-  auto owner = scheduler::with_drivers(caors::execution::driver_executor_ref{executor}, {2, 1, 1});
+  caors::manual_executor executor{0, 0};
+  auto owner = scheduler::with_drivers(caors::driver_executor_ref{executor}, {2, 1, 1});
   REQUIRE(owner);
   job_graph_builder b;
   unsigned calls{};
@@ -39,7 +39,7 @@ TEST_CASE("有限持续席位推进任意长链，执行器关闭后继续兑现
     REQUIRE(executor.poll() == 1);
   CHECK(calls == 12);
   CHECK((*owner)->drained());
-  CHECK(executor.state() == caors::execution::executor_state::stopped);
+  CHECK(executor.state() == caors::executor_state::stopped);
 }
 TEST_CASE("同图多次执行可更换参数，拒绝接纳保留只移动参数", "[jobs.binding]") {
   using value = std::unique_ptr<int>;
@@ -71,8 +71,8 @@ TEST_CASE("自动驱动借用参数，持有历史句柄不保活拥有的参数
   b.add([](job_context&, const value& v) noexcept { ++*v; });
   auto graph = std::move(b).build();
   REQUIRE(graph);
-  caors::execution::manual_executor executor{1};
-  scheduler s{caors::execution::executor_ref{executor}};
+  caors::manual_executor executor{1};
+  scheduler s{caors::executor_ref{executor}};
   auto value_ptr = std::make_shared<int>(7);
   retired = value_ptr;
   auto borrowed = run_binding<value>::borrow(std::cref(value_ptr));

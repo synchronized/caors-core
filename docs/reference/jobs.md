@@ -31,9 +31,9 @@ v0.10.0 使用者可按[升级指南](../guides/upgrade-v0-11.md)选择线程池
 
 同步节点可以通过 `ctx.scratch_resource()` 取得当前线程的 PMR。例如在回调内用 `std::pmr::vector<int> candidates{&ctx.scratch_resource()}` 保存候选索引。回调退出时先析构局部容器，再由调度器回滚节点的分配。嵌套轮询的内层节点有自己的回滚位置，宿主协助执行时也遵循同一规则。
 
-借用仅在本节点的执行线程及回调期间有效。要交给后继、完成回调或其他线程的结果，应写入调用方持有的存储。原位构造的对象须由节点在返回前析构。需要处理内存不足的 `noexcept` 节点可用 `memory::try_allocate_block` 从该资源申请存储，失败时调用 `ctx.fail()` 并返回。[裸存储接口](memory.md#memory_block)
+借用仅在本节点的执行线程及回调期间有效。要交给后继、完成回调或其他线程的结果，应写入调用方持有的存储。原位构造的对象须由节点在返回前析构。需要处理内存不足的 `noexcept` 节点可用 `caors::try_allocate_block` 从该资源申请存储，失败时调用 `ctx.fail()` 并返回。[裸存储接口](memory.md#memory_block)
 
-作业专用 Arena 在节点第一次请求时接入，已申请的块留给同一线程后续节点复用，线程退出时归还。宿主自己的 `memory::thread_scratch()` 可独立使用。
+作业专用 Arena 在节点第一次请求时接入，已申请的块留给同一线程后续节点复用，线程退出时归还。宿主自己的 `caors::thread_scratch()` 可独立使用。
 
 ## 并行算法与协程
 

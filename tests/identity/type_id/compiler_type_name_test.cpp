@@ -16,7 +16,7 @@ struct canonical_test_type {};
 using function_type = int(double, const char*);
 using member_pointer_type = int canonical_test_type::*;
 
-using caors::identity::compiler_type_name;
+using caors::compiler_type_name;
 
 static_assert(!compiler_type_name<int>().empty());
 static_assert(compiler_type_name<int>() != compiler_type_name<const int>());

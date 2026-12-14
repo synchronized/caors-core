@@ -19,7 +19,7 @@ namespace {
 class json_parser final : private json_cursor {
 public:
   json_parser(std::string_view text, json::options options,
-              memory::memory_resource* scratch_resource) noexcept
+              caors::memory_resource* scratch_resource) noexcept
       : json_cursor(text, 0, text.size()), options_(options), scratch_resource_(scratch_resource) {}
 
   [[nodiscard]] value_result parse() {
@@ -67,7 +67,7 @@ private:
       }
       return parse_array(depth + 1U);
     case '"': {
-      containers::string value;
+      caors::string value;
       const error status = parse_string(value);
       if (status.failed()) {
         return caors::unexpected{status};
@@ -104,15 +104,15 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    caors::containers::vector<caors::record_field> members{
-        caors::memory::allocator<caors::record_field>{scratch_resource_}};
+    caors::vector<caors::record_field> members{
+        caors::allocator<caors::record_field>{scratch_resource_}};
     skip_space();
     if (consume('}')) {
       return caors::value::record({}, members);
     }
 
     while (true) {
-      containers::string name_text;
+      caors::string name_text;
       error status = parse_string(name_text);
       if (status.failed()) {
         return caors::unexpected{status};
@@ -159,8 +159,8 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    caors::containers::vector<caors::sequence_element> values{
-        caors::memory::allocator<caors::sequence_element>{scratch_resource_}};
+    caors::vector<caors::sequence_element> values{
+        caors::allocator<caors::sequence_element>{scratch_resource_}};
     skip_space();
     if (consume(']')) {
       return caors::value::sequence(caors::sequence_mode::positional, values);
@@ -194,8 +194,8 @@ private:
     return caors::value::sequence(caors::sequence_mode::positional, values);
   }
 
-  [[nodiscard]] error add_object_member(caors::containers::vector<caors::record_field>& members,
-                                        containers::string name, caors::value value) const {
+  [[nodiscard]] error add_object_member(caors::vector<caors::record_field>& members,
+                                        caors::string name, caors::value value) const {
     for (caors::record_field& member : members) {
       if (member.name != name) {
         continue;
@@ -218,7 +218,7 @@ private:
   }
 
   json::options options_{};
-  memory::memory_resource* scratch_resource_ = nullptr;
+  caors::memory_resource* scratch_resource_ = nullptr;
 };
 
 } // namespace
@@ -232,7 +232,7 @@ value_result json::parse(std::string_view text, json::options options) {
 }
 
 value_result json::parse(std::string_view text, json::options options,
-                         caors::memory::memory_resource* scratch_resource) {
+                         caors::memory_resource* scratch_resource) {
   detail::scratch_memory_scope scope{scratch_resource};
   detail::json_parser parser{text, options, scope.resource()};
   return parser.parse();

@@ -12,7 +12,7 @@ using caors::byte_buffer;
 using byte_buffer_result = result<byte_buffer>;
 /** @brief 使用指定分配器构造编码缓冲区。 */
 [[nodiscard]] inline byte_buffer
-make_byte_buffer(caors::memory::memory_resource* resource = nullptr) {
-  return byte_buffer{resource ? *resource : memory::default_resource()};
+make_byte_buffer(caors::memory_resource* resource = nullptr) {
+  return byte_buffer{resource ? *resource : caors::default_resource()};
 }
 }

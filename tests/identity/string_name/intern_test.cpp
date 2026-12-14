@@ -64,23 +64,23 @@ TEST_CASE("core - text queries use the cached string name hash without interning
 }
 
 TEST_CASE("驻留表对节点与长文本计费，命中后查询无需再次分配", "[core]") {
-  const auto tag = caors::memory::register_memory_tag("caors.string_name");
+  const auto tag = caors::register_memory_tag("caors.string_name");
   std::string text = "caors.test.string_name.tag.";
   text.append(2048, 'x');
   while (caors::string_name::find(text)) {
     text += 'x';
   }
-  const auto before = caors::memory::statistics(tag);
+  const auto before = caors::statistics(tag);
   const caors::string_name stored{text};
-  const auto after = caors::memory::statistics(tag);
+  const auto after = caors::statistics(tag);
   CHECK(after.live_bytes >= before.live_bytes + text.size());
   REQUIRE(caors::string_name::find(text) == stored);
   CHECK(caors::string_name{text} == stored);
-  CHECK(caors::memory::statistics(tag).allocation_count == after.allocation_count);
+  CHECK(caors::statistics(tag).allocation_count == after.allocation_count);
 }
 
 TEST_CASE("驻留名称的空值与二进制文本遵循字节字典序", "[core]") {
-  using caors::identity::string_name;
+  using caors::string_name;
   const auto empty = string_name::find({});
   REQUIRE(empty.has_value());
   CHECK(empty->empty());
@@ -99,10 +99,10 @@ TEST_CASE("驻留名称的空值与二进制文本遵循字节字典序", "[core
 }
 
 TEST_CASE("共享名称表的最后一个名额只发布一次，条数与字节独立计费", "[core]") {
-  using caors::identity::string_name;
+  using caors::string_name;
   const auto baseline = string_name::statistics();
   struct reset_limits {
-    caors::identity::name_limits limits;
+    caors::name_limits limits;
     ~reset_limits() { (void)string_name::set_limits(limits); }
   } reset{baseline.limits};
   constexpr std::array names{std::string_view{"race.a"}, std::string_view{"race.b"}};

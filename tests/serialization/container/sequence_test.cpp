@@ -14,11 +14,11 @@ TEST_CASE("serialization - deserializes list fields from arrays", "[serializatio
       caors::guid::literal("36a1fa47-be5d-591c-b11c-46609195aab7"), "scores");
   const auto plan = plans.find(type).value();
 
-  caors::containers::vector<caors::sequence_element> scores;
+  caors::vector<caors::sequence_element> scores;
   scores.push_back({{}, caors::value(std::int64_t{5})});
   scores.push_back({{}, caors::value(std::int64_t{6})});
 
-  caors::containers::vector<caors::record_field> members;
+  caors::vector<caors::record_field> members;
   members.push_back(caors::record_field{
       "scores",
       caors::value::sequence(caors::sequence_mode::positional, scores).value(),
@@ -56,11 +56,11 @@ TEST_CASE("serialization - generic sequence traits work without type registratio
   REQUIRE(text.ok());
   CHECK(text.value() == R"({"scores":[4,5]})");
 
-  caors::containers::vector<caors::sequence_element> values;
+  caors::vector<caors::sequence_element> values;
   values.push_back({{}, caors::value(std::int64_t{8})});
   values.push_back({{}, caors::value(std::int64_t{9})});
 
-  caors::containers::vector<caors::record_field> members;
+  caors::vector<caors::record_field> members;
   members.push_back(caors::record_field{
       "scores",
       caors::value::sequence(caors::sequence_mode::positional, values).value(),

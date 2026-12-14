@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <type_traits>
 
-namespace caors::identity {
+namespace caors {
 
 class guid;
 class string_name;
@@ -114,9 +114,4 @@ template <class T>
     return detail::bind_type(detail::local_slot<T>, key.id_);
 }
 
-} // namespace caors::identity
-
-namespace caors {
-using identity::type_id;
-using identity::type_id_of;
 } // namespace caors

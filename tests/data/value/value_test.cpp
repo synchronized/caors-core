@@ -8,7 +8,7 @@
 
 namespace {
 using namespace caors;
-using caors::identity::guid;
+using caors::guid;
 
 TEST_CASE("Core 值保留数值种类并规范化浮点相等与哈希", "[core]") {
   CHECK(value{2} != value{2U});

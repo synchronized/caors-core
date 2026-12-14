@@ -15,7 +15,7 @@
 #include <span>
 #include <vector>
 
-namespace caors::execution::detail {
+namespace caors::detail {
 
 // 普通提交和预留续体共用 FIFO。仅线程池提供唤醒条件变量。
 class bounded_queue final {
@@ -25,7 +25,7 @@ class bounded_queue final {
 public:
   using clock = std::chrono::steady_clock;
   bounded_queue(executor_ref executor, std::size_t capacity, continuation_slots continuations,
-                caors::memory::memory_resource& resource, std::condition_variable* wake = nullptr,
+                caors::memory_resource& resource, std::condition_variable* wake = nullptr,
                 executor_ref* serial = nullptr, bounded_queue* parent = nullptr);
   ~bounded_queue();
   void set_work_observer(work_observer* observer) noexcept;
@@ -98,4 +98,4 @@ private:
   bool polling_{};
 };
 
-} // namespace caors::execution::detail
+} // namespace caors::detail

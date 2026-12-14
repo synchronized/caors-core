@@ -32,17 +32,14 @@ struct executor;
 
 /** @brief 协程形参标记。资源可隐式传入，须活过该帧并支持实际分配与释放线程。 */
 struct frame_resource {
-  memory::memory_resource& resource; ///< 仅用于这次调用产生的协程帧。
-  constexpr frame_resource(memory::memory_resource& value) noexcept : resource(value) {}
+  caors::memory_resource& resource; ///< 仅用于这次调用产生的协程帧。
+  constexpr frame_resource(caors::memory_resource& value) noexcept : resource(value) {}
 };
 
 namespace detail {
 CAORS_API void* allocate_frame(std::size_t bytes, std::size_t alignment,
-                               memory::memory_resource& resource);
+                               caors::memory_resource& resource);
 CAORS_API void deallocate_frame(void* ptr, std::size_t alignment) noexcept;
-using execution::continuation_permit;
-using execution::executor_ref;
-using execution::work_item;
 struct promise_base;
 struct scope_join;
 struct timer_environment;
@@ -180,7 +177,7 @@ public:
   struct promise_type : detail::promise_base, detail::task_result<T> {
     promise_type() noexcept = default;
     static void* operator new(std::size_t size) {
-      return detail::allocate_frame(size, frame_alignment(), memory::default_resource());
+      return detail::allocate_frame(size, frame_alignment(), caors::default_resource());
     }
     // 只识别明确声明的帧资源形参，成员函数的隐式对象和普通 PMR 参数均可共存。
     template <class... Args>
@@ -240,8 +237,8 @@ template <class T> struct task<T>::awaiter : std::suspend_always {
 
 /** @brief 显式切换到目标执行器。无法预留时返回提交错误并在原执行器继续。 */
 struct schedule_on {
-  execution::executor_ref target;
-  result<void, execution::submit_error> status{};
+  caors::executor_ref target;
+  result<void, caors::submit_error> status{};
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> self) noexcept {
     auto& p = detail::frame_promise(self);
@@ -261,7 +258,7 @@ struct schedule_on {
     }
     p.executor = target;
     detail::frame next{self, &p};
-    if (!dest->try_post(execution::work_item{[next]() noexcept { detail::resume(next); }}))
+    if (!dest->try_post(caors::work_item{[next]() noexcept { detail::resume(next); }}))
       CAORS_FATAL("invalid schedule permit");
     return true;
   }
@@ -269,7 +266,7 @@ struct schedule_on {
 };
 /** @brief 将当前协程重新排入当前执行器，预留失败时返回提交错误。 */
 struct yield {
-  result<void, execution::submit_error> status{};
+  result<void, caors::submit_error> status{};
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
     auto& p = detail::frame_promise(h);
@@ -279,7 +276,7 @@ struct yield {
       return false;
     }
     detail::frame next{h, &p};
-    if (!permit->try_post(execution::work_item{[next]() noexcept { detail::resume(next); }}))
+    if (!permit->try_post(caors::work_item{[next]() noexcept { detail::resume(next); }}))
       CAORS_FATAL("invalid yield permit");
     return true;
   }
@@ -298,13 +295,13 @@ struct runtime : std::suspend_never {
 };
 /** @brief 取得当前协程执行器的借用句柄。 */
 struct executor : std::suspend_never {
-  std::optional<execution::executor_ref> target;
+  std::optional<caors::executor_ref> target;
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
     target = detail::frame_promise(h).executor;
     return false;
   }
-  execution::executor_ref await_resume() const noexcept { return *target; }
+  caors::executor_ref await_resume() const noexcept { return *target; }
 };
 /** @brief 查询当前协程继承的 scope 取消令牌。 */
 struct cancellation_token : std::suspend_never {

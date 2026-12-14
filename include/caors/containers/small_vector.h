@@ -20,7 +20,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::containers {
+namespace caors {
 
 namespace detail {
 
@@ -54,7 +54,7 @@ inline constexpr bool small_vector_copy_insertable_v<std::pair<A, B>, Alloc> =
 template <typename T, std::size_t InlineCapacity> class small_vector {
 public:
   using value_type = T;
-  using allocator_type = memory::allocator<T>;
+  using allocator_type = caors::allocator<T>;
   using size_type = std::size_t;
   using difference_type = std::ptrdiff_t;
   using reference = value_type&;
@@ -76,7 +76,7 @@ public:
   small_vector() noexcept : small_vector(allocator_type{}) {}
 
   /** @brief 借用指定 PMR；资源须活过容器及其资源感知元素。 */
-  explicit small_vector(caors::memory::memory_resource& resource) noexcept
+  explicit small_vector(caors::memory_resource& resource) noexcept
       : small_vector(allocator_type{resource}) {}
 
   /** @brief 绑定指定分配器，同时用于动态存储和内联元素的构造。 */
@@ -154,7 +154,7 @@ public:
   }
 
   /** @brief 返回容器捕获的内存资源。 */
-  [[nodiscard]] caors::memory::memory_resource* resource() const noexcept {
+  [[nodiscard]] caors::memory_resource* resource() const noexcept {
     return allocator_.resource();
   }
 
@@ -429,7 +429,7 @@ public:
     const size_type last_index = position_index(last);
     if (last_index < first_index) {
 #if CAORS_HAS_EXCEPTIONS
-      throw std::out_of_range{"caors::containers::small_vector 擦除区间无效"};
+      throw std::out_of_range{"caors::small_vector 擦除区间无效"};
 #else
       std::abort();
 #endif
@@ -487,7 +487,7 @@ private:
       return;
     }
 #if CAORS_HAS_EXCEPTIONS
-    throw std::out_of_range{"caors::containers::small_vector 索引越界"};
+    throw std::out_of_range{"caors::small_vector 索引越界"};
 #else
     std::abort();
 #endif
@@ -498,7 +498,7 @@ private:
       return;
     }
 #if CAORS_HAS_EXCEPTIONS
-    throw std::length_error{"caors::containers::small_vector 容量超过上限"};
+    throw std::length_error{"caors::small_vector 容量超过上限"};
 #else
     std::abort();
 #endif
@@ -746,4 +746,4 @@ private:
   alignas(value_type) std::byte inline_storage_[inline_storage_size]{};
 };
 
-} // namespace caors::containers
+} // namespace caors

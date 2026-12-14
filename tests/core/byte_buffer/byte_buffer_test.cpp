@@ -115,18 +115,18 @@ TEST_CASE("空切片不保留底层地址，嵌套切片独立持有原分配", 
 }
 
 TEST_CASE("等价标签资源冻结时复制载荷并归还原标签", "[core][memory]") {
-  const auto tag = caors::memory::register_memory_tag("test.byte_buffer.freeze");
-  auto& resource = caors::memory::resource(tag);
-  REQUIRE(&resource != &caors::memory::default_resource());
-  REQUIRE(resource == caors::memory::default_resource());
-  const auto baseline = caors::memory::statistics(tag).live_bytes;
+  const auto tag = caors::register_memory_tag("test.byte_buffer.freeze");
+  auto& resource = caors::resource(tag);
+  REQUIRE(&resource != &caors::default_resource());
+  REQUIRE(resource == caors::default_resource());
+  const auto baseline = caors::statistics(tag).live_bytes;
   caors::byte_buffer source{resource};
   const std::array input{std::byte{42}};
   source.append(input);
-  REQUIRE(caors::memory::statistics(tag).live_bytes > baseline);
+  REQUIRE(caors::statistics(tag).live_bytes > baseline);
   auto frozen = std::move(source).freeze();
   REQUIRE(frozen);
-  CHECK(caors::memory::statistics(tag).live_bytes == baseline);
+  CHECK(caors::statistics(tag).live_bytes == baseline);
   CHECK(frozen->view().front() == input.front());
 }
 

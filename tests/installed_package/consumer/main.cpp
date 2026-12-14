@@ -168,12 +168,12 @@ static_assert(std::is_same_v<decltype(caors::meta::type{}.native_ops()), const c
 
 template <typename R>
 concept replaceable_default_resource = requires(R* resource) { set_default_memory_resource(resource); };
-static_assert(!replaceable_default_resource<caors::memory::callback_memory_resource>);
+static_assert(!replaceable_default_resource<caors::callback_memory_resource>);
 static_assert(
-    std::is_same_v<caors::containers::vector<int, std::allocator<int>>, std::vector<int>>);
-static_assert(caors::identity::type_name_traits<caors::containers::string>::value == "caors.string");
-static_assert(caors::identity::declared_type_guid<const int&>().is_nil());
-static_assert(std::is_same_v<caors::memory::memory_resource, std::pmr::memory_resource>);
+    std::is_same_v<caors::vector<int, std::allocator<int>>, std::vector<int>>);
+static_assert(caors::type_name_traits<caors::string>::value == "caors.string");
+static_assert(caors::declared_type_guid<const int&>().is_nil());
+static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);
 
 struct consumer_record {
   int id = 0;
@@ -195,8 +195,8 @@ using namespace caors::serialization;
 template <class... Args> concept makes_text = requires(Args&... args) { to_text(args...); };
 template <class... Args> concept fills_text = requires(Args&... args) { write_text_to(args...); };
 static_assert(!makes_text<consumer_record> && !makes_text<execution_options, consumer_record>);
-static_assert(!fills_text<consumer_record, caors::containers::string> &&
-              !fills_text<execution_options, consumer_record, caors::containers::string>);
+static_assert(!fills_text<consumer_record, caors::string> &&
+              !fills_text<execution_options, consumer_record, caors::string>);
 } // namespace text_api
 namespace value_api {
 using namespace caors::serialization;
@@ -269,7 +269,7 @@ int main() {
   {
     std::pmr::vector<int> values{&allocations};
     values.push_back(42);
-    auto block = caors::memory::allocate_block(32, 32, &arena);
+    auto block = caors::allocate_block(32, 32, &arena);
     if (block.resource() != &arena || values.back() != 42) {
       return 1;
     }
@@ -284,10 +284,10 @@ int main() {
   if (!digest || content.update(payload).failed() || content.digest() != *digest) {
     return 1;
   }
-  constexpr auto dns = caors::identity::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
-  const auto generated = caors::identity::guid::v5(dns, "www.example.com");
-  std::array<char, caors::identity::guid::text_size> buffer;
-  if (!CAORS_VERIFY(caors::identity::guid::v4()) ||
+  constexpr auto dns = caors::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
+  const auto generated = caors::guid::v5(dns, "www.example.com");
+  std::array<char, caors::guid::text_size> buffer;
+  if (!CAORS_VERIFY(caors::guid::v4()) ||
       generated.format_to(buffer) != "2ed6657d-e927-568b-95e1-2665a8aea6a2") {
     return 1;
   }
@@ -300,39 +300,39 @@ int main() {
   if (library || std::error_code{library.error()} != caors::platform::library_errc::invalid_path) {
     return 1;
   }
-  const auto name = caors::identity::string_name::intern("caors.test.installed.name");
-  caors::containers::unordered_set<caors::identity::string_name, caors::identity::string_name::hash,
+  const auto name = caors::string_name::intern("caors.test.installed.name");
+  caors::unordered_set<caors::string_name, caors::string_name::hash,
                                    std::equal_to<>>
       names{name};
-  if (!names.contains(name.view()) || caors::identity::string_name::find(name.view()) != name) {
+  if (!names.contains(name.view()) || caors::string_name::find(name.view()) != name) {
     return 1;
   }
   const auto native = caors::type_id_of<const int&>();
-  static_assert(caors::identity::compiler_type_name<int>() !=
-                caors::identity::compiler_type_name<const int&>());
+  static_assert(caors::compiler_type_name<int>() !=
+                caors::compiler_type_name<const int&>());
   if (!native || native != caors::meta::resolve<int>().id()) {
     return 1;
   }
-  const auto tag = caors::memory::register_memory_tag("caors.test.installed.pmr");
-  const auto initial = caors::memory::statistics(tag);
-  auto* owned = caors::memory::heap_create<consumer_record>(tag, 42, 7);
-  caors::memory::heap_destroy(owned);
+  const auto tag = caors::register_memory_tag("caors.test.installed.pmr");
+  const auto initial = caors::statistics(tag);
+  auto* owned = caors::heap_create<consumer_record>(tag, 42, 7);
+  caors::heap_destroy(owned);
   {
-    caors::containers::small_vector<caors::containers::string, 1> words(
-        caors::memory::resource(tag));
+    caors::small_vector<caors::string, 1> words(
+        caors::resource(tag));
     words.emplace_back("inline");
     words.emplace_back(256, 's');
     if (words.uses_inline_storage() || words.back().get_allocator().resource() != words.resource()) {
       return 1;
     }
-    using alloc = caors::memory::allocator<int>;
-    caors::containers::vector<int> values{{1, 2}, alloc{caors::memory::resource(tag)}};
-    if (*values.get_allocator().resource() != caors::memory::default_resource() ||
+    using alloc = caors::allocator<int>;
+    caors::vector<int> values{{1, 2}, alloc{caors::resource(tag)}};
+    if (*values.get_allocator().resource() != caors::default_resource() ||
         values.back() != 2) {
       return 1;
     }
   }
-  if (caors::memory::statistics(tag).live_bytes != initial.live_bytes) {
+  if (caors::statistics(tag).live_bytes != initial.live_bytes) {
     return 1;
   }
   const caors::version linked_version = caors::get_version();

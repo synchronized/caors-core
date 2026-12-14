@@ -254,7 +254,7 @@ TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费
   using items = std::pmr::vector<int>;
   auto registry = meta::registry_builder{}.build().value();
   auto native = registry.resolve<items>();
-  memory::tracking_resource resource;
+  caors::tracking_resource resource;
   items original{&resource};
   auto location = meta::value_ref::direct(meta::make_any_ref(native, original));
   auto candidate = meta::make_any(native);
@@ -340,8 +340,8 @@ TEST_CASE("工厂抛异常后释放临时参数与最终对象分配", "[seriali
   REQUIRE(builder.add_root<key>(plan_operation::construct).ok());
   const auto plans = builder.build().value();
   const auto root = plans.find(registry.resolve<key>()).value();
-  memory::tracking_resource scratch;
-  memory::tracking_resource output;
+  caors::tracking_resource scratch;
+  caors::tracking_resource output;
   execution_options options{.scratch_resource = &scratch, .result_resource = &output};
   CHECK_THROWS_AS((void)root.construct(data(-1), options), std::domain_error);
   CHECK(output.statistics().allocation_count > 0);

@@ -13,7 +13,6 @@
 #endif
 namespace {
 using namespace caors;
-using namespace caors::execution;
 task<int> child(executor_ref to) {
   if (!(co_await schedule_on{to}))
     co_return -1;

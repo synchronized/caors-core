@@ -35,7 +35,7 @@ TEST_CASE("serialization - JSON and MessagePack reject malformed UTF-8 text", "[
     const std::string text = "\"" + std::string(bytes) + "\"";
     CHECK(json::parse(text).failed());
     json::field_reader direct{text};
-    caors::containers::string decoded{"unchanged"};
+    caors::string decoded{"unchanged"};
     CHECK(direct.read_string(decoded).failed());
     CHECK(decoded == "unchanged");
     CHECK(messagepack::parse(fixstr(bytes)).failed());
@@ -63,7 +63,7 @@ TEST_CASE("serialization - format writers and readers preserve UTF-8 boundary sc
   const auto dom = json::parse(json.text());
   REQUIRE(dom.ok());
   CHECK(*dom->as_string() == bytes);
-  caors::containers::string decoded;
+  caors::string decoded;
   json::field_reader direct{json.text()};
   REQUIRE(direct.read_string(decoded).ok());
   CHECK(decoded == bytes);
@@ -132,7 +132,7 @@ TEST_CASE("serialization - failed MessagePack encoding releases the partial buff
 }
 
 TEST_CASE("JSON 类型化读取不会驻留输入字段名", "[serialization]") {
-  using caors::identity::string_name;
+  using caors::string_name;
   constexpr std::string_view unknown = "caors.test.transient.input.member";
   REQUIRE_FALSE(string_name::find(unknown));
   caors::serialization::field_schema field{};

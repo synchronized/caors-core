@@ -45,14 +45,14 @@ type_id type::id() const noexcept {
   return native_ ? native_->id : data_ ? data_->id : type_id{};
 }
 
-identity::string_name type::name() const noexcept {
+caors::string_name type::name() const noexcept {
   return data_     ? data_->name
-         : native_ ? native_->resolve_name({}).value_or(identity::string_name{})
-                   : identity::string_name{};
+         : native_ ? native_->resolve_name({}).value_or(caors::string_name{})
+                   : caors::string_name{};
 }
 
-identity::guid type::guid() const noexcept {
-  return data_ ? data_->guid : native_ ? native_->guid : identity::guid{};
+caors::guid type::guid() const noexcept {
+  return data_ ? data_->guid : native_ ? native_->guid : caors::guid{};
 }
 
 type detail::project_member(type owner, const parent_cast_ops* first, std::size_t i) {
@@ -86,7 +86,7 @@ property_range type::properties() const noexcept {
   return record ? property_range{*this, record->properties()} : property_range{};
 }
 
-property type::find_property(identity::string_name property_name, member_search search) const {
+property type::find_property(caors::string_name property_name, member_search search) const {
   if (!property_name) {
     return {};
   }
@@ -121,7 +121,7 @@ property type::find_property(identity::string_name property_name, member_search 
 }
 
 property type::find_property(std::string_view property_name, member_search search) const {
-  const std::optional<identity::string_name> interned_name = identity::string_name::find(property_name);
+  const std::optional<caors::string_name> interned_name = caors::string_name::find(property_name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -139,7 +139,7 @@ method_range type::methods() const noexcept {
   return record ? method_range{*this, record->methods()} : method_range{};
 }
 
-overload_set type::find_method(identity::string_name method_name, member_search search) const {
+overload_set type::find_method(caors::string_name method_name, member_search search) const {
   if (!method_name) {
     return {};
   }
@@ -173,7 +173,7 @@ overload_set type::find_method(identity::string_name method_name, member_search 
 }
 
 overload_set type::find_method(std::string_view method_name, member_search search) const {
-  const std::optional<identity::string_name> interned_name = identity::string_name::find(method_name);
+  const std::optional<caors::string_name> interned_name = caors::string_name::find(method_name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -192,7 +192,7 @@ nested_type_range type::nested_types() const noexcept {
   return record ? nested_type_range{*this, record->nested_types()} : nested_type_range{};
 }
 
-type type::find_nested(identity::string_name nested_name) const {
+type type::find_nested(caors::string_name nested_name) const {
   if (registry_ == nullptr || !nested_name) {
     return {};
   }
@@ -204,7 +204,7 @@ type type::find_nested(identity::string_name nested_name) const {
 }
 
 type type::find_nested(std::string_view nested_name) const {
-  const std::optional<identity::string_name> interned_name = identity::string_name::find(nested_name);
+  const std::optional<caors::string_name> interned_name = caors::string_name::find(nested_name);
   if (!interned_name.has_value()) {
     return {};
   }

@@ -171,7 +171,7 @@ concept described_math_type = requires { math_description<T>::identity; };
 
 } // namespace caors::integration::detail
 
-namespace caors::identity {
+namespace caors {
 
 /** @brief 读取 CAORS 数学类型的稳定名称。各模块须在首次实例化前包含本头。 */
 template <integration::detail::described_math_type T> struct type_name_traits<T> {
@@ -183,4 +183,4 @@ template <integration::detail::described_math_type T> struct type_guid_traits<T>
   static constexpr auto value = integration::detail::math_description<T>::identity.id;
 };
 
-} // namespace caors::identity
+} // namespace caors

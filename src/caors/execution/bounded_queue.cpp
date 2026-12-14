@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <new>
 
-namespace caors::execution {
+namespace caors {
 namespace {
 thread_local const executor_ref* active_executor = nullptr;
 }
@@ -127,7 +127,7 @@ bounded_queue::reserve_driver(driver_callback&& callback) noexcept {
 
 bounded_queue::bounded_queue(executor_ref executor, std::size_t queue_capacity,
                              continuation_slots continuation_capacity,
-                             caors::memory::memory_resource& resource,
+                             caors::memory_resource& resource,
                              std::condition_variable* wake, executor_ref* serial,
                              bounded_queue* parent)
     : executor_(executor), normal_slots_(queue_capacity, &resource),
@@ -154,7 +154,7 @@ struct lane_storage {
   bounded_queue queue;
   lane_storage* next{};
   lane_storage(bounded_queue& root, executor_lane_options options,
-               memory::memory_resource& resource)
+               caors::memory_resource& resource)
       : queue(executor_ref{handle}, options.queue_capacity, options.continuation_capacity, resource,
               root.wake_, nullptr, &root) {
     handle.queue_ = &queue;
@@ -511,4 +511,4 @@ void driver_slot::stop() const noexcept {
   if (state_)
     state_->stop();
 }
-} // namespace caors::execution
+} // namespace caors

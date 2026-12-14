@@ -9,7 +9,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::memory {
+namespace caors {
 
 /** @brief 在固定堆上分配原始存储。对齐须为二的幂，零字节也返回可释放的指针。失败抛出 bad_alloc。 */
 [[nodiscard]] CAORS_API void* heap_allocate(std::size_t bytes,
@@ -37,4 +37,4 @@ template <typename T> void heap_destroy(T* object) noexcept(std::is_nothrow_dest
   }
 }
 
-} // namespace caors::memory
+} // namespace caors

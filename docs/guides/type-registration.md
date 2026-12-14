@@ -19,7 +19,7 @@
 | 入口 | 用途 |
 | --- | --- |
 | `meta::registration::type_<T>(registry, name)` | 使用指定名称注册普通 C++ 类型，并收集反射信息、类型化元数据和显式能力。 |
-| `meta::registration::type_<T>(registry)` | 使用 `identity::declared_type_name<T>()` 提供的名称进行普通注册。 |
+| `meta::registration::type_<T>(registry)` | 使用 `caors::declared_type_name<T>()` 提供的名称进行普通注册。 |
 | `meta::registration::enum_<T>(registry, name)` | 注册枚举类型和枚举项。 |
 | `meta::registration::value(name, value)` | 枚举项批量注册输入，用在 `meta::registration::enum_<T>(registry, name)(...)`。 |
 | `meta::registration::batch(registry)` | 顺序收集多个 type/enum builder，并在 `commit()` 时批量提交。 |
@@ -110,7 +110,7 @@ batch.enum_<actor_state>("game.actor_state")
 
 caors::error status = batch.commit();
 if (status.failed()) {
-  caors::containers::string message = batch.diagnostic_message();
+  caors::string message = batch.diagnostic_message();
   const caors::meta::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   // diagnostic->kind / index / id / name / status 可用于日志、断言或工具链展示。
 }

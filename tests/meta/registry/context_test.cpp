@@ -35,17 +35,17 @@ struct context_capability {
 
 } // namespace caors::tests::meta_context
 
-namespace caors::identity {
+namespace caors {
 
 template <> struct type_name_traits<tests::meta_context::context_identity_type> {
   static constexpr std::string_view value = "caors.test.meta.context.identity";
 };
 
 template <> struct type_guid_traits<tests::meta_context::context_identity_type> {
-  static constexpr identity::guid value = tests::meta_context::context_identity_guid;
+  static constexpr caors::guid value = tests::meta_context::context_identity_guid;
 };
 
-} // namespace caors::identity
+} // namespace caors
 
 using namespace caors::tests::meta_context;
 

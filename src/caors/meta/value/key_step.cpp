@@ -14,7 +14,7 @@ result<key_step> key_step::copy(const const_any_ref& key) {
   const auto* native = detail::type_access::native_of(key.get_type());
   if (native && native->borrowed_text) {
     struct text_key {
-      containers::string bytes;
+      caors::string bytes;
       any value;
       explicit text_key(type native, std::string_view input) : bytes(input) {
         const std::string_view view{bytes};

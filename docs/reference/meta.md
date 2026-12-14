@@ -179,7 +179,7 @@ meta 类型记录由所属注册表内部保存，普通代码不直接构造或
 `type_data` 不再通过 builder 修改。已有 `meta::type` 视图引用稳定注册数据，重复提交同一类型会返回重复错误。
 属性和成员方法也挂在同一份类型数据上，应在同一次注册提交前通过构建器直接登记。
 
-已知 C++ 类型时，`caors::identity::compiler_type_name<T>()` 返回对静态签名文本的借用，保留传入类型的 cv/ref 和数组维度。它可以在编译期使用。拼写可能随工具链和 ABI 改变。
+已知 C++ 类型时，`caors::compiler_type_name<T>()` 返回对静态签名文本的借用，保留传入类型的 cv/ref 和数组维度。它可以在编译期使用。拼写可能随工具链和 ABI 改变。
 
 `meta::type` 是对外查询返回的只读视图：
 
@@ -252,7 +252,7 @@ auto inherited_id = registry.find_type<player>().find_property(
 
 `meta::type::scalar()` 暴露基础标量语义，覆盖 bool、字符、整数、浮点和常见字符串类型。
 `std::int32_t` 与平台上的 32 位 `int` 如果是同一个 C++ 类型，会自然解析为同一个 type id；
-`std::string` 和 `caors::containers::string` 是不同 C++ 类型，但都报告为字符串标量。标量语义不等价于
+`std::string` 和 `caors::string` 是不同 C++ 类型，但都报告为字符串标量。标量语义不等价于
 显式 meta 注册，它只用于 value、序列化和工具层的默认类型擦除转换。
 
 ### 显式注册表
@@ -269,7 +269,7 @@ auto type = registry.find_type<actor>();
 
 ### 类型名称与注册
 
-`identity::declared_type_name<int>()` 返回 `"int"`。业务类型可以声明默认名称，或在注册时提供名称。静态声明和注册代分别维护；按名称查找已登记类型时使用 `registry.resolve(name)`。[类型名称与稳定 GUID](traits.md#类型名称与稳定-guid)
+`caors::declared_type_name<int>()` 返回 `"int"`。业务类型可以声明默认名称，或在注册时提供名称。静态声明和注册代分别维护；按名称查找已登记类型时使用 `registry.resolve(name)`。[类型名称与稳定 GUID](traits.md#类型名称与稳定-guid)
 
 也可以使用 RTTR 风格入口：
 
@@ -326,8 +326,8 @@ nested 类型。
 宿主可以为运行期对象登记接收结果资源的工厂。
 
 ```cpp
-void* construct_player(caors::memory::memory_resource* resource);
-void destroy_player(caors::memory::memory_resource* resource, void* value) noexcept;
+void* construct_player(caors::memory_resource* resource);
+void destroy_player(caors::memory_resource* resource, void* value) noexcept;
 
 caors::meta::registration::type_<player>(registry, "game.player")
     .guid(player_guid)
@@ -361,7 +361,7 @@ caors::meta::registration::type_<actor>(registry, "game.actor")
 caors::result<caors::meta::any> instantiate(caors::meta::type type,
                                            caors::meta::construction_source source,
                                            std::span<const caors::meta::argument> args,
-                                           caors::memory::memory_resource* resource) {
+                                           caors::memory_resource* resource) {
   const auto signature = type.constructions().match(source, args);
   if (!signature)
     return caors::unexpected{caors::error{caors::meta::registration_errc::invalid_argument}};
@@ -419,7 +419,7 @@ CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建�
 每种原生对象类型共享一份静态描述，保存 ID、布局、存储和赋值操作、固有能力及包装关系。原生名称优先使用静态声明，容器或指针还可以根据组成类型生成默认名称。原生 GUID 读取独立的静态声明。注册记录借用这个描述，持有本代的属性、方法和显式能力绑定。描述符内部统一通过 `resolve_name(proposed)` 处理注册名与原生默认名，缓存只保存原生默认名。
 显式注册名称或 GUID 与对应的静态声明冲突时，提交返回 `meta::registration_errc::inconsistent_type`。组合名称只作为默认值，例如可以在一个注册代把 `std::vector<int>` 登记为 `game.scores`，该代按 `game.scores` 查找，无上下文的 `meta::resolve<std::vector<int>>().name()` 仍返回 `std.vector<int>`。
 
-省略注册名且类型缺少声明名、组合名时，`builder.type<T>(guid)` 和 `builder.extend<T>()` 使用去除顶层 cv/ref 后的编译器名称。其拼写来自 `identity::compiler_type_name<std::remove_cvref_t<T>>()`。
+省略注册名且类型缺少声明名、组合名时，`builder.type<T>(guid)` 和 `builder.extend<T>()` 使用去除顶层 cv/ref 后的编译器名称。其拼写来自 `caors::compiler_type_name<std::remove_cvref_t<T>>()`。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义和
 固有能力的协议 ID 及绑定可用性；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
 `meta::registration_errc::duplicate_id` 语义。
@@ -454,7 +454,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 无静态名称的未注册业务类型名称为空，但仍可通过属性、`any` / `any_ref` 或嵌套容器元素携带的
 `meta::type` 使用布局、值操作和运行期视图能力。
 
-meta 不会因为存在 `identity::type_name_traits<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
+meta 不会因为存在 `caors::type_name_traits<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
 反射属性列表或多态序列化身份的 C++ 类型仍应通过 `meta::registration::type_<T>(registry, "name")` 显式注册。
 
 ### meta::registry
@@ -635,8 +635,8 @@ return builder.type<player>(player_guid).property<&player::health>("health").com
 对同一个目标重复登记 `category` 会得到 `duplicate_component`。有动态键需求的模块可以把自己的字典作为一条注解登记。
 
 ```cpp
-struct category { caors::containers::string text; };
-struct display_name { caors::containers::string text; };
+struct category { caors::string text; };
+struct display_name { caors::string text; };
 struct scriptable {};
 
 auto declaration = builder.type<actor>(actor_guid);
@@ -804,7 +804,7 @@ if (view) view->set(1, 1, 42);
 - `registry.resolve(type.id())` 查询该代是否登记了这个运行期 ID。
 - `caors::type_id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
 - `registry.resolve(name).id()`：根据本代登记的名称查询运行期类型标识。
-- `identity::type_name_traits<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
+- `caors::type_name_traits<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
 - 内部 `type_descriptor` 保存布局、值操作、包装关系和固有能力。
 - `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::associative_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
 - `meta::type`：类型只读视图，注册数据可选。

@@ -10,7 +10,7 @@
 #include <limits>
 
 TEST_CASE("标签累计次数跨越 32 位边界并在 64 位上限停止", "[memory]") {
-  using caors::memory::detail::add_saturating;
+  using caors::detail::add_saturating;
   constexpr auto web_limit = std::numeric_limits<std::uint32_t>::max();
   std::atomic<std::uint64_t> count{web_limit};
   add_saturating(count, 1);

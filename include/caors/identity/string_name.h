@@ -16,7 +16,7 @@
 #include <string>
 #include <string_view>
 
-namespace caors::identity {
+namespace caors {
 
 /** @brief 同一 Runtime 内所有宿主和插件共用的非空名称额度，文本按原始字节计费。 */
 struct name_limits {
@@ -68,8 +68,8 @@ public:
   /** @brief 借用不可变字节，视图在共享 Runtime 存活期间有效。 */
   [[nodiscard]] std::string_view view() const noexcept;
   /** @brief 将文本复制到给定 PMR；资源须活过返回字符串。 */
-  [[nodiscard]] containers::string
-  string(caors::memory::memory_resource& resource = memory::default_resource()) const;
+  [[nodiscard]] caors::string
+  string(caors::memory_resource& resource = caors::default_resource()) const;
   [[nodiscard]] std::string to_string() const;
 
   friend constexpr bool operator==(string_name lhs, string_name rhs) noexcept {
@@ -115,21 +115,13 @@ struct string_name::hash {
 [[nodiscard]] CAORS_API bool operator!=(string_name lhs, std::string_view rhs) noexcept;
 [[nodiscard]] CAORS_API bool operator!=(std::string_view lhs, string_name rhs) noexcept;
 
-} // namespace caors::identity
-
-namespace caors {
-
-using identity::operator!=;
-using identity::operator==;
-using identity::string_name;
-
 } // namespace caors
 
 namespace std {
 
-template <> struct hash<caors::identity::string_name> {
-  [[nodiscard]] std::size_t operator()(caors::identity::string_name name) const noexcept {
-    return caors::identity::string_name::hash{}(name);
+template <> struct hash<caors::string_name> {
+  [[nodiscard]] std::size_t operator()(caors::string_name name) const noexcept {
+    return caors::string_name::hash{}(name);
   }
 };
 

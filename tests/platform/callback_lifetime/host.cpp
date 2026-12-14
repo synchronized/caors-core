@@ -30,7 +30,7 @@ caors::task<void> invoke(queued_callback callback) {
 bool exercise(const char* path, bool cancel) {
   static lifetime_observation observed;
   observed = {};
-  caors::execution::manual_executor queue{1, 0};
+  caors::manual_executor queue{1, 0};
   caors::async_runtime runtime;
   auto library = caors::platform::shared_library::open(path);
   if (!library) {
@@ -47,7 +47,7 @@ bool exercise(const char* path, bool cancel) {
   }
   auto request = runtime.root_scope().spawn(
       invoke(queued_callback{std::move(*library), {callback.data, callback.destroy}, callback.run}),
-      caors::execution::executor_ref{queue});
+      caors::executor_ref{queue});
   if (!request || request->ready())
     return false;
   if (cancel && !request->request_cancel())

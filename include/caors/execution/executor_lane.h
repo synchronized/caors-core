@@ -5,7 +5,7 @@
 
 #include "caors/execution/driver.h"
 
-namespace caors::execution {
+namespace caors {
 namespace detail {
 struct lane_storage;
 }
@@ -39,4 +39,4 @@ private:
   executor_lane() noexcept = default;
   detail::bounded_queue* queue_{};
 };
-} // namespace caors::execution
+} // namespace caors

@@ -31,7 +31,7 @@ buffer.drain(editor_console); // 由宿主选择时机，editor_console 实现 l
 caors::diagnostics::log_buffer buffer{256, 64 * 1024};
 caors::diagnostics::logger log;
 log.set_sink(&buffer, caors::diagnostics::log_level::debug);
-caors::memory::debug_tracking_resource assets;
+caors::debug_tracking_resource assets;
 caors::integration::set_memory_logger(assets, &log);
 // 将 assets 交给加载器。等所有使用它的线程退出分配和释放操作后注销。
 caors::integration::set_memory_logger(assets, nullptr);
@@ -46,9 +46,9 @@ caors::integration::set_memory_logger(assets, nullptr);
 ```cpp
 using namespace caors;
 integration::execution_trace observer{sink, "game-thread"};
-execution::manual_executor main{4};
+caors::manual_executor main{4};
 main.set_work_observer(&observer);
-auto accepted = main.try_post(execution::work_item{[&]() noexcept {
+auto accepted = main.try_post(caors::work_item{[&]() noexcept {
   diagnostics::scoped_zone zone{&sink, "update"};
   update_game();
 }});

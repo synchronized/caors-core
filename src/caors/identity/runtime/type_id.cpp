@@ -8,12 +8,12 @@
 #include "caors/base/assert.h"
 #include "caors/memory/memory_tag.h"
 
-namespace caors::identity::detail {
+namespace caors::detail {
 namespace {
 
 struct type_identities {
   native_identity_table table{
-      &memory::resource(memory::register_memory_tag("caors.type_identity"))};
+      &caors::resource(caors::register_memory_tag("caors.type_identity"))};
 };
 
 native_identity_table& type_identity_table() {
@@ -36,4 +36,4 @@ type_id intern_runtime_type(const char* name, std::size_t length) noexcept {
   }
   return type_id{type_identity_table().intern({name, length})};
 }
-} // namespace caors::identity::detail
+} // namespace caors::detail

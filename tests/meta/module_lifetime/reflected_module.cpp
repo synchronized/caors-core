@@ -27,12 +27,12 @@ public:
   ~plugin_object();
 };
 
-void* create_plugin_object(caors::memory::memory_resource* resource) {
-  return caors::memory::make<plugin_object>(resource);
+void* create_plugin_object(caors::memory_resource* resource) {
+  return caors::make<plugin_object>(resource);
 }
 
-void destroy_plugin_object(caors::memory::memory_resource* resource, void* object) noexcept {
-  caors::memory::destroy(static_cast<plugin_object*>(object), resource);
+void destroy_plugin_object(caors::memory_resource* resource, void* object) noexcept {
+  caors::destroy(static_cast<plugin_object*>(object), resource);
 }
 
 enum class plugin_enum : int {
@@ -90,7 +90,7 @@ struct reflected_codec {
 
 extern "C" bool register_fixture_types(caors::meta::registry& draft,
                                        module_observation& observation) {
-  using namespace caors::identity;
+  using namespace caors;
   if (bind_shared_type(observation.category) != type_binding::added ||
       bind_shared_type(observation.capability) != type_binding::added ||
       bind_shared_type(observation.proxy) != type_binding::added)

@@ -34,11 +34,11 @@ void logger::deliver(void* context, void (*send)(void*, log_sink&)) noexcept {
 }
 
 log_buffer::log_buffer(std::size_t capacity, std::size_t text_bytes,
-                       caors::memory::memory_resource* resource)
-    : slots_(capacity, memory::allocator<log_record>{resource}),
+                       caors::memory_resource* resource)
+    : slots_(capacity, caors::allocator<log_record>{resource}),
       text_(capacity && text_bytes >= capacity
-                ? memory::allocate_block(text_bytes, alignof(char), resource)
-                : memory::memory_block{}),
+                ? caors::allocate_block(text_bytes, alignof(char), resource)
+                : caors::memory_block{}),
       stride_(capacity ? text_bytes / capacity : 0) {}
 
 void log_buffer::write(const log_record& record) noexcept {

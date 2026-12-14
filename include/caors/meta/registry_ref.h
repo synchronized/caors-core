@@ -32,7 +32,7 @@ public:
   [[nodiscard]] CAORS_API module find_module(std::string_view name) const;
   [[nodiscard]] CAORS_API module find_module(string_name name) const;
   /** @brief 枚举本代已登记类型，顺序未指定。返回的视图借用本代。 */
-  [[nodiscard]] CAORS_API containers::vector<meta::type> types() const;
+  [[nodiscard]] CAORS_API caors::vector<meta::type> types() const;
   /** @brief 判断视图是否属于本代。 */
   [[nodiscard]] CAORS_API bool owns(const meta::type& type) const noexcept;
 

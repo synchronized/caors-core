@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <bit>
 
-namespace caors::identity {
+namespace caors {
 namespace {
 
 constexpr guid with_version(guid::byte_array bytes, std::uint8_t version) noexcept {
@@ -143,4 +143,4 @@ std::size_t guid_hash::operator()(const guid& value) const noexcept {
   return static_cast<std::size_t>(hash);
 }
 
-} // namespace caors::identity
+} // namespace caors

@@ -3,11 +3,11 @@
 
 #include "caors/execution/serial_executor.h"
 
-namespace caors::execution {
+namespace caors {
 
 serial_executor::serial_executor(executor_ref backend, std::size_t queue_capacity,
                                  continuation_slots continuation_capacity,
-                                 caors::memory::memory_resource& resource)
+                                 caors::memory_resource& resource)
     : backend_(backend), queue_(executor_ref{*this}, queue_capacity, continuation_capacity,
                                 resource, nullptr, &backend_) {}
 
@@ -26,4 +26,4 @@ void serial_executor::set_work_observer(work_observer* observer) noexcept {
 void serial_executor::close() noexcept { queue_.close(); }
 executor_state serial_executor::state() const noexcept { return queue_.state(); }
 
-} // namespace caors::execution
+} // namespace caors

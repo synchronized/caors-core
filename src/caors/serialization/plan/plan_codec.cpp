@@ -21,22 +21,22 @@ error check_text(std::string_view text, const execution_options& options) {
 }
 
 struct frame {
-  frame(kind category, std::size_t declared, caors::memory::memory_resource* r)
-      : type(category), count(declared), fields(memory::allocator<caors::record_field>{r}),
-        elements(memory::allocator<caors::sequence_element>{r}),
-        entries(memory::allocator<caors::map_entry>{r}) {}
+  frame(kind category, std::size_t declared, caors::memory_resource* r)
+      : type(category), count(declared), fields(caors::allocator<caors::record_field>{r}),
+        elements(caors::allocator<caors::sequence_element>{r}),
+        entries(caors::allocator<caors::map_entry>{r}) {}
   kind type;
   std::size_t count;
   std::size_t written = 0;
-  identity::guid id{};
+  caors::guid id{};
   caors::sequence_mode mode{};
   caors::value_tag tag{};
-  std::optional<containers::string> name;
+  std::optional<caors::string> name;
   std::optional<caors::value> key;
   caors::value content;
-  containers::vector<caors::record_field> fields;
-  containers::vector<caors::sequence_element> elements;
-  containers::vector<caors::map_entry> entries;
+  caors::vector<caors::record_field> fields;
+  caors::vector<caors::sequence_element> elements;
+  caors::vector<caors::map_entry> entries;
 
   bool expects_value() const noexcept {
     if (written >= count)
@@ -89,7 +89,7 @@ struct frame {
 class value_output final : public writer {
 public:
   value_output(execution_options& budget, std::size_t depth)
-      : budget_(budget), depth_(depth), stack_(memory::allocator<frame>{budget.scratch_resource}) {}
+      : budget_(budget), depth_(depth), stack_(caors::allocator<frame>{budget.scratch_resource}) {}
   void start_root_session() {
     if (!budget_.max_depth || budget_.max_depth > 256)
       fail(budget_.max_depth ? errc::invalid_argument : errc::recursion_limit);
@@ -127,7 +127,7 @@ public:
   error write_u64(std::uint64_t v) override { return atom(caors::value{v}); }
   error write_f32(float v) override { return atom(caors::value{v}); }
   error write_f64(double v) override { return atom(caors::value{v}); }
-  error write_guid(identity::guid v) override { return atom(caors::value{v}); }
+  error write_guid(caors::guid v) override { return atom(caors::value{v}); }
   error write_string(std::string_view s) override {
     if (!start())
       return error_;
@@ -147,7 +147,7 @@ public:
     append(caors::value{caors::shared_byte_buffer::copy(b)});
     return {};
   }
-  error begin_record(identity::guid id, std::size_t n) override {
+  error begin_record(caors::guid id, std::size_t n) override {
     if (begin(kind::record, n))
       stack_.back().id = id;
     return error_;
@@ -168,7 +168,7 @@ public:
       stack_.back().mode = mode;
     return error_;
   }
-  error element_identity(identity::guid id) override {
+  error element_identity(caors::guid id) override {
     if (!at(kind::sequence) || stack_.back().mode != caors::sequence_mode::identified || !id ||
         stack_.back().id)
       return fail(errc::invalid_argument);
@@ -270,7 +270,7 @@ private:
   }
   execution_options& budget_;
   std::size_t depth_;
-  containers::vector<frame> stack_;
+  caors::vector<frame> stack_;
   std::optional<caors::value> root_;
   error error_{};
   bool finished_ = false;

@@ -8,15 +8,15 @@
 int main() {
   using namespace caors;
   events::dispatcher events;
-  execution::manual_executor game{1};
-  execution::work_item retry;
+  caors::manual_executor game{1};
+  caors::work_item retry;
   int total = 0;
   int published = 0;
   auto local = events.sink<int>().connect([&](int) { ++published; });
   auto connection = integration::connect_on(
-      events.sink<int>(), execution::executor_ref{game}, [&](int n) noexcept { total += n; },
-      [&](execution::submit_error reason, execution::work_item&& work) {
-        if (reason == execution::submit_error::full)
+      events.sink<int>(), caors::executor_ref{game}, [&](int n) noexcept { total += n; },
+      [&](caors::submit_error reason, caors::work_item&& work) {
+        if (reason == caors::submit_error::full)
           retry = std::move(work);
       });
   events.trigger(3);

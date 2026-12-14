@@ -69,9 +69,9 @@ template <class T>
   constexpr bool numeric = std::is_arithmetic_v<T> && !std::is_same_v<T, wchar_t> &&
                            !std::is_same_v<T, char8_t> && !std::is_same_v<T, char16_t> &&
                            !std::is_same_v<T, char32_t>;
-  if constexpr (numeric || std::is_same_v<T, identity::string_name> ||
-                std::is_same_v<T, containers::string> || std::is_same_v<T, std::string> ||
-                std::is_same_v<T, std::string_view> || std::is_same_v<T, identity::guid>) {
+  if constexpr (numeric || std::is_same_v<T, caors::string_name> ||
+                std::is_same_v<T, caors::string> || std::is_same_v<T, std::string> ||
+                std::is_same_v<T, std::string_view> || std::is_same_v<T, caors::guid>) {
     return try_convert_argument<T>(arg(source.borrow()), options.conversion_policy,
                                    options.allow_custom_conversions,
                                    type_access::registry_of(expected));

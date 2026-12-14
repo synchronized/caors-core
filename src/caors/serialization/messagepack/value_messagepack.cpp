@@ -54,7 +54,7 @@ public:
 
 private:
   void byte(std::uint8_t b) { mp::append_byte(out_, b); }
-  void guid(identity::guid id) {
+  void guid(caors::guid id) {
     byte(0xd8);
     byte(1);
     out_.append(std::as_bytes(std::span{id.bytes()}));
@@ -133,8 +133,8 @@ private:
       return guided(std::ranges::find(cases, t->tag, &schema_case::tag)->child, t->content,
                     depth + 1);
     }
-    if (auto* id = v.get_if<identity::guid>()) {
-      std::array<char, identity::guid::text_size> buf;
+    if (auto* id = v.get_if<caors::guid>()) {
+      std::array<char, caors::guid::text_size> buf;
       return text(id->format_to(buf));
     }
     if (auto* n = v.get_if<std::int64_t>()) {
@@ -166,7 +166,7 @@ private:
     } else if (auto* wide = v.get_if<double>()) {
       byte(0xcb);
       mp::append_big_endian(out_, std::bit_cast<std::uint64_t>(*wide));
-    } else if (auto* id = v.get_if<identity::guid>())
+    } else if (auto* id = v.get_if<caors::guid>())
       guid(*id);
     else if (auto* str = v.as_string())
       return text(*str);
@@ -315,7 +315,7 @@ private:
     std::size_t remaining;
     bool mapped = false;
   };
-  using frames = containers::deque<value_frame>;
+  using frames = caors::deque<value_frame>;
 
   bool composite(std::size_t size, value& out, frames& stack) {
     std::uint64_t id{};
@@ -323,7 +323,7 @@ private:
       return false;
     switch (static_cast<wrapper>(id)) {
     case wrapper::record: {
-      identity::guid type;
+      caors::guid type;
       mp::map_header h;
       if (size != 3 || !take(type) || !take(h) || !count(h.count))
         return false;
@@ -343,7 +343,7 @@ private:
     case wrapper::global:
     case wrapper::scoped: {
       const bool local = id == static_cast<unsigned>(wrapper::scoped);
-      identity::guid domain;
+      caors::guid domain;
       if (size != (local ? 4u : 3u) || !take(domain))
         return false;
       caors::value_tag tag = caors::global_tag{domain};
@@ -381,7 +381,7 @@ private:
     }
     if (k == guid || k == string) {
       if (k == guid)
-        if (auto* id = std::get_if<identity::guid>(&item)) {
+        if (auto* id = std::get_if<caors::guid>(&item)) {
           out = value{*id};
           return true;
         }
@@ -393,7 +393,7 @@ private:
       if (k == string)
         out = value::text(*s).value();
       else {
-        auto id = identity::guid::parse(*s);
+        auto id = caors::guid::parse(*s);
         if (!id)
           return false;
         out = value{*id};
@@ -504,8 +504,8 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count))
         return false;
-      containers::vector<caors::record_field> fields;
-      containers::set<std::string_view> unknown;
+      caors::vector<caors::record_field> fields;
+      caors::set<std::string_view> unknown;
       for (std::size_t i = 0; i < h->count; ++i) {
         std::string_view name;
         if (!take(name))
@@ -546,7 +546,7 @@ private:
       auto* h = std::get_if<mp::array_header>(&item);
       if (!h || !count(h->count) || (seq->extent && *seq->extent != h->count))
         return false;
-      containers::vector<caors::sequence_element> values;
+      caors::vector<caors::sequence_element> values;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = values.emplace_back();
         if (seq->mode == caors::sequence_mode::identified) {
@@ -563,7 +563,7 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count) || h->count > limits_.max_nodes / 2)
         return false;
-      containers::vector<caors::map_entry> entries;
+      caors::vector<caors::map_entry> entries;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = entries.emplace_back();
         if (!guided(map->key, depth + 1, e.key))
@@ -584,7 +584,7 @@ private:
         return false;
       tag = caors::scoped_tag{s->domain, static_cast<std::uint32_t>(id)};
     } else {
-      identity::guid id;
+      caors::guid id;
       if (!take(id))
         return false;
       tag = caors::global_tag{id};

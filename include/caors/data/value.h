@@ -40,12 +40,12 @@ enum class value_kind {
 enum class sequence_mode { positional, identified };
 /** @brief 全局分支标记，id 必须非 nil。 */
 struct global_tag {
-  identity::guid id;
+  caors::guid id;
   bool operator==(const global_tag&) const = default;
 };
 /** @brief 域内分支标记，domain 非 nil，id 可为零。 */
 struct scoped_tag {
-  identity::guid domain;
+  caors::guid domain;
   std::uint32_t id;
   bool operator==(const scoped_tag&) const = default;
 };
@@ -72,7 +72,7 @@ public:
   explicit value(T v) noexcept : data_(static_cast<std::uint64_t>(v)) {}
   explicit value(float v) noexcept : data_(v) {}
   explicit value(double v) noexcept : data_(v) {}
-  explicit value(identity::guid v) noexcept : data_(v) {}
+  explicit value(caors::guid v) noexcept : data_(v) {}
   /** @brief 复制 UTF-8 文本，保留内嵌零字节。无效编码返回 invalid_argument。 */
   [[nodiscard]] static CAORS_API result<value> text(std::string_view input);
   explicit value(caors::shared_byte_buffer bytes) noexcept : data_(std::move(bytes)) {}
@@ -84,7 +84,7 @@ public:
   }
 
   /** @brief 复制字段并按字节名称排序；非法 UTF-8 或重复名称返回错误。nil type 表示无类型记录。 */
-  [[nodiscard]] static CAORS_API result<value> record(identity::guid type,
+  [[nodiscard]] static CAORS_API result<value> record(caors::guid type,
                                                       std::span<const record_field> fields);
   /** @brief 复制有序元素。身份模式要求每项有唯一非 nil GUID，位置模式要求所有 GUID 为 nil。 */
   [[nodiscard]] static CAORS_API result<value> sequence(sequence_mode mode,
@@ -102,13 +102,13 @@ public:
   template <typename T>
     requires(std::same_as<T, bool> || std::same_as<T, std::int64_t> ||
              std::same_as<T, std::uint64_t> || std::same_as<T, float> || std::same_as<T, double> ||
-             std::same_as<T, identity::guid> || std::same_as<T, caors::shared_byte_buffer>)
+             std::same_as<T, caors::guid> || std::same_as<T, caors::shared_byte_buffer>)
   [[nodiscard]] const T* get_if() const noexcept {
     return std::get_if<T>(&data_);
   }
   /** @brief 获取只读共享载荷，种类不符时返回空指针；引用在持有载荷期间有效。 */
-  [[nodiscard]] const containers::string* as_string() const noexcept {
-    return payload<containers::string>();
+  [[nodiscard]] const caors::string* as_string() const noexcept {
+    return payload<caors::string>();
   }
   [[nodiscard]] const value_record* as_record() const noexcept { return payload<value_record>(); }
   [[nodiscard]] const value_sequence* as_sequence() const noexcept {
@@ -129,8 +129,8 @@ private:
     auto ptr = std::get_if<std::shared_ptr<const T>>(&data_);
     return ptr ? ptr->get() : nullptr;
   }
-  std::variant<std::monostate, bool, std::int64_t, std::uint64_t, float, double, identity::guid,
-               std::shared_ptr<const containers::string>, caors::shared_byte_buffer,
+  std::variant<std::monostate, bool, std::int64_t, std::uint64_t, float, double, caors::guid,
+               std::shared_ptr<const caors::string>, caors::shared_byte_buffer,
                std::shared_ptr<const value_record>, std::shared_ptr<const value_sequence>,
                std::shared_ptr<const value_map>, std::shared_ptr<const tagged_value>>
       data_;
@@ -138,13 +138,13 @@ private:
 
 /** @brief 拥有字段名称与值。 */
 struct record_field {
-  containers::string name;
+  caors::string name;
   value content;
   bool operator==(const record_field&) const = default;
 };
 /** @brief 序列项及其可选身份。 */
 struct sequence_element {
-  identity::guid identity;
+  caors::guid identity;
   value content;
   bool operator==(const sequence_element&) const = default;
 };
@@ -156,19 +156,19 @@ struct map_entry {
 };
 /** @brief 记录只读视图，字段按名称排序。 */
 struct value_record {
-  identity::guid type;
-  containers::vector<record_field> fields;
+  caors::guid type;
+  caors::vector<record_field> fields;
   bool operator==(const value_record&) const = default;
 };
 /** @brief 序列只读视图，保留原始顺序与模式。 */
 struct value_sequence {
   sequence_mode mode;
-  containers::vector<sequence_element> elements;
+  caors::vector<sequence_element> elements;
   bool operator==(const value_sequence&) const = default;
 };
 /** @brief 映射只读视图，键按种类与内容排序。 */
 struct value_map {
-  containers::vector<map_entry> entries;
+  caors::vector<map_entry> entries;
   bool operator==(const value_map&) const = default;
 };
 /** @brief 标记分支及其不可变内容。 */

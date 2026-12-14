@@ -49,7 +49,7 @@ struct diagnostic_context {
 };
 
 struct plan_field {
-  containers::string name;
+  caors::string name;
   meta::property property;
   meta::property_permissions access;
   std::size_t child;
@@ -69,36 +69,36 @@ struct plan_alternative {
 };
 
 struct plan_owned_candidate {
-  identity::guid tag;
+  caors::guid tag;
   std::size_t child;
   const meta::cap::detail::owned_candidate* factory;
 };
 
 struct codec_dependency {
   std::size_t child;
-  identity::guid registered_guid;
+  caors::guid registered_guid;
 };
 
 struct plan_node {
   cap::codec_facade codec{};
-  containers::vector<codec_dependency> codec_children;
-  std::optional<containers::map<containers::string, std::size_t, std::less<>>>
+  caors::vector<codec_dependency> codec_children;
+  std::optional<caors::map<caors::string, std::size_t, std::less<>>>
       codec_reference_fields;
   plan_operation codec_field_operations{};
   const meta::cap::owned_object_ops* owner = nullptr;
-  containers::vector<plan_owned_candidate> candidates;
+  caors::vector<plan_owned_candidate> candidates;
   meta::cap::representation_facade representation;
   const meta::cap::binding<meta::cap::enumeration>* enumeration = nullptr;
   const meta::cap::binding<meta::cap::identity_reference>* reference = nullptr;
-  identity::type_id reference_target{};
+  caors::type_id reference_target{};
   const meta::cap::variant_ops* variant = nullptr;
-  containers::vector<plan_alternative> alternatives;
+  caors::vector<plan_alternative> alternatives;
   plan_nullability nullability = plan_nullability::unknown;
   const meta::cap::optional_ops* optional = nullptr;
   meta::type native;
   const caors::storage_ops* storage = nullptr;
   const meta::native_type_ops* native_ops = nullptr;
-  identity::guid guid{};
+  caors::guid guid{};
   std::uint32_t record_version = 0;
   caors::value_kind scalar_kind{};
   scalar_reader scalar = nullptr;
@@ -120,10 +120,10 @@ struct plan_node {
     return (codec && codec.can_construct()) || owner || is_scalar() || enumeration || sequence ||
            keyed || optional || variant || reference || representation;
   }
-  containers::vector<plan_field> fields{};
+  caors::vector<plan_field> fields{};
   std::optional<meta::construction> construction;
-  containers::vector<std::size_t> argument_fields{};
-  containers::vector<std::size_t> remaining_fields{};
+  caors::vector<std::size_t> argument_fields{};
+  caors::vector<std::size_t> remaining_fields{};
 };
 
 // 优先就地恢复可写成员。只有构造入口的 Codec 需要可安装完整候选的字段位置。
@@ -157,9 +157,9 @@ struct format_plan {
 
 struct plan_set_data {
   meta::registry_ref registry;
-  containers::map<std::size_t, format_plan> formats;
-  containers::vector<plan_node> nodes{};
-  containers::map<std::uint64_t, std::pair<std::size_t, plan_operation>> roots{};
+  caors::map<std::size_t, format_plan> formats;
+  caors::vector<plan_node> nodes{};
+  caors::map<std::uint64_t, std::pair<std::size_t, plan_operation>> roots{};
 };
 
 inline std::optional<std::size_t> codec_child(const plan_set_data& data, const plan_node& node,

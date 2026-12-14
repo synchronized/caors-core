@@ -28,8 +28,8 @@ type registry_ref::resolve(string_name name) const {
   return registry_ ? registry_->find_type(name) : type{};
 }
 
-containers::vector<type> registry_ref::types() const {
-  containers::vector<type> result;
+caors::vector<type> registry_ref::types() const {
+  caors::vector<type> result;
   if (registry_) {
     const auto& records = detail::registry_access::state(*registry_)->types;
     result.reserve(records.size());

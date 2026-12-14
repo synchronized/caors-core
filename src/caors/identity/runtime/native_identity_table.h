@@ -14,7 +14,7 @@
 #include <string_view>
 #include <tuple>
 
-namespace caors::identity::detail {
+namespace caors::detail {
 
 class native_identity_table {
 public:
@@ -64,7 +64,7 @@ private:
   }
   std::uint64_t last_{};
   std::mutex mutex_;
-  containers::map<containers::string, std::uint64_t, std::less<>> entries_;
+  caors::map<caors::string, std::uint64_t, std::less<>> entries_;
 };
 
-} // namespace caors::identity::detail
+} // namespace caors::detail

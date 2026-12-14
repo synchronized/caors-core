@@ -31,7 +31,7 @@ template <typename Class, typename Property>
 template <typename Class, typename Property>
 [[nodiscard]] meta::detail::property_data
 make_property_data(const meta::registry& context, string_name name, std::string_view type_name,
-                   Property Class::* member, memory::memory_resource* resource = nullptr) {
+                   Property Class::* member, caors::memory_resource* resource = nullptr) {
   using property_type = std::remove_cv_t<Property>;
   if (!meta::detail::resolve_native_type<property_type>(nullptr) ||
       (!type_name.empty() && !property_type_matches_name<property_type>(context, type_name))) {
@@ -52,7 +52,7 @@ make_property_data(const meta::registry& context, string_name name, std::string_
 template <typename Class, typename Getter>
 [[nodiscard]] meta::detail::property_data
 make_readonly_property_data(string_name name, Getter getter,
-                            memory::memory_resource* resource = nullptr) {
+                            caors::memory_resource* resource = nullptr) {
   using getter_traits = meta::detail::const_member_getter_traits<Getter>;
   static_assert(std::is_same_v<typename getter_traits::class_type, Class>);
   using value_type = typename getter_traits::value_type;
@@ -70,7 +70,7 @@ make_readonly_property_data(string_name name, Getter getter,
 template <typename Class, typename Getter, typename Setter>
 [[nodiscard]] meta::detail::property_data
 make_accessor_property_data(string_name name, Getter getter, Setter setter,
-                            memory::memory_resource* resource = nullptr) {
+                            caors::memory_resource* resource = nullptr) {
   using getter_traits = meta::detail::const_member_getter_traits<Getter>;
   using setter_traits = meta::detail::member_setter_traits<Setter>;
   static_assert(std::is_same_v<typename getter_traits::class_type, Class>);

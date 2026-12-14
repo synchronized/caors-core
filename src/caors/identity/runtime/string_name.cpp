@@ -15,15 +15,15 @@
 #include <new>
 #include <string_view>
 
-namespace caors::identity {
+namespace caors {
 
 struct string_name::entry {
-  using allocator_type = memory::allocator<char>;
+  using allocator_type = caors::allocator<char>;
   entry(std::allocator_arg_t, allocator_type storage, std::string_view value)
       : text(value, storage), cached_hash(string_name::hash{}(value)) {}
 
   operator std::string_view() const noexcept { return text; }
-  const containers::string text;
+  const caors::string text;
   const std::size_t cached_hash;
 };
 
@@ -96,9 +96,9 @@ private:
   name_limits limits_;
   std::size_t bytes_ = 0;
   // 节点拥有文本，rehash 保留其地址。查找已有名称时直接使用借用的文本。
-  using entry_allocator = memory::allocator<entry>;
-  containers::unordered_set<entry, entry_hash, entry_equal> entries_{
-      entry_allocator{memory::resource(memory::register_memory_tag("caors.string_name"))}};
+  using entry_allocator = caors::allocator<entry>;
+  caors::unordered_set<entry, entry_hash, entry_equal> entries_{
+      entry_allocator{caors::resource(caors::register_memory_tag("caors.string_name"))}};
 };
 
 string_name::string_name(const char* name)
@@ -171,8 +171,8 @@ std::string_view string_name::view() const noexcept {
   return entry_ != nullptr ? std::string_view{entry_->text} : std::string_view{};
 }
 
-containers::string string_name::string(caors::memory::memory_resource& resource) const {
-  return containers::string{view(), caors::memory::allocator<char>{resource}};
+caors::string string_name::string(caors::memory_resource& resource) const {
+  return caors::string{view(), caors::allocator<char>{resource}};
 }
 
 std::string string_name::to_string() const { return std::string{view()}; }
@@ -189,4 +189,4 @@ bool operator!=(string_name lhs, std::string_view rhs) noexcept { return !(lhs =
 
 bool operator!=(std::string_view lhs, string_name rhs) noexcept { return !(lhs == rhs); }
 
-} // namespace caors::identity
+} // namespace caors

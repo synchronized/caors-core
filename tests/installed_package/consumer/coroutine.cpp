@@ -10,7 +10,7 @@
 
 namespace {
 caors::task<int> switch_once(caors::frame_resource,
-                                    caors::execution::executor_ref target,
+                                    caors::executor_ref target,
                                     caors::shared_operation<int> input) {
   if (co_await caors::schedule_on{target})
     co_return *(co_await input);
@@ -19,7 +19,7 @@ caors::task<int> switch_once(caors::frame_resource,
 } // namespace
 
 int main() {
-  using namespace caors::execution;
+  using namespace caors;
   manual_executor start{1, 0}, target{0, 1};
   std::pmr::unsynchronized_pool_resource frames;
   caors::async_runtime runtime;

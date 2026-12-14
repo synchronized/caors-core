@@ -206,10 +206,10 @@ scene_events.update(); // 在宿主线程派发已接纳事件。
 
 ```cpp
 auto connection = caors::integration::connect_on(
-    events.sink<resource_reloaded>(), caors::execution::executor_ref{game_thread},
+    events.sink<resource_reloaded>(), caors::executor_ref{game_thread},
     [&](const resource_reloaded& event) noexcept { scene.mark_dirty(event.guid); },
-    [&](caors::execution::submit_error reason, caors::execution::work_item&& work) {
-      if (reason == caors::execution::submit_error::full)
+    [&](caors::submit_error reason, caors::work_item&& work) {
+      if (reason == caors::submit_error::full)
         pending.push_back(std::move(work)); // 发布方保存，腾出席位后再投递。
     });
 ```

@@ -8,7 +8,7 @@
 
 namespace {
 [[maybe_unused]] caors::task<void>
-no_exceptions_probe(caors::execution::executor_ref target,
+no_exceptions_probe(caors::executor_ref target,
                     caors::shared_operation<void> completion, caors::scope& group) {
   if (co_await caors::schedule_on{target})
     co_await completion;

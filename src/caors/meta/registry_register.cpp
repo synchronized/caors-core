@@ -25,7 +25,7 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
 }
 
 [[nodiscard]] error insert_type(detail::registry_state& state, detail::type_data& candidate) {
-  auto record = memory::make_unique<detail::type_data>(state.resource);
+  auto record = caors::make_unique<detail::type_data>(state.resource);
   auto [position, inserted] = state.types.try_emplace(candidate.id.value(), std::move(record));
   if (!inserted) {
     return {registration_errc::duplicate_id};

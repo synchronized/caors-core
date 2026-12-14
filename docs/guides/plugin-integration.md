@@ -23,9 +23,9 @@ Foundation 提供 `platform::shared_library` 打开动态库、查找符号和�
 
 ```cpp
 // 宿主启动
-auto player_key = caors::identity::declare_shared_type<player>();
+auto player_key = caors::declare_shared_type<player>();
 // 在插件的初始化入口，player_key 由宿主传入
-auto result = caors::identity::bind_shared_type(player_key);
+auto result = caors::bind_shared_type(player_key);
 ```
 
 签发返回空键表示本模块已经给该类型分配了私有编号。绑定结果 `added` 或 `duplicate` 表示可以使用共同身份，`missing` 表示空键，`conflict` 表示先前已经取得另一身份。绑定失败时保留原编号。各类型分别决定登记时机，避免在插件静态初始化中提前查询需要绑定的业务类型。插件真正卸载时，其私有槽位随映像释放；重载时重新传入宿主保留的键。

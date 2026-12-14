@@ -128,8 +128,8 @@ TEST_CASE("父失败回收未发布子图，接纳预算不足无执行", "[jobs
   CHECK(execute_inline(*child).value() == job_status::succeeded);
 }
 TEST_CASE("自动子图取消等待未消费的执行轮次排空", "[jobs.joined]") {
-  caors::execution::manual_executor q{0, 4};
-  scheduler s{caors::execution::executor_ref{q}, 1, 1};
+  caors::manual_executor q{0, 4};
+  scheduler s{caors::executor_ref{q}, 1, 1};
   int called{};
   bool accepted{};
   job_graph_builder b;

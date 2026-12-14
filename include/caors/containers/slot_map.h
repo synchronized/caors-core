@@ -11,7 +11,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::containers {
+namespace caors {
 namespace detail {
 [[nodiscard]] CAORS_API std::uint64_t next_slot_map_domain();
 [[noreturn]] CAORS_API void slot_map_index_exhausted();
@@ -42,7 +42,7 @@ class slot_map {
   };
   struct entry {
     template <class... Args>
-    entry(index owner_index, memory::allocator<T> alloc, Args&&... args)
+    entry(index owner_index, caors::allocator<T> alloc, Args&&... args)
         : value(std::make_obj_using_allocator<T>(alloc, std::forward<Args>(args)...)),
           owner(owner_index) {}
     T value;
@@ -67,9 +67,9 @@ public:
   };
 
   /** @brief 从 Runtime 自动取号。空资源指针选择 CAORS 固定默认资源。 */
-  explicit slot_map(caors::memory::memory_resource* resource = nullptr)
-      : domain_(detail::next_slot_map_domain()), slots_(memory::allocator<slot>(resource)),
-        dense_(memory::allocator<entry>(resource)) {}
+  explicit slot_map(caors::memory_resource* resource = nullptr)
+      : domain_(detail::next_slot_map_domain()), slots_(caors::allocator<slot>(resource)),
+        dense_(caors::allocator<entry>(resource)) {}
   slot_map(const slot_map&) = delete;
   slot_map& operator=(const slot_map&) = delete;
   /** @brief 接管资源、元素与句柄域。源对象为空且可再次使用。 */
@@ -90,7 +90,7 @@ public:
     }
     // 直到元素构造成功才摘除空闲槽；失败重试可复用此槽。
     const auto i = free_;
-    dense_.emplace_back(i, memory::allocator<T>(dense_.get_allocator()),
+    dense_.emplace_back(i, caors::allocator<T>(dense_.get_allocator()),
                         std::forward<Args>(args)...);
     auto& s = slots_[i];
     free_ = s.next_free;
@@ -141,7 +141,7 @@ public:
 private:
   std::uint64_t domain_;
   index free_ = none;
-  containers::vector<slot> slots_;
-  containers::vector<entry> dense_;
+  caors::vector<slot> slots_;
+  caors::vector<entry> dense_;
 };
-} // namespace caors::containers
+} // namespace caors

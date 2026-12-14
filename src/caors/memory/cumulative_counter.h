@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace caors::memory::detail {
+namespace caors::detail {
 
 inline void add_saturating(std::atomic<std::uint64_t>& count, std::uint64_t amount) noexcept {
   constexpr auto maximum = std::numeric_limits<std::uint64_t>::max();
@@ -19,4 +19,4 @@ inline void add_saturating(std::atomic<std::uint64_t>& count, std::uint64_t amou
   }
 }
 
-} // namespace caors::memory::detail
+} // namespace caors::detail

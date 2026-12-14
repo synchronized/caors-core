@@ -32,7 +32,7 @@ struct argument_match_options {
   /** @brief 允许查询来源类型注册的自定义参数转换能力。 */
   bool allow_custom_conversions = false;
   /** @brief 方法匹配和调用期间使用的临时资源；为空时使用当前线程临时资源。 */
-  memory::memory_resource* scratch_resource = nullptr;
+  caors::memory_resource* scratch_resource = nullptr;
 };
 
 /** @brief 借用一次原生调用的实参。源对象须存活至调用结束。 */

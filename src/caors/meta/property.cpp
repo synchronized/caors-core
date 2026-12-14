@@ -48,9 +48,9 @@ property::property(const detail::property_data* property, meta::type owner,
 
 bool property::valid() const noexcept { return property_ != nullptr && property_->valid(); }
 
-identity::string_name property::name() const noexcept {
+caors::string_name property::name() const noexcept {
   const detail::property_data* property = info();
-  return property != nullptr ? property->name : identity::string_name{};
+  return property != nullptr ? property->name : caors::string_name{};
 }
 
 meta::type property::get_owner_type() const noexcept {

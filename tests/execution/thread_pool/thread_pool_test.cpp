@@ -17,7 +17,7 @@
 #include <thread>
 
 namespace {
-using namespace caors::execution;
+using namespace caors;
 
 TEST_CASE("运行中跨线程唤醒不会丢失，停止释放空闲许可", "[pool.driver]") {
   thread_pool host{{.worker_count = 2, .queue_capacity = 0}};

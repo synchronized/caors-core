@@ -14,6 +14,12 @@
 namespace {
 using namespace frame_probe;
 using caors::async_runtime;
+using caors::continuation_permit;
+using caors::executor_state;
+using caors::manual_executor;
+using caors::submit_error;
+using caors::thread_pool;
+using caors::work_item;
 
 task parent(executor_ref target, lifetime, int& child_destructions, int& phase) {
   co_await peer_child(target, lifetime{child_destructions}, phase);

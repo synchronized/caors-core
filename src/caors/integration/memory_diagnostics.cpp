@@ -8,7 +8,7 @@
 
 namespace caors::integration {
 namespace {
-using event_kind = memory::debug_tracking_resource::event_kind;
+using event_kind = caors::debug_tracking_resource::event_kind;
 
 void log_event(event_kind kind, std::size_t size, std::size_t alignment, void* context) noexcept {
   char text[sizeof("deallocate bytes= alignment=") +
@@ -21,7 +21,7 @@ void log_event(event_kind kind, std::size_t size, std::size_t alignment, void* c
 }
 } // namespace
 
-void set_memory_logger(memory::debug_tracking_resource& resource,
+void set_memory_logger(caors::debug_tracking_resource& resource,
                        diagnostics::logger* logger) noexcept {
   resource.set_event_observer(logger ? log_event : nullptr, logger);
 }

@@ -32,17 +32,17 @@ struct method_data final {
   string_name name{};
   const method_ops* ops = nullptr;
   method_parameters parameters{};
-  memory::unique_ptr<metadata_set> metadata{};
+  caors::unique_ptr<metadata_set> metadata{};
   caors::erased_storage state{};
 
   method_data() noexcept = default;
 
   template <typename Callable>
   method_data(string_name method_name, const method_ops& operations, Callable&& callable,
-              memory::memory_resource* resource = nullptr)
+              caors::memory_resource* resource = nullptr)
       : name(method_name), ops(&operations),
-        parameters(resource ? *resource : memory::default_resource()),
-        state(resource ? *resource : memory::default_resource()) {
+        parameters(resource ? *resource : caors::default_resource()),
+        state(resource ? *resource : caors::default_resource()) {
     state.emplace<std::decay_t<Callable>>(std::forward<Callable>(callable));
   }
 
@@ -62,7 +62,7 @@ struct method_data final {
 
   [[nodiscard]] metadata_set& mutable_metadata() {
     if (!metadata)
-      metadata = memory::make_unique<metadata_set>(&state.resource(), state.resource());
+      metadata = caors::make_unique<metadata_set>(&state.resource(), state.resource());
     return *metadata;
   }
 

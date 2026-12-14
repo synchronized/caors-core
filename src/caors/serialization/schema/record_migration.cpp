@@ -13,8 +13,8 @@ struct migration_step {
   data_schema source;
   data_schema target;
   record_revision revision;
-  containers::map<containers::string, containers::string, std::less<>> edits;
-  std::string_view mapped(identity::guid type, std::string_view name) const {
+  caors::map<caors::string, caors::string, std::less<>> edits;
+  std::string_view mapped(caors::guid type, std::string_view name) const {
     if (type == revision.type) {
       const auto it = edits.find(name);
       if (it != edits.end())
@@ -24,7 +24,7 @@ struct migration_step {
   }
 };
 struct record_migration_data {
-  containers::vector<migration_step> steps;
+  caors::vector<migration_step> steps;
 };
 }
 namespace {
@@ -32,17 +32,17 @@ using caors::value;
 using caors::value_step;
 using detail::migration_step;
 using kind = caors::value_kind;
-unexpected<migration_error> issue(error cause, identity::guid owner = {}, std::string_view field = {}) {
+unexpected<migration_error> issue(error cause, caors::guid owner = {}, std::string_view field = {}) {
   migration_error e{cause, owner};
   if (!field.empty())
-    e.path.push_back(caors::property_step{containers::string{field}});
+    e.path.push_back(caors::property_step{caors::string{field}});
   return unexpected{std::move(e)};
 }
 const schema_field* field_of(const schema_record& r, std::string_view name) {
   auto it = std::ranges::lower_bound(r.fields, name, {}, &schema_field::name);
   return it != r.fields.end() && it->name == name ? &*it : nullptr;
 }
-const schema_record* record_of(const data_schema& schema, identity::guid id) {
+const schema_record* record_of(const data_schema& schema, caors::guid id) {
   for (const auto& n : schema.nodes())
     if (auto* r = std::get_if<schema_record>(&n); r && r->type == id)
       return r;
@@ -78,7 +78,7 @@ result<void, migration_error> compile(migration_step& s) {
     if (!s.edits.try_emplace(name).second)
       return issue(errc::duplicate_field, rev.type, name);
   }
-  containers::set<std::string_view> inserted;
+  caors::set<std::string_view> inserted;
   for (const auto& f : rev.insertions) {
     const auto* dest = field_of(*next, f.name);
     if (!dest || field_of(*old, f.name))
@@ -96,14 +96,14 @@ result<void, migration_error> compile(migration_step& s) {
 
   // 成对比较图节点。先登记再检查子边，共享子图和递归记录都只检查一次。
   using edge = std::pair<std::size_t, std::size_t>;
-  containers::set<edge> visited;
-  containers::vector<edge> edges;
+  caors::set<edge> visited;
+  caors::vector<edge> edges;
   auto link = [&](std::size_t a, std::size_t b) {
     if (visited.emplace(a, b).second)
       edges.emplace_back(a, b);
   };
   link(s.source.root(), s.target.root());
-  containers::map<identity::guid, std::size_t> target_records;
+  caors::map<caors::guid, std::size_t> target_records;
   for (std::size_t i = 0; i < s.target.nodes().size(); ++i)
     if (auto* r = std::get_if<schema_record>(&s.target.nodes()[i]); r && r->type)
       target_records.emplace(r->type, i);
@@ -127,7 +127,7 @@ result<void, migration_error> compile(migration_step& s) {
         return issue(errc::invalid_type, r->type);
       if (revised && rev.transform)
         continue;
-      containers::set<std::string_view> names;
+      caors::set<std::string_view> names;
       for (const auto& f : r->fields) {
         auto mapped = s.mapped(r->type, f.name);
         if (mapped.empty())
@@ -220,7 +220,7 @@ bool valid_path(const data_schema& s, std::size_t index, std::span<const value_s
 }
 migration_error diagnostic(const data_schema& s, schema_error e) {
   auto i = s.root();
-  identity::guid owner{};
+  caors::guid owner{};
   for (const auto& step : e.path) {
     if (auto* r = std::get_if<schema_record>(&nonnull(s, i)))
       owner = r->type;
@@ -262,7 +262,7 @@ path_migration_result remap(const migration_step& s, std::span<const value_step>
         return {removed, {}};
       if (mapped != name)
         result.status = remapped;
-      result.path.emplace_back(caors::property_step{containers::string{mapped}});
+      result.path.emplace_back(caors::property_step{caors::string{mapped}});
     } else
       result.path.push_back(step);
     index = *descend(s.source, index, step);
@@ -276,7 +276,7 @@ changed_result prefix(migration_error e, value_step step) {
   e.path.insert(e.path.begin(), std::move(step));
   return unexpected{std::move(e)};
 }
-changed_result published(result<value> result, identity::guid owner = {}) {
+changed_result published(result<value> result, caors::guid owner = {}) {
   if (!result)
     return issue(result.error(), owner);
   return change{std::move(*result)};
@@ -285,9 +285,9 @@ changed_result rewrite(const migration_step& s, std::size_t i, const value& v);
 
 template <typename Entry, typename Step, typename Publish>
 changed_result rewrite_entries(const migration_step& s, std::size_t child,
-                               const containers::vector<Entry>& entries, Step step,
+                               const caors::vector<Entry>& entries, Step step,
                                Publish publish) {
-  std::optional<containers::vector<Entry>> output;
+  std::optional<caors::vector<Entry>> output;
   for (auto it = entries.begin(); it != entries.end(); ++it) {
     auto edit = rewrite(s, child, it->content);
     if (!edit)
@@ -313,7 +313,7 @@ changed_result rewrite(const migration_step& s, std::size_t i, const value& v) {
     if (revised && s.revision.transform)
       return published(s.revision.transform(v), r->type);
     const auto& fields = v.as_record()->fields;
-    std::optional<containers::vector<caors::record_field>> output;
+    std::optional<caors::vector<caors::record_field>> output;
     for (auto it = fields.begin(); it != fields.end(); ++it) {
       auto name = s.mapped(r->type, it->name);
       if (name.empty()) {
@@ -327,7 +327,7 @@ changed_result rewrite(const migration_step& s, std::size_t i, const value& v) {
       if (!output && (name != it->name || *edit))
         output.emplace(fields.begin(), it);
       if (output)
-        output->push_back({containers::string{name}, *edit ? std::move(**edit) : it->content});
+        output->push_back({caors::string{name}, *edit ? std::move(**edit) : it->content});
     }
     if (revised && !s.revision.insertions.empty()) {
       if (!output)

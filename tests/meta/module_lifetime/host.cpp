@@ -54,9 +54,9 @@ int main(int argc, char** argv) {
     return fail("跨库反射测试需要三个动态库路径");
   }
 
-  module_observation observation{caors::identity::declare_shared_type<module_category>(),
-                                 caors::identity::declare_shared_type<module_capability>(),
-                                 caors::identity::declare_shared_type<module_proxy_capability>()};
+  module_observation observation{caors::declare_shared_type<module_category>(),
+                                 caors::declare_shared_type<module_capability>(),
+                                 caors::declare_shared_type<module_proxy_capability>()};
   // 宿主持有模块，确保所有注册记录、借用视图与对象先于 DLL 销毁。
   auto first = caors::platform::shared_library::open(argv[1]);
   auto second = caors::platform::shared_library::open(argv[2]);
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
     return fail("宿主未读到第二个插件的记录注解");
   if (*second_value->as_string() != "second-plugin-result-requires-owned-storage")
     return fail("第二个模块返回的字符串内容错误");
-  caors::tracking_resource object_resource{&caors::memory::default_resource()};
+  caors::tracking_resource object_resource{&caors::default_resource()};
   {
     auto reflected = registry.find_type("caors.test.plugin.reflected");
     auto reflected_property = reflected.find_property("value");

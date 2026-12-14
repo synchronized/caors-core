@@ -15,7 +15,7 @@ struct local_state {
 
 CAORS_TEST_PLUGIN_EXPORT bool
 caors_test_bind(const caors::tests::plugin_identity::plugin_keys& keys) {
-  using namespace caors::identity;
+  using namespace caors;
   using late = caors::tests::plugin_identity::late_shared_type;
   const auto private_id = type_id_of<late>();
   if (bind_shared_type(shared_type_key<late>{}) != type_binding::missing ||
@@ -41,6 +41,6 @@ CAORS_TEST_PLUGIN_EXPORT std::uint64_t caors_test_private_id() noexcept {
 
 CAORS_TEST_PLUGIN_EXPORT bool caors_test_register_private(caors::meta::registry_builder& registry,
                                                           const char* name) {
-  return !caors::identity::declare_shared_type<local_state>() &&
+  return !caors::declare_shared_type<local_state>() &&
          registry.type<local_state>({}, name).commit().ok();
 }

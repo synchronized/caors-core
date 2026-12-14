@@ -7,7 +7,7 @@
 
 #include <cstddef>
 
-namespace caors::memory {
+namespace caors {
 
 /** @brief 手动接管的原始分配。data 非空时，接收方须按保存的参数归还一次。 */
 struct released_block {
@@ -67,4 +67,4 @@ try_allocate_block(std::size_t size, std::size_t alignment = alignof(std::max_al
 allocate_block(std::size_t size, std::size_t alignment = alignof(std::max_align_t),
                memory_resource* resource = nullptr);
 
-} // namespace caors::memory
+} // namespace caors

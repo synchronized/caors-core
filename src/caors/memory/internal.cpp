@@ -10,7 +10,7 @@
 #include <limits>
 #include <stdexcept>
 
-namespace caors::memory::detail {
+namespace caors::detail {
 
 bool is_power_of_two(std::size_t value) noexcept {
   return value != 0 && (value & (value - 1)) == 0;
@@ -116,7 +116,7 @@ void subtract_saturating(std::atomic<std::size_t>& value, std::size_t amount) no
 }
 
 memory_resource& resolve_resource(memory_resource* resource) noexcept {
-  return resource ? *resource : memory::default_resource();
+  return resource ? *resource : caors::default_resource();
 }
 
-} // namespace caors::memory::detail
+} // namespace caors::detail

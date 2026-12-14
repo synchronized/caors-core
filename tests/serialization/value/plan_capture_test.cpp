@@ -15,15 +15,15 @@ namespace identity_reference_test {
 struct domain {};
 struct target {};
 struct reference {
-  caors::identity::guid id{};
+  caors::guid id{};
 };
 struct adapter {
   static constexpr bool enabled = true;
   using value_type = reference;
   using target_type = target;
   using domain_type = domain;
-  static caors::identity::guid read(const reference& r) { return r.id; }
-  static bool write(reference& r, caors::identity::guid id) {
+  static caors::guid read(const reference& r) { return r.id; }
+  static bool write(reference& r, caors::guid id) {
     r.id = id;
     return true;
   }
@@ -110,7 +110,7 @@ TEST_CASE("可达字段没有持久化策略时构建失败并返回字段位置
   REQUIRE(builder.add_root<actor>().ok());
   auto plans = builder.build();
   REQUIRE_FALSE(plans);
-  CHECK(plans.error().path == containers::vector<containers::string>{"location"});
+  CHECK(plans.error().path == caors::vector<caors::string>{"location"});
 }
 } // namespace
 

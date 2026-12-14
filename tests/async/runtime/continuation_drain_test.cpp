@@ -19,7 +19,6 @@
 
 namespace {
 using namespace caors;
-using namespace caors::execution;
 
 struct observation {
   std::weak_ptr<int> frame;

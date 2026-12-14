@@ -6,7 +6,7 @@
 #include "caors/serialization/data_schema.h"
 
 namespace caors::serialization::detail {
-using decode_segments = containers::vector<containers::string>;
+using decode_segments = caors::vector<caors::string>;
 
 // 只在 Plan 请求诊断且解码失败时收集路径，随递归返回先记叶节点。
 struct decode_path {

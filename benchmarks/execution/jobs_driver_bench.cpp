@@ -40,7 +40,7 @@ void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 namespace {
 using namespace caors::jobs;
-using namespace caors::execution;
+using namespace caors;
 using clock_type = std::chrono::steady_clock;
 constexpr std::size_t nodes = 64;
 constexpr int warmups = 32, iterations = 256;

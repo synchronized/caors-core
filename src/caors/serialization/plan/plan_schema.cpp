@@ -38,9 +38,9 @@ template <typename F> void remap_children(schema_node& shape, F map) {
 
 // 只将 Codec 根可达的节点接入计划。根本身使用已为原生类型预留的下标。
 void import_codec(const data_schema& schema, std::size_t root,
-                  containers::vector<schema_node>& output) {
-  containers::map<std::size_t, std::size_t> indices{{schema.root(), root}};
-  containers::vector<std::size_t> pending{schema.root()};
+                  caors::vector<schema_node>& output) {
+  caors::map<std::size_t, std::size_t> indices{{schema.root(), root}};
+  caors::vector<std::size_t> pending{schema.root()};
   for (std::size_t i = 0; i < pending.size(); ++i) {
     auto source = pending[i];
     auto shape = schema.nodes()[source];
@@ -56,17 +56,17 @@ void import_codec(const data_schema& schema, std::size_t root,
   }
 }
 
-bool equivalent(const containers::vector<schema_node>& nodes, std::size_t left, std::size_t right) {
+bool equivalent(const caors::vector<schema_node>& nodes, std::size_t left, std::size_t right) {
   using pair = std::pair<std::size_t, std::size_t>;
-  containers::set<pair> seen;
-  containers::vector<pair> pending{{left, right}};
+  caors::set<pair> seen;
+  caors::vector<pair> pending{{left, right}};
   while (!pending.empty()) {
     const auto [a, b] = pending.back();
     pending.pop_back();
     if (a == b || !seen.emplace(a, b).second)
       continue;
     auto lhs = nodes[a], rhs = nodes[b];
-    containers::vector<std::size_t> children;
+    caors::vector<std::size_t> children;
     remap_children(lhs, [&](std::size_t i) {
       children.push_back(i);
       return children.size() - 1;
@@ -83,10 +83,10 @@ bool equivalent(const containers::vector<schema_node>& nodes, std::size_t left, 
   return true;
 }
 
-result<data_schema, schema_error> freeze_format(containers::vector<schema_node>& nodes,
+result<data_schema, schema_error> freeze_format(caors::vector<schema_node>& nodes,
                                                 std::size_t root) {
-  containers::map<identity::guid, std::size_t> named;
-  containers::map<std::size_t, std::size_t> aliases;
+  caors::map<caors::guid, std::size_t> named;
+  caors::map<std::size_t, std::size_t> aliases;
   for (std::size_t i = 0; i < nodes.size(); ++i) {
     if (auto* r = std::get_if<schema_record>(&nodes[i]); r && r->type) {
       auto [it, added] = named.emplace(r->type, i);
@@ -99,8 +99,8 @@ result<data_schema, schema_error> freeze_format(containers::vector<schema_node>&
   }
   if (aliases.empty())
     return data_schema::build(nodes, root);
-  containers::vector<std::size_t> indices(nodes.size());
-  containers::vector<schema_node> unique;
+  caors::vector<std::size_t> indices(nodes.size());
+  caors::vector<schema_node> unique;
   for (std::size_t i = 0; i < nodes.size(); ++i) {
     if (auto it = aliases.find(i); it != aliases.end()) {
       indices[i] = indices[it->second];
@@ -119,9 +119,9 @@ result<data_schema, schema_error> freeze_format(containers::vector<schema_node>&
 result<detail::format_plan, schema_error> detail::compile_format(const plan_set_data& data,
                                                                  std::size_t index) {
   bool direct_io = true;
-  containers::map<std::size_t, std::size_t> indices;
-  containers::vector<std::pair<std::size_t, std::size_t>> pending;
-  containers::vector<schema_node> nodes;
+  caors::map<std::size_t, std::size_t> indices;
+  caors::vector<std::pair<std::size_t, std::size_t>> pending;
+  caors::vector<schema_node> nodes;
   auto link = [&](std::size_t raw) {
     const auto native = represented_node(data, raw);
     auto [it, added] = indices.emplace(native, nodes.size());

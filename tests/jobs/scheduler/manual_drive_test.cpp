@@ -12,7 +12,7 @@
 
 namespace {
 using namespace caors::jobs;
-using namespace caors::execution;
+using namespace caors;
 
 TEST_CASE("Inline 只在调用线程执行指定图，终态后可以重用", "[jobs.inline]") {
   auto empty = job_graph_builder{}.build();

@@ -20,7 +20,7 @@ struct construction_data;
 /** @brief 在 Any 的最终存储上构造对象。对象一经构造即由返回值持有。 */
 struct any_construction {
   template <typename T, typename Generate>
-  static any generate(meta::type type, caors::memory::memory_resource* resource,
+  static any generate(meta::type type, caors::memory_resource* resource,
                       Generate&& generate) {
     auto result = construct_at<T>(type, resource, [&](void* dest) {
       ::new (dest) T(generate());
@@ -31,7 +31,7 @@ struct any_construction {
 
   /** @brief 为擦除后的原位构造器准备最终存储。回调失败或抛出时存储中不得有活对象。 */
   template <typename T = void, typename Init>
-  static result<any> construct_at(meta::type type, caors::memory::memory_resource* resource,
+  static result<any> construct_at(meta::type type, caors::memory_resource* resource,
                                   Init&& init) {
     const auto* storage = type.storage_ops();
     if (!storage)
@@ -49,7 +49,7 @@ struct any_construction {
 
   /** @brief 校验目标原生类型后，在最终存储上直接构造转换结果。 */
   template <typename T, typename Generate>
-  static result<any> convert(meta::type type, caors::memory::memory_resource* resource,
+  static result<any> convert(meta::type type, caors::memory_resource* resource,
                              Generate&& fn) {
     if (!type || type.id() != type_id_of<T>())
       return unexpected{error{registration_errc::invalid_type}};
@@ -62,11 +62,11 @@ private:
   friend class meta::construction;
   friend struct construction_data;
 
-  static any adopt(type target, void* data, caors::memory::memory_resource* resource,
-                   void (*destroy)(caors::memory::memory_resource*, void*) noexcept);
+  static any adopt(type target, void* data, caors::memory_resource* resource,
+                   void (*destroy)(caors::memory_resource*, void*) noexcept);
 
   template <typename T, typename Generate>
-  static result<any> from_factory(meta::type type, caors::memory::memory_resource* resource,
+  static result<any> from_factory(meta::type type, caors::memory_resource* resource,
                                   Generate&& fn) {
     using R = std::invoke_result_t<Generate&>;
     if constexpr (std::same_as<R, T>) {

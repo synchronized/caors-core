@@ -9,7 +9,7 @@
 
 ## Execution 手动执行器
 
-包含 `caors/execution/manual_executor.h`。`execution::manual_executor{4}` 提供四个普通任务席位。续体席位默认在预约时按需分块增长，执行器保留这些块供后续预约复用，销毁时释放。可向多个生产者传递 `execution::executor_ref{executor}`；宿主负责执行器、借用资源及目标代码的寿命。
+包含 `caors/execution/manual_executor.h`。`caors::manual_executor{4}` 提供四个普通任务席位。续体席位默认在预约时按需分块增长，执行器保留这些块供后续预约复用，销毁时释放。可向多个生产者传递 `caors::executor_ref{executor}`；宿主负责执行器、借用资源及目标代码的寿命。
 
 - **提交与重试**。使用 `work_item` 保存可移动的无异常回调。`ref.try_post(std::move(item))` 成功后移交任务。返回 `submit_error::full` 时可以保留同一个 `item`，等队列腾出席位后重试。`closed` 表示停止接纳，`invalid` 表示空任务。
 - **续体容量**。`manual_executor{4, continuation_slots::growing(32)}` 在构造时预留 32 个续体席位，用尽后继续增长。`manual_executor{4, 32}` 将续体上限固定为 32，用尽时预约返回 `submit_error::full`。启用异常的构建中，增长时资源抛出 `std::bad_alloc` 会返回 `submit_error::out_of_memory`。禁用异常时，PMR 分配失败遵循资源的终止策略。兑现许可与归还席位均无需分配队列节点。
@@ -20,10 +20,10 @@
 
 ## Execution 线程池
 
-`execution::thread_pool` 接受 `thread_pool_options`。可指定后台线程数、普通队列容量、续体策略和长期内存资源；可选的 `thread_name` 给 worker 设置调试名称，最多使用 15 字节的完整 UTF-8 前缀。任务按发布顺序出队，多个 worker 的执行和完成顺序取决于调度。
+`caors::thread_pool` 接受 `thread_pool_options`。可指定后台线程数、普通队列容量、续体策略和长期内存资源；可选的 `thread_name` 给 worker 设置调试名称，最多使用 15 字节的完整 UTF-8 前缀。任务按发布顺序出队，多个 worker 的执行和完成顺序取决于调度。
 
 ```cpp
-using namespace caors::execution;
+using namespace caors;
 thread_pool pool{{.worker_count = 2, .queue_capacity = 64, .continuation_capacity = 4}};
 executor_ref background{pool};
 ```
@@ -39,10 +39,10 @@ executor_ref background{pool};
 
 ## Execution 串行执行器
 
-当多个回调要依次修改同一份游戏状态时，可用 `execution::serial_executor` 借用已有线程池或手动执行器。每个实例按任务的发布顺序运行回调，前一个回调及其捕获对象析构结束后才运行下一个。不同回调可以在不同 worker 上执行；需要固定主线程时，以主线程轮询的 `manual_executor` 为底层。
+当多个回调要依次修改同一份游戏状态时，可用 `caors::serial_executor` 借用已有线程池或手动执行器。每个实例按任务的发布顺序运行回调，前一个回调及其捕获对象析构结束后才运行下一个。不同回调可以在不同 worker 上执行；需要固定主线程时，以主线程轮询的 `manual_executor` 为底层。
 
 ```cpp
-using namespace caors::execution;
+using namespace caors;
 thread_pool pool{{.worker_count = 2, .queue_capacity = 16, .continuation_capacity = 2}};
 serial_executor edits{executor_ref{pool}, 4, 1};
 ```
@@ -63,7 +63,7 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 
 ## Execution 定时器
 
-`execution::timer_service timers{64}` 为最多 64 项在途定时任务预留存储。用 `timers.schedule_at(deadline, executor_ref{target}, std::move(item))` 安排一次回调，截止时间使用 `std::chrono::steady_clock`。接纳时同时取得目标的一个续体席位，预约遵循目标的续体策略。接纳失败时，调用方仍持有任务。
+`caors::timer_service timers{64}` 为最多 64 项在途定时任务预留存储。用 `timers.schedule_at(deadline, executor_ref{target}, std::move(item))` 安排一次回调，截止时间使用 `std::chrono::steady_clock`。接纳时同时取得目标的一个续体席位，预约遵循目标的续体策略。接纳失败时，调用方仍持有任务。
 
 - **到期**。服务把工作项投递给指定的执行器。目标关闭后仍能接收先前预留的投递。手动执行器需要另行调用 `target.poll()` 运行回调。
 - **取消**。`timers.cancel(handle)` 返回 `true` 表示取回了待调度任务。三参数 `schedule_at` 直接归还许可；若通过第四个参数提供了取消回调，主动取消或关闭服务会使用这张许可，将取消回调排到原执行器。若到期方已经取走任务，取消返回 `false`。句柄只在原服务存活期间使用。当前实现使用最小堆调度到期任务，按句柄取消需要线性时间。
@@ -83,7 +83,7 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 
 ### 协程帧的内存资源
 
-普通 `task<T>` 在需要动态分配帧时使用 `caors::memory::default_resource()`。要把某个脚本的帧计入专用内存预算，可在协程签名中声明一个按值传递的 `caors::frame_resource` 形参，调用方直接传入 PMR 资源。普通业务参数可以继续使用 `memory_resource&`。
+普通 `task<T>` 在需要动态分配帧时使用 `caors::default_resource()`。要把某个脚本的帧计入专用内存预算，可在协程签名中声明一个按值传递的 `caors::frame_resource` 形参，调用方直接传入 PMR 资源。普通业务参数可以继续使用 `memory_resource&`。
 
 ```cpp
 caors::task<int> read_texture(caors::frame_resource,
@@ -111,7 +111,7 @@ auto handle = scene.spawn(std::move(task), game_executor);
 
 ### 睡眠与超时
 
-包含 `caors/async/timer.h`，并用 `async_runtime rt{{.timers = &timers}}` 借用宿主的 `execution::timer_service`。定时服务及目标执行器须活过定时回调。单线程 Web 宿主每轮驱动 `timers.poll()` 和目标执行器。每个在途定时操作占用一个定时器席位和一个目标执行器续体席位，预留失败会报告错误。
+包含 `caors/async/timer.h`，并用 `async_runtime rt{{.timers = &timers}}` 借用宿主的 `caors::timer_service`。定时服务及目标执行器须活过定时回调。单线程 Web 宿主每轮驱动 `timers.poll()` 和目标执行器。每个在途定时操作占用一个定时器席位和一个目标执行器续体席位，预留失败会报告错误。
 
 - `co_await sleep_for(20ms)` 从任务实际开始计时。`sleep_until(deadline)` 使用单调时钟的绝对时间。截止时间已过时可立即返回。取消睡眠或关闭服务会在原执行器上报告 `operation_cancelled`。
 - `co_await with_timeout(std::move(task), 100ms)` 在期限内转交子任务的值或异常。到期后向子任务请求取消，等它退出并完成定时回调清理，再报告 `operation_timed_out`。非正时长直接报告超时，子任务不会启动。父任务取消或服务关闭时，通过同一清理路径报告 `operation_cancelled`。
@@ -137,7 +137,7 @@ auto handle = scene.spawn(std::move(task), game_executor);
 
 | 旧用法 | 新用法 |
 | --- | --- |
-| `executor.post(task)`、`execution_context`、`thread_pool` | 用借用的 `execution::executor_ref` 投递无异常工作项；显式管理容量、重试、排空及宿主寿命。 |
+| `executor.post(task)`、`execution_context`、`thread_pool` | 用借用的 `caors::executor_ref` 投递无异常工作项；显式管理容量、重试、排空及宿主寿命。 |
 | `inline_executor()`、外部队列 | 同步操作直接调用；延迟工作交给执行器。宿主可用手动执行器提供普通与续体席位，在事件循环中轮询。[宿主队列示例](../../examples/execution/host_queue.cpp) |
 | `submit_request`、`spawn`、`async_wait` | 返回值与取消进入 Async。需要汇合一次时消费 join 句柄；需要向多个等待者广播结果时使用共享完成通知。 |
 

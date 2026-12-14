@@ -22,8 +22,8 @@ class indexed_input {
   };
 
 public:
-  explicit indexed_input(caors::memory::memory_resource* scratch)
-      : nodes_(caors::memory::allocator<node>{scratch}) {}
+  explicit indexed_input(caors::memory_resource* scratch)
+      : nodes_(caors::allocator<node>{scratch}) {}
 
   error open(std::span<const std::byte> bytes, messagepack::options options) {
     detail::mp::basic_cursor<false> input{
@@ -34,8 +34,8 @@ public:
       std::size_t next;
       std::size_t end;
     };
-    caors::containers::vector<pending> levels{
-        caors::memory::allocator<pending>{nodes_.get_allocator().resource()}};
+    caors::vector<pending> levels{
+        caors::allocator<pending>{nodes_.get_allocator().resource()}};
     nodes_.resize(1);
     levels.push_back({absent, 0, 1});
     while (!levels.empty()) {
@@ -80,8 +80,8 @@ public:
     const auto& node = nodes_[index];
     auto* scratch = nodes_.get_allocator().resource();
     if (auto* array = std::get_if<detail::mp::array_header>(&node.item)) {
-      caors::containers::vector<caors::sequence_element> elements{
-          caors::memory::allocator<caors::sequence_element>{scratch}};
+      caors::vector<caors::sequence_element> elements{
+          caors::allocator<caors::sequence_element>{scratch}};
       elements.reserve(array->count);
       for (std::size_t i = 0; i < array->count; ++i) {
         auto element = materialize(node.children + i);
@@ -92,10 +92,10 @@ public:
       return caors::value::sequence(caors::sequence_mode::positional, elements);
     }
     if (auto* map = std::get_if<detail::mp::map_header>(&node.item)) {
-      caors::containers::vector<caors::record_field> fields{
-          caors::memory::allocator<caors::record_field>{scratch}};
-      caors::containers::vector<caors::map_entry> entries{
-          caors::memory::allocator<caors::map_entry>{scratch}};
+      caors::vector<caors::record_field> fields{
+          caors::allocator<caors::record_field>{scratch}};
+      caors::vector<caors::map_entry> entries{
+          caors::allocator<caors::map_entry>{scratch}};
       if (node.named)
         fields.reserve(map->count);
       else
@@ -106,7 +106,7 @@ public:
         if (!value)
           return unexpected{value.error()};
         if (node.named) {
-          fields.push_back({containers::string{std::get<std::string_view>(nodes_[key].item)},
+          fields.push_back({caors::string{std::get<std::string_view>(nodes_[key].item)},
                             std::move(*value)});
         } else {
           auto decoded = materialize(key);
@@ -130,13 +130,13 @@ public:
   }
 
 private:
-  caors::containers::vector<node> nodes_;
+  caors::vector<node> nodes_;
 };
 
 } // namespace
 
 value_result messagepack::parse(std::span<const std::byte> bytes, messagepack::options options,
-                                caors::memory::memory_resource* scratch_resource) {
+                                caors::memory_resource* scratch_resource) {
   detail::scratch_memory_scope scope{scratch_resource};
   indexed_input input{scope.resource()};
   if (auto status = input.open(bytes, options); status.failed())

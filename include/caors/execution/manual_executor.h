@@ -10,7 +10,7 @@
 
 #include <chrono>
 
-namespace caors::execution {
+namespace caors {
 
 /** @brief 多生产者、单轮询者的有界执行器。宿主在销毁前应驱动完队列并释放全部许可。 */
 class CAORS_API manual_executor final {
@@ -19,7 +19,7 @@ public:
   explicit manual_executor(std::size_t queue_capacity) : manual_executor(queue_capacity, {}) {}
   /** @brief 指定续体容量策略。显式传入整数时限制为固定容量。 */
   manual_executor(std::size_t queue_capacity, continuation_slots continuation_capacity,
-                  caors::memory::memory_resource& resource = memory::default_resource());
+                  caors::memory_resource& resource = caors::default_resource());
   ~manual_executor();
   /** @brief 静止期借用观察器，传 nullptr 注销。观察器及其代码须活过所有在途工作。 */
   void set_work_observer(work_observer* observer) noexcept;
@@ -46,10 +46,10 @@ public:
 
 private:
   struct queue_deleter {
-    memory::memory_resource* resource;
+    caors::memory_resource* resource;
     void operator()(detail::bounded_queue* queue) const noexcept;
   };
   std::unique_ptr<detail::bounded_queue, queue_deleter> queue_;
 };
 
-} // namespace caors::execution
+} // namespace caors

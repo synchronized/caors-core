@@ -61,8 +61,8 @@ void measure_graph(std::size_t workers) {
       seed = seed * 1664525u + 1013904223u;
     return seed;
   };
-  execution::thread_pool pool{{.worker_count = workers, .continuation_capacity = 128}};
-  jobs::scheduler scheduler{execution::executor_ref{pool}, 8, workers};
+  caors::thread_pool pool{{.worker_count = workers, .continuation_capacity = 128}};
+  jobs::scheduler scheduler{caors::executor_ref{pool}, 8, workers};
   jobs::job_graph_builder builder;
   std::uint64_t sum{};
   const auto join = builder.add([&](jobs::job_context&) noexcept {

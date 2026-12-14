@@ -12,7 +12,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::execution {
+namespace caors {
 
 /** @brief 独占的无异常工作项。提交失败时调用方仍持有目标。 */
 using work_item = caors::unique_function<void() noexcept>;
@@ -141,4 +141,4 @@ private:
   const operations* ops_;
 };
 
-} // namespace caors::execution
+} // namespace caors

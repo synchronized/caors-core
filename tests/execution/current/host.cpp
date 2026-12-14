@@ -12,7 +12,7 @@
 #include <latch>
 
 namespace {
-using namespace caors::execution;
+using namespace caors;
 using namespace execution_probe;
 
 bool matches(admission expected, const thread_pool* pool = nullptr,

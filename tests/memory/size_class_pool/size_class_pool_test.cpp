@@ -12,7 +12,7 @@
 #include <vector>
 
 TEST_CASE("memory - size class pool routes and reuses pooled blocks", "[memory][size_class]") {
-  caors::tracking_resource upstream{&caors::memory::default_resource()};
+  caors::tracking_resource upstream{&caors::default_resource()};
   caors::size_class_pool_options options{};
   options.smallest_block_size = 16;
   options.largest_block_size = 64;
@@ -65,7 +65,7 @@ TEST_CASE("memory - size class pool preserves requested alignment", "[memory][si
 
 TEST_CASE("memory - size class pool falls back for large and over-aligned requests",
           "[memory][size_class]") {
-  caors::tracking_resource upstream{&caors::memory::default_resource()};
+  caors::tracking_resource upstream{&caors::default_resource()};
   caors::size_class_pool_options options{};
   options.largest_block_size = 64;
   options.pooled_alignment = 16;
@@ -110,7 +110,7 @@ TEST_CASE("memory - size class pool resets counters and keeps watermarks", "[mem
 
 #if CAORS_HAS_EXCEPTIONS
 TEST_CASE("memory - size class pool reports upstream allocation failure", "[memory][size_class]") {
-  caors::memory::callback_memory_resource failing{
+  caors::callback_memory_resource failing{
       [](std::size_t, std::size_t, void*) -> void* { return nullptr; },
       [](void*, std::size_t, std::size_t, void*) {}};
   caors::size_class_pool_options options{};
@@ -214,10 +214,10 @@ TEST_CASE("memory - debug tracking preserves pool route after mismatched dealloc
   } violations;
 
   caors::size_class_pool_resource pool;
-  caors::memory::debug_tracking_resource debug{&pool};
+  caors::debug_tracking_resource debug{&pool};
   debug.set_violation_callback(
-      [](const caors::memory::memory_debug_violation& violation, void* user_data) noexcept {
-        if (violation.kind == caors::memory::memory_debug_violation_kind::mismatched_deallocation) {
+      [](const caors::memory_debug_violation& violation, void* user_data) noexcept {
+        if (violation.kind == caors::memory_debug_violation_kind::mismatched_deallocation) {
           ++static_cast<violation_state*>(user_data)->mismatched_count;
         }
       },
@@ -244,7 +244,7 @@ TEST_CASE("memory - size class pool exposes configured options", "[memory][size_
   CHECK(pool.options().blocks_per_chunk == 7);
   CHECK(pool.options().target_chunk_size == 2048);
   CHECK(pool.options().pooled_alignment == 32);
-  CHECK(pool.upstream_resource() == &caors::memory::default_resource());
+  CHECK(pool.upstream_resource() == &caors::default_resource());
 }
 
 TEST_CASE("memory - size class pool normalizes zero-sized allocation", "[memory][size_class]") {

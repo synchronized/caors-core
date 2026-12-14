@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <string_view>
 
-namespace caors::execution {
+namespace caors {
 
 /** @brief 固定线程池配置。普通队列席位在启动 worker 前分配。 */
 struct thread_pool_options {
@@ -19,7 +19,7 @@ struct thread_pool_options {
   std::size_t queue_capacity = 1;             ///< 等待投递或运行的普通任务席位数。
   continuation_slots continuation_capacity{}; ///< 续体默认按需增长，整数指定固定容量。
   std::string_view thread_name{};             ///< 调试器中的 worker 名称，构造时复制 UTF-8 前缀。
-  caors::memory::memory_resource& resource = memory::default_resource(); ///< 须活过线程池。
+  caors::memory_resource& resource = caors::default_resource(); ///< 须活过线程池。
 };
 
 /** @brief 多生产者、多 worker 的有界执行器。执行器及适配代码须活过其借用句柄。 */
@@ -59,4 +59,4 @@ private:
   impl* impl_;
 };
 
-} // namespace caors::execution
+} // namespace caors

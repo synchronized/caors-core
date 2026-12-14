@@ -14,16 +14,16 @@ namespace caors::serialization {
 
 /** @brief 字段引用同一快照中的节点。required 只控制字段是否可以缺失。 */
 struct schema_field {
-  containers::string name;
+  caors::string name;
   std::size_t child;
   bool required = false;
   bool operator==(const schema_field&) const = default;
 };
 /** @brief 记录的持久化身份与局部版本。匿名记录的版本为零。 */
 struct schema_record {
-  identity::guid type{};
+  caors::guid type{};
   std::uint32_t version{};
-  containers::vector<schema_field> fields{};
+  caors::vector<schema_field> fields{};
   bool operator==(const schema_record&) const = default;
 };
 /** @brief 序列保留元素身份模式和定长约束，空 extent 表示动态长度。 */
@@ -45,8 +45,8 @@ struct schema_optional {
 };
 /** @brief 枚举保存名称，aliases 中每个别名指向其规范名称。 */
 struct schema_enum {
-  containers::vector<containers::string> names;
-  containers::map<containers::string, containers::string, std::less<>> aliases{};
+  caors::vector<caors::string> names;
+  caors::map<caors::string, caors::string, std::less<>> aliases{};
   bool operator==(const schema_enum&) const = default;
 };
 /** @brief tag 与对应载荷的契约节点。 */
@@ -57,7 +57,7 @@ struct schema_case {
 };
 /** @brief 同一分支集合使用全局 GUID 或同一域的局部标记。 */
 struct schema_tagged {
-  containers::vector<schema_case> cases;
+  caors::vector<schema_case> cases;
   bool operator==(const schema_tagged&) const = default;
 };
 /** @brief 自定义 Codec 未提供结构契约。nullable 保留其声明的空值语义。 */
@@ -95,9 +95,9 @@ public:
   validate(const caors::value& value, value_format_limits limits = {}) const;
 
 private:
-  data_schema(std::shared_ptr<const containers::vector<schema_node>> nodes, std::size_t root)
+  data_schema(std::shared_ptr<const caors::vector<schema_node>> nodes, std::size_t root)
       : nodes_(std::move(nodes)), root_(root) {}
-  std::shared_ptr<const containers::vector<schema_node>> nodes_;
+  std::shared_ptr<const caors::vector<schema_node>> nodes_;
   std::size_t root_;
 };
 

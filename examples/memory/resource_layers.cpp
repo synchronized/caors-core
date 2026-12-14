@@ -13,14 +13,14 @@ struct entity {
 };
 
 int main() {
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
   caors::fixed_block_pool pool(sizeof(entity), alignof(entity), 32, &tracking);
 
   entity* single = caors::make<entity>(&pool, 7);
   std::cout << "entity id: " << single->id << '\n';
   caors::destroy(single, &pool);
 
-  caors::containers::vector<int> values{caors::memory::allocator<int>(&tracking)};
+  caors::vector<int> values{caors::allocator<int>(&tracking)};
   values.push_back(1);
   values.push_back(2);
   values.push_back(3);

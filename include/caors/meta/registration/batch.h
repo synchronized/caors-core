@@ -36,7 +36,7 @@ struct batch_diagnostic {
   batch_item_kind kind = batch_item_kind::type;
   std::size_t index = static_cast<std::size_t>(-1);
   type_id id{};
-  identity::string_name name{};
+  caors::string_name name{};
   error status{};
 };
 
@@ -85,7 +85,7 @@ public:
     auto builder = registration::type_<value_type>(*registry_, name);
     auto item = make_item<type_builder<value_type>>(
         batch_item_kind::type, type_id_of<value_type>(),
-        identity::string_name::find(name).value_or(identity::string_name{}), std::move(builder));
+        caors::string_name::find(name).value_or(caors::string_name{}), std::move(builder));
     auto* model = static_cast<item_model<type_builder<value_type>>*>(item.get());
     type_builder<value_type>& result = model->builder;
     items_.push_back(std::move(item));
@@ -95,7 +95,7 @@ public:
   /** @brief 追加使用类型身份名称的普通注册项。 */
   template <typename T>
   type_builder<T>& type_() {
-    return type_<T>(identity::declared_type_name<T>());
+    return type_<T>(caors::declared_type_name<T>());
   }
 
   /** @brief 追加枚举类型注册项。 */
@@ -104,7 +104,7 @@ public:
     auto builder = registration::enum_<value_type>(*registry_, name);
     auto item = make_item<enum_builder<value_type>>(
         batch_item_kind::enumeration, type_id_of<value_type>(),
-        identity::string_name::find(name).value_or(identity::string_name{}), std::move(builder));
+        caors::string_name::find(name).value_or(caors::string_name{}), std::move(builder));
     auto* model = static_cast<item_model<enum_builder<value_type>>*>(item.get());
     enum_builder<value_type>& result = model->builder;
     items_.push_back(std::move(item));
@@ -142,9 +142,9 @@ public:
 
     failure_ = {};
     status_ = {};
-    containers::vector<type_id> seen_ids{containers::vector<type_id>::allocator_type{resource_}};
-    containers::vector<identity::string_name> seen_names{
-        containers::vector<identity::string_name>::allocator_type{resource_}};
+    caors::vector<type_id> seen_ids{caors::vector<type_id>::allocator_type{resource_}};
+    caors::vector<caors::string_name> seen_names{
+        caors::vector<caors::string_name>::allocator_type{resource_}};
 
     for (std::size_t index = 0; index < items_.size(); ++index) {
       item_base& item = *items_[index];
@@ -181,15 +181,15 @@ public:
   [[nodiscard]] batch_item_kind failed_kind() const noexcept { return failure_.kind; }
   [[nodiscard]] std::size_t failed_index() const noexcept { return failure_.index; }
   [[nodiscard]] type_id failed_type_id() const noexcept { return failure_.id; }
-  [[nodiscard]] identity::string_name failed_name() const noexcept { return failure_.name; }
+  [[nodiscard]] caors::string_name failed_name() const noexcept { return failure_.name; }
 
   /** @brief 返回首个失败项的可读诊断文本；没有失败时返回空字符串。 */
-  [[nodiscard]] containers::string diagnostic_message() const {
+  [[nodiscard]] caors::string diagnostic_message() const {
     if (!has_diagnostic()) {
-      return containers::make_string(resource_);
+      return caors::make_string(resource_);
     }
 
-    containers::string message = containers::make_string(resource_);
+    caors::string message = caors::make_string(resource_);
     message += "registration batch failed at item ";
     message += std::to_string(failure_.index).c_str();
     message += ": ";
@@ -212,12 +212,12 @@ private:
     [[nodiscard]] virtual error validate() = 0;
     [[nodiscard]] virtual batch_item_kind kind() const noexcept = 0;
     [[nodiscard]] virtual type_id id() const noexcept = 0;
-    [[nodiscard]] virtual identity::string_name name() const noexcept = 0;
+    [[nodiscard]] virtual caors::string_name name() const noexcept = 0;
   };
 
   template <typename Builder> class item_model final : public item_base {
   public:
-    item_model(batch_item_kind kind_value, type_id id_value, identity::string_name name_value,
+    item_model(batch_item_kind kind_value, type_id id_value, caors::string_name name_value,
                Builder&& builder_value)
         : builder(std::move(builder_value)), kind_(kind_value), id_(id_value), name_(name_value) {}
 
@@ -225,32 +225,32 @@ private:
     [[nodiscard]] error validate() override { return builder.validate(); }
     [[nodiscard]] batch_item_kind kind() const noexcept override { return kind_; }
     [[nodiscard]] type_id id() const noexcept override { return id_; }
-    [[nodiscard]] identity::string_name name() const noexcept override { return name_; }
+    [[nodiscard]] caors::string_name name() const noexcept override { return name_; }
 
     Builder builder;
 
   private:
     batch_item_kind kind_ = batch_item_kind::type;
     type_id id_{};
-    identity::string_name name_{};
+    caors::string_name name_{};
   };
 
   template <typename Builder>
-  [[nodiscard]] memory::unique_ptr<item_base> make_item(batch_item_kind kind, type_id id,
-                                                        identity::string_name name, Builder&& builder) {
+  [[nodiscard]] caors::unique_ptr<item_base> make_item(batch_item_kind kind, type_id id,
+                                                        caors::string_name name, Builder&& builder) {
     using item_type = item_model<Builder>;
-    auto* raw = memory::make<item_type>(resource_, kind, id, name, std::move(builder));
-    memory::unique_ptr<item_base> result{raw};
+    auto* raw = caors::make<item_type>(resource_, kind, id, name, std::move(builder));
+    caors::unique_ptr<item_base> result{raw};
     result.get_deleter().reset(resource_, [](void* user_data, void* value) noexcept {
-      memory::destroy(static_cast<item_type*>(value),
-                      static_cast<caors::memory::memory_resource*>(user_data));
+      caors::destroy(static_cast<item_type*>(value),
+                      static_cast<caors::memory_resource*>(user_data));
     });
     return result;
   }
 
   [[nodiscard]] static error
-  validate_unique_batch_identity(const item_base& item, const containers::vector<type_id>& seen_ids,
-                                 const containers::vector<identity::string_name>& seen_names) {
+  validate_unique_batch_identity(const item_base& item, const caors::vector<type_id>& seen_ids,
+                                 const caors::vector<caors::string_name>& seen_names) {
     for (type_id seen_id : seen_ids) {
       if (seen_id == item.id()) {
         return {meta::registration_errc::duplicate_id};
@@ -258,7 +258,7 @@ private:
     }
 
     if (item.name()) {
-      for (identity::string_name seen_name : seen_names) {
+      for (caors::string_name seen_name : seen_names) {
         if (seen_name == item.name()) {
           return {meta::registration_errc::duplicate_name};
         }
@@ -268,11 +268,11 @@ private:
     return {};
   }
 
-  using erased_item_ptr = memory::unique_ptr<item_base>;
-  using item_list = containers::vector<erased_item_ptr>;
+  using erased_item_ptr = caors::unique_ptr<item_base>;
+  using item_list = caors::vector<erased_item_ptr>;
 
   meta::registry* registry_ = nullptr;
-  memory::memory_resource* resource_ = &memory::default_resource();
+  caors::memory_resource* resource_ = &caors::default_resource();
   item_list items_{};
   error status_{};
   batch_diagnostic failure_{};

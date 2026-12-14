@@ -13,7 +13,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace caors::execution {
+namespace caors {
 class timer_service;
 }
 
@@ -36,7 +36,7 @@ template <class E> [[noreturn]] inline void raise(E error) {
 template <class T> struct operation_state;
 template <class T, bool Shared> struct result_awaiter;
 struct waiter {
-  execution::continuation_permit permit;
+  caors::continuation_permit permit;
   frame continuation;
   void notify() noexcept {
     if (!permit.try_post(work_item{[next = continuation]() noexcept { resume(next); }}))
@@ -94,18 +94,18 @@ template <class T> class completion_source;
 template <class T> class shared_operation;
 template <class T> using completion_pair = std::pair<completion_source<T>, shared_operation<T>>;
 template <class T = void>
-result<completion_pair<T>, execution::submit_error> make_completion(async_runtime&);
+result<completion_pair<T>, caors::submit_error> make_completion(async_runtime&);
 template <class T = void>
-result<completion_pair<T>, execution::submit_error> make_completion(scope&);
+result<completion_pair<T>, caors::submit_error> make_completion(scope&);
 
 /** @brief 运行时配置。资源须活过所有操作和结果句柄；回调处理无人观察的失败。 */
 struct runtime_options {
-  caors::memory::memory_resource& resource = memory::default_resource();
+  caors::memory_resource& resource = caors::default_resource();
   std::size_t max_active_operations = (std::numeric_limits<std::size_t>::max)();
   void (*on_unhandled_error)(std::exception_ptr) noexcept = [](std::exception_ptr) noexcept {
     std::terminate();
   };
-  execution::timer_service* timers{}; ///< 可选的借用服务，须活过定时操作及其清理。
+  caors::timer_service* timers{}; ///< 可选的借用服务，须活过定时操作及其清理。
 };
 
 /** @brief 任务和外部生产者的结构化所有者。父作用域与运行时须活过子作用域。 */
@@ -123,8 +123,8 @@ public:
   [[nodiscard]] detail::scope_join join() noexcept { return {*this}; }
   /** @brief 启动一个根任务，接纳失败时保留传入的任务。 */
   template <class T>
-  result<join_handle<T>, execution::submit_error> spawn(task<T>&& input,
-                                                        execution::executor_ref target);
+  result<join_handle<T>, caors::submit_error> spawn(task<T>&& input,
+                                                        caors::executor_ref target);
   /** @brief 关闭新接纳，已接纳任务仍可完成。 */
   void close() noexcept {
     std::lock_guard lock{mutex_};
@@ -151,16 +151,16 @@ private:
     if (parent_)
       parent_stop_.emplace(parent_->stop_.get_token(), detail::propagate_stop{stop_});
   }
-  bool try_acquire_local(execution::submit_error& failure) noexcept {
+  bool try_acquire_local(caors::submit_error& failure) noexcept {
     std::lock_guard lock{mutex_};
     if (closed_ || active_ == options_.max_active_operations) {
-      failure = closed_ ? execution::submit_error::closed : execution::submit_error::full;
+      failure = closed_ ? caors::submit_error::closed : caors::submit_error::full;
       return false;
     }
     ++active_;
     return true;
   }
-  bool try_acquire(execution::submit_error& failure) noexcept {
+  bool try_acquire(caors::submit_error& failure) noexcept {
     if (parent_ && !parent_->try_acquire(failure))
       return false;
     if (try_acquire_local(failure))
@@ -204,7 +204,7 @@ public:
   /** @brief 取得本运行时的根作用域。 */
   scope& root_scope() noexcept { return root_; }
   /** @brief 返回宿主为此运行时提供的定时服务，未配置时为空。 */
-  execution::timer_service* timers() const noexcept { return root_.options_.timers; }
+  caors::timer_service* timers() const noexcept { return root_.options_.timers; }
   void close() noexcept { root_.close(); }
   void request_cancel() noexcept { root_.request_cancel(); }
   bool drained() const noexcept { return root_.empty(); }
@@ -237,9 +237,9 @@ template <class P> bool scope_join::await_suspend(std::coroutine_handle<P> h) {
 
 template <class T> struct operation_state : completion_state {
   using value_type = std::conditional_t<std::is_void_v<T>, std::monostate, T>;
-  static result<std::shared_ptr<operation_state>, execution::submit_error>
+  static result<std::shared_ptr<operation_state>, caors::submit_error>
   create(scope& owner, bool cancellable) {
-    execution::submit_error failure{};
+    caors::submit_error failure{};
     if (!owner.try_acquire(failure))
       return unexpected{failure};
 #if CAORS_HAS_EXCEPTIONS
@@ -436,15 +436,15 @@ private:
 };
 
 template <class T>
-result<join_handle<T>, execution::submit_error> scope::spawn(task<T>&& input,
-                                                             execution::executor_ref target) {
+result<join_handle<T>, caors::submit_error> scope::spawn(task<T>&& input,
+                                                             caors::executor_ref target) {
   if (!input.frame_)
-    return unexpected{execution::submit_error::invalid};
+    return unexpected{caors::submit_error::invalid};
   using state_type = detail::operation_state<T>;
   auto h = input.frame_;
   auto& p = detail::frame_promise(h);
   detail::frame root{h, &p};
-  execution::work_item start{[root]() noexcept {
+  caors::work_item start{[root]() noexcept {
     if (root.promise->token.stop_requested())
       root.promise->finish_root(root, true);
     else

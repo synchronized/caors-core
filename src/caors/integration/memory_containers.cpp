@@ -10,7 +10,7 @@ namespace caors::integration {
 namespace {
 
 struct snapshot_pass {
-  std::span<memory::memory_debug_record> records;
+  std::span<caors::memory_debug_record> records;
   std::span<char> text;
   std::size_t count = 0;
   std::size_t bytes = 0;
@@ -31,7 +31,7 @@ struct snapshot_pass {
     return static_cast<char*>(std::memcpy(text.data() + offset, value, size));
   }
 
-  static void visit(const memory::memory_debug_record& record, void* context) noexcept {
+  static void visit(const caors::memory_debug_record& record, void* context) noexcept {
     auto& pass = *static_cast<snapshot_pass*>(context);
     auto copy = record;
     copy.label = pass.copy_text(record.label);
@@ -45,7 +45,7 @@ struct snapshot_pass {
 
 } // namespace
 
-bool live_allocation_snapshot::refresh(const memory::debug_tracking_resource& source) {
+bool live_allocation_snapshot::refresh(const caors::debug_tracking_resource& source) {
   // 显式零长度，使调试 STL 创建容器代理时的分配失败也能向调用方传播。
   decltype(records_) records(0, records_.get_allocator());
   decltype(text_) text(0, text_.get_allocator());

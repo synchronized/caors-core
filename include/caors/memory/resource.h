@@ -13,7 +13,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::memory {
+namespace caors {
 
 inline constexpr std::size_t default_memory_alignment = alignof(std::max_align_t);
 
@@ -55,7 +55,7 @@ CAORS_API void deallocate(void* ptr, std::size_t size,
 
 template <typename T, typename... Args>
 [[nodiscard]] T* make(memory_resource* resource, Args&&... args) {
-  memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &caors::default_resource();
   void* storage = resolved->allocate(sizeof(T), alignof(T));
 
 #if CAORS_HAS_EXCEPTIONS
@@ -90,19 +90,9 @@ template <typename T> void destroy(T* ptr, memory_resource* resource = nullptr) 
     return;
   }
 
-  memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &caors::default_resource();
   ptr->~T();
   resolved->deallocate(ptr, sizeof(T), alignof(T));
 }
-
-} // namespace caors::memory
-
-namespace caors {
-
-using memory::deallocate;
-using memory::default_memory_alignment;
-using memory::destroy;
-using memory::make;
-using memory::allocate;
 
 } // namespace caors

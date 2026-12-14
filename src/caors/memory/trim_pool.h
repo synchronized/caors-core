@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <functional>
 
-namespace caors::memory::detail {
+namespace caors::detail {
 // 只在显式 trim 时对两条侵入式链表做归并排序。常规分配和归还仍只读写链头。
 template <class Node, class Address> Node* sort_pool_list(Node* head, Address address) noexcept {
   if (!head || !head->next)
@@ -71,4 +71,4 @@ pool_trim_count trim_pool_chunks(Chunk*& chunks, Block*& free_blocks, std::size_
   }
   return removed;
 }
-} // namespace caors::memory::detail
+} // namespace caors::detail

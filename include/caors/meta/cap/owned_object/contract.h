@@ -11,7 +11,7 @@
 namespace caors::meta::cap {
 /** @brief 借用完整对象、查询实际类型和移交独占句柄的操作表。 */
 struct owned_object_ops {
-  identity::type_id (*dynamic_id)(const void*) noexcept = nullptr;
+  caors::type_id (*dynamic_id)(const void*) noexcept = nullptr;
   const void* (*address)(const void*) noexcept = nullptr;
   void* (*mutable_address)(void*) noexcept = nullptr;
   void (*reset)(void*) noexcept = nullptr;
@@ -29,9 +29,9 @@ struct owned_candidate {
 };
 /** @brief 一个派生类型显式授权的所有 Owner 及其创建函数，随注册记录一起冻结。 */
 struct owned_candidate_declarations {
-  explicit owned_candidate_declarations(memory::memory_resource* resource)
-      : entries(memory::allocator<owned_candidate>{resource}) {}
-  containers::vector<owned_candidate> entries;
+  explicit owned_candidate_declarations(caors::memory_resource* resource)
+      : entries(caors::allocator<owned_candidate>{resource}) {}
+  caors::vector<owned_candidate> entries;
   [[nodiscard]] const owned_candidate* find(type_id key) const noexcept {
     for (const auto& entry : entries)
       if (entry.owner_key == key)

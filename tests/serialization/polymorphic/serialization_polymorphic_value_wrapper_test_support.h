@@ -19,7 +19,7 @@ public:
 class polymorphic_value_player : public polymorphic_value_actor {
 public:
   int level = 0;
-  caors::containers::string name{};
+  caors::string name{};
 };
 
 constexpr auto player_guid = caors::guid::from_bytes(

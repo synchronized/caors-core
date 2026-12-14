@@ -10,7 +10,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::memory {
+namespace caors {
 
 /**
  * @brief 借用标准 PMR 资源的容器分配器。资源须活过容器及其分配的存储。
@@ -78,4 +78,4 @@ template <typename T, typename U>
   return !(lhs == rhs);
 }
 
-} // namespace caors::memory
+} // namespace caors

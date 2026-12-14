@@ -23,7 +23,7 @@ TEST_CASE("Web 显式拒绝后台线程和动态加载", "[web]") {
   REQUIRE(library.error() == caors::platform::library_errc::unsupported);
 }
 TEST_CASE("Web 使用手动执行器排空，创建后台线程池返回不支持", "[web]") {
-  using namespace caors::execution;
+  using namespace caors;
   REQUIRE_FALSE(thread_pool::supported());
   try {
     thread_pool pool{thread_pool_options{}};
@@ -42,7 +42,7 @@ TEST_CASE("Web 使用手动执行器排空，创建后台线程池返回不支�
   CHECK(main.state() == executor_state::stopped);
 }
 TEST_CASE("Web 按轮询预算驱动串行任务及关闭后的续体", "[web]") {
-  using namespace caors::execution;
+  using namespace caors;
   manual_executor main{1, 1};
   serial_executor serial{executor_ref{main}, 1, 1};
   auto permit = serial.reserve_continuation();
@@ -68,7 +68,7 @@ TEST_CASE("Web 按轮询预算驱动串行任务及关闭后的续体", "[web]")
 }
 
 TEST_CASE("Web 分批投递到期定时任务，回调由目标执行器驱动", "[web]") {
-  using namespace caors::execution;
+  using namespace caors;
   manual_executor main{0, 4};
   timer_service timers{4};
   using clock = timer_service::clock;
@@ -139,7 +139,7 @@ TEST_CASE("Web 宿主取熵报错时丢弃部分写入的标识", "[web]") {
   REQUIRE_FALSE(status);
   CHECK(status.error() == std::errc::io_error);
   CHECK(bytes.front() == std::byte{17});
-  auto id = caors::identity::guid::v4();
+  auto id = caors::guid::v4();
   REQUIRE_FALSE(id);
   CHECK(id.error().code() == status.error());
   }

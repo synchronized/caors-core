@@ -19,7 +19,7 @@
 
 namespace {
 using namespace caors::jobs;
-using namespace caors::execution;
+using namespace caors;
 void nop(job_context&) noexcept {}
 
 TEST_CASE("构图拒绝非法边及有向环") {

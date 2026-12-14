@@ -6,7 +6,7 @@
 #include "caors/memory/memory_resource.h"
 #include "caors/platform/virtual_memory.h"
 
-namespace caors::memory {
+namespace caors {
 
 /** @brief 任务或批次独占的线性 PMR 资源。容器借用本对象，须在它之前析构。所有操作由调用方同步。 */
 class CAORS_API virtual_arena final : public memory_resource {
@@ -43,4 +43,4 @@ private:
   std::size_t used_{};
   std::size_t committed_{};
 };
-} // namespace caors::memory
+} // namespace caors

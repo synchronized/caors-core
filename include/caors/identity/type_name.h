@@ -11,7 +11,7 @@
 #include <string>
 #include <string_view>
 
-namespace caors::identity {
+namespace caors {
 
 /** @brief 原生类型的声明名称。可特化 value，名称文本须在程序运行期间有效。 */
 template <typename T> struct type_name_traits {
@@ -82,7 +82,7 @@ template <> struct type_name_traits<std::string> {
   static constexpr std::string_view value = "std.string";
 };
 
-template <> struct type_name_traits<containers::string> {
+template <> struct type_name_traits<caors::string> {
   static constexpr std::string_view value = "caors.string";
 };
 
@@ -122,8 +122,8 @@ template <> struct type_name_traits<std::chrono::system_clock::time_point> {
   static constexpr std::string_view value = "std.chrono.system_clock.time_point";
 };
 
-template <> struct type_name_traits<identity::guid> {
+template <> struct type_name_traits<caors::guid> {
   static constexpr std::string_view value = "caors.guid";
 };
 
-} // namespace caors::identity
+} // namespace caors

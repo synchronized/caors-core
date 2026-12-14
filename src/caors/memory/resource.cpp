@@ -9,7 +9,7 @@
 
 #include <new>
 
-namespace caors::memory {
+namespace caors {
 
 void* detail::try_resource_allocate(memory_resource& resource, std::size_t size,
                                     std::size_t alignment) noexcept {
@@ -74,4 +74,4 @@ void deallocate(void* ptr, std::size_t size, std::size_t alignment,
   }
 }
 
-} // namespace caors::memory
+} // namespace caors

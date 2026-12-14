@@ -17,7 +17,7 @@
 #endif
 
 namespace {
-using namespace caors::execution;
+using namespace caors;
 using namespace caors::jobs;
 using completion = caors::unique_function<void(job_status) noexcept>;
 

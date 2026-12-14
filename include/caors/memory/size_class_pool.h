@@ -7,7 +7,7 @@
 
 #include <cstddef>
 
-namespace caors::memory {
+namespace caors {
 
 /** @brief 分级内存池配置。所有尺寸与对齐均须为非零二次幂。 */
 struct size_class_pool_options {
@@ -80,13 +80,5 @@ private:
 
   state* state_ = nullptr;
 };
-
-} // namespace caors::memory
-
-namespace caors {
-
-using memory::size_class_pool_options;
-using memory::size_class_pool_resource;
-using memory::size_class_pool_statistics;
 
 } // namespace caors

@@ -21,7 +21,7 @@
 #endif
 #endif
 
-namespace caors::execution {
+namespace caors {
 namespace {
 #if CAORS_HAS_BACKGROUND_THREADS
 thread_local const worker_info* active_worker = nullptr;
@@ -63,7 +63,7 @@ std::optional<worker_info> current_worker() noexcept {
 }
 
 struct thread_pool::impl {
-  caors::memory::memory_resource& resource;
+  caors::memory_resource& resource;
   std::condition_variable wake;
   detail::bounded_queue queue;
 #if CAORS_HAS_BACKGROUND_THREADS
@@ -157,4 +157,4 @@ bool thread_pool::join() noexcept {
   return true;
 }
 
-} // namespace caors::execution
+} // namespace caors

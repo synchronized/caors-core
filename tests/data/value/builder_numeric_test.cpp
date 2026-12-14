@@ -26,7 +26,7 @@ TEST_CASE("文本值与记录字段在进入 Data 时校验 UTF-8", "[data]") {
   for (auto bad :
        {"\x80"sv, "\xc2"sv, "ok\0\xff"sv, "\xc0\xaf"sv, "\xed\xa0\x80"sv, "\xf4\x90\x80\x80"sv}) {
     CHECK(value::text(bad).error() == invalid);
-    CHECK(value::record({}, std::array{record_field{caors::containers::string{bad}, value{}}})
+    CHECK(value::record({}, std::array{record_field{caors::string{bad}, value{}}})
               .error() == invalid);
     CHECK(builder.insert(bad, value{1}).error() == invalid);
     CHECK(builder.set(bad, value{2}).error() == invalid);
@@ -42,7 +42,7 @@ TEST_CASE("记录和映射构建器发布长期值，临时资源与输入名称
   value output;
   constexpr std::string_view expected = "field-with-name-longer-than-inline-string-capacity";
   {
-    caors::memory::tracking_resource scratch;
+    caors::tracking_resource scratch;
     {
       record_builder record{{}, &scratch};
       std::string name(expected);
@@ -77,7 +77,7 @@ TEST_CASE("记录和映射构建器发布长期值，临时资源与输入名称
 }
 
 TEST_CASE("序列构建器检查身份且发布后保留空模式", "[core]") {
-  constexpr auto id = caors::identity::guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40309");
+  constexpr auto id = caors::guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40309");
   sequence_builder seq{sequence_mode::identified};
   CHECK_FALSE(seq.append({{}, value{7}}));
   REQUIRE(seq.append({id, value{7}}));

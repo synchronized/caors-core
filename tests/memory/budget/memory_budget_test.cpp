@@ -12,7 +12,7 @@
 #include <type_traits>
 
 namespace {
-using caors::memory::memory_budget;
+using caors::memory_budget;
 using reservation = memory_budget::reservation;
 
 static_assert(!std::is_copy_constructible_v<reservation>);

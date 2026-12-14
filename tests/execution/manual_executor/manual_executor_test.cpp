@@ -10,7 +10,7 @@
 #include <thread>
 
 namespace {
-using namespace caors::execution;
+using namespace caors;
 
 static_assert(!std::is_constructible_v<work_item, decltype([] {})>);
 static_assert(std::is_nothrow_invocable_v<work_item&>);

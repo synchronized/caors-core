@@ -19,9 +19,9 @@ public:
 
 class polymorphic_factory_player final : public polymorphic_factory_actor {
 public:
-  explicit polymorphic_factory_player(int initial_level, caors::memory::memory_resource* resource =
-                                                             &caors::memory::default_resource())
-      : level(initial_level), name(caors::memory::allocator<char>{resource}) {}
+  explicit polymorphic_factory_player(int initial_level, caors::memory_resource* resource =
+                                                             &caors::default_resource())
+      : level(initial_level), name(caors::allocator<char>{resource}) {}
 
   bool set_name(std::string_view text) {
     if (text.empty())
@@ -31,7 +31,7 @@ public:
   }
 
   int level = 0;
-  caors::containers::string name{};
+  caors::string name{};
 };
 
 struct polymorphic_factory_holder {
@@ -39,7 +39,7 @@ struct polymorphic_factory_holder {
 };
 
 struct polymorphic_factory_unique_holder {
-  caors::memory::unique_ptr<polymorphic_factory_actor> owner{};
+  caors::unique_ptr<polymorphic_factory_actor> owner{};
 };
 
 constexpr auto factory_player_guid = caors::guid::from_bytes(

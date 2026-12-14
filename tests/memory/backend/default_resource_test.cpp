@@ -8,17 +8,17 @@
 using namespace caors::tests::memory_backend;
 TEST_CASE("memory - default allocations use the fixed system resource", "[memory]") {
   callback_memory_state state;
-  caors::memory::callback_memory_resource resource(&test_allocate, &test_deallocate, &state);
+  caors::callback_memory_resource resource(&test_allocate, &test_deallocate, &state);
 
-  const auto before = caors::memory::statistics({});
-  auto owned = caors::memory::allocate_block(24, 32);
-  CHECK(owned.resource() == &caors::memory::default_resource());
-  CHECK(owned.resource() == &caors::memory::resource({}));
-  CHECK(caors::memory::statistics({}).live_bytes == before.live_bytes + 24);
+  const auto before = caors::statistics({});
+  auto owned = caors::allocate_block(24, 32);
+  CHECK(owned.resource() == &caors::default_resource());
+  CHECK(owned.resource() == &caors::resource({}));
+  CHECK(caors::statistics({}).live_bytes == before.live_bytes + 24);
   owned.reset();
-  CHECK(caors::memory::statistics({}).live_bytes == before.live_bytes);
+  CHECK(caors::statistics({}).live_bytes == before.live_bytes);
 
-  auto selected = caors::memory::allocate_block(24, 32, &resource);
+  auto selected = caors::allocate_block(24, 32, &resource);
   CHECK(selected.resource() == &resource);
   selected.reset();
   CHECK(state.allocate_count == 1);

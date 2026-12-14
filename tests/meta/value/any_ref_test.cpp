@@ -36,7 +36,7 @@ TEST_CASE("meta any_ref - validates explicit runtime types and pointer constness
 }
 
 TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
-  caors::containers::vector<int> scores{};
+  caors::vector<int> scores{};
   caors::any_ref scores_ref = caors::meta::make_any_ref(scores);
   REQUIRE(scores_ref.valid());
 
@@ -53,7 +53,7 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
   CHECK(second_score.try_set(25));
   CHECK(scores[1] == 25);
 
-  caors::containers::unordered_set<int> ids{};
+  caors::unordered_set<int> ids{};
   caors::any_ref ids_ref = caors::meta::make_any_ref(ids);
   REQUIRE(ids_ref.valid());
 
@@ -65,7 +65,7 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
   CHECK(set->insert(key));
   CHECK(ids.contains(3));
 
-  caors::containers::unordered_map<int, int> values{};
+  caors::unordered_map<int, int> values{};
   auto ref = caors::meta::make_any_ref(values);
   auto map = ref.capability<cap::associative, cap::access::read_write>();
   REQUIRE(map);

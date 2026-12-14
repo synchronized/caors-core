@@ -54,7 +54,7 @@ public:
     return construct(name, type_id_of<T>());
   }
   /** @brief 按 Codec 提供的稳定类型 GUID，在预声明子类型中选择字段构造计划。 */
-  [[nodiscard]] virtual result<meta::any> construct_dynamic_field(std::string_view, identity::guid) {
+  [[nodiscard]] virtual result<meta::any> construct_dynamic_field(std::string_view, caors::guid) {
     return unexpected{error{errc::unsupported}};
   }
 
@@ -72,17 +72,17 @@ namespace caors::serialization::cap {
 /** @brief 格式无关的 Codec 擦除操作。写出、构造和就地恢复可独立提供。 */
 struct codec_ops {
   error (*write)(writer&, const void*){};
-  result<meta::any> (*construct)(meta::type, reader_node, caors::memory::memory_resource*){};
+  result<meta::any> (*construct)(meta::type, reader_node, caors::memory_resource*){};
   error (*restore_into)(reader_node, void*){};
   error (*write_fields)(writer&, const void*, codec_write_context&){};
-  result<meta::any> (*construct_fields)(meta::type, reader_node, caors::memory::memory_resource*,
+  result<meta::any> (*construct_fields)(meta::type, reader_node, caors::memory_resource*,
                                         codec_read_context&){};
   error (*restore_fields)(reader_node, void*, codec_read_context&){};
 };
 
 /** @brief Codec 记录中可能包含引用的逻辑字段及其子计划类型。 */
 struct codec_reference_field {
-  containers::string name;
+  caors::string name;
   type_id child;
 };
 
@@ -93,9 +93,9 @@ struct codec_data {
   /** @brief 可选的独立逻辑契约。省略时只验证通用结构和空值约束。 */
   std::optional<data_schema> schema{};
   using related_type = meta::type (*)(const meta::type&) noexcept;
-  containers::vector<related_type> dependencies{};
+  caors::vector<related_type> dependencies{};
   /** @brief 未声明时扫描返回 unsupported，空集合显式声明无引用。 */
-  std::optional<containers::vector<codec_reference_field>> references{};
+  std::optional<caors::vector<codec_reference_field>> references{};
 };
 
 namespace detail {
@@ -108,10 +108,10 @@ class codec_facade;
 template <meta::cap::access A> class codec_view;
 /** @brief 由 Serialization 定义、通过 Meta Registry 安装的逻辑读写协议。 */
 struct codec {
-  using reference_fields = containers::vector<codec_reference_field>;
+  using reference_fields = caors::vector<codec_reference_field>;
   /** @brief 按存档字段名委托扫描，Child 须列在 of 的子类型中。 */
   template <typename Child> static codec_reference_field field(std::string_view name) {
-    return {containers::string{name}, type_id_of<Child>()};
+    return {caors::string{name}, type_id_of<Child>()};
   }
   using ops_type = codec_ops;
   using data_type = codec_data;
@@ -176,7 +176,7 @@ public:
   }
   /** @brief 在指定资源上直接构造宿主值，错误时返回 Codec 的原因。 */
   [[nodiscard]] result<meta::any> construct(reader_node input,
-                                            caors::memory::memory_resource* resource = nullptr,
+                                            caors::memory_resource* resource = nullptr,
                                             codec_read_context* context = nullptr) const {
     if (!valid())
       return unexpected{error{errc::unsupported}};
@@ -212,7 +212,7 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
       { Codec::write(out, source) } -> std::same_as<error>;
     };
     constexpr bool uses_resource =
-        requires(serialization::reader_node in, caors::memory::memory_resource* resource) {
+        requires(serialization::reader_node in, caors::memory_resource* resource) {
           { Codec::construct(in, resource) } -> serialization::cap::detail::constructed_value<T>;
         };
     constexpr bool constructs = uses_resource || requires(serialization::reader_node in) {
@@ -228,7 +228,7 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
           { Codec::write(out, v, ctx) } -> std::same_as<error>;
         };
     constexpr bool constructs_fields = requires(serialization::reader_node in, read_context& ctx,
-                                                caors::memory::memory_resource* resource) {
+                                                caors::memory_resource* resource) {
       { Codec::construct(in, resource, ctx) } -> serialization::cap::detail::constructed_value<T>;
     };
     constexpr bool restores_fields =
@@ -254,7 +254,7 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
     }
     if constexpr (constructs) {
       codec.ops.construct = [](meta::type type, serialization::reader_node in,
-                               caors::memory::memory_resource* resource) {
+                               caors::memory_resource* resource) {
         return meta::detail::any_construction::convert<T>(std::move(type), resource, [&] {
           if constexpr (uses_resource)
             return Codec::construct(in, resource);
@@ -274,7 +274,7 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
       };
     if constexpr (constructs_fields)
       codec.ops.construct_fields = [](meta::type type, serialization::reader_node in,
-                                      caors::memory::memory_resource* resource, read_context& ctx) {
+                                      caors::memory_resource* resource, read_context& ctx) {
         return meta::detail::any_construction::convert<T>(
             std::move(type), resource, [&] { return Codec::construct(in, resource, ctx); });
       };

@@ -6,7 +6,7 @@
 using namespace caors::tests::memory_backend;
 TEST_CASE("memory - callback backend uses callbacks", "[memory]") {
   callback_memory_state state;
-  caors::memory::callback_memory_resource resource(&test_allocate, &test_deallocate, &state);
+  caors::callback_memory_resource resource(&test_allocate, &test_deallocate, &state);
 
   void* ptr = resource.allocate(48, 32);
 

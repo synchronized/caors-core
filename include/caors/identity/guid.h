@@ -15,7 +15,7 @@
 #include <string>
 #include <string_view>
 
-namespace caors::identity {
+namespace caors {
 
 /**
  * @brief 128-bit 全局唯一标识值类型。
@@ -95,12 +95,5 @@ consteval guid guid::literal(std::string_view text) { return parse(text).value()
 struct CAORS_API guid_hash {
   [[nodiscard]] std::size_t operator()(const guid& value) const noexcept;
 };
-
-} // namespace caors::identity
-
-namespace caors {
-
-using identity::guid;
-using identity::guid_hash;
 
 } // namespace caors

@@ -15,20 +15,20 @@ static_assert(!std::is_copy_assignable_v<caors::any>);
 
 namespace {
 struct fixed_value {
-  fixed_value(caors::memory::memory_resource* payload, int& destroyed)
+  fixed_value(caors::memory_resource* payload, int& destroyed)
       : payload(payload), destroyed(destroyed) {}
   fixed_value(const fixed_value&) = delete;
   fixed_value(fixed_value&&) = delete;
   ~fixed_value() { ++destroyed; }
 
-  caors::memory::memory_resource* payload;
+  caors::memory_resource* payload;
   int& destroyed;
 };
 } // namespace
 
 TEST_CASE("make_any 在最终地址构造对象并区分存储资源和业务指针", "[meta]") {
-  caors::tracking_resource storage(&caors::memory::default_resource());
-  caors::tracking_resource payload(&caors::memory::default_resource());
+  caors::tracking_resource storage(&caors::default_resource());
+  caors::tracking_resource payload(&caors::default_resource());
   int destroyed = 0;
   {
     auto first = caors::meta::make_any<fixed_value>(&payload, destroyed);
@@ -70,7 +70,7 @@ TEST_CASE("make_any 构造失败时回收已分配的存储", "[meta]") {
 #endif
 
 TEST_CASE("make_any 向 PMR 容器传递指定资源", "[meta]") {
-  caors::tracking_resource storage(&caors::memory::default_resource());
+  caors::tracking_resource storage(&caors::default_resource());
   auto owned = caors::meta::make_any<std::pmr::vector<int>>(std::allocator_arg, &storage, 32, 7);
   auto* values = owned.try_cast<std::pmr::vector<int>>();
   REQUIRE(values);
@@ -114,7 +114,7 @@ TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
   caors::meta::registry test_registry;
   require_value_test_meta(test_registry);
 
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
   caors::any stored = caors::meta::make_any(std::allocator_arg, &tracking,
                                             caors::meta::resolve<any_resource_value>());
 

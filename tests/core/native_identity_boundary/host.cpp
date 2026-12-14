@@ -23,8 +23,8 @@ using namespace identity_probe;
 struct local {};
 using caors::type_id_of;
 const shared_keys& host_keys() {
-  static const shared_keys keys{caors::identity::declare_shared_type<shared_value>(),
-                                caors::identity::declare_shared_type<composite_type>()};
+  static const shared_keys keys{caors::declare_shared_type<shared_value>(),
+                                caors::declare_shared_type<composite_type>()};
   return keys;
 }
 using caors::tests::failing_resource;
@@ -32,7 +32,7 @@ using caors::tests::failing_resource;
 TEST_CASE("身份表分配失败时同时撤回名称和编号") {
   const std::string key(192, 'k');
   failing_resource observed;
-  caors::identity::detail::native_identity_table reference(&observed);
+  caors::detail::native_identity_table reference(&observed);
   REQUIRE(reference.intern("first") == 1);
   const auto baseline = observed.allocations;
   REQUIRE(reference.intern(key) == 2);
@@ -44,7 +44,7 @@ TEST_CASE("身份表分配失败时同时撤回名称和编号") {
   for (std::size_t step = 1; step <= steps; ++step) {
     CAPTURE(step);
     failing_resource resource;
-    caors::identity::detail::native_identity_table table(&resource);
+    caors::detail::native_identity_table table(&resource);
     REQUIRE(table.intern("first") == 1);
     resource.fail_at = resource.allocations + step;
     REQUIRE_THROWS_AS(table.intern(key), std::bad_alloc);
@@ -55,7 +55,7 @@ TEST_CASE("身份表分配失败时同时撤回名称和编号") {
 }
 
 TEST_CASE("同一槽位首次查询与共享绑定只有一个结果") {
-  using namespace caors::identity;
+  using namespace caors;
   detail::native_identity_table table{std::pmr::new_delete_resource()};
   detail::native_type_slot owner;
   const auto shared = table.acquire(owner, true);

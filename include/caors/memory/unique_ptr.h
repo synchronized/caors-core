@@ -10,7 +10,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::memory {
+namespace caors {
 
 /**
  * @brief 可保存运行期销毁回调的 unique_ptr deleter。
@@ -69,14 +69,14 @@ private:
 /**
  * @brief 能接管 `memory_resource` 构造对象的 unique_ptr 别名。
  *
- * 通过 `memory::make_unique<T>(resource, ...)` 构造时，删除器随对象保存匹配的销毁方式。
+ * 通过 `caors::make_unique<T>(resource, ...)` 构造时，删除器随对象保存匹配的销毁方式。
  */
 template <typename T> using unique_ptr = std::unique_ptr<T, erased_deleter<T>>;
 
 /** @brief 使用指定资源构造对象，并返回携带匹配销毁回调的 unique_ptr。 */
 template <typename T, typename... Args>
 [[nodiscard]] unique_ptr<T> make_unique(memory_resource* resource, Args&&... args) {
-  memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &caors::default_resource();
   T* value = make<T>(resolved, std::forward<Args>(args)...);
   unique_ptr<T> result{value};
   result.get_deleter().reset(resolved, [](void* user_data, void* stored) noexcept {
@@ -85,4 +85,4 @@ template <typename T, typename... Args>
   return result;
 }
 
-} // namespace caors::memory
+} // namespace caors

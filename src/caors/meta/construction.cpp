@@ -73,7 +73,7 @@ bool construction::matches(std::span<const argument> args) const noexcept {
 }
 
 result<any> construction::invoke(type target, std::span<const argument> args,
-                                 caors::memory::memory_resource* resource) const {
+                                 caors::memory_resource* resource) const {
   if (!belongs_to(target))
     return unexpected{error{registration_errc::invalid_argument}};
   if (!arguments_belong_to(detail::type_access::registry_of(target), args) || !matches(args))
@@ -85,7 +85,7 @@ result<any> construction::invoke(type target, std::span<const argument> args,
 
 result<any> construction::invoke(const registry_ref& registry, type target,
                                  std::span<any> arguments,
-                                 caors::memory::memory_resource* resource) const {
+                                 caors::memory_resource* resource) const {
   if (!registry.owns(target) || !belongs_to(target) ||
       arguments.size() != data_->parameters_.size())
     return unexpected{error{registration_errc::invalid_argument}};
@@ -100,7 +100,7 @@ result<any> construction::invoke(const registry_ref& registry, type target,
 }
 
 result<any> construction::call_resource_factory(type target,
-                                                caors::memory::memory_resource* resource) const {
+                                                caors::memory_resource* resource) const {
   auto owned = detail::any_construction::adopt(target, data_->resource_factory_(resource), resource,
                                                data_->destroy_);
   if (!owned)

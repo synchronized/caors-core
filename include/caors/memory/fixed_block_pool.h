@@ -7,7 +7,7 @@
 
 #include <cstddef>
 
-namespace caors::memory {
+namespace caors {
 
 /** @brief fixed_block_pool 的运行状态快照。 */
 struct fixed_block_pool_statistics {
@@ -68,12 +68,5 @@ private:
   std::size_t blocks_per_chunk_ = 0;
   fixed_block_pool_statistics statistics_{};
 };
-
-} // namespace caors::memory
-
-namespace caors {
-
-using memory::fixed_block_pool;
-using memory::fixed_block_pool_statistics;
 
 } // namespace caors

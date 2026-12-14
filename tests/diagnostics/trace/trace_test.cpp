@@ -24,14 +24,14 @@ template <class F> struct receiver final : diagnostics::trace_sink {
 } // namespace
 
 TEST_CASE("串行工作、手动底层与游戏区间按实际嵌套计时", "[diagnostics][trace]") {
-  execution::manual_executor main{2};
-  execution::serial_executor serial{execution::executor_ref{main}, 1};
+  caors::manual_executor main{2};
+  caors::serial_executor serial{caors::executor_ref{main}, 1};
   std::array<diagnostics::trace_event, 3> events{};
   std::size_t count = 0;
   bool in_drain = true;
   receiver sink{[&](const diagnostics::trace_event& event) {
     // 回调期间查询状态也需要队列锁。
-    in_drain &= main.state() == execution::executor_state::draining;
+    in_drain &= main.state() == caors::executor_state::draining;
     if (count < events.size())
       events[count] = event;
     ++count;
@@ -43,9 +43,9 @@ TEST_CASE("串行工作、手动底层与游戏区间按实际嵌套计时", "[d
   REQUIRE(permit);
   serial.close();
   main.close();
-  REQUIRE_FALSE(serial.try_post(execution::work_item{[]() noexcept {}}));
+  REQUIRE_FALSE(serial.try_post(caors::work_item{[]() noexcept {}}));
   REQUIRE(permit->try_post(
-      execution::work_item{[&]() noexcept { diagnostics::scoped_zone zone{&sink, "load"}; }}));
+      caors::work_item{[&]() noexcept { diagnostics::scoped_zone zone{&sink, "load"}; }}));
   CHECK(count == 0);
   REQUIRE(main.poll() == 1);
   REQUIRE(count == 3);
@@ -61,13 +61,13 @@ TEST_CASE("串行工作、手动底层与游戏区间按实际嵌套计时", "[d
     CHECK(events[i].begin <= events[i - 1].begin);
     CHECK(events[i - 1].end <= events[i].end);
   }
-  CHECK(serial.state() == execution::executor_state::stopped);
+  CHECK(serial.state() == caors::executor_state::stopped);
   main.set_work_observer(nullptr);
   serial.set_work_observer(nullptr);
 }
 
 TEST_CASE("关闭追踪和接收端递归均保留工作语义", "[diagnostics][trace]") {
-  execution::manual_executor main{1};
+  caors::manual_executor main{1};
   int calls = 0, events = 0;
   diagnostics::trace_sink* recursive = nullptr;
   receiver sink{[&](const diagnostics::trace_event&) {
@@ -77,7 +77,7 @@ TEST_CASE("关闭追踪和接收端递归均保留工作语义", "[diagnostics][
   recursive = &sink;
   integration::execution_trace observer{sink, "main"};
   auto run = [&] {
-    REQUIRE(main.try_post(execution::work_item{[&]() noexcept { ++calls; }}));
+    REQUIRE(main.try_post(caors::work_item{[&]() noexcept { ++calls; }}));
     REQUIRE(main.poll() == 1);
   };
   {
@@ -123,10 +123,10 @@ TEST_CASE("线程池区间标记实际工作线程，join 后可以注销", "[di
     producer = event.thread;
   }};
   integration::execution_trace observer{sink, "worker"};
-  execution::thread_pool pool{{.worker_count = 1, .queue_capacity = 1}};
+  caors::thread_pool pool{{.worker_count = 1, .queue_capacity = 1}};
   pool.set_work_observer(&observer);
   REQUIRE(
-      pool.try_post(execution::work_item{[&]() noexcept { worker = std::this_thread::get_id(); }}));
+      pool.try_post(caors::work_item{[&]() noexcept { worker = std::this_thread::get_id(); }}));
   REQUIRE(pool.join());
   pool.set_work_observer(nullptr);
   CHECK(delivered == 1);
@@ -149,10 +149,10 @@ TEST_CASE("两个工作线程可以同时向同一接收端交付区间", "[diag
       second_arrived.release();
   }};
   integration::execution_trace observer{sink, "worker"};
-  execution::thread_pool pool{{.worker_count = 2, .queue_capacity = 2}};
+  caors::thread_pool pool{{.worker_count = 2, .queue_capacity = 2}};
   pool.set_work_observer(&observer);
-  REQUIRE(pool.try_post(execution::work_item{[]() noexcept {}}));
-  REQUIRE(pool.try_post(execution::work_item{[]() noexcept {}}));
+  REQUIRE(pool.try_post(caors::work_item{[]() noexcept {}}));
+  REQUIRE(pool.try_post(caors::work_item{[]() noexcept {}}));
   REQUIRE(pool.join());
   CHECK(visits.load() == 2);
   CHECK(overlapped);

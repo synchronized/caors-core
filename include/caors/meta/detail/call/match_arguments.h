@@ -27,15 +27,15 @@ template <typename... Parameters> struct method_arguments {
     ((result = std::min(result, rank_one<Parameters>(arguments[index++], options))), ...);
     return result;
   }
-  [[nodiscard]] static caors::containers::vector<argument>
-  prepare(std::span<const argument> arguments, caors::containers::vector<any>& owners,
+  [[nodiscard]] static caors::vector<argument>
+  prepare(std::span<const argument> arguments, caors::vector<any>& owners,
           argument_resolution_options options = {}) {
     if (arguments.size() != sizeof...(Parameters)) {
       return {};
     }
 
-    caors::containers::vector<argument> result(
-        0, memory::allocator<argument>{options.scratch_resource});
+    caors::vector<argument> result(
+        0, caors::allocator<argument>{options.scratch_resource});
     result.reserve(sizeof...(Parameters));
     [[maybe_unused]] std::size_t index = 0;
     [[maybe_unused]] auto append = [&](argument prepared) {
@@ -76,7 +76,7 @@ private:
   template <typename Parameter>
   [[nodiscard]] static argument
   prepare_one(const argument& value, argument_resolution_options options,
-              caors::containers::vector<any>& owners, std::size_t capacity) {
+              caors::vector<any>& owners, std::size_t capacity) {
     if (argument_matches<Parameter>(value)) {
       return value;
     }

@@ -3,7 +3,7 @@
 #include <caors/execution/thread_pool.h>
 #include <caors/version.h>
 int main() {
-  return caors::get_version() == caors::k_version && !caors::execution::thread_pool::supported()
+  return caors::get_version() == caors::k_version && !caors::thread_pool::supported()
              ? 0
              : 1;
 }

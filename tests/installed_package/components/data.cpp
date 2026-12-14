@@ -13,7 +13,7 @@
 int main() {
   using namespace caors;
   identified_sequence<int> items;
-  constexpr auto id = caors::identity::guid::literal("b07ce239-9bf1-462b-ae67-ef220b495935");
+  constexpr auto id = caors::guid::literal("b07ce239-9bf1-462b-ae67-ef220b495935");
   if (!items.emplace(0, id, 7) || !items.find(id) || *items.find(id) != 7)
     return 1;
   if (value::text("\xc2") || value::record({}, std::array{record_field{"\xff", value{}}}))

@@ -58,7 +58,7 @@ error write_logical_value(writer& out, const caors::value& v) {
     return out.write_f32(*n);
   if (auto* n = v.get_if<double>())
     return out.write_f64(*n);
-  if (auto* id = v.get_if<identity::guid>())
+  if (auto* id = v.get_if<caors::guid>())
     return out.write_guid(*id);
   if (auto* s = v.as_string())
     return out.write_string(*s);
@@ -73,17 +73,17 @@ result<caors::value> reader_node::materialize() const {
   if (value_)
     return *value_;
   if (index_->kind == caors::value_kind::record) {
-    containers::vector<caors::record_field> fields;
+    caors::vector<caors::record_field> fields;
     fields.reserve(index_->children.size());
     for (const auto& child : index_->children) {
       auto content = child.node.materialize();
       if (!content)
         return unexpected{content.error()};
-      fields.push_back({containers::string{child.name}, std::move(*content)});
+      fields.push_back({caors::string{child.name}, std::move(*content)});
     }
     return caors::value::record(index_->type, fields);
   }
-  containers::vector<caors::sequence_element> elements;
+  caors::vector<caors::sequence_element> elements;
   elements.reserve(index_->children.size());
   for (const auto& child : index_->children) {
     auto content = child.node.materialize();
