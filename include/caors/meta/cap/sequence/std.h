@@ -49,7 +49,7 @@ struct sequence_traits<std::vector<T, Allocator>>
   using element_type = std::remove_cv_t<T>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
-    if constexpr (std::is_same_v<Allocator, caors::memory::allocator<T>>) {
+    if constexpr (std::is_same_v<Allocator, caors::allocator<T>>) {
       return "caors.vector";
     } else {
       return "std.vector";
@@ -240,7 +240,7 @@ template <typename T, typename Allocator> struct sequence_traits<std::list<T, Al
   using list_type = std::list<T, Allocator>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
-    if constexpr (std::is_same_v<Allocator, caors::memory::allocator<T>>) {
+    if constexpr (std::is_same_v<Allocator, caors::allocator<T>>) {
       return "caors.list";
     } else {
       return "std.list";

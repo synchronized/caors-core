@@ -45,16 +45,16 @@ private:
 /** @brief 用 CAORS 内存资源构造一份可按基类保存的 owned capability 数据。 */
 template <typename Capability>
 [[nodiscard]] auto make_owned_capability(Capability capability,
-                                         memory::memory_resource* resource = nullptr) {
+                                         caors::memory_resource* resource = nullptr) {
   using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
   using storage_type = owned_capability<capability_type>;
 
-  memory::memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
-  auto* storage = memory::make<storage_type>(resolved, capability_type{std::move(capability)});
-  std::unique_ptr<storage_type, memory::erased_deleter<owned_capability_base>> result{storage};
+  caors::memory_resource* resolved = resource != nullptr ? resource : &caors::default_resource();
+  auto* storage = caors::make<storage_type>(resolved, capability_type{std::move(capability)});
+  std::unique_ptr<storage_type, caors::erased_deleter<owned_capability_base>> result{storage};
   result.get_deleter().reset(resolved, [](void* user_data, void* value) noexcept {
-    memory::destroy(static_cast<storage_type*>(value),
-                    static_cast<memory::memory_resource*>(user_data));
+    caors::destroy(static_cast<storage_type*>(value),
+                    static_cast<caors::memory_resource*>(user_data));
   });
   return result;
 }
@@ -63,7 +63,7 @@ template <typename Capability>
 struct capability_data {
   type_id key{};
   const void* data = nullptr;
-  memory::unique_ptr<owned_capability_base> owned{};
+  caors::unique_ptr<owned_capability_base> owned{};
 
   [[nodiscard]] bool valid() const noexcept { return key && data != nullptr; }
 };

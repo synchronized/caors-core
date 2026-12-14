@@ -22,7 +22,7 @@ void print_allocation_samples() {
   std::cout << "\nAllocation samples (iterations: " << iterations << ")\n";
 
   {
-    caors::tracking_resource tracking{&caors::memory::default_resource()};
+    caors::tracking_resource tracking{&caors::default_resource()};
     serialization::execution_options options{.scratch_resource = &tracking};
     for (std::size_t index = 0; index < iterations; ++index) {
       auto result = fixture.plan.capture(host, options);
@@ -37,9 +37,9 @@ void print_allocation_samples() {
   }
 
   {
-    caors::tracking_resource tracking{&caors::memory::default_resource()};
+    caors::tracking_resource tracking{&caors::default_resource()};
     {
-      caors::containers::string output{caors::memory::allocator<char>{&tracking}};
+      caors::containers::string output{caors::allocator<char>{&tracking}};
       output.reserve(benchmark_actor_json.size());
       serialization::json::writer writer{output, {}, &tracking};
       for (std::size_t index = 0; index < iterations; ++index) {
@@ -58,7 +58,7 @@ void print_allocation_samples() {
   }
 
   {
-    caors::tracking_resource tracking{&caors::memory::default_resource()};
+    caors::tracking_resource tracking{&caors::default_resource()};
     for (std::size_t index = 0; index < iterations; ++index) {
       benchmark_actor target{};
       auto status =
@@ -76,13 +76,13 @@ void print_allocation_samples() {
   }
 
   {
-    caors::tracking_resource result_tracking{&caors::memory::default_resource()};
-    caors::tracking_resource temporary_tracking{&caors::memory::default_resource()};
-    caors::memory::arena_resource temporary{64 * 1024, &temporary_tracking};
+    caors::tracking_resource result_tracking{&caors::default_resource()};
+    caors::tracking_resource temporary_tracking{&caors::default_resource()};
+    caors::arena_resource temporary{64 * 1024, &temporary_tracking};
     serialization::execution_options options{.scratch_resource = &temporary,
                                              .result_resource = &result_tracking};
     for (std::size_t index = 0; index < iterations; ++index) {
-      caors::memory::arena_scope scope{temporary};
+      caors::arena_scope scope{temporary};
       benchmark_actor target{};
       const auto status = serialization::messagepack::restore_into(
           fixture.plan, meta::make_any_ref(fixture.type, target), encoded.view(), options);
@@ -93,7 +93,7 @@ void print_allocation_samples() {
       consume(static_cast<std::uintptr_t>(target.id));
     }
 
-    const caors::memory::arena_resource_statistics temporary_statistics = temporary.statistics();
+    const caors::arena_resource_statistics temporary_statistics = temporary.statistics();
     temporary.release();
     print_memory_statistics("serialization.plan_read_messagepack.result",
                             result_tracking.statistics(), iterations);

@@ -12,12 +12,12 @@ registry::registry() : registry(registry_options{}) {}
 
 registry::registry(registry_options options)
     : state_resource_(options.internal_resource != nullptr ? options.internal_resource
-                                                           : &memory::default_resource()),
-      state_(memory::make<detail::registry_state>(state_resource_, state_resource_)) {}
+                                                           : &caors::default_resource()),
+      state_(caors::make<detail::registry_state>(state_resource_, state_resource_)) {}
 
-registry::~registry() { memory::destroy(state_, state_resource_); }
+registry::~registry() { caors::destroy(state_, state_resource_); }
 
-memory::memory_resource* registry::internal_resource() const noexcept { return state_resource_; }
+caors::memory_resource* registry::internal_resource() const noexcept { return state_resource_; }
 
 bool registry::frozen() const noexcept { return state_->frozen.load(std::memory_order_acquire); }
 

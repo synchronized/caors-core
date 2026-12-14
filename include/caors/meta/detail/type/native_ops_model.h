@@ -146,7 +146,7 @@ template <typename T> struct meta_copy_assignable {
 };
 
 template <typename T>
-void copy_construct_at(void* dest, const void* source, caors::memory::memory_resource* r) {
+void copy_construct_at(void* dest, const void* source, caors::memory_resource* r) {
   const auto& value = *static_cast<const T*>(source);
   if constexpr (requires { T(value, typename T::allocator_type{r}); }) {
     if (r) {
@@ -167,18 +167,18 @@ template <typename T> const caors::storage_ops* storage_for() noexcept {
 }
 
 template <typename T, typename... Args>
-void construct_with_resource(T* dest, memory::memory_resource& resource, Args&&... args) {
+void construct_with_resource(T* dest, caors::memory_resource& resource, Args&&... args) {
   using pmr_allocator = std::pmr::polymorphic_allocator<std::byte>;
   if constexpr (std::uses_allocator_v<T, pmr_allocator> &&
-                !std::uses_allocator_v<T, memory::allocator<std::byte>>)
+                !std::uses_allocator_v<T, caors::allocator<std::byte>>)
     std::uninitialized_construct_using_allocator(dest, pmr_allocator{&resource},
                                                  std::forward<Args>(args)...);
   else
-    memory::allocator<std::byte>{resource}.construct(dest, std::forward<Args>(args)...);
+    caors::allocator<std::byte>{resource}.construct(dest, std::forward<Args>(args)...);
 }
 
 // 逐元素传递目标资源。嵌套数组与构造失败时均按构造的逆序清理。
-template <typename T> void construct_array_element(T* value, memory::memory_resource* resource) {
+template <typename T> void construct_array_element(T* value, caors::memory_resource* resource) {
   if constexpr (std::is_bounded_array_v<T>) {
     std::size_t count = 0;
 #if CAORS_HAS_EXCEPTIONS
@@ -213,7 +213,7 @@ template <typename T> bool assign_value(void* target, const void* source) {
 
 template <typename T> native_type_ops::construct_fn value_construct_fn_of() noexcept {
   if constexpr (meta_default_constructible<T>() && std::is_destructible_v<T>) {
-    return [](void* dest, caors::memory::memory_resource* r) {
+    return [](void* dest, caors::memory_resource* r) {
       construct_array_element(static_cast<T*>(dest), r);
     };
   } else {

@@ -8,12 +8,12 @@
 
 int main() {
   using namespace caors;
-  memory::tracking_resource output;
+  caors::tracking_resource output;
   {
     integration::live_allocation_snapshot snapshot{output};
     {
       char label[] = "scene";
-      memory::debug_tracking_resource source;
+      caors::debug_tracking_resource source;
       void* block = source.allocate_debug(48, 16, label);
       const bool ok = snapshot.refresh(source);
       source.deallocate(block, 48, 16);

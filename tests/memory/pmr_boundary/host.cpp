@@ -110,8 +110,8 @@ TEST_CASE("P02 - equivalent resources exchange DLL buffers without exchanging al
   REQUIRE(first == second);
   CHECK(first != foreign);
   {
-    auto a = make_allocated_rows(caors::memory::allocator<entry>{first});
-    allocated_rows b{caors::memory::allocator<entry>{second}};
+    auto a = make_allocated_rows(caors::allocator<entry>{first});
+    allocated_rows b{caors::allocator<entry>{second}};
     const auto* original = a.data();
     const auto before = backend.bytes_by_tag;
     CHECK(before[static_cast<std::size_t>(probe_tag::first)] >= 768);
@@ -149,7 +149,7 @@ TEST_CASE("P02 - Base allocator respects object alignment and propagates payload
 
 TEST_CASE("P02 - Base allocator propagates into pairs and preserves assignment resources") {
   using namespace pmr_probe;
-  using traits = std::allocator_traits<caors::memory::allocator<entry>>;
+  using traits = std::allocator_traits<caors::allocator<entry>>;
   static_assert(!traits::propagate_on_container_copy_assignment::value);
   static_assert(!traits::propagate_on_container_move_assignment::value);
   static_assert(!traits::propagate_on_container_swap::value);
@@ -165,7 +165,7 @@ TEST_CASE("P02 - Base allocator propagates into pairs and preserves assignment r
       CHECK(list.front().first.size() == 256);
       CHECK(list.front().second.size() == 512);
     };
-    auto original = make_allocated_rows(caors::memory::allocator<entry>{a});
+    auto original = make_allocated_rows(caors::allocator<entry>{a});
     verify(original, &a);
     // 改变标准默认资源，验证隐式复制仍选择库固定资源。先恢复，再运行断言。
     struct restore_default {
@@ -176,9 +176,9 @@ TEST_CASE("P02 - Base allocator propagates into pairs and preserves assignment r
       restore_default restore{std::pmr::set_default_resource(&b)};
       return std::pair{allocated_rows(original), make_default_rows()};
     }();
-    verify(copy, &caors::memory::default_resource());
-    verify(from_dll, &caors::memory::default_resource());
-    allocated_rows specified(original, caors::memory::allocator<entry>{b});
+    verify(copy, &caors::default_resource());
+    verify(from_dll, &caors::default_resource());
+    allocated_rows specified(original, caors::allocator<entry>{b});
     verify(specified, &b);
     auto moved = std::move(original);
     verify(moved, &a);
@@ -244,7 +244,7 @@ TEST_CASE("P02 - move assignment retains the destination resource across the bou
 }
 
 TEST_CASE("内存标签在宿主和 DLL 共享编号，交换不改变原始分配归属", "[base]") {
-  using namespace caors::memory;
+  using namespace caors;
   const auto first = register_memory_tag("caors.test.pmr.named.producer");
   const auto second = register_memory_tag("caors.test.pmr.named.host");
   const auto before = statistics(first);
@@ -277,7 +277,7 @@ TEST_CASE("内存标签在宿主和 DLL 共享编号，交换不改变原始分�
 }
 
 TEST_CASE("宿主与 DLL 竞争最后一个内存标签名额") {
-  using namespace caors::memory;
+  using namespace caors;
   const auto before = memory_tag_table_statistics();
   struct restore_limits {
     memory_tag_limits saved;
@@ -310,7 +310,7 @@ TEST_CASE("宿主与 DLL 竞争最后一个内存标签名额") {
 }
 
 TEST_CASE("内存标签支持跨线程过对齐释放，拒绝溢出后余额不变", "[base]") {
-  using namespace caors::memory;
+  using namespace caors;
   const auto source = register_memory_tag("caors.test.pmr.thread.source");
   const auto releasing = register_memory_tag("caors.test.pmr.thread.release");
   auto& from = resource(source);
@@ -334,7 +334,7 @@ TEST_CASE("内存标签支持跨线程过对齐释放，拒绝溢出后余额不
 }
 
 TEST_CASE("并发普通堆和跨标签 PMR 释放累计到原标签") {
-  using namespace caors::memory;
+  using namespace caors;
   const auto origin = register_memory_tag("counter.concurrent.origin");
   const auto peer = register_memory_tag("counter.concurrent.peer");
   const auto before = statistics(origin);
@@ -365,15 +365,15 @@ TEST_CASE("并发普通堆和跨标签 PMR 释放累计到原标签") {
 }
 
 TEST_CASE("DLL 普通堆分配由宿主线程释放并记回原标签") {
-  const auto tag = caors::memory::register_memory_tag("caors.test.heap.dll");
-  const auto before = caors::memory::statistics(tag);
+  const auto tag = caors::register_memory_tag("caors.test.heap.dll");
+  const auto before = caors::statistics(tag);
   auto* ptr = pmr_probe::make_heap_block(513, tag);
   REQUIRE(ptr != nullptr);
   CHECK(reinterpret_cast<std::uintptr_t>(ptr) % 128 == 0);
-  CHECK(caors::memory::statistics(tag).live_bytes == before.live_bytes + 513);
-  std::thread worker{[ptr] { caors::memory::heap_deallocate(ptr); }};
+  CHECK(caors::statistics(tag).live_bytes == before.live_bytes + 513);
+  std::thread worker{[ptr] { caors::heap_deallocate(ptr); }};
   worker.join();
-  const auto after = caors::memory::statistics(tag);
+  const auto after = caors::statistics(tag);
   CHECK(after.live_bytes == before.live_bytes);
   CHECK(after.deallocation_count == before.deallocation_count + 1);
 }

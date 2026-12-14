@@ -7,8 +7,8 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("core containers - list uses caors allocator", "[core]") {
-  caors::tracking_resource tracking(&caors::memory::default_resource());
-  caors::containers::list<int> values{caors::memory::allocator<int>{tracking}};
+  caors::tracking_resource tracking(&caors::default_resource());
+  caors::containers::list<int> values{caors::allocator<int>{tracking}};
 
   values.push_back(1);
   values.push_back(2);

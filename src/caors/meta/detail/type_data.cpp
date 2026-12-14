@@ -20,14 +20,14 @@ namespace caors::meta::detail {
 struct type_details {
   // 空区间构造允许调试迭代器分配失败抛出，并兼容没有默认构造函数的签名类型。
   static constexpr std::move_iterator<construction_data*> empty_signatures{};
-  explicit type_details(memory::memory_resource* resource)
-      : bases(0, memory::allocator<parent_cast_ops>{resource}), annotations(*resource),
-        properties(0, memory::allocator<property_data>{resource}),
-        methods(0, memory::allocator<overload_set_data>{resource}),
+  explicit type_details(caors::memory_resource* resource)
+      : bases(0, caors::allocator<parent_cast_ops>{resource}), annotations(*resource),
+        properties(0, caors::allocator<property_data>{resource}),
+        methods(0, caors::allocator<overload_set_data>{resource}),
         construction_records(empty_signatures, empty_signatures,
-                             memory::allocator<construction_data>{resource}),
-        nested_types(0, memory::allocator<nested_type_data>{resource}),
-        capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {}
+                             caors::allocator<construction_data>{resource}),
+        nested_types(0, caors::allocator<nested_type_data>{resource}),
+        capabilities(0, caors::allocator<cap::detail::capability_data>{resource}) {}
 
   caors::containers::vector<parent_cast_ops> bases;
   metadata_set annotations;
@@ -38,10 +38,10 @@ struct type_details {
   caors::containers::vector<cap::detail::capability_data> capabilities{};
 };
 
-type_data::type_data(type_id type_key, string_name type_name, memory::memory_resource* resource)
+type_data::type_data(type_id type_key, string_name type_name, caors::memory_resource* resource)
     : id(type_key), name(type_name),
-      resource_(resource != nullptr ? resource : &memory::default_resource()),
-      details_(memory::make<type_details>(resource_, resource_)) {}
+      resource_(resource != nullptr ? resource : &caors::default_resource()),
+      details_(caors::make<type_details>(resource_, resource_)) {}
 
 type_data::type_data(type_data&& other) noexcept
     : id(other.id), name(other.name), guid(other.guid), descriptor(other.descriptor),
@@ -50,7 +50,7 @@ type_data::type_data(type_data&& other) noexcept
 type_data& type_data::operator=(type_data&& other) noexcept {
   if (this != &other) {
     if (details_ != nullptr) {
-      memory::destroy(details_, resource_);
+      caors::destroy(details_, resource_);
     }
     id = other.id;
     name = other.name;
@@ -64,12 +64,12 @@ type_data& type_data::operator=(type_data&& other) noexcept {
 
 type_data::~type_data() {
   if (details_ != nullptr) {
-    memory::destroy(details_, resource_);
+    caors::destroy(details_, resource_);
   }
 }
 
-void type_data::rebind_resource(memory::memory_resource* resource) {
-  memory::memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
+void type_data::rebind_resource(caors::memory_resource* resource) {
+  caors::memory_resource* resolved = resource != nullptr ? resource : &caors::default_resource();
   if (resolved == resource_) {
     return;
   }
@@ -79,7 +79,7 @@ void type_data::rebind_resource(memory::memory_resource* resource) {
     return;
   }
 
-  auto replacement = memory::make_unique<type_details>(resolved, resolved);
+  auto replacement = caors::make_unique<type_details>(resolved, resolved);
   replacement->bases = details_->bases;
 
   // 条目容器使用目标资源，擦除载荷保留原有资源和移动语义。
@@ -111,14 +111,14 @@ void type_data::rebind_resource(memory::memory_resource* resource) {
       std::make_move_iterator(details_->construction_records.end()));
   for (auto& entry : source.entries_)
     target.entries_.push_back(std::move(entry));
-  memory::destroy(details_, resource_);
+  caors::destroy(details_, resource_);
   details_ = replacement.release();
   resource_ = resolved;
 }
 
 type_details& type_data::ensure_details() {
   if (details_ == nullptr) {
-    details_ = memory::make<type_details>(resource_, resource_);
+    details_ = caors::make<type_details>(resource_, resource_);
   }
   return *details_;
 }
@@ -420,7 +420,7 @@ bool type_data::contains_capability(type_id key) const noexcept {
 }
 
 error type_data::add_owned_capability(
-    type_id key, memory::unique_ptr<cap::detail::owned_capability_base> capability) {
+    type_id key, caors::unique_ptr<cap::detail::owned_capability_base> capability) {
   if (!key || capability == nullptr || capability->data() == nullptr) {
     return {registration_errc::invalid_argument};
   }

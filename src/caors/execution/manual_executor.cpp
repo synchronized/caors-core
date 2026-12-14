@@ -11,7 +11,7 @@ namespace caors::execution {
 
 manual_executor::manual_executor(std::size_t queue_capacity,
                                  continuation_slots continuation_capacity,
-                                 caors::memory::memory_resource& resource)
+                                 caors::memory_resource& resource)
     : queue_(caors::make<detail::bounded_queue>(&resource, executor_ref{*this}, queue_capacity,
                                                 continuation_capacity, resource),
              queue_deleter{&resource}) {}

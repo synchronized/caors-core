@@ -7,7 +7,7 @@
 
 #include <utility>
 
-namespace caors::memory {
+namespace caors {
 
 memory_block::~memory_block() { reset(); }
 
@@ -50,4 +50,4 @@ memory_block allocate_block(std::size_t size, std::size_t alignment, memory_reso
   return memory_block{ptr, size, alignment, &resolved};
 }
 
-} // namespace caors::memory
+} // namespace caors

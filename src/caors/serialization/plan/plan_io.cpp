@@ -37,7 +37,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
   using enum meta::cap::scalar_kind;
   const auto kind = node.scalar_binding ? node.scalar_binding->ops.kind : none;
   if (node.reference || node.enumeration || kind == string || kind == character || kind == none) {
-    containers::string text{memory::allocator<char>{options.scratch_resource}};
+    containers::string text{caors::allocator<char>{options.scratch_resource}};
     if (auto status = input.read_string(text); status.failed())
       return failed(status);
     if (text.size() > options.max_string_bytes)
@@ -104,9 +104,9 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
 
 class indexed_document final : public reader {
 public:
-  explicit indexed_document(caors::memory::memory_resource* resource)
-      : atoms(memory::allocator<value>{resource}),
-        containers(memory::allocator<detail::indexed_container>{resource}) {}
+  explicit indexed_document(caors::memory_resource* resource)
+      : atoms(caors::allocator<value>{resource}),
+        containers(caors::allocator<detail::indexed_container>{resource}) {}
   reader_node root() const noexcept override { return *root_node; }
   containers::deque<value> atoms;
   containers::deque<detail::indexed_container> containers;
@@ -177,7 +177,7 @@ private:
       if (auto status = input_.end_field(); status.failed())
         return in_field(plan_error{status}, field->name);
       fields.push_back(
-          {containers::string{field->name, memory::allocator<char>{options_.result_resource}},
+          {containers::string{field->name, caors::allocator<char>{options_.result_resource}},
            *child});
     }
     if (auto status = input_.end_object(); status.failed())
@@ -216,7 +216,7 @@ private:
     document_.containers.push_back(
         {kind, guid,
          containers::vector<detail::indexed_child>{
-             memory::allocator<detail::indexed_child>{options_.result_resource}}});
+             caors::allocator<detail::indexed_child>{options_.result_resource}}});
     return document_.containers.back();
   }
   field_reader& input_;

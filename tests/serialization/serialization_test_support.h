@@ -418,7 +418,7 @@ template <typename K, typename V> struct associative_traits<caors::tests::serial
   static const detail::keyed_bulk_ops* bulk_operations(std::type_identity<associative_traits>) {
     using storage = decltype(map_type::values);
     static const detail::keyed_bulk_ops bulk{
-        [](const void* host, std::span<void* const> keys, caors::memory::memory_resource* scratch) {
+        [](const void* host, std::span<void* const> keys, caors::memory_resource* scratch) {
           return detail::standard_keyed_bulk_ops<storage>().first_duplicate(
               &static_cast<const map_type*>(host)->values, keys, scratch);
         },

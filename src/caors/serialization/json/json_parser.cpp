@@ -19,7 +19,7 @@ namespace {
 class json_parser final : private json_cursor {
 public:
   json_parser(std::string_view text, json::options options,
-              memory::memory_resource* scratch_resource) noexcept
+              caors::memory_resource* scratch_resource) noexcept
       : json_cursor(text, 0, text.size()), options_(options), scratch_resource_(scratch_resource) {}
 
   [[nodiscard]] value_result parse() {
@@ -105,7 +105,7 @@ private:
     }
 
     caors::containers::vector<caors::record_field> members{
-        caors::memory::allocator<caors::record_field>{scratch_resource_}};
+        caors::allocator<caors::record_field>{scratch_resource_}};
     skip_space();
     if (consume('}')) {
       return caors::value::record({}, members);
@@ -160,7 +160,7 @@ private:
     }
 
     caors::containers::vector<caors::sequence_element> values{
-        caors::memory::allocator<caors::sequence_element>{scratch_resource_}};
+        caors::allocator<caors::sequence_element>{scratch_resource_}};
     skip_space();
     if (consume(']')) {
       return caors::value::sequence(caors::sequence_mode::positional, values);
@@ -218,7 +218,7 @@ private:
   }
 
   json::options options_{};
-  memory::memory_resource* scratch_resource_ = nullptr;
+  caors::memory_resource* scratch_resource_ = nullptr;
 };
 
 } // namespace
@@ -232,7 +232,7 @@ value_result json::parse(std::string_view text, json::options options) {
 }
 
 value_result json::parse(std::string_view text, json::options options,
-                         caors::memory::memory_resource* scratch_resource) {
+                         caors::memory_resource* scratch_resource) {
   detail::scratch_memory_scope scope{scratch_resource};
   detail::json_parser parser{text, options, scope.resource()};
   return parser.parse();

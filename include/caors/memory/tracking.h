@@ -9,7 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace caors::memory {
+namespace caors {
 
 /** @brief 累计次数和字节数各自在 UINT64_MAX 饱和，当前及峰值用量按地址空间大小计。 */
 struct memory_statistics {
@@ -42,12 +42,5 @@ private:
   std::atomic<std::size_t> bytes_in_use_{0};
   std::atomic<std::size_t> peak_bytes_in_use_{0};
 };
-
-} // namespace caors::memory
-
-namespace caors {
-
-using memory::memory_statistics;
-using memory::tracking_resource;
 
 } // namespace caors

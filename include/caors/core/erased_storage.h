@@ -22,7 +22,7 @@ namespace caors {
 class erased_storage final {
 public:
   explicit erased_storage(
-      caors::memory::memory_resource& resource = memory::default_resource()) noexcept
+      caors::memory_resource& resource = caors::default_resource()) noexcept
       : resource_(&resource) {}
   erased_storage(const erased_storage&) = delete;
   erased_storage& operator=(const erased_storage&) = delete;
@@ -83,7 +83,7 @@ public:
     }
   }
   /** @brief 返回由当前句柄借用的堆存储资源。 */
-  [[nodiscard]] caors::memory::memory_resource& resource() const noexcept { return *resource_; }
+  [[nodiscard]] caors::memory_resource& resource() const noexcept { return *resource_; }
   /** @brief 返回当前对象的借用指针，空存储返回空指针。 */
   [[nodiscard]] void* data() noexcept { return data_; }
   /** @brief 返回当前对象的只读借用指针，空存储返回空指针。 */
@@ -104,7 +104,7 @@ private:
         return true;
       }
     }
-    auto block = memory::allocate_block(ops.size, ops.alignment, resource_);
+    auto block = caors::allocate_block(ops.size, ops.alignment, resource_);
     if (!init(block.data()))
       return false;
     data_ = block.release().data;
@@ -122,7 +122,7 @@ private:
   }
 
   alignas(std::max_align_t) std::byte bytes_[inline_size];
-  caors::memory::memory_resource* resource_;
+  caors::memory_resource* resource_;
   const storage_ops* ops_ = nullptr;
   void* data_ = nullptr;
 };

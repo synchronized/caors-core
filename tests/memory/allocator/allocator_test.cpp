@@ -13,8 +13,8 @@
 #include <string_view>
 
 TEST_CASE("memory - allocator adapts resources for standard containers", "[memory]") {
-  caors::tracking_resource tracking(&caors::memory::default_resource());
-  caors::containers::vector<int> values{caors::memory::allocator<int>(&tracking)};
+  caors::tracking_resource tracking(&caors::default_resource());
+  caors::containers::vector<int> values{caors::allocator<int>(&tracking)};
 
   values.push_back(1);
   values.push_back(2);
@@ -36,10 +36,10 @@ TEST_CASE("memory - allocator adapts resources for standard containers", "[memor
 #include <string_view>
 
 TEST_CASE("memory - containers accept an explicit resource", "[memory]") {
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
 
   {
-    caors::containers::vector<int> values{caors::memory::allocator<int>{tracking}};
+    caors::containers::vector<int> values{caors::allocator<int>{tracking}};
     values.reserve(8);
     values.push_back(42);
 
@@ -52,9 +52,9 @@ TEST_CASE("memory - containers accept an explicit resource", "[memory]") {
   }
 
   CHECK(caors::containers::make_string().get_allocator().resource() ==
-        &caors::memory::default_resource());
+        &caors::default_resource());
   CHECK(caors::containers::vector<int>{}.get_allocator().resource() ==
-        &caors::memory::default_resource());
+        &caors::default_resource());
   CHECK(tracking.statistics().allocation_count > 0);
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
@@ -68,19 +68,19 @@ TEST_CASE("memory - containers accept an explicit resource", "[memory]") {
 #include <string_view>
 
 TEST_CASE("memory - caors containers route through selected resource", "[memory]") {
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
 
-  caors::containers::vector<int> values{caors::memory::allocator<int>{&tracking}};
+  caors::containers::vector<int> values{caors::allocator<int>{&tracking}};
   values.push_back(1);
   values.push_back(2);
   values.push_back(3);
 
-  caors::containers::string text{caors::memory::allocator<char>{&tracking}};
+  caors::containers::string text{caors::allocator<char>{&tracking}};
   text = "Ada";
 
   using table = caors::containers::unordered_map<int, caors::containers::string>;
   table map{table::allocator_type{tracking}};
-  map.emplace(7, caors::containers::string{"seven", caors::memory::allocator<char>{&tracking}});
+  map.emplace(7, caors::containers::string{"seven", caors::allocator<char>{&tracking}});
 
   CHECK(values.size() == 3);
   CHECK(text == "Ada");
@@ -102,7 +102,7 @@ TEST_CASE("memory - make and destroy use the selected resource", "[memory]") {
     int value = 0;
   };
 
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
 
   object* ptr = caors::make<object>(&tracking, 42);
 
@@ -125,7 +125,7 @@ TEST_CASE("memory - make and destroy use the selected resource", "[memory]") {
 #include <string_view>
 
 TEST_CASE("memory - make propagates resource to allocator-aware values", "[memory]") {
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
 
   auto* values = caors::make<caors::containers::vector<caors::containers::string>>(&tracking);
 

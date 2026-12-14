@@ -26,9 +26,9 @@ public:
 
   overload_set_data() noexcept = default;
   explicit overload_set_data(string_name method_name,
-                             memory::memory_resource* resource = nullptr) noexcept
-      : name_(method_name), overloads_(memory::allocator<method_data>{
-                                resource != nullptr ? resource : &memory::default_resource()}) {}
+                             caors::memory_resource* resource = nullptr) noexcept
+      : name_(method_name), overloads_(caors::allocator<method_data>{
+                                resource != nullptr ? resource : &caors::default_resource()}) {}
 
   [[nodiscard]] bool valid() const noexcept {
     if (!name_ || overloads_.empty()) {

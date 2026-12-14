@@ -19,7 +19,7 @@ namespace caors {
 template <typename T> class identified_sequence {
 public:
   using value_type = T;
-  using allocator_type = memory::allocator<T>;
+  using allocator_type = caors::allocator<T>;
 
   explicit identified_sequence(allocator_type alloc = {}) : order_(alloc), values_(alloc) {}
   identified_sequence(const identified_sequence& other)

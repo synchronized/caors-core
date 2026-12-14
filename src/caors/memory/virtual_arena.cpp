@@ -9,7 +9,7 @@
 #include <memory>
 #include <utility>
 
-namespace caors::memory {
+namespace caors {
 result<void, std::error_code> virtual_arena::reserve(std::size_t bytes) noexcept {
   if (region_.size())
     return unexpected{std::make_error_code(std::errc::device_or_resource_busy)};
@@ -85,4 +85,4 @@ result<void, std::error_code> virtual_arena::release() noexcept {
     page_ = used_ = committed_ = 0;
   return status;
 }
-} // namespace caors::memory
+} // namespace caors

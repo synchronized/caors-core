@@ -25,7 +25,7 @@ void* host_allocate(std::size_t size, std::size_t alignment) {
   for (;;) {
     try {
       active_call active;
-      return caors::memory::heap_allocate(size, alignment);
+      return caors::heap_allocate(size, alignment);
     } catch (const std::bad_alloc&) {
       const auto handler = std::get_new_handler();
       if (!handler)
@@ -35,7 +35,7 @@ void* host_allocate(std::size_t size, std::size_t alignment) {
   }
 #else
   active_call active;
-  return caors::memory::heap_allocate(size, alignment);
+  return caors::heap_allocate(size, alignment);
 #endif
 }
 } // namespace
@@ -50,7 +50,7 @@ void* operator new(std::size_t size, std::align_val_t alignment) {
 void* operator new[](std::size_t size, std::align_val_t alignment) {
   return ::operator new(size, alignment);
 }
-void operator delete(void* ptr) noexcept { caors::memory::heap_deallocate(ptr); }
+void operator delete(void* ptr) noexcept { caors::heap_deallocate(ptr); }
 void operator delete[](void* ptr) noexcept { ::operator delete(ptr); }
 void operator delete(void* ptr, std::size_t) noexcept { ::operator delete(ptr); }
 void operator delete[](void* ptr, std::size_t) noexcept { ::operator delete(ptr); }
@@ -62,7 +62,7 @@ void operator delete[](void* ptr, std::size_t, std::align_val_t) noexcept {
 }
 
 int main() {
-  using namespace caors::memory;
+  using namespace caors;
   const auto before = statistics({});
   const auto initial_calls = host_calls;
   auto* block = ::operator new(97, std::align_val_t{4096});

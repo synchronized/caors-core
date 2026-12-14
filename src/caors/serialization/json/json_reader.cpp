@@ -35,7 +35,7 @@ struct parsed_json_span {
 class json_span_cursor : public detail::json_cursor {
 public:
   json_span_cursor(std::string_view text, options options, std::size_t begin, std::size_t end,
-                   caors::memory::memory_resource* scratch, bool validate_all = false) noexcept
+                   caors::memory_resource* scratch, bool validate_all = false) noexcept
       : json_cursor(text, begin, end), options_(options), scratch_(scratch),
         validate_all_(validate_all) {}
 
@@ -104,7 +104,7 @@ public:
 
   template <typename AddMember>
   [[nodiscard]] error scan_object_members(AddMember&& add_member, std::size_t depth,
-                                          memory::memory_resource* scratch) {
+                                          caors::memory_resource* scratch) {
     skip_space();
     if (!consume('{')) {
       return invalid_json();
@@ -231,7 +231,7 @@ private:
     }
 
     caors::containers::vector<containers::string> names{
-        caors::memory::allocator<containers::string>{scratch_}};
+        caors::allocator<containers::string>{scratch_}};
     while (true) {
       auto name = containers::make_string(scratch_);
       error status = parse_string(name);
@@ -304,20 +304,20 @@ private:
   }
 
   options options_{};
-  caors::memory::memory_resource* scratch_;
+  caors::memory_resource* scratch_;
   bool validate_all_;
 };
 
 } // namespace
 
 field_reader::field_reader(std::string_view text, options options,
-                           memory::memory_resource* scratch_resource)
+                           caors::memory_resource* scratch_resource)
     : text_(text), options_(options),
       scratch_resource_(scratch_resource != nullptr ? scratch_resource
-                                                    : &memory::default_resource()),
+                                                    : &caors::default_resource()),
       root_{0, text.size(), true},
-      object_stack_(memory::allocator<object_context>{scratch_resource_}),
-      array_stack_(memory::allocator<array_context>{scratch_resource_}) {
+      object_stack_(caors::allocator<object_context>{scratch_resource_}),
+      array_stack_(caors::allocator<array_context>{scratch_resource_}) {
   // 子节点的区间已去除空白，根标量也遵循相同约定。
   constexpr std::string_view whitespace = " \t\n\r";
   const auto first = text.find_first_not_of(whitespace);
@@ -618,7 +618,7 @@ error field_reader::scan_object(json_span span, caors::containers::vector<object
 error field_reader::scan_array(json_span span, caors::containers::vector<json_span>& elements,
                                std::size_t depth) const {
   caors::containers::vector<parsed_json_span> parsed_elements{
-      memory::allocator<parsed_json_span>{scratch_resource_}};
+      caors::allocator<parsed_json_span>{scratch_resource_}};
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   const error status = cursor.scan_array_elements(parsed_elements, depth);
   if (status.failed()) {

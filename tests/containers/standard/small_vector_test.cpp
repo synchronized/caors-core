@@ -49,7 +49,7 @@ struct lifetime_value {
 };
 
 struct resource_aware_value {
-  using allocator_type = caors::memory::allocator<std::byte>;
+  using allocator_type = caors::allocator<std::byte>;
 
   std::pmr::memory_resource* resource = nullptr;
 
@@ -112,12 +112,12 @@ static_assert(std::ranges::contiguous_range<caors::containers::small_vector<int,
 static_assert(std::ranges::sized_range<caors::containers::small_vector<int, 4>>);
 static_assert(
     std::uses_allocator_v<caors::containers::small_vector<int, 4>,
-                          caors::memory::allocator<caors::containers::small_vector<int, 4>>>);
+                          caors::allocator<caors::containers::small_vector<int, 4>>>);
 static_assert(caors::containers::small_vector<int, 0>::inline_capacity() == 0);
 static_assert(caors::containers::small_vector<int, 4>::inline_capacity() == 4);
 
 TEST_CASE("core small vector - empty container uses inline storage", "[core][small_vector]") {
-  caors::tracking_resource tracking{&caors::memory::default_resource()};
+  caors::tracking_resource tracking{&caors::default_resource()};
   caors::containers::small_vector<int, 4> values(tracking);
 
   CHECK(values.empty());
@@ -150,7 +150,7 @@ TEST_CASE("core small vector - constructor binds the requested resource", "[core
 }
 
 TEST_CASE("core small vector - stays inline until capacity is exceeded", "[core][small_vector]") {
-  caors::tracking_resource tracking{&caors::memory::default_resource()};
+  caors::tracking_resource tracking{&caors::default_resource()};
 
   {
     caors::containers::small_vector<int, 4> values(tracking);
@@ -180,7 +180,7 @@ TEST_CASE("core small vector - stays inline until capacity is exceeded", "[core]
 
 TEST_CASE("core small vector - zero inline capacity grows from the resource",
           "[core][small_vector]") {
-  caors::tracking_resource tracking{&caors::memory::default_resource()};
+  caors::tracking_resource tracking{&caors::default_resource()};
   caors::containers::small_vector<int, 0> values(tracking);
 
   values.emplace_back(42);
@@ -193,7 +193,7 @@ TEST_CASE("core small vector - zero inline capacity grows from the resource",
 
 TEST_CASE("core small vector - reserve relocates live elements", "[core][small_vector]") {
   lifetime_value::reset();
-  caors::tracking_resource tracking{&caors::memory::default_resource()};
+  caors::tracking_resource tracking{&caors::default_resource()};
 
   {
     caors::containers::small_vector<lifetime_value, 2> values(tracking);
@@ -290,7 +290,7 @@ TEST_CASE("core small vector - nested small vectors inherit the outer resource",
 
 TEST_CASE("core small vector - inline storage preserves element alignment",
           "[core][small_vector]") {
-  caors::tracking_resource tracking{&caors::memory::default_resource()};
+  caors::tracking_resource tracking{&caors::default_resource()};
   caors::containers::small_vector<over_aligned_value, 2> values(tracking);
   const auto inline_address = reinterpret_cast<std::uintptr_t>(values.data());
 
@@ -308,7 +308,7 @@ TEST_CASE("core small vector - inline storage preserves element alignment",
 TEST_CASE("small vector - default construction uses the fixed Runtime resource",
           "[core][small_vector]") {
   caors::containers::small_vector<int, 2> values;
-  CHECK(values.resource() == &caors::memory::default_resource());
+  CHECK(values.resource() == &caors::default_resource());
 }
 
 TEST_CASE("core small vector - copy construction preserves values and selects resource",
@@ -322,9 +322,9 @@ TEST_CASE("core small vector - copy construction preserves values and selects re
 
   caors::containers::small_vector<int, 2> default_copy{source};
   caors::containers::small_vector<int, 2> selected_resource_copy{
-      source, caors::memory::allocator<int>{target_resource}};
+      source, caors::allocator<int>{target_resource}};
 
-  CHECK(default_copy.resource() == &caors::memory::default_resource());
+  CHECK(default_copy.resource() == &caors::default_resource());
   CHECK(selected_resource_copy.resource() == &target_resource);
   CHECK(std::ranges::equal(default_copy, source));
   CHECK(std::ranges::equal(selected_resource_copy, source));
@@ -485,13 +485,13 @@ TEST_CASE("core small vector - assign stages aliased ranges before replacement",
 TEST_CASE("core small vector - swap exchanges inline and heap values across equivalent resources",
           "[core][small_vector]") {
   auto& first_resource =
-      caors::memory::resource(caors::memory::register_memory_tag("small-vector-first"));
+      caors::resource(caors::register_memory_tag("small-vector-first"));
   auto& second_resource =
-      caors::memory::resource(caors::memory::register_memory_tag("small-vector-second"));
+      caors::resource(caors::register_memory_tag("small-vector-second"));
   caors::containers::small_vector<int, 2> first{{1, 2, 3},
-                                                caors::memory::allocator<int>{first_resource}};
+                                                caors::allocator<int>{first_resource}};
   caors::containers::small_vector<int, 2> second{{8},
-                                                 caors::memory::allocator<int>{second_resource}};
+                                                 caors::allocator<int>{second_resource}};
 
   using std::swap;
   swap(first, second);
@@ -508,11 +508,11 @@ TEST_CASE("core small vector - comparisons ignore capacity and resource", "[core
   std::pmr::monotonic_buffer_resource first_resource;
   std::pmr::monotonic_buffer_resource second_resource;
   caors::containers::small_vector<int, 2> first{{1, 2},
-                                                caors::memory::allocator<int>{first_resource}};
+                                                caors::allocator<int>{first_resource}};
   caors::containers::small_vector<int, 2> equal{{1, 2},
-                                                caors::memory::allocator<int>{second_resource}};
+                                                caors::allocator<int>{second_resource}};
   caors::containers::small_vector<int, 2> greater{{1, 3},
-                                                  caors::memory::allocator<int>{second_resource}};
+                                                  caors::allocator<int>{second_resource}};
   equal.reserve(8);
 
   CHECK(first == equal);
@@ -527,7 +527,7 @@ TEST_CASE("core small vector - at reports an empty range", "[core][small_vector]
 
 TEST_CASE("core small vector - failed relocation keeps the original inline state",
           "[core][small_vector]") {
-  caors::tracking_resource tracking{&caors::memory::default_resource()};
+  caors::tracking_resource tracking{&caors::default_resource()};
   caors::containers::small_vector<throwing_copy_value, 2> values(tracking);
   values.emplace_back(3);
   values.emplace_back(5);
@@ -612,7 +612,7 @@ TEST_CASE("外层容器扩容时移动只含独占指针的内联容器", "[memo
   using inner = caors::containers::small_vector<std::unique_ptr<int>, 1>;
   static_assert(!std::is_copy_constructible_v<inner>);
   std::pmr::monotonic_buffer_resource storage;
-  caors::containers::vector<inner> values{caors::memory::allocator<inner>{storage}};
+  caors::containers::vector<inner> values{caors::allocator<inner>{storage}};
   values.emplace_back().emplace_back(std::make_unique<int>(7));
   values.reserve(values.capacity() + 1);
   CHECK(values.front().resource() == &storage);

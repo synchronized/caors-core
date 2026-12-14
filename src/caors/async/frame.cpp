@@ -12,7 +12,7 @@ namespace caors::detail {
 
 namespace {
 struct frame_header {
-  memory::memory_resource* owner;
+  caors::memory_resource* owner;
   std::size_t total;
 };
 
@@ -21,7 +21,7 @@ std::size_t prefix_size(std::size_t alignment) noexcept {
 }
 } // namespace
 
-void* allocate_frame(std::size_t bytes, std::size_t alignment, memory::memory_resource& resource) {
+void* allocate_frame(std::size_t bytes, std::size_t alignment, caors::memory_resource& resource) {
   const auto prefix = prefix_size(alignment);
   if (bytes > (std::numeric_limits<std::size_t>::max)() - prefix) {
 #if CAORS_HAS_EXCEPTIONS

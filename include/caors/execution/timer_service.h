@@ -35,7 +35,7 @@ public:
 
   /** @brief 预分配 capacity 个定时任务席位。资源须活过服务。 */
   explicit timer_service(std::size_t capacity,
-                         caors::memory::memory_resource& resource = memory::default_resource());
+                         caors::memory_resource& resource = caors::default_resource());
   timer_service(const timer_service&) = delete;
   timer_service& operator=(const timer_service&) = delete;
   /** @brief 关闭并等待内部线程退出。销毁前须结束外部并发访问。 */

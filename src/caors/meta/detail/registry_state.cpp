@@ -75,7 +75,7 @@ build_diagnostic registry_state::freeze() {
     std::uint64_t id;
     type_id host;
   };
-  containers::vector<visit_mark> marks(0, memory::allocator<visit_mark>{resource});
+  containers::vector<visit_mark> marks(0, caors::allocator<visit_mark>{resource});
   marks.reserve(types.size());
   for (const auto& entry : types)
     marks.push_back({entry.first, {}});

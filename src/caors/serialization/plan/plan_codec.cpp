@@ -21,10 +21,10 @@ error check_text(std::string_view text, const execution_options& options) {
 }
 
 struct frame {
-  frame(kind category, std::size_t declared, caors::memory::memory_resource* r)
-      : type(category), count(declared), fields(memory::allocator<caors::record_field>{r}),
-        elements(memory::allocator<caors::sequence_element>{r}),
-        entries(memory::allocator<caors::map_entry>{r}) {}
+  frame(kind category, std::size_t declared, caors::memory_resource* r)
+      : type(category), count(declared), fields(caors::allocator<caors::record_field>{r}),
+        elements(caors::allocator<caors::sequence_element>{r}),
+        entries(caors::allocator<caors::map_entry>{r}) {}
   kind type;
   std::size_t count;
   std::size_t written = 0;
@@ -89,7 +89,7 @@ struct frame {
 class value_output final : public writer {
 public:
   value_output(execution_options& budget, std::size_t depth)
-      : budget_(budget), depth_(depth), stack_(memory::allocator<frame>{budget.scratch_resource}) {}
+      : budget_(budget), depth_(depth), stack_(caors::allocator<frame>{budget.scratch_resource}) {}
   void start_root_session() {
     if (!budget_.max_depth || budget_.max_depth > 256)
       fail(budget_.max_depth ? errc::invalid_argument : errc::recursion_limit);

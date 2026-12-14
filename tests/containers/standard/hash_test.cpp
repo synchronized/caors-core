@@ -11,13 +11,13 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("core containers - hash containers use the selected allocator", "[core]") {
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
 
   using table = caors::containers::unordered_map<int, caors::containers::string>;
   table names{table::allocator_type{tracking}};
-  names.emplace(1, caors::containers::string{"one", caors::memory::allocator<char>{&tracking}});
+  names.emplace(1, caors::containers::string{"one", caors::allocator<char>{&tracking}});
 
-  caors::containers::unordered_set<int> ids{caors::memory::allocator<int>{tracking}};
+  caors::containers::unordered_set<int> ids{caors::allocator<int>{tracking}};
   ids.insert(1);
 
   REQUIRE(names.find(1) != names.end());

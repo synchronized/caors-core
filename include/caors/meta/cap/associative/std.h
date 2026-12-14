@@ -70,7 +70,7 @@ struct associative_traits<std::unordered_map<K, V, Hash, Equal, Allocator>>
   using map_type = std::unordered_map<K, V, Hash, Equal, Allocator>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
-    if constexpr (std::is_same_v<Allocator, caors::memory::allocator<std::pair<const K, V>>>) {
+    if constexpr (std::is_same_v<Allocator, caors::allocator<std::pair<const K, V>>>) {
       return "caors.unordered_map";
     } else {
       return "std.unordered_map";

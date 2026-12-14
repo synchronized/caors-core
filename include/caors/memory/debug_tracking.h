@@ -10,7 +10,7 @@
 #include <source_location>
 #include <span>
 
-namespace caors::memory {
+namespace caors {
 
 /**
  * @brief 单个存活分配的调试记录。
@@ -153,4 +153,4 @@ private:
   debug_tracking_state* state_ = nullptr;
 };
 
-} // namespace caors::memory
+} // namespace caors

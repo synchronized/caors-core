@@ -13,7 +13,7 @@
 #include <limits>
 #include <mutex>
 
-namespace caors::memory {
+namespace caors {
 namespace {
 
 struct debug_allocation_record {
@@ -151,7 +151,7 @@ debug_tracking_resource::debug_tracking_resource(memory_resource* upstream,
                                                  memory_debug_options options)
     : state_(nullptr) {
   memory_resource& resolved = detail::resolve_resource(upstream);
-  memory_resource& storage = memory::default_resource();
+  memory_resource& storage = caors::default_resource();
   state_ = make<debug_tracking_state>(&storage, &resolved, &storage, options);
 }
 
@@ -431,4 +431,4 @@ void* debug_tracking_resource::try_allocate_recorded(std::size_t size, std::size
   return record.public_record.ptr;
 }
 
-} // namespace caors::memory
+} // namespace caors

@@ -11,5 +11,5 @@
 #endif
 extern "C" CAORS_CONSUMER_EXPORT int caors_host_version() { return caors::get_version().minor; }
 extern "C" CAORS_CONSUMER_EXPORT void* caors_host_resource() {
-  return &caors::memory::default_resource();
+  return &caors::default_resource();
 }

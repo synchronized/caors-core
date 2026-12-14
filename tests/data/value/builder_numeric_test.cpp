@@ -42,7 +42,7 @@ TEST_CASE("记录和映射构建器发布长期值，临时资源与输入名称
   value output;
   constexpr std::string_view expected = "field-with-name-longer-than-inline-string-capacity";
   {
-    caors::memory::tracking_resource scratch;
+    caors::tracking_resource scratch;
     {
       record_builder record{{}, &scratch};
       std::string name(expected);

@@ -80,7 +80,7 @@ TEST_CASE("meta type - factory registers resource-aware custom construction", "[
   REQUIRE(type.constructions().size() == 1);
   CHECK(type.constructions().front().source() == caors::meta::construction_source::factory);
 
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
   const auto signature = type.constructions().match(caors::meta::construction_source::factory);
   REQUIRE(signature);
   auto constructed = signature.value().invoke(type, {}, &tracking).value();
@@ -126,7 +126,7 @@ TEST_CASE("meta type - resource default construction propagates allocator", "[me
   const caors::meta::type type = test_registry.find_type<value_type>();
   REQUIRE(type.valid());
 
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
   caors::any value = caors::meta::make_any(std::allocator_arg, &tracking, type);
 
   REQUIRE(value.valid());
@@ -154,8 +154,8 @@ TEST_CASE("选中的工厂失败后保留失败结果", "[meta][factory]") {
   caors::meta::registry registry;
   auto builder = caors::meta::registration::type_<sample>(registry, "local.null_factory");
   builder.factory(
-      +[](caors::memory::memory_resource*) -> void* { return nullptr; },
-      +[](caors::memory::memory_resource*, void*) noexcept {});
+      +[](caors::memory_resource*) -> void* { return nullptr; },
+      +[](caors::memory_resource*, void*) noexcept {});
   REQUIRE(builder.commit().ok());
   auto type = builder.get();
   REQUIRE(caors::meta::make_any(type));

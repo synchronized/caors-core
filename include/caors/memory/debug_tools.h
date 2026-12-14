@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace caors::memory {
+namespace caors {
 
 /** @brief 将调试分配器的存活分配记录收集为数组。文本仍借用原存储，输出资源只在源锁外分配。 */
 [[nodiscard]] inline std::vector<memory_debug_record, allocator<memory_debug_record>>
@@ -30,4 +30,4 @@ collect_live_allocations(const debug_tracking_resource& resource,
   }
 }
 
-} // namespace caors::memory
+} // namespace caors

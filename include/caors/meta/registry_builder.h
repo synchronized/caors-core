@@ -318,7 +318,7 @@ public:
     const auto& native = *detail::type_descriptor_of<U>();
     return extension_builder<U>{extensions_, native, default_registration_name<U>(),
                                 registry_ ? *registry_->internal_resource()
-                                          : memory::default_resource()};
+                                          : caors::default_resource()};
   }
   /** @brief 解析所有扩展并冻结本代。失败返回冲突位置，保留已提交的声明和扩展以供重试。 */
   [[nodiscard]] CAORS_API result<registry_ref, build_diagnostic> build();

@@ -14,7 +14,7 @@ using namespace caors::execution;
 
 static_assert(!config::has_background_threads);
 
-memory::tracking_resource queue_memory;
+caors::tracking_resource queue_memory;
 struct browser_host {
   manual_executor game{1, 1, queue_memory};
   manual_executor workers{0, 2, queue_memory};

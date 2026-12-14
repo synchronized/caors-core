@@ -560,7 +560,7 @@ visit_elements(const detail::plan_set_data& plans, const detail::plan_node& node
 template <typename Visit>
 result<void, plan_error>
 visit_fields(const detail::plan_node& node, const meta::const_any_ref& source,
-             caors::memory::memory_resource* scratch_resource, Visit&& visit) {
+             caors::memory_resource* scratch_resource, Visit&& visit) {
   for (const auto& field : node.fields) {
     meta::any owned;
     meta::const_any_ref child;
@@ -678,7 +678,7 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= 2 * count;
     containers::vector<caors::map_entry> entries{
-        memory::allocator<caors::map_entry>{budget.scratch_resource}};
+        caors::allocator<caors::map_entry>{budget.scratch_resource}};
     entries.reserve(count);
     std::optional<plan_error> issue;
     auto entry = [&](const void* k, const void* v) {
@@ -729,7 +729,7 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
     budget.max_nodes -= count;
     const auto* identity = node.sequence_identity;
     containers::vector<caors::sequence_element> result{
-        memory::allocator<caors::sequence_element>{budget.scratch_resource}};
+        caors::allocator<caors::sequence_element>{budget.scratch_resource}};
     result.reserve(count);
     auto status = visit_elements(
         plans, node, source, count,

@@ -26,7 +26,7 @@ void require(bool success) {
 constexpr std::size_t iterations = 10'000;
 
 template <typename Operation> void measure(std::string_view name, Operation operation) {
-  caors::tracking_resource tracking{&caors::memory::default_resource()};
+  caors::tracking_resource tracking{&caors::default_resource()};
   operation(&tracking);
   const auto statistics = tracking.statistics();
   require(statistics.bytes_in_use == 0);
@@ -35,7 +35,7 @@ template <typename Operation> void measure(std::string_view name, Operation oper
   const auto total_begin = std::chrono::steady_clock::now();
   for (std::size_t index = 0; index < iterations; ++index) {
     const auto begin = std::chrono::steady_clock::now();
-    operation(&caors::memory::default_resource());
+    operation(&caors::default_resource());
     samples.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(
                           std::chrono::steady_clock::now() - begin)
                           .count());
@@ -59,7 +59,7 @@ struct counting_trace_sink final : caors::diagnostics::trace_sink {
 
 int main() {
   using namespace caors::execution;
-  measure("manual.lifecycle", [](caors::memory::memory_resource* resource) {
+  measure("manual.lifecycle", [](caors::memory_resource* resource) {
     manual_executor queue{1, 0, *resource};
     bool ran{};
     require(queue.try_post(work_item{*resource, [&]() noexcept { ran = true; }}).has_value());
@@ -70,7 +70,7 @@ int main() {
   caors::integration::execution_trace observer{sink, "manual"};
   manual_executor queue{1, 0, queue_resource};
   const auto setup_allocations = queue_resource.statistics().allocation_count;
-  auto post_poll = [&](caors::memory::memory_resource* resource) {
+  auto post_poll = [&](caors::memory_resource* resource) {
     bool ran{};
     require(queue.try_post(work_item{*resource, [&]() noexcept { ran = true; }}).has_value());
     require(queue.poll() == 1 && ran);
@@ -83,7 +83,7 @@ int main() {
   require(queue_resource.statistics().allocation_count == setup_allocations);
   queue.set_work_observer(nullptr);
   thread_pool pool{{.worker_count = 1, .queue_capacity = 2}};
-  measure("pool.roundtrip", [&](caors::memory::memory_resource* resource) {
+  measure("pool.roundtrip", [&](caors::memory_resource* resource) {
     std::binary_semaphore done{0};
     require(pool.try_post(work_item{*resource, []() noexcept {}}).has_value());
     require(pool.try_post(work_item{[&]() noexcept { done.release(); }}).has_value());

@@ -31,7 +31,7 @@ int main() {
   static_assert(caors::identity::declared_type_name<unnamed>().empty());
   static_assert(caors::identity::declared_type_guid<const actor&>() ==
                 caors::identity::type_guid_traits<actor>::value);
-  using namespace caors::memory;
+  using namespace caors;
   if (set_memory_tag_limits({0, 0}))
     return 2;
   const auto string_tag = register_memory_tag("caors.string_name");

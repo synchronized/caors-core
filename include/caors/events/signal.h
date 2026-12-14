@@ -33,7 +33,7 @@ public:
   using connection_type = connection;
   using id_type = connection::id_type;
 
-  explicit signal(caors::memory::memory_resource* resource = nullptr)
+  explicit signal(caors::memory_resource* resource = nullptr)
       : slots_(typename slot_list::allocator_type{resource}), retired_(slots_.get_allocator()),
         owner_(std::make_shared<connection::state>(
             connection::state{this, &disconnect_from_connection})) {}
@@ -99,7 +99,7 @@ public:
   /** @brief 拥有目标的副本或移动值。传入显式 delegate 可借用现有对象。 */
   template <typename Callable>
     requires std::constructible_from<caors::unique_function<signature_type>,
-                                     caors::memory::memory_resource&, Callable>
+                                     caors::memory_resource&, Callable>
   [[nodiscard]] connection connect(Callable&& callable) {
     return add(caors::unique_function<signature_type>{*slots_.get_allocator().resource(),
                                                      std::forward<Callable>(callable)});

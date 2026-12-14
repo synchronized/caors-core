@@ -10,7 +10,7 @@
 namespace caors::containers {
 
 /** @brief 双端队列。 */
-template <typename T, typename Alloc = caors::memory::allocator<T>>
+template <typename T, typename Alloc = caors::allocator<T>>
 using deque = std::deque<T, Alloc>;
 
 } // namespace caors::containers

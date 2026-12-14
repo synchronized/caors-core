@@ -56,7 +56,7 @@ struct node_execution {
   std::shared_ptr<joined_group> children;
   const void* binding{};
   std::atomic<bool> failed{};
-  std::optional<memory::arena_scope> scratch;
+  std::optional<caors::arena_scope> scratch;
 };
 struct graph_data {
   graph_data() : affinities(0), domains(0), jobs(0), edges(0), indegrees(0), levels(0) {}
@@ -819,10 +819,10 @@ result<job_graph, job_error> job_graph_builder::build() && {
 bool job_context::stop_requested() const noexcept { return node_.failed || cancelled_; }
 const void* job_context::binding_address() const noexcept { return node_.binding; }
 void job_context::fail() noexcept { node_.failed = true; }
-memory::memory_resource& job_context::scratch_resource() const noexcept {
+caors::memory_resource& job_context::scratch_resource() const noexcept {
   if (!node_.scratch) {
     // 与宿主的 thread_scratch 分开，协助执行或嵌套轮询时只回滚本节点的临时分配。
-    thread_local memory::arena_resource arena;
+    thread_local caors::arena_resource arena;
     node_.scratch.emplace(arena);
   }
   return *node_.scratch->resource();

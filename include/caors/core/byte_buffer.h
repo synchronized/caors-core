@@ -32,7 +32,7 @@ public:
 
 private:
   friend class byte_buffer;
-  static shared_byte_buffer take_block(memory::memory_block& block, std::size_t size);
+  static shared_byte_buffer take_block(caors::memory_block& block, std::size_t size);
   shared_byte_buffer(std::shared_ptr<const std::byte> bytes, std::size_t size) noexcept
       : bytes_(std::move(bytes)), size_(size) {}
   std::shared_ptr<const std::byte> bytes_;
@@ -43,7 +43,7 @@ private:
 class byte_buffer final {
 public:
   explicit byte_buffer(
-      caors::memory::memory_resource& resource = memory::default_resource()) noexcept
+      caors::memory_resource& resource = caors::default_resource()) noexcept
       : resource_(&resource) {}
   byte_buffer(byte_buffer&& other) noexcept
       : block_(std::move(other.block_)), size_(std::exchange(other.size_, 0)),
@@ -61,7 +61,7 @@ public:
   [[nodiscard]] std::size_t size() const noexcept { return size_; }
   [[nodiscard]] std::size_t capacity() const noexcept { return block_.size(); }
   [[nodiscard]] bool empty() const noexcept { return size_ == 0; }
-  [[nodiscard]] caors::memory::memory_resource& resource() const noexcept { return *resource_; }
+  [[nodiscard]] caors::memory_resource& resource() const noexcept { return *resource_; }
   /** @brief 借出可写地址。若冻结时仍使用此块，冻结会复制已写入的字节。 */
   [[nodiscard]] std::byte* data() noexcept {
     writable_alias_ = static_cast<bool>(block_);
@@ -100,9 +100,9 @@ public:
 
 private:
   [[nodiscard]] std::byte* storage() noexcept { return static_cast<std::byte*>(block_.data()); }
-  memory::memory_block block_;
+  caors::memory_block block_;
   std::size_t size_ = 0;
-  caors::memory::memory_resource* resource_;
+  caors::memory_resource* resource_;
   bool writable_alias_ = false;
 };
 

@@ -31,7 +31,7 @@ namespace caors::meta {
 /** @brief registry 创建选项。 */
 struct registry_options {
   /** @brief registry 内部状态使用的资源；为空时使用 CAORS process/library 资源。 */
-  memory::memory_resource* internal_resource = nullptr;
+  caors::memory_resource* internal_resource = nullptr;
 };
 
 /**
@@ -77,7 +77,7 @@ public:
   [[nodiscard]] void* upcast(type_id id, type_id base_id, void* value) const;
   [[nodiscard]] std::size_t size() const noexcept;
   /** @brief 返回 registry 内部长期数据使用的资源。 */
-  [[nodiscard]] memory::memory_resource* internal_resource() const noexcept;
+  [[nodiscard]] caors::memory_resource* internal_resource() const noexcept;
 
 private:
   template <typename T> friend class ::caors::meta::registration::enum_builder;
@@ -89,7 +89,7 @@ private:
   // 直接提交时检查依赖，构建器分阶段登记的依赖在 build() 时统一检查。
   [[nodiscard]] error commit_type(detail::type_data pending);
   [[nodiscard]] error stage_type(detail::type_data& pending);
-  memory::memory_resource* state_resource_ = nullptr;
+  caors::memory_resource* state_resource_ = nullptr;
   detail::registry_state* state_ = nullptr;
 };
 

@@ -27,7 +27,7 @@
 #include <malloc.h>
 #endif
 
-namespace caors::memory {
+namespace caors {
 namespace {
 
 [[noreturn]] void allocation_failure() {
@@ -327,4 +327,4 @@ memory_resource& resource(memory_tag tag) { return tag_resource(tag); }
 
 memory_tag_statistics statistics(memory_tag tag) { return tag_resource(tag).statistics(); }
 
-} // namespace caors::memory
+} // namespace caors

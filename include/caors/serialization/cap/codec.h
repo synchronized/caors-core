@@ -72,10 +72,10 @@ namespace caors::serialization::cap {
 /** @brief 格式无关的 Codec 擦除操作。写出、构造和就地恢复可独立提供。 */
 struct codec_ops {
   error (*write)(writer&, const void*){};
-  result<meta::any> (*construct)(meta::type, reader_node, caors::memory::memory_resource*){};
+  result<meta::any> (*construct)(meta::type, reader_node, caors::memory_resource*){};
   error (*restore_into)(reader_node, void*){};
   error (*write_fields)(writer&, const void*, codec_write_context&){};
-  result<meta::any> (*construct_fields)(meta::type, reader_node, caors::memory::memory_resource*,
+  result<meta::any> (*construct_fields)(meta::type, reader_node, caors::memory_resource*,
                                         codec_read_context&){};
   error (*restore_fields)(reader_node, void*, codec_read_context&){};
 };
@@ -176,7 +176,7 @@ public:
   }
   /** @brief 在指定资源上直接构造宿主值，错误时返回 Codec 的原因。 */
   [[nodiscard]] result<meta::any> construct(reader_node input,
-                                            caors::memory::memory_resource* resource = nullptr,
+                                            caors::memory_resource* resource = nullptr,
                                             codec_read_context* context = nullptr) const {
     if (!valid())
       return unexpected{error{errc::unsupported}};
@@ -212,7 +212,7 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
       { Codec::write(out, source) } -> std::same_as<error>;
     };
     constexpr bool uses_resource =
-        requires(serialization::reader_node in, caors::memory::memory_resource* resource) {
+        requires(serialization::reader_node in, caors::memory_resource* resource) {
           { Codec::construct(in, resource) } -> serialization::cap::detail::constructed_value<T>;
         };
     constexpr bool constructs = uses_resource || requires(serialization::reader_node in) {
@@ -228,7 +228,7 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
           { Codec::write(out, v, ctx) } -> std::same_as<error>;
         };
     constexpr bool constructs_fields = requires(serialization::reader_node in, read_context& ctx,
-                                                caors::memory::memory_resource* resource) {
+                                                caors::memory_resource* resource) {
       { Codec::construct(in, resource, ctx) } -> serialization::cap::detail::constructed_value<T>;
     };
     constexpr bool restores_fields =
@@ -254,7 +254,7 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
     }
     if constexpr (constructs) {
       codec.ops.construct = [](meta::type type, serialization::reader_node in,
-                               caors::memory::memory_resource* resource) {
+                               caors::memory_resource* resource) {
         return meta::detail::any_construction::convert<T>(std::move(type), resource, [&] {
           if constexpr (uses_resource)
             return Codec::construct(in, resource);
@@ -274,7 +274,7 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
       };
     if constexpr (constructs_fields)
       codec.ops.construct_fields = [](meta::type type, serialization::reader_node in,
-                                      caors::memory::memory_resource* resource, read_context& ctx) {
+                                      caors::memory_resource* resource, read_context& ctx) {
         return meta::detail::any_construction::convert<T>(
             std::move(type), resource, [&] { return Codec::construct(in, resource, ctx); });
       };

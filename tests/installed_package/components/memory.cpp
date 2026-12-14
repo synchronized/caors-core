@@ -22,7 +22,7 @@
 #endif
 
 int main() {
-  using namespace caors::memory;
+  using namespace caors;
   static_assert(std::is_same_v<decltype(memory_tag_statistics::allocation_count), std::uint64_t>);
   static_assert(std::is_same_v<decltype(memory_tag_statistics::deallocation_count), std::uint64_t>);
   const auto original = memory_tag_table_statistics().limits;
@@ -94,22 +94,22 @@ int main() {
   if (borrowed_name != label ||
       memory_tag_name(register_memory_tag(label)).data() != borrowed_name.data())
     return 16;
-  caors::memory::allocator<int> alloc{caors::memory::resource(tag)};
+  caors::allocator<int> alloc{caors::resource(tag)};
   auto* ints = alloc.allocate(2);
-  auto* raw = caors::memory::heap_allocate(32, 32, tag);
-  const auto live = caors::memory::statistics(tag).live_bytes;
-  caors::memory::heap_deallocate(raw);
+  auto* raw = caors::heap_allocate(32, 32, tag);
+  const auto live = caors::statistics(tag).live_bytes;
+  caors::heap_deallocate(raw);
   alloc.deallocate(ints, 2);
-  if (live != 32 + 2 * sizeof(int) || caors::memory::statistics(tag).live_bytes != 0)
+  if (live != 32 + 2 * sizeof(int) || caors::statistics(tag).live_bytes != 0)
     return 1;
-  caors::memory::arena_resource arena{64};
+  caors::arena_resource arena{64};
   {
-    caors::memory::arena_scope scope{arena};
+    caors::arena_scope scope{arena};
     (void)scope.resource()->allocate(8, 8);
   }
   if (arena.statistics().bytes_in_use != 0)
     return 1;
-  caors::memory::memory_budget budget{8};
+  caors::memory_budget budget{8};
   {
     const auto reservation = budget.try_reserve(8);
     if (!reservation || budget.try_reserve(1))
@@ -117,10 +117,10 @@ int main() {
   }
   if (budget.used() != 0)
     return 1;
-  auto* object = caors::memory::make<int>(42);
+  auto* object = caors::make<int>(42);
   const auto value = *object;
-  caors::memory::destroy(object);
-  auto block = caors::memory::allocate_block(32, 16);
+  caors::destroy(object);
+  auto block = caors::allocate_block(32, 16);
   const auto allocation = block.release();
   allocation.resource->deallocate(allocation.data, allocation.size, allocation.alignment);
   return value == 42 && !block && allocation.size == 32 && allocation.alignment == 16 ? 0 : 1;

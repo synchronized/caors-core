@@ -10,7 +10,7 @@
 #include <string_view>
 #include <system_error>
 
-namespace caors::memory {
+namespace caors {
 
 /** @brief 单一 Runtime 内的分配用途标识。默认构造表示通用堆标签 0。 */
 class memory_tag {
@@ -73,4 +73,4 @@ try_register_memory_tag(std::string_view name);
 /** @brief 读取原始分配标签的载荷及计数；经其他标签释放仍计入原标签。 */
 [[nodiscard]] CAORS_API memory_tag_statistics statistics(memory_tag tag);
 
-} // namespace caors::memory
+} // namespace caors

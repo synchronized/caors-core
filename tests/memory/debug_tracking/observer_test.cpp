@@ -11,7 +11,7 @@
 #endif
 
 namespace {
-using resource = caors::memory::debug_tracking_resource;
+using resource = caors::debug_tracking_resource;
 using event_kind = resource::event_kind;
 
 struct nested_observer {
@@ -25,7 +25,7 @@ struct nested_observer {
     ++self.received;
     std::size_t live = 0;
     self.first.for_each_live_allocation(
-        [](const caors::memory::memory_debug_record&, void* n) { ++*static_cast<std::size_t*>(n); },
+        [](const caors::memory_debug_record&, void* n) { ++*static_cast<std::size_t*>(n); },
         &live);
     self.valid &= size == 1 && alignment == 16 && live == (kind == event_kind::allocated ? 1U : 0U);
     for (auto* target : {&self.first, &self.second}) {
@@ -91,7 +91,7 @@ TEST_CASE("两个分配线程可以同时进入同一内存观察器", "[memory]
 #endif
 
 TEST_CASE("跟踪资源的累计字节可跨越 4 GiB，活动用量仍按实际分配统计", "[memory]") {
-  using namespace caors::memory;
+  using namespace caors;
   tracking_resource upstream;
   memory_debug_options options;
   options.guard_size = 0;

@@ -11,7 +11,7 @@
 #include <limits>
 #include <memory>
 
-namespace caors::memory {
+namespace caors {
 
 arena_resource::arena_resource(std::size_t initial_capacity, memory_resource* upstream)
     : upstream_(&detail::resolve_resource(upstream)),
@@ -161,7 +161,7 @@ bool arena_resource::try_add_chunk(std::size_t capacity, bool large) noexcept {
   }
 
   void* memory =
-      detail::try_resource_allocate(*upstream_, capacity, memory::default_memory_alignment);
+      detail::try_resource_allocate(*upstream_, capacity, caors::default_memory_alignment);
   if (memory == nullptr) {
     upstream_->deallocate(added, sizeof(chunk), alignof(chunk));
     return false;
@@ -219,7 +219,7 @@ void arena_resource::release_all() noexcept {
   chunk* item = initial_.next;
   while (item != nullptr) {
     chunk* next = item->next;
-    upstream_->deallocate(item->memory, item->capacity, memory::default_memory_alignment);
+    upstream_->deallocate(item->memory, item->capacity, caors::default_memory_alignment);
     upstream_->deallocate(item, sizeof(chunk), alignof(chunk));
     item = next;
   }
@@ -244,4 +244,4 @@ arena_resource& thread_scratch() noexcept {
   return resource;
 }
 
-} // namespace caors::memory
+} // namespace caors

@@ -12,7 +12,7 @@
 #include <limits>
 #include <new>
 
-namespace caors::memory {
+namespace caors {
 namespace {
 
 struct free_block {
@@ -78,7 +78,7 @@ size_class_pool_resource::size_class_pool_resource(size_class_pool_options optio
     detail::fail_invalid_argument("invalid size class pool options");
   }
 
-  memory_resource& storage = memory::default_resource();
+  memory_resource& storage = caors::default_resource();
   void* memory = storage.allocate(sizeof(state), alignof(state));
   state_ = ::new (memory) state(options, detail::resolve_resource(upstream));
   state_->storage = &storage;
@@ -265,4 +265,4 @@ bool size_class_pool_resource::do_is_equal(const memory_resource& other) const n
   return this == &other;
 }
 
-} // namespace caors::memory
+} // namespace caors

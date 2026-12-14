@@ -18,7 +18,7 @@ namespace caors::serialization::json {
 
 /** @brief 在指定暂存资源上解析；记录、序列和字符串的结果独立于该资源。 */
 [[nodiscard]] CAORS_API value_result parse(std::string_view text, options settings,
-                                           caors::memory::memory_resource* scratch_resource);
+                                           caors::memory_resource* scratch_resource);
 
 /** @brief 将不可变值写为 UTF-8 的 caors.value v1 自描述文档。
  * 深度预算最高为 256。非法 UTF-8、超出预算或参数错误均返回失败，成功时结果独立拥有全文。

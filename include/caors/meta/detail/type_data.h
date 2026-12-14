@@ -55,7 +55,7 @@ struct CAORS_API type_data {
   const type_descriptor* descriptor{};
 
   type_data() = default;
-  type_data(type_id type_key, string_name type_name, memory::memory_resource* resource = nullptr);
+  type_data(type_id type_key, string_name type_name, caors::memory_resource* resource = nullptr);
   type_data(const type_data& other) = delete;
   type_data& operator=(const type_data& other) = delete;
   type_data(type_data&&) noexcept;
@@ -68,10 +68,10 @@ struct CAORS_API type_data {
   [[nodiscard]] const parent_cast_ops* parent_cast() const noexcept;
 
   [[nodiscard]] constexpr bool valid() const noexcept { return static_cast<bool>(id); }
-  [[nodiscard]] constexpr memory::memory_resource* resource() const noexcept { return resource_; }
+  [[nodiscard]] constexpr caors::memory_resource* resource() const noexcept { return resource_; }
 
   /** @brief 将记录拥有的动态存储迁移到指定注册表资源。 */
-  void rebind_resource(memory::memory_resource* resource);
+  void rebind_resource(caors::memory_resource* resource);
 
   void set_parent_id(type_id parent_id);
   void set_parent_cast(parent_cast_ops cast);
@@ -102,13 +102,13 @@ struct CAORS_API type_data {
   [[nodiscard]] bool contains_capability(type_id key) const noexcept;
   [[nodiscard]] error
   add_owned_capability(type_id key,
-                       memory::unique_ptr<cap::detail::owned_capability_base> capability);
+                       caors::unique_ptr<cap::detail::owned_capability_base> capability);
 
 private:
   friend struct extension_entry;
   [[nodiscard]] type_details& ensure_details();
 
-  memory::memory_resource* resource_ = &memory::default_resource();
+  caors::memory_resource* resource_ = &caors::default_resource();
   type_details* details_ = nullptr;
 };
 

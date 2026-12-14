@@ -58,13 +58,13 @@ inline void retained_deallocate(void* ptr, std::size_t size, std::size_t alignme
 }
 
 struct violation_capture {
-  caors::memory::debug_tracking_resource* resource = nullptr;
-  std::array<caors::memory::memory_debug_violation_kind, 4> kinds{};
+  caors::debug_tracking_resource* resource = nullptr;
+  std::array<caors::memory_debug_violation_kind, 4> kinds{};
   std::size_t count = 0;
   bool reentered = false;
 };
 
-inline void capture_violation(const caors::memory::memory_debug_violation& violation,
+inline void capture_violation(const caors::memory_debug_violation& violation,
                               void* user_data) noexcept {
   auto* capture = static_cast<violation_capture*>(user_data);
   if (capture->count < capture->kinds.size()) {

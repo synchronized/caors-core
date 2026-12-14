@@ -49,8 +49,8 @@ struct execution_options {
   std::size_t max_string_bytes = 64U * 1024U * 1024U;
   bool ignore_unknown_fields = false;
   bool allow_intern = false;
-  caors::memory::memory_resource* scratch_resource = nullptr;
-  caors::memory::memory_resource* result_resource = nullptr;
+  caors::memory_resource* scratch_resource = nullptr;
+  caors::memory_resource* result_resource = nullptr;
   /** @brief 单个逻辑二进制值的最大字节数。 */
   std::size_t max_binary_bytes = 64U * 1024U * 1024U;
   /** @brief 单份普通配置输入或输出的最大字节数。 */

@@ -11,9 +11,9 @@ namespace caors::meta::detail {
 // 每次登记独有的形参名和尾部默认值。原生形参类型由静态签名共享。
 class method_parameters final {
 public:
-  explicit method_parameters(memory::memory_resource& resource = memory::default_resource())
-      : defaults_(memory::allocator<any>{resource}),
-        names_(memory::allocator<string_name>{resource}) {}
+  explicit method_parameters(caors::memory_resource& resource = caors::default_resource())
+      : defaults_(caors::allocator<any>{resource}),
+        names_(caors::allocator<string_name>{resource}) {}
 
   [[nodiscard]] bool add_name(const method_signature& signature, string_name name);
   [[nodiscard]] bool add_default(const method_signature& signature, any&& value);

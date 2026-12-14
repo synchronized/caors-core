@@ -7,7 +7,7 @@ namespace caors::execution {
 
 serial_executor::serial_executor(executor_ref backend, std::size_t queue_capacity,
                                  continuation_slots continuation_capacity,
-                                 caors::memory::memory_resource& resource)
+                                 caors::memory_resource& resource)
     : backend_(backend), queue_(executor_ref{*this}, queue_capacity, continuation_capacity,
                                 resource, nullptr, &backend_) {}
 

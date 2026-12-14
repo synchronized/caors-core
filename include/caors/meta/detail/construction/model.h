@@ -20,7 +20,7 @@ concept construction_input_parameter = !std::is_volatile_v<std::remove_reference
 
 template <typename T>
 construction_data
-construction_data::make_resource_factory(caors::memory::memory_resource& record_resource,
+construction_data::make_resource_factory(caors::memory_resource& record_resource,
                                          construction::resource_factory_fn create,
                                          construction::resource_destroy_fn destroy) {
   construction_data signature{
@@ -31,7 +31,7 @@ construction_data::make_resource_factory(caors::memory::memory_resource& record_
 }
 
 template <typename T, typename... Parameters, typename Call>
-construction_data construction_data::describe(caors::memory::memory_resource& resource, Call call,
+construction_data construction_data::describe(caors::memory_resource& resource, Call call,
                                               construction_source source) {
   static_assert(std::is_nothrow_destructible_v<T>);
   static const std::array<parameter_descriptor, sizeof...(Parameters)> parameters{
@@ -48,17 +48,17 @@ construction_data construction_data::describe(caors::memory::memory_resource& re
 }
 
 template <typename T, typename... Parameters>
-construction_data construction_data::make(caors::memory::memory_resource& record_resource) {
+construction_data construction_data::make(caors::memory_resource& record_resource) {
   static_assert((detail::construction_input_parameter<Parameters> && ...));
   return make_constructor<T, Parameters...>(record_resource);
 }
 
 template <typename T, typename... Parameters>
 construction_data
-construction_data::make_constructor(caors::memory::memory_resource& record_resource) {
+construction_data::make_constructor(caors::memory_resource& record_resource) {
   return describe<T, Parameters...>(
       record_resource,
-      [](meta::type type, auto args, caors::memory::memory_resource* resource) -> result<any> {
+      [](meta::type type, auto args, caors::memory_resource* resource) -> result<any> {
         return [&]<std::size_t... I>(std::index_sequence<I...>) {
           return any::emplace<T>(std::move(type), resource,
                                  detail::argument_value<Parameters>(args[I])...);
@@ -67,14 +67,14 @@ construction_data::make_constructor(caors::memory::memory_resource& record_resou
 }
 
 template <typename T, auto Factory, typename R, typename... Parameters>
-construction_data construction_data::make_factory(caors::memory::memory_resource& record_resource,
+construction_data construction_data::make_factory(caors::memory_resource& record_resource,
                                                   R (*)(Parameters...)) {
   static_assert(Factory != nullptr);
   static_assert((detail::construction_input_parameter<Parameters> && ...));
 
   return describe<T, Parameters...>(
       record_resource,
-      [](meta::type type, auto args, caors::memory::memory_resource* resource) -> result<any> {
+      [](meta::type type, auto args, caors::memory_resource* resource) -> result<any> {
         return [&]<std::size_t... I>(std::index_sequence<I...>) {
           return detail::any_construction::from_factory<T>(std::move(type), resource, [&]() -> R {
             return Factory(detail::argument_value<Parameters>(args[I])...);

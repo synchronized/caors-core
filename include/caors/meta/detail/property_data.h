@@ -28,7 +28,7 @@ struct property_ops {
   const void* (*borrow_const)(const void* state, const void* object){};
   void* (*borrow_mutable)(const void* state, void* object){};
   result<any> (*read)(const void* state, const void* object, type native,
-                      caors::memory::memory_resource*){};
+                      caors::memory_resource*){};
   result<void> (*set_copy)(const void* state, void* object, const void* source){};
   result<void> (*set_move)(const void* state, void* object, void* source){};
 };
@@ -40,7 +40,7 @@ struct property_data final {
   string_name name{};
   const property_ops* ops{};
   caors::erased_storage state{};
-  memory::unique_ptr<metadata_set> metadata{};
+  caors::unique_ptr<metadata_set> metadata{};
   std::size_t offset{};
   property_storage_kind kind = property_storage_kind::accessor;
   bool mutable_borrow{};
@@ -48,15 +48,15 @@ struct property_data final {
   property_data() = default;
   property_data(string_name field_name, const property_ops& operations,
                 property_storage_kind storage, bool borrow_mutable,
-                caors::memory::memory_resource* resource, std::size_t member_offset = 0)
+                caors::memory_resource* resource, std::size_t member_offset = 0)
       : name(field_name), ops(&operations),
-        state(resource ? *resource : memory::default_resource()), offset(member_offset),
+        state(resource ? *resource : caors::default_resource()), offset(member_offset),
         kind(storage), mutable_borrow(borrow_mutable) {}
 
   template <typename State>
   property_data(string_name field_name, const property_ops& operations,
                 property_storage_kind storage, bool borrow_mutable,
-                caors::memory::memory_resource* resource, State payload, std::size_t member_offset)
+                caors::memory_resource* resource, State payload, std::size_t member_offset)
       : property_data(field_name, operations, storage, borrow_mutable, resource, member_offset) {
     state.emplace<State>(std::move(payload));
   }
@@ -71,7 +71,7 @@ struct property_data final {
 
   metadata_set& mutable_metadata() {
     if (!metadata)
-      metadata = memory::make_unique<metadata_set>(&state.resource(), state.resource());
+      metadata = caors::make_unique<metadata_set>(&state.resource(), state.resource());
     return *metadata;
   }
 
@@ -90,7 +90,7 @@ struct property_data final {
                : nullptr;
   }
   result<any> read(const void* object, type native,
-                   caors::memory::memory_resource* resource = nullptr) const;
+                   caors::memory_resource* resource = nullptr) const;
   result<void> set_copy(void* object, const void* source, type native) const;
   result<void> set_move(void* object, void* source, type native) const;
 };

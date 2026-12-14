@@ -23,7 +23,7 @@ class representation_facade final : public facade_base<representation> {
   meta::type rep_{};
   result<any> convert(representation_ops::convert call, const const_any_ref& src,
                       const meta::type& input, const meta::type& output,
-                      caors::memory::memory_resource* r) const {
+                      caors::memory_resource* r) const {
     if (!call)
       return unexpected{error{registration_errc::unsupported}};
     if (!src.valid() || !input.same_context_type(src.get_type()))
@@ -44,13 +44,13 @@ public:
   /** @brief 成功时返回独立表达值，结果资源须活过返回的 Any。 */
   [[nodiscard]] result<any>
   to_representation(const const_any_ref& src,
-                    caors::memory::memory_resource* resource = nullptr) const {
+                    caors::memory_resource* resource = nullptr) const {
     return convert(valid() ? binding_->ops.to : nullptr, src, owner_, rep_, resource);
   }
   /** @brief 从表达值完整构造原生对象。 */
   [[nodiscard]] result<any>
   from_representation(const const_any_ref& src,
-                      caors::memory::memory_resource* resource = nullptr) const {
+                      caors::memory_resource* resource = nullptr) const {
     return convert(valid() ? binding_->ops.from : nullptr, src, rep_, owner_, resource);
   }
 };

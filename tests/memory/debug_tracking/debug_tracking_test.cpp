@@ -9,7 +9,7 @@
 
 using namespace caors::tests::debug_tracking;
 TEST_CASE("memory debug tracking - detects deallocation mismatches", "[memory]") {
-  caors::memory::debug_tracking_resource debug(&caors::memory::default_resource());
+  caors::debug_tracking_resource debug(&caors::default_resource());
 
   void* ptr = debug.allocate(32, 16);
   debug.deallocate(ptr, 64, 16);
@@ -27,7 +27,7 @@ TEST_CASE("memory debug tracking - detects deallocation mismatches", "[memory]")
 
 using namespace caors::tests::debug_tracking;
 TEST_CASE("memory debug tracking - detects invalid deallocation", "[memory]") {
-  caors::memory::debug_tracking_resource debug(&caors::memory::default_resource());
+  caors::debug_tracking_resource debug(&caors::default_resource());
 
   void* ptr = debug.allocate(32, 16);
   debug.deallocate(ptr, 32, 16);
@@ -47,12 +47,12 @@ TEST_CASE("memory debug tracking - detects invalid deallocation", "[memory]") {
 using namespace caors::tests::debug_tracking;
 TEST_CASE("memory debug tracking - keeps failed allocations out of live records", "[memory]") {
   failing_memory_state state;
-  caors::memory::callback_memory_resource failing(&failed_allocate, &failed_deallocate, &state);
-  caors::memory::debug_tracking_resource debug(&failing);
+  caors::callback_memory_resource failing(&failed_allocate, &failed_deallocate, &state);
+  caors::debug_tracking_resource debug(&failing);
 
   CHECK(debug.try_allocate_debug(48, 32, "failed") == nullptr);
   CHECK(debug.live_allocation_count() == 0);
-  CHECK(caors::memory::collect_live_allocations(debug).empty());
+  CHECK(caors::collect_live_allocations(debug).empty());
   CHECK(debug.debug_statistics().memory.allocation_count == 0);
   CHECK(state.allocate_count == 1);
 }
@@ -63,7 +63,7 @@ TEST_CASE("memory debug tracking - keeps failed allocations out of live records"
 
 using namespace caors::tests::debug_tracking;
 TEST_CASE("memory debug tracking - records live allocations", "[memory]") {
-  caors::memory::debug_tracking_resource debug(&caors::memory::default_resource());
+  caors::debug_tracking_resource debug(&caors::default_resource());
 
   void* ptr = debug.allocate_debug(64, 32, "debug-buffer");
 
@@ -74,7 +74,7 @@ TEST_CASE("memory debug tracking - records live allocations", "[memory]") {
 
   std::size_t visited_count = 0;
   debug.for_each_live_allocation(
-      [](const caors::memory::memory_debug_record& record, void* user_data) {
+      [](const caors::memory_debug_record& record, void* user_data) {
         auto* count = static_cast<std::size_t*>(user_data);
         if (record.ptr != nullptr) {
           ++(*count);
@@ -83,7 +83,7 @@ TEST_CASE("memory debug tracking - records live allocations", "[memory]") {
       &visited_count);
   CHECK(visited_count == 1);
 
-  const auto records = caors::memory::collect_live_allocations(debug);
+  const auto records = caors::collect_live_allocations(debug);
   REQUIRE(records.size() == 1);
   CHECK(records[0].ptr == ptr);
   CHECK(records[0].size == 64);
@@ -107,19 +107,19 @@ TEST_CASE("memory debug tracking - records live allocations", "[memory]") {
   CHECK(stats.memory.bytes_in_use == 0);
   CHECK(stats.live_allocation_count == 0);
   CHECK(!debug.has_leaks());
-  CHECK(caors::memory::collect_live_allocations(debug).empty());
+  CHECK(caors::collect_live_allocations(debug).empty());
 }
 
 TEST_CASE("memory debug tracking - fills payload and preserves upstream allocation metadata",
           "[memory]") {
   retained_memory_state state;
-  caors::memory::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
+  caors::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
                                                    &state);
-  caors::memory::memory_debug_options options;
+  caors::memory_debug_options options;
   options.guard_size = 8;
   options.allocation_fill_pattern = std::byte{0xA5};
   options.deallocation_fill_pattern = std::byte{0x5A};
-  caors::memory::debug_tracking_resource debug(&upstream, options);
+  caors::debug_tracking_resource debug(&upstream, options);
 
   void* ptr = debug.allocate(24, 32);
 
@@ -146,11 +146,11 @@ TEST_CASE("memory debug tracking - fills payload and preserves upstream allocati
 
 TEST_CASE("memory debug tracking - detects front and back guard corruption", "[memory]") {
   retained_memory_state state;
-  caors::memory::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
+  caors::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
                                                    &state);
-  caors::memory::memory_debug_options options;
+  caors::memory_debug_options options;
   options.guard_size = 8;
-  caors::memory::debug_tracking_resource debug(&upstream, options);
+  caors::debug_tracking_resource debug(&upstream, options);
   violation_capture capture{&debug};
   debug.set_violation_callback(&capture_violation, &capture);
 
@@ -165,21 +165,21 @@ TEST_CASE("memory debug tracking - detects front and back guard corruption", "[m
   CHECK(stats.front_guard_corruption_count == 1);
   CHECK(stats.back_guard_corruption_count == 1);
   REQUIRE(capture.count == 2);
-  CHECK(capture.kinds[0] == caors::memory::memory_debug_violation_kind::front_guard_corruption);
-  CHECK(capture.kinds[1] == caors::memory::memory_debug_violation_kind::back_guard_corruption);
+  CHECK(capture.kinds[0] == caors::memory_debug_violation_kind::front_guard_corruption);
+  CHECK(capture.kinds[1] == caors::memory_debug_violation_kind::back_guard_corruption);
   CHECK(capture.reentered);
   CHECK(state.deallocate_count == 1);
 }
 
 TEST_CASE("memory debug tracking - guard zero keeps direct upstream layout", "[memory]") {
   retained_memory_state state;
-  caors::memory::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
+  caors::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
                                                    &state);
-  caors::memory::memory_debug_options options;
+  caors::memory_debug_options options;
   options.guard_size = 0;
   options.allocation_fill_pattern = std::byte{0x3C};
   options.deallocation_fill_pattern = std::byte{0xC3};
-  caors::memory::debug_tracking_resource debug(&upstream, options);
+  caors::debug_tracking_resource debug(&upstream, options);
 
   void* ptr = debug.allocate(32, 16);
 
@@ -205,9 +205,9 @@ TEST_CASE("memory debug tracking - guard zero keeps direct upstream layout", "[m
 TEST_CASE("memory debug tracking - normalizes zero size with guarded extended alignment",
           "[memory]") {
   retained_memory_state state;
-  caors::memory::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
+  caors::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
                                                    &state);
-  caors::memory::debug_tracking_resource debug(&upstream);
+  caors::debug_tracking_resource debug(&upstream);
 
   void* ptr = debug.allocate(0, 64);
 
@@ -216,7 +216,7 @@ TEST_CASE("memory debug tracking - normalizes zero size with guarded extended al
   CHECK(state.allocated_size == 1 + 32 + 63);
   CHECK(debug.live_bytes() == 1);
 
-  const auto records = caors::memory::collect_live_allocations(debug);
+  const auto records = caors::collect_live_allocations(debug);
   REQUIRE(records.size() == 1);
   CHECK(records[0].size == 1);
   CHECK(records[0].alignment == 64);
@@ -229,11 +229,11 @@ TEST_CASE("memory debug tracking - normalizes zero size with guarded extended al
 TEST_CASE("memory debug tracking - rejects guard layout overflow before upstream allocation",
           "[memory]") {
   retained_memory_state state;
-  caors::memory::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
+  caors::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
                                                    &state);
-  caors::memory::memory_debug_options options;
+  caors::memory_debug_options options;
   options.guard_size = std::numeric_limits<std::size_t>::max();
-  caors::memory::debug_tracking_resource debug(&upstream, options);
+  caors::debug_tracking_resource debug(&upstream, options);
 
   CHECK(debug.try_allocate_debug(16, 16, nullptr) == nullptr);
   CHECK(state.allocate_count == 0);
@@ -242,9 +242,9 @@ TEST_CASE("memory debug tracking - rejects guard layout overflow before upstream
 
 TEST_CASE("memory debug tracking - reports invalid and mismatched deallocation", "[memory]") {
   retained_memory_state state;
-  caors::memory::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
+  caors::callback_memory_resource upstream(&retained_allocate, &retained_deallocate,
                                                    &state);
-  caors::memory::debug_tracking_resource debug(&upstream);
+  caors::debug_tracking_resource debug(&upstream);
   violation_capture capture;
   debug.set_violation_callback(&capture_violation, &capture);
 
@@ -256,6 +256,6 @@ TEST_CASE("memory debug tracking - reports invalid and mismatched deallocation",
   CHECK(stats.mismatched_deallocation_count == 1);
   CHECK(stats.invalid_deallocation_count == 1);
   REQUIRE(capture.count == 2);
-  CHECK(capture.kinds[0] == caors::memory::memory_debug_violation_kind::mismatched_deallocation);
-  CHECK(capture.kinds[1] == caors::memory::memory_debug_violation_kind::invalid_deallocation);
+  CHECK(capture.kinds[0] == caors::memory_debug_violation_kind::mismatched_deallocation);
+  CHECK(capture.kinds[1] == caors::memory_debug_violation_kind::invalid_deallocation);
 }

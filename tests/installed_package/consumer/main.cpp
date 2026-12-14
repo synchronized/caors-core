@@ -168,12 +168,12 @@ static_assert(std::is_same_v<decltype(caors::meta::type{}.native_ops()), const c
 
 template <typename R>
 concept replaceable_default_resource = requires(R* resource) { set_default_memory_resource(resource); };
-static_assert(!replaceable_default_resource<caors::memory::callback_memory_resource>);
+static_assert(!replaceable_default_resource<caors::callback_memory_resource>);
 static_assert(
     std::is_same_v<caors::containers::vector<int, std::allocator<int>>, std::vector<int>>);
 static_assert(caors::identity::type_name_traits<caors::containers::string>::value == "caors.string");
 static_assert(caors::identity::declared_type_guid<const int&>().is_nil());
-static_assert(std::is_same_v<caors::memory::memory_resource, std::pmr::memory_resource>);
+static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);
 
 struct consumer_record {
   int id = 0;
@@ -269,7 +269,7 @@ int main() {
   {
     std::pmr::vector<int> values{&allocations};
     values.push_back(42);
-    auto block = caors::memory::allocate_block(32, 32, &arena);
+    auto block = caors::allocate_block(32, 32, &arena);
     if (block.resource() != &arena || values.back() != 42) {
       return 1;
     }
@@ -313,26 +313,26 @@ int main() {
   if (!native || native != caors::meta::resolve<int>().id()) {
     return 1;
   }
-  const auto tag = caors::memory::register_memory_tag("caors.test.installed.pmr");
-  const auto initial = caors::memory::statistics(tag);
-  auto* owned = caors::memory::heap_create<consumer_record>(tag, 42, 7);
-  caors::memory::heap_destroy(owned);
+  const auto tag = caors::register_memory_tag("caors.test.installed.pmr");
+  const auto initial = caors::statistics(tag);
+  auto* owned = caors::heap_create<consumer_record>(tag, 42, 7);
+  caors::heap_destroy(owned);
   {
     caors::containers::small_vector<caors::containers::string, 1> words(
-        caors::memory::resource(tag));
+        caors::resource(tag));
     words.emplace_back("inline");
     words.emplace_back(256, 's');
     if (words.uses_inline_storage() || words.back().get_allocator().resource() != words.resource()) {
       return 1;
     }
-    using alloc = caors::memory::allocator<int>;
-    caors::containers::vector<int> values{{1, 2}, alloc{caors::memory::resource(tag)}};
-    if (*values.get_allocator().resource() != caors::memory::default_resource() ||
+    using alloc = caors::allocator<int>;
+    caors::containers::vector<int> values{{1, 2}, alloc{caors::resource(tag)}};
+    if (*values.get_allocator().resource() != caors::default_resource() ||
         values.back() != 2) {
       return 1;
     }
   }
-  if (caors::memory::statistics(tag).live_bytes != initial.live_bytes) {
+  if (caors::statistics(tag).live_bytes != initial.live_bytes) {
     return 1;
   }
   const caors::version linked_version = caors::get_version();

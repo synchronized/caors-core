@@ -21,7 +21,7 @@ extern "C" int __wrap_posix_memalign(void** out, std::size_t alignment, std::siz
 }
 
 int main() {
-  using namespace caors::memory;
+  using namespace caors;
 #if CAORS_HAS_EXCEPTIONS
   const auto before = statistics({});
   fail_at = 1;

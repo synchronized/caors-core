@@ -824,7 +824,7 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
   REQUIRE(take_int);
 
   caors::tracking_resource upstream;
-  caors::memory::arena_resource scratch{64, &upstream};
+  caors::arena_resource scratch{64, &upstream};
   caors::containers::string input{"42"};
   std::array<caors::argument, 1> arguments{caors::arg(input)};
   caors::meta::argument_match_options options{};

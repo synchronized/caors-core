@@ -11,7 +11,7 @@ namespace caors::meta::detail {
 
 template <typename Property>
 property_data make_global_property_data(string_name name, Property* pointer,
-                                        caors::memory::memory_resource* resource) {
+                                        caors::memory_resource* resource) {
   using V = std::remove_cv_t<Property>;
   if (!pointer || !resolve_native_type<V>(nullptr))
     return {};

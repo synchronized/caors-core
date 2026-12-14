@@ -13,7 +13,7 @@ namespace caors::containers {
 
 /** @brief 按键排序的映射。 */
 template <typename Key, typename Value, typename Compare = std::less<Key>,
-          typename Alloc = caors::memory::allocator<std::pair<const Key, Value>>>
+          typename Alloc = caors::allocator<std::pair<const Key, Value>>>
 using map = std::map<Key, Value, Compare, Alloc>;
 
 } // namespace caors::containers

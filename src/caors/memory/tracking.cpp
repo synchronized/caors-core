@@ -6,7 +6,7 @@
 #include "cumulative_counter.h"
 #include "internal.h"
 
-namespace caors::memory {
+namespace caors {
 
 tracking_resource::tracking_resource(memory_resource* upstream) noexcept
     : upstream_(&detail::resolve_resource(upstream)) {}
@@ -56,4 +56,4 @@ bool tracking_resource::do_is_equal(const memory_resource& other) const noexcept
   return this == &other;
 }
 
-} // namespace caors::memory
+} // namespace caors

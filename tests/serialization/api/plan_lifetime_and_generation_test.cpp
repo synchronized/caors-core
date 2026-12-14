@@ -27,26 +27,26 @@ TEST_CASE("冻结 Plan 的 JSON 和逻辑读入在暂存作用域结束后保留
   const auto plan = plans.find(type).value();
   const plan_actor source{507};
   plan_actor target{};
-  caors::tracking_resource upstream{&caors::memory::default_resource()};
+  caors::tracking_resource upstream{&caors::default_resource()};
   caors::containers::string json;
   {
-    caors::memory::arena_resource scratch{64, &upstream};
+    caors::arena_resource scratch{64, &upstream};
     ser::execution_options options{.scratch_resource = &scratch};
     {
-      caors::memory::arena_scope scope{scratch};
+      caors::arena_scope scope{scratch};
       auto written = caors::serialization::json::encode(plan, source, options);
       REQUIRE(written);
       json = std::move(*written);
     }
     {
-      caors::memory::arena_scope scope{scratch};
+      caors::arena_scope scope{scratch};
       auto reader = ser::json::open_reader(plan, json, options);
       REQUIRE(reader);
       REQUIRE(
           plan.restore_into(caors::meta::make_any_ref(type, target), (*reader)->root(), options));
     }
     {
-      caors::memory::arena_scope scope{scratch};
+      caors::arena_scope scope{scratch};
       CHECK_FALSE(caors::serialization::json::restore_into(plan, target, R"({"value":)", options));
     }
     CHECK(scratch.statistics().peak_bytes_in_use > 0);

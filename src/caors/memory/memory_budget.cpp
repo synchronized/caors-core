@@ -6,7 +6,7 @@
 
 #include <atomic>
 
-namespace caors::memory {
+namespace caors {
 
 struct memory_budget::state {
   explicit state(std::size_t limit) noexcept : limit(limit) {}
@@ -16,7 +16,7 @@ struct memory_budget::state {
 };
 
 memory_budget::memory_budget(std::size_t limit)
-    : state_(std::allocate_shared<state>(memory::allocator<state>{}, limit)) {}
+    : state_(std::allocate_shared<state>(caors::allocator<state>{}, limit)) {}
 
 std::size_t memory_budget::limit() const noexcept { return state_->limit; }
 
@@ -53,4 +53,4 @@ memory_budget::reservation::operator=(reservation&& other) noexcept {
   return *this;
 }
 
-} // namespace caors::memory
+} // namespace caors

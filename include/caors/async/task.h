@@ -32,13 +32,13 @@ struct executor;
 
 /** @brief 协程形参标记。资源可隐式传入，须活过该帧并支持实际分配与释放线程。 */
 struct frame_resource {
-  memory::memory_resource& resource; ///< 仅用于这次调用产生的协程帧。
-  constexpr frame_resource(memory::memory_resource& value) noexcept : resource(value) {}
+  caors::memory_resource& resource; ///< 仅用于这次调用产生的协程帧。
+  constexpr frame_resource(caors::memory_resource& value) noexcept : resource(value) {}
 };
 
 namespace detail {
 CAORS_API void* allocate_frame(std::size_t bytes, std::size_t alignment,
-                               memory::memory_resource& resource);
+                               caors::memory_resource& resource);
 CAORS_API void deallocate_frame(void* ptr, std::size_t alignment) noexcept;
 using execution::continuation_permit;
 using execution::executor_ref;
@@ -180,7 +180,7 @@ public:
   struct promise_type : detail::promise_base, detail::task_result<T> {
     promise_type() noexcept = default;
     static void* operator new(std::size_t size) {
-      return detail::allocate_frame(size, frame_alignment(), memory::default_resource());
+      return detail::allocate_frame(size, frame_alignment(), caors::default_resource());
     }
     // 只识别明确声明的帧资源形参，成员函数的隐式对象和普通 PMR 参数均可共存。
     template <class... Args>

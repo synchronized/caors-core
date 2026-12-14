@@ -16,7 +16,7 @@ using namespace caors;
 using namespace caors::execution;
 
 // 每个用例在该资源上最多保有一个帧，线程池测试在 join 后读取释放记录。
-struct frame_probe final : caors::memory::memory_resource {
+struct frame_probe final : caors::memory_resource {
   void* block{};
   std::size_t size{}, alignment{}, releases{};
   bool matched{};
@@ -42,22 +42,22 @@ struct frame_probe final : caors::memory::memory_resource {
   bool do_is_equal(const memory_resource& other) const noexcept override { return this == &other; }
 };
 
-task<void> ordinary(caors::memory::memory_resource&) { co_return; }
+task<void> ordinary(caors::memory_resource&) { co_return; }
 task<int> read(frame_resource, shared_operation<int> input) { co_return *(co_await input); }
 
 TEST_CASE("普通资源参数保留业务用途，未提交的任务归还默认帧存储", "[p05][frame]") {
   frame_probe business_memory;
   // 间接调用使测试能够观察实际的堆分配，避免内联时省略整个帧。
   auto* volatile create = &ordinary;
-  const auto before = caors::memory::statistics({});
+  const auto before = caors::statistics({});
   {
     auto pending = create(business_memory);
-    const auto held = caors::memory::statistics({});
+    const auto held = caors::statistics({});
     CHECK(held.allocation_count == before.allocation_count + 1);
     CHECK(held.live_bytes > before.live_bytes);
     CHECK(business_memory.block == nullptr);
   }
-  const auto after = caors::memory::statistics({});
+  const auto after = caors::statistics({});
   CHECK(after.live_bytes == before.live_bytes);
   CHECK(after.deallocation_count == before.deallocation_count + 1);
 }

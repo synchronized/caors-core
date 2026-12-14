@@ -334,7 +334,7 @@ TEST_CASE("events - dispatcher trigger emits immediately", "[events]") {
 }
 
 TEST_CASE("events - dispatcher uses configured memory resource", "[events]") {
-  caors::tracking_resource tracking{&caors::memory::default_resource()};
+  caors::tracking_resource tracking{&caors::default_resource()};
 
   {
     caors::events::dispatcher dispatcher{&tracking};

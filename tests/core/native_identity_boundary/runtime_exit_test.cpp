@@ -39,11 +39,11 @@ int main() {
   if (std::atexit(check_at_exit) != 0) {
     return EXIT_FAILURE;
   }
-  const auto tag = caors::memory::register_memory_tag("caors.string_name");
-  const auto before = caors::memory::statistics(tag);
+  const auto tag = caors::register_memory_tag("caors.string_name");
+  const auto before = caors::statistics(tag);
   const auto empty = caors::string_name::find({});
   if (!empty || !empty->empty() || caors::string_name::find(first) ||
-      caors::memory::statistics(tag).allocation_count != before.allocation_count) {
+      caors::statistics(tag).allocation_count != before.allocation_count) {
     return EXIT_FAILURE;
   }
   original_text = caors::string_name::intern(first).view();

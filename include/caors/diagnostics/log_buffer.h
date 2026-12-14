@@ -16,7 +16,7 @@ class CAORS_API log_buffer final : public log_sink {
 public:
   /** @brief capacity 为记录条数，text_bytes 为总文本字节数，每槽均分，存放类别和正文。 */
   log_buffer(std::size_t capacity, std::size_t text_bytes,
-             caors::memory::memory_resource* resource = nullptr);
+             caors::memory_resource* resource = nullptr);
   /** @brief 复制记录；满载、文本超预算或锁竞争时整条丢弃并计数。 */
   void write(const log_record& record) noexcept override;
   /** @brief 单消费者同步派发入口时已有的批次，返回已取走条数。失败项计数并继续。 */
@@ -32,7 +32,7 @@ public:
 
 private:
   containers::vector<log_record> slots_;
-  memory::memory_block text_;
+  caors::memory_block text_;
   std::size_t stride_;
   std::size_t head_ = 0, size_ = 0;
   std::mutex mutex_;

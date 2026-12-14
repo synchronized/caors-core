@@ -37,7 +37,7 @@ template <typename Container> void append_large_values(Container& values) {
 
 void print_small_vector_allocation_samples(std::size_t iterations) {
   const std::size_t sample_iterations = (std::min)(iterations, std::size_t{10'000});
-  caors::tracking_resource tracking{&caors::memory::default_resource()};
+  caors::tracking_resource tracking{&caors::default_resource()};
 
   for (std::size_t iteration = 0; iteration < sample_iterations; ++iteration) {
     caors::containers::small_vector<int, 8> values(tracking);
@@ -56,7 +56,7 @@ void print_small_vector_allocation_samples(std::size_t iterations) {
 
   tracking.reset_statistics();
   for (std::size_t iteration = 0; iteration < sample_iterations; ++iteration) {
-    caors::containers::vector<int> values{caors::memory::allocator<int>{&tracking}};
+    caors::containers::vector<int> values{caors::allocator<int>{&tracking}};
     append_ints(values, 4);
   }
   print_memory_statistics("core.vector.inline4_control.allocations", tracking.statistics(),

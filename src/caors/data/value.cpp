@@ -13,7 +13,7 @@
 namespace caors {
 namespace {
 template <typename T, typename... Args> std::shared_ptr<const T> publish(Args&&... args) {
-  return std::allocate_shared<T>(memory::allocator<T>{}, std::forward<Args>(args)...);
+  return std::allocate_shared<T>(caors::allocator<T>{}, std::forward<Args>(args)...);
 }
 template <typename Float> bool same_float(Float a, Float b) noexcept {
   return a == b || (std::isnan(a) && std::isnan(b));

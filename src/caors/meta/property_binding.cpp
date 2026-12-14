@@ -38,7 +38,7 @@ template <typename Ref> struct property_location {
   any_ref borrow_mutable() const {
     return detail::any_ref_access::from_erased(native, record->mutable_data(object.data()));
   }
-  result<any> read(caors::memory::memory_resource* r) const {
+  result<any> read(caors::memory_resource* r) const {
     return record->read(object.data(), native, r);
   }
   result<void> write_copy(const const_any_ref& source) const {

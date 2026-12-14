@@ -236,14 +236,14 @@ private:
   };
 
   template <typename Builder>
-  [[nodiscard]] memory::unique_ptr<item_base> make_item(batch_item_kind kind, type_id id,
+  [[nodiscard]] caors::unique_ptr<item_base> make_item(batch_item_kind kind, type_id id,
                                                         identity::string_name name, Builder&& builder) {
     using item_type = item_model<Builder>;
-    auto* raw = memory::make<item_type>(resource_, kind, id, name, std::move(builder));
-    memory::unique_ptr<item_base> result{raw};
+    auto* raw = caors::make<item_type>(resource_, kind, id, name, std::move(builder));
+    caors::unique_ptr<item_base> result{raw};
     result.get_deleter().reset(resource_, [](void* user_data, void* value) noexcept {
-      memory::destroy(static_cast<item_type*>(value),
-                      static_cast<caors::memory::memory_resource*>(user_data));
+      caors::destroy(static_cast<item_type*>(value),
+                      static_cast<caors::memory_resource*>(user_data));
     });
     return result;
   }
@@ -268,11 +268,11 @@ private:
     return {};
   }
 
-  using erased_item_ptr = memory::unique_ptr<item_base>;
+  using erased_item_ptr = caors::unique_ptr<item_base>;
   using item_list = containers::vector<erased_item_ptr>;
 
   meta::registry* registry_ = nullptr;
-  memory::memory_resource* resource_ = &memory::default_resource();
+  caors::memory_resource* resource_ = &caors::default_resource();
   item_list items_{};
   error status_{};
   batch_diagnostic failure_{};

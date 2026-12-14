@@ -112,7 +112,7 @@ TEST_CASE("两种格式在深层混合容器中恢复同级元素和标签", "[s
 }
 
 TEST_CASE("256 层记录树可修改叶子并在最后一个所有者离开后释放", "[core][value-depth]") {
-  const auto baseline = caors::memory::statistics({}).live_bytes;
+  const auto baseline = caors::statistics({}).live_bytes;
   {
     const auto root = nested_record(256);
     const caors::value_path path(255, caors::property_step{"child"});
@@ -124,8 +124,8 @@ TEST_CASE("256 层记录树可修改叶子并在最后一个所有者离开后�
     const auto restored = caors::apply_patch(updated->output, updated->inverse);
     REQUIRE(restored);
     CHECK(caors::read_path(*restored, path).value() == caors::value{7});
-    CHECK(caors::memory::statistics({}).live_bytes > baseline);
+    CHECK(caors::statistics({}).live_bytes > baseline);
   }
-  CHECK(caors::memory::statistics({}).live_bytes == baseline);
+  CHECK(caors::statistics({}).live_bytes == baseline);
 }
 } // namespace

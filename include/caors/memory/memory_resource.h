@@ -8,9 +8,9 @@
 #include <cstddef>
 #include <memory_resource>
 
-namespace caors::memory {
+namespace caors {
 
 /** @brief CAORS 资源接口，与标准 PMR 是同一类型。资源由调用方管理寿命。 */
 using memory_resource = std::pmr::memory_resource;
 
-} // namespace caors::memory
+} // namespace caors

@@ -19,7 +19,7 @@ struct model<representation, Traits> {
     representation_ops ops{};
     if constexpr (requires(const native& n) { Traits::to_representation(n); })
       ops.to = [](const const_any_ref& src, meta::type dest,
-                  caors::memory::memory_resource* r) -> result<any> {
+                  caors::memory_resource* r) -> result<any> {
         auto* n = src.try_get<native>();
         if (!n)
           return unexpected{error{registration_errc::invalid_type}};
@@ -28,7 +28,7 @@ struct model<representation, Traits> {
       };
     if constexpr (requires(const rep& v) { Traits::from_representation(v); })
       ops.from = [](const const_any_ref& src, meta::type dest,
-                    caors::memory::memory_resource* r) -> result<any> {
+                    caors::memory_resource* r) -> result<any> {
         auto* v = src.try_get<rep>();
         if (!v)
           return unexpected{error{registration_errc::invalid_type}};

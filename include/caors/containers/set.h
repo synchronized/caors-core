@@ -12,7 +12,7 @@ namespace caors::containers {
 
 /** @brief 按键排序的集合。 */
 template <typename Key, typename Compare = std::less<Key>,
-          typename Alloc = caors::memory::allocator<Key>>
+          typename Alloc = caors::allocator<Key>>
 using set = std::set<Key, Compare, Alloc>;
 
 } // namespace caors::containers

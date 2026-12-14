@@ -5,7 +5,7 @@
 
 using namespace caors::tests::memory_backend;
 TEST_CASE("memory - system backend respects over-alignment", "[memory]") {
-  auto& resource = caors::memory::default_resource();
+  auto& resource = caors::default_resource();
 
   void* ptr = resource.allocate(128, 64);
 

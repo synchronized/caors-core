@@ -10,7 +10,7 @@
 namespace caors::containers {
 
 /** @brief 双向链表。 */
-template <typename T, typename Alloc = caors::memory::allocator<T>>
+template <typename T, typename Alloc = caors::allocator<T>>
 using list = std::list<T, Alloc>;
 
 } // namespace caors::containers

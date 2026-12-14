@@ -56,7 +56,7 @@ template <typename Target, typename Source>
 
 template <typename Target, typename Source>
 [[nodiscard]] std::optional<any> try_convert_numeric_from(const argument& value, meta::type target,
-                                                          memory::memory_resource* resource) {
+                                                          caors::memory_resource* resource) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
   using source_type = std::remove_cv_t<std::remove_reference_t<Source>>;
 
@@ -78,7 +78,7 @@ template <typename Target, typename Source>
 template <typename Target>
 [[nodiscard]] std::optional<any> try_convert_numeric_argument(const argument& value,
                                                               meta::type target,
-                                                              memory::memory_resource* resource) {
+                                                              caors::memory_resource* resource) {
   if (auto converted = try_convert_numeric_from<Target, char>(value, target, resource)) {
     return converted;
   }
@@ -228,7 +228,7 @@ template <typename Target>
 
 template <typename Target>
 [[nodiscard]] std::optional<any> try_parse_string_argument(const argument& value, meta::type target,
-                                                           memory::memory_resource* resource) {
+                                                           caors::memory_resource* resource) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
   const std::optional<std::string_view> text = try_get_argument_string_view(value);
   if (!text.has_value()) {
@@ -304,7 +304,7 @@ template <typename Target>
 [[nodiscard]] std::optional<any>
 try_convert_argument(const argument& value, argument_conversion_policy policy,
                      bool allow_custom_conversions, const registry* context,
-                     memory::memory_resource* resource = nullptr) {
+                     caors::memory_resource* resource = nullptr) {
   using value_type = std::remove_cvref_t<Target>;
   if constexpr (std::is_reference_v<Target>) {
     return std::nullopt;

@@ -492,7 +492,7 @@ struct single_mapping {
   static const meta::cap::detail::keyed_bulk_ops*
   bulk_operations(std::type_identity<single_mapping>) {
     static const meta::cap::detail::keyed_bulk_ops bulk{
-        [](const void*, std::span<void* const> keys, caors::memory::memory_resource*) {
+        [](const void*, std::span<void* const> keys, caors::memory_resource*) {
           return keys.size();
         },
         [](void* target, std::span<void* const> keys, std::span<void* const> mapped) {
@@ -800,7 +800,7 @@ struct envelope_codec {
       return e;
     return out.end_record();
   }
-  static result<envelope_sample> construct(reader_node, caors::memory::memory_resource*,
+  static result<envelope_sample> construct(reader_node, caors::memory_resource*,
                                            codec_read_context& ctx) {
     auto child = ctx.construct_field<sample>("payload");
     if (!child)
@@ -950,7 +950,7 @@ TEST_CASE("父 Codec 在冻结时按执行方向检查子计划", "[serializatio
 }
 
 struct repeated_decode : envelope_codec {
-  static result<envelope_sample> construct(reader_node in, caors::memory::memory_resource* resource,
+  static result<envelope_sample> construct(reader_node in, caors::memory_resource* resource,
                                            codec_read_context& ctx) {
     auto first = ctx.construct_field<sample>("payload");
     if (!first)

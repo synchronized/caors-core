@@ -85,9 +85,9 @@ struct owned_object_access {
 template <typename View, typename Actual, typename... Args>
   requires detail::owned_object_constructible<View, Actual, Args...>
 [[nodiscard]] owned_object<View> make_owned_as(Args&&... args) {
-  auto* object = memory::heap_create<Actual>({}, std::forward<Args>(args)...);
+  auto* object = caors::heap_create<Actual>({}, std::forward<Args>(args)...);
   return {object, static_cast<View*>(object), type_id_of<Actual>(),
-          [](void* address) noexcept { memory::heap_destroy(static_cast<Actual*>(address)); }};
+          [](void* address) noexcept { caors::heap_destroy(static_cast<Actual*>(address)); }};
 }
 
 /** @brief 在固定堆原位构造 T，返回独占句柄。T 可以不可移动。 */

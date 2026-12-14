@@ -47,10 +47,10 @@ public:
 
   /** @brief 使用指定资源从原始地址复制构造运行期值。 */
   [[nodiscard]] static any copy_from_raw(meta::type type, const void* source,
-                                         memory::memory_resource* result_resource);
+                                         caors::memory_resource* result_resource);
 
   /** @brief 复制到指定资源。类型不可复制时返回空值，源对象保持有效。 */
-  [[nodiscard]] any clone(caors::memory::memory_resource* resource = nullptr) const;
+  [[nodiscard]] any clone(caors::memory_resource* resource = nullptr) const;
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
@@ -111,17 +111,17 @@ public:
 
 private:
   template <typename T, typename... Args>
-  friend any make_any(std::allocator_arg_t, memory::memory_resource*, Args&&...);
-  friend CAORS_API any make_any(std::allocator_arg_t, memory::memory_resource*, meta::type);
+  friend any make_any(std::allocator_arg_t, caors::memory_resource*, Args&&...);
+  friend CAORS_API any make_any(std::allocator_arg_t, caors::memory_resource*, meta::type);
   friend struct detail::construction_data;
   friend any_ref;
   friend struct detail::any_construction;
   friend class detail::method_parameters;
 
-  explicit any(meta::type type, caors::memory::memory_resource* resource) noexcept
-      : type_(type), storage_(resource ? *resource : memory::default_resource()) {}
+  explicit any(meta::type type, caors::memory_resource* resource) noexcept
+      : type_(type), storage_(resource ? *resource : caors::default_resource()) {}
   template <typename T, typename... Args>
-  static any emplace(meta::type native, memory::memory_resource* resource, Args&&... args) {
+  static any emplace(meta::type native, caors::memory_resource* resource, Args&&... args) {
     const auto* ops = native.storage_ops();
     if (!ops)
       return {};
@@ -142,7 +142,7 @@ private:
 };
 
 /** @brief 按运行期类型做值初始化，保留其注册代。类型无效或无法值初始化时返回空 any。 */
-[[nodiscard]] CAORS_API any make_any(std::allocator_arg_t, memory::memory_resource* resource,
+[[nodiscard]] CAORS_API any make_any(std::allocator_arg_t, caors::memory_resource* resource,
                                      meta::type native);
 
 /** @brief 使用默认资源按运行期类型做值初始化。 */
@@ -152,7 +152,7 @@ private:
 
 /** @brief 用指定资源原位构造原生 T。资源须活过结果，空指针选择默认资源。构造异常原样传播。 */
 template <typename T, typename... Args>
-[[nodiscard]] any make_any(std::allocator_arg_t, memory::memory_resource* resource,
+[[nodiscard]] any make_any(std::allocator_arg_t, caors::memory_resource* resource,
                            Args&&... args) {
   static_assert(std::is_object_v<T> && std::is_same_v<T, std::remove_cv_t<T>>);
   if constexpr (std::is_array_v<T>) {

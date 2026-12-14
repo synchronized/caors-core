@@ -35,15 +35,15 @@ using rows = std::pmr::vector<std::pair<std::pmr::string, std::pmr::string>>;
 #endif
 CAORS_PMR_PROBE_API caors::result<caors::identity::string_name>
 intern_name(std::string_view text);
-CAORS_PMR_PROBE_API caors::result<caors::memory::memory_tag, std::error_code>
+CAORS_PMR_PROBE_API caors::result<caors::memory_tag, std::error_code>
 try_tag(std::string_view name);
-CAORS_PMR_PROBE_API std::string_view tag_name(caors::memory::memory_tag tag);
-CAORS_PMR_PROBE_API void* make_heap_block(std::size_t bytes, caors::memory::memory_tag tag);
+CAORS_PMR_PROBE_API std::string_view tag_name(caors::memory_tag tag);
+CAORS_PMR_PROBE_API void* make_heap_block(std::size_t bytes, caors::memory_tag tag);
 CAORS_PMR_PROBE_API rows make_rows(std::pmr::memory_resource& resource);
-CAORS_PMR_PROBE_API caors::memory::memory_block make_resource_block(std::pmr::memory_resource& resource);
+CAORS_PMR_PROBE_API caors::memory_block make_resource_block(std::pmr::memory_resource& resource);
 CAORS_PMR_PROBE_API caors::unique_function<int()>
 make_callback(std::pmr::memory_resource& resource, int& destructions);
-using caors::memory::allocator;
+using caors::allocator;
 
 using text = caors::containers::string;
 using entry = std::pair<text, text>;

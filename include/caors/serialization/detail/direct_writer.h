@@ -96,10 +96,10 @@ public:
 
 protected:
   template <class... Args>
-  explicit direct_writer(caors::memory::memory_resource* scratch, Args&&... args)
-      : backend_(std::forward<Args>(args)...), frames_(caors::memory::allocator<frame>{scratch}),
-        names_(caors::memory::allocator<name_slice>{scratch}),
-        name_bytes_(caors::memory::allocator<char>{scratch}) {}
+  explicit direct_writer(caors::memory_resource* scratch, Args&&... args)
+      : backend_(std::forward<Args>(args)...), frames_(caors::allocator<frame>{scratch}),
+        names_(caors::allocator<name_slice>{scratch}),
+        name_bytes_(caors::allocator<char>{scratch}) {}
   Backend backend_;
 
 private:

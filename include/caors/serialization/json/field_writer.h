@@ -15,11 +15,11 @@ class CAORS_API field_writer final : public serialization::field_writer {
 public:
   field_writer() noexcept;
   explicit field_writer(options options) noexcept;
-  field_writer(options options, memory::memory_resource* scratch_resource) noexcept;
+  field_writer(options options, caors::memory_resource* scratch_resource) noexcept;
   explicit field_writer(containers::string& output);
   field_writer(containers::string& output, options options);
   field_writer(containers::string& output, options options,
-               memory::memory_resource* scratch_resource);
+               caors::memory_resource* scratch_resource);
 
   [[nodiscard]] format_features features() const noexcept override;
   [[nodiscard]] error begin_object() override;

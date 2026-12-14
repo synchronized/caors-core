@@ -27,7 +27,7 @@ struct location_ops {
   const_any_ref (*borrow_const)(const void*);
   any_ref (*borrow_mutable)(const void*);
   bool (*aliases_owner)(const void*, const any&);
-  result<any> (*read)(const void*, caors::memory::memory_resource*);
+  result<any> (*read)(const void*, caors::memory_resource*);
   result<void> (*write_copy)(const void*, const const_any_ref&);
   result<void> (*write_move)(const void*, any&);
 };
@@ -48,14 +48,14 @@ public:
   template <typename Model>
   [[nodiscard]] static basic_value_ref
   locate(type native, Model model,
-         caors::memory::memory_resource& resource = memory::default_resource()) {
+         caors::memory_resource& resource = caors::default_resource()) {
     static constexpr auto ops = [] {
       detail::location_ops table{};
       table.access = [](const void* p) { return static_cast<const Model*>(p)->access(); };
       table.borrow_const = [](const void* p) -> const_any_ref {
         return static_cast<const Model*>(p)->borrow_const();
       };
-      table.read = [](const void* p, caors::memory::memory_resource* r) {
+      table.read = [](const void* p, caors::memory_resource* r) {
         return static_cast<const Model*>(p)->read(r);
       };
       if constexpr (Mutable) {
@@ -123,7 +123,7 @@ public:
     return ref.data() && type_.same_context_type(ref.get_type()) ? ref : any_ref{};
   }
   /** @brief 返回拥有的值。原生 getter 的异常原样传播。 */
-  [[nodiscard]] result<any> read(caors::memory::memory_resource* resource = nullptr) const {
+  [[nodiscard]] result<any> read(caors::memory_resource* resource = nullptr) const {
     if (!readable())
       return unexpected{error{registration_errc::invalid_field}};
     auto value = ops_->read(storage_.data(), resource);
@@ -153,7 +153,7 @@ public:
   /** @brief 同步编辑真实可写借用；仅缺少该能力时转用候选。回调返回 result<void>。 */
   template <typename Edit>
   [[nodiscard]] result<void> modify(Edit&& edit,
-                                    caors::memory::memory_resource* resource = nullptr) const
+                                    caors::memory_resource* resource = nullptr) const
     requires Mutable
   {
     if (!borrowable())
@@ -166,7 +166,7 @@ public:
   /** @brief 读取独立候选，回调成功才安装。回调不得保存借用。 */
   template <typename Edit>
   [[nodiscard]] result<void> modify_copy(Edit&& edit,
-                                         caors::memory::memory_resource* resource = nullptr) const
+                                         caors::memory_resource* resource = nullptr) const
     requires Mutable
   {
     if (!writable())
@@ -226,6 +226,6 @@ using const_value_ref = basic_value_ref<false>;
  */
 [[nodiscard]] CAORS_API result<void>
 scalar_convert(const value_ref& target, const const_any_ref& source,
-               caors::memory::memory_resource* resource = nullptr);
+               caors::memory_resource* resource = nullptr);
 
 } // namespace caors::meta

@@ -16,13 +16,13 @@ using namespace caors::tests::serialization;
 namespace {
 
 struct resource_propagation_holder {
-  using allocator_type = caors::memory::allocator<resource_propagation_holder>;
+  using allocator_type = caors::allocator<resource_propagation_holder>;
 
   resource_propagation_holder() = default;
 
   explicit resource_propagation_holder(const allocator_type& allocator)
-      : names(caors::memory::allocator<caors::containers::string>{allocator.resource()}),
-        groups(caors::memory::allocator<caors::containers::vector<int>>{allocator.resource()}),
+      : names(caors::allocator<caors::containers::string>{allocator.resource()}),
+        groups(caors::allocator<caors::containers::vector<int>>{allocator.resource()}),
         labels(typename caors::containers::unordered_map<caors::containers::string,
                                                          caors::containers::string>::allocator_type{
             allocator.resource()}) {}
@@ -68,10 +68,10 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
   source.choice.emplace<caors::containers::string>("variant");
   auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
-  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::tracking_resource tracking(&caors::default_resource());
 
   struct holder_deleter {
-    caors::memory::memory_resource* resource = nullptr;
+    caors::memory_resource* resource = nullptr;
 
     void operator()(resource_propagation_holder* value) const noexcept {
       caors::destroy(value, resource);
@@ -105,7 +105,7 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
 
   CHECK(decoded->labels.get_allocator().resource() == &tracking);
   {
-    caors::containers::string role_key{caors::memory::allocator<char>{&tracking}};
+    caors::containers::string role_key{caors::allocator<char>{&tracking}};
     role_key = "role";
     const auto label = decoded->labels.find(role_key);
     REQUIRE(label != decoded->labels.end());

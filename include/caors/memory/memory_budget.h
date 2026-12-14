@@ -9,7 +9,7 @@
 #include <memory>
 #include <utility>
 
-namespace caors::memory {
+namespace caors {
 
 /** @brief 固定字节上限的预算。多个线程可同时申请额度和查询用量。 */
 class memory_budget final {
@@ -54,4 +54,4 @@ private:
   std::shared_ptr<state> state_;
 };
 
-} // namespace caors::memory
+} // namespace caors

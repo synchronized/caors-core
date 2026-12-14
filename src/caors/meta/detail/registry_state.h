@@ -49,10 +49,10 @@ using indexed_method = indexed_member<overload_set_data>;
 
 class registry_state {
 public:
-  explicit registry_state(memory::memory_resource* internal_resource = nullptr)
-      : resource(internal_resource != nullptr ? internal_resource : &memory::default_resource()),
+  explicit registry_state(caors::memory_resource* internal_resource = nullptr)
+      : resource(internal_resource != nullptr ? internal_resource : &caors::default_resource()),
         types(
-            containers::unordered_map<std::uint64_t, memory::unique_ptr<type_data>>::allocator_type{
+            containers::unordered_map<std::uint64_t, caors::unique_ptr<type_data>>::allocator_type{
                 resource}),
         modules(decltype(modules)::allocator_type{resource}),
         names(containers::unordered_map<identity::string_name, type_data*>::allocator_type{resource}),
@@ -61,7 +61,7 @@ public:
         owned_candidates(containers::vector<indexed_owned_candidate>::allocator_type{resource}) {}
 
   mutable std::mutex mutex;
-  memory::memory_resource* resource = nullptr;
+  caors::memory_resource* resource = nullptr;
   // 发布标记之前完成索引构造；只读查询通过 acquire 观察完整状态。
   std::atomic<bool> frozen{false};
   /** @brief 在持有注册表写锁时构建候选索引；分配失败仍可重试。 */
@@ -82,16 +82,16 @@ public:
     }
     return address;
   }
-  containers::unordered_map<std::uint64_t, memory::unique_ptr<type_data>> types;
+  containers::unordered_map<std::uint64_t, caors::unique_ptr<type_data>> types;
   containers::unordered_map<identity::string_name, module_data> modules;
   containers::unordered_map<identity::string_name, type_data*> names;
   containers::unordered_map<identity::guid, type_data*, identity::guid_hash> guids;
   containers::vector<indexed_owned_candidate> owned_candidates;
   containers::vector<indexed_property> inherited_properties{
-      memory::allocator<indexed_property>{resource}};
-  containers::vector<indexed_method> inherited_methods{memory::allocator<indexed_method>{resource}};
-  containers::vector<indexed_base> base_paths{memory::allocator<indexed_base>{resource}};
-  containers::vector<parent_cast_ops> member_casts{memory::allocator<parent_cast_ops>{resource}};
+      caors::allocator<indexed_property>{resource}};
+  containers::vector<indexed_method> inherited_methods{caors::allocator<indexed_method>{resource}};
+  containers::vector<indexed_base> base_paths{caors::allocator<indexed_base>{resource}};
+  containers::vector<parent_cast_ops> member_casts{caors::allocator<parent_cast_ops>{resource}};
 };
 
 [[nodiscard]] type_data* find_type_data(registry_state& state, type_id id);

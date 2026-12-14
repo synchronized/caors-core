@@ -13,7 +13,7 @@ namespace {
 
 struct type_identities {
   native_identity_table table{
-      &memory::resource(memory::register_memory_tag("caors.type_identity"))};
+      &caors::resource(caors::register_memory_tag("caors.type_identity"))};
 };
 
 native_identity_table& type_identity_table() {

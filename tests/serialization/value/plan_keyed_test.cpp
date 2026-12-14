@@ -59,7 +59,7 @@ TEST_CASE("映射预检使用目标比较器，键冲突不构造映射值", "[s
                                              plan_operation::replace).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
-  memory::tracking_resource arena, scratch, output;
+  caors::tracking_resource arena, scratch, output;
   container target(by_group{10}, &arena);
   target.try_emplace(40, 4);
   auto ref = meta::make_any_ref(native, target);
