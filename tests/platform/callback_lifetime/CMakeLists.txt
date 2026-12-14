@@ -6,7 +6,12 @@ if(EMSCRIPTEN)
 endif()
 
 add_library(caors_callback_lifetime_module MODULE module.cpp)
-target_compile_features(caors_callback_lifetime_module PRIVATE cxx_std_20)
+target_link_libraries(caors_callback_lifetime_module PRIVATE caors::caors)
+# 避免 GNU 唯一符号使加载器保留测试模块，掩盖真实卸载顺序。
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_compile_options(caors_callback_lifetime_module PRIVATE
+    $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-fno-gnu-unique>)
+endif()
 caors_target_compile_warnings(caors_callback_lifetime_module)
 caors_target_asan(caors_callback_lifetime_module PRIVATE)
 add_executable(caors_callback_lifetime_test host.cpp)

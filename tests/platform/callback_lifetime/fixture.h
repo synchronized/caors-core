@@ -3,6 +3,16 @@
 
 #pragma once
 
+#include "caors/core/erased_storage.h"
+#include "caors/core/owned_object.h"
+
+#include <system_error>
+
+struct object_view {
+  int value{};
+};
+using populate_fn = void (*)(caors::erased_storage*, caors::owned_object<object_view>*, int*);
+
 struct lifetime_observation {
   int calls{};
   int destructions{};
@@ -16,4 +26,5 @@ struct module_callback {
   void (*destroy)(void*);
 };
 
+using category_fn = const std::error_category* (*)();
 using make_callback_fn = void (*)(lifetime_observation*, module_callback*);
