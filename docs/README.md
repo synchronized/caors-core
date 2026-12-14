@@ -16,6 +16,8 @@
 
 ## 模块范围调整
 
+[分批集成验证](records/2026-12-15-foundation-integration.md)记录各次受测提交与主线合并的对应关系。
+
 [异步字节预算](reference/tasks.md#异步字节预算)与[本地验收记录](records/2026-12-14-buffer-budget.md)涵盖等待、取消及凭证移交。
 
 不可变值树、Path 和 Patch 的公共入口见 [Data 参考](reference/data.md)。

@@ -26,7 +26,9 @@ public:
   explicit tracking_resource(memory_resource* upstream = nullptr) noexcept;
 
   [[nodiscard]] memory_resource* upstream_resource() const noexcept;
+  /** @brief 独立原子读数，并发采样不保证多个字段来自同一时刻。 */
   [[nodiscard]] memory_statistics statistics() const noexcept;
+  /** @brief 在分配和归还静止时清空累计项，保留在用字节并以它作为新峰值基线。 */
   void reset_statistics() noexcept;
 
 private:

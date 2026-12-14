@@ -35,6 +35,17 @@ int main() {
   round_trip();
   caors::integration::set_memory_logger(tracked, nullptr);
   round_trip();
+  caors::diagnostics::trace_buffer trace{2};
+  auto session = trace.start();
+  caors::integration::memory_trace target{trace, session};
+  caors::integration::set_memory_trace(tracked, &target);
+  round_trip();
+  caors::integration::set_memory_trace(tracked, nullptr);
+  std::array<caors::diagnostics::captured_event, 2> records{};
+  if (!trace.stop(session) || trace.snapshot(session, records) != 2 ||
+      records[0].name() != "allocate bytes=32 alignment=16" ||
+      records[1].name() != "deallocate bytes=32 alignment=16")
+    return 2;
   receiver sink;
   return buffer.drain(sink) == 2 && sink.valid && buffer.dropped() == 2 &&
                  storage.statistics().allocation_count == allocations && !tracked.has_leaks()

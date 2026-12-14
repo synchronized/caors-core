@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- [有界追踪](docs/reference/diagnostics.md#有界捕获与逻辑区间)支持跨线程逻辑区间、瞬时事件和独立捕获，内存诊断新增拥有型存活记录快照。
+- [作业节点计时](docs/reference/jobs.md#节点观测)区分依赖、排队和执行，job_run_options 布局变化要求宿主与插件共同重编译。
+- 修复 tracking_resource 重置统计时丢失仍在用的字节数。
+
 - [日志路由](docs/reference/diagnostics.md#频道和路由)支持静态频道、显式绑定和分段过滤，固定缓冲新增正文截断、分类计数及关闭水位。日志记录和入口布局有变，宿主与插件需要一同重编译。
 
 - [持久类型身份](docs/reference/meta.md#持久类型身份)支持显式登记、跨代解析以及复用 GUID 的存档编解码。

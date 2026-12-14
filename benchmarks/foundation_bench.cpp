@@ -5,6 +5,7 @@
 #include "caors/diagnostics/log_buffer.h"
 #include "caors/diagnostics/log_route.h"
 #include "caors/execution/thread_pool.h"
+#include "caors/integration/jobs_diagnostics.h"
 #include "caors/jobs/scheduler.h"
 
 #include <algorithm>
@@ -81,6 +82,26 @@ void measure_logging() {
   require(sink.count == 8U * (iterations + 1));
 }
 
+void measure_profile() {
+  using namespace caors;
+  jobs::job_graph_builder builder;
+  const auto a = builder.add([](jobs::job_context&) noexcept {});
+  const auto b = builder.add([](jobs::job_context&) noexcept {});
+  require(bool(builder.precede(a, b)));
+  const auto graph = std::move(builder).build().value();
+  auto observer = std::make_shared<integration::job_trace>();
+  jobs::job_run_options options;
+  auto run = [&] {
+    require(jobs::execute_inline(graph, options).value() == jobs::job_status::succeeded);
+  };
+  measure("jobs.profile.off", 10000, run);
+  options.observer = observer;
+  measure("jobs.profile.execution", 10000, run);
+  options.measure_waits = true;
+  measure("jobs.profile.waits", 10000, run);
+  require(observer->snapshot().executed.value == 40004);
+}
+
 void measure_graph(std::size_t workers) {
   using namespace caors;
   constexpr std::size_t width = 64;
@@ -136,6 +157,7 @@ void measure_graph(std::size_t workers) {
 int main() {
   measure_values();
   measure_logging();
+  measure_profile();
   measure_graph(1);
   measure_graph(2);
   measure_graph(4);

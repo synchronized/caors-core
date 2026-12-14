@@ -6,6 +6,8 @@
 #include "caors/execution/driver.h"
 #include "caors/jobs/graph.h"
 
+#include <chrono>
+#include <memory>
 #include <stop_token>
 
 namespace caors::jobs {
@@ -32,11 +34,30 @@ struct job_domain_binding {
 };
 /** @brief 调度器观察节点失败后，继续独立分支或协作取消整棵运行树。 */
 enum class job_failure_policy { continue_independent, cancel_remaining };
+/** @brief 单次节点回调的单调时钟读数。未请求依赖计时时 admitted 和 ready 等于 begin。 */
+struct job_sample {
+  job_id node;
+  std::size_t depth;
+  std::chrono::steady_clock::time_point admitted,ready,begin,end;
+  bool failed;
+  bool has_wait_times;
+};
+/** @brief 对实际执行的节点在调度锁外同步通知，可并发调用，不得阻塞或等待本图。 */
+class job_observer {
+public:
+  virtual ~job_observer()=default;
+  virtual void completed(const job_sample& sample) noexcept=0;
+};
+
 /** @brief 提交时显式设置动态工作预算，默认零预算，spawn_joined 返回 full。 */
 struct job_run_options {
   subgraph_limits subgraphs{};
   std::span<const job_domain_binding> domains{};
   job_failure_policy failure_policy = job_failure_policy::continue_independent;
+  /** @brief 可选观察器，运行工作区持有至退役，动态子图继承。空指针时不为观测读钟。 */
+  std::shared_ptr<job_observer> observer{};
+  /** @brief 额外预留每节点一个时刻，分离依赖等待和就绪后的排队时间。 */
+  bool measure_waits{};
 };
 /** @brief 在调用线程同步执行指定图并返回终态。图已被占用时返回 busy，作业内调用返回 forbidden。 */
 [[nodiscard]] CAORS_API result<job_status, job_error> execute_inline(const job_graph& graph);
