@@ -33,6 +33,7 @@ public:
 
 private:
   friend class byte_buffer;
+  friend class byte_writer;
   struct backing {
     // 逆序析构，先释放实际分配，再归还额度。
     memory_budget::reservation charge;

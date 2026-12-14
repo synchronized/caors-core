@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/core/byte_buffer.h"
+#include "caors/core/byte_writer.h"
 #include "caors/core/owned_object.h"
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
@@ -40,6 +41,17 @@ int main() {
   slice = {};
   if (budget.used() != 0)
     return 5;
+  {
+    auto writer = caors::byte_writer::create(8, &budget);
+    if (!writer)
+      return 6;
+    writer->writable()[0] = std::byte{7};
+    auto data = std::move(*writer).finish(1);
+    if (!data || data->view().size() != 1 || data->view()[0] != std::byte{7})
+      return 7;
+  }
+  if (budget.used() != 0)
+    return 8;
 
   int destructions = 0;
   auto owner = caors::make_owned_as<view, object>(destructions);

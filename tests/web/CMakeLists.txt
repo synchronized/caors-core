@@ -14,6 +14,7 @@ add_executable(caors_web_protocol_test
   ../memory/pool_trim/pool_trim_test.cpp
   ../memory/backend/tag_counter_test.cpp
   ../core/byte_buffer/byte_buffer_test.cpp
+  ../core/byte_buffer/byte_writer_test.cpp
   ../data/value/patch_test.cpp
   ../version/version_test.cpp
   ../async/runtime/continuation_drain_test.cpp
@@ -21,6 +22,7 @@ add_executable(caors_web_protocol_test
   ../async/runtime/runtime_test.cpp
   ../async/runtime/timer_test.cpp
   ../async/runtime/when_test.cpp
+  ../async/runtime/write_completion_test.cpp
   ../diagnostics/counter/counter_test.cpp
   ../diagnostics/logger/logger_test.cpp
   ../diagnostics/trace/trace_test.cpp
