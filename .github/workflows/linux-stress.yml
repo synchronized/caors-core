@@ -103,8 +103,9 @@ jobs:
             -DCMAKE_BUILD_TYPE=Debug -DCAORS_LIBRARY_TYPE=SHARED -DCAORS_BUILD_EXAMPLES=OFF \
             -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
           cmake --build build/tsan --target caors_async_runtime_test caors_execution_manual_executor_test \
-            caors_execution_serial_executor_test caors_execution_thread_pool_test caors_execution_timer_service_test caors_jobs_scheduler_test
-      - name: 验证接纳、关闭、取消及作业依赖
+            caors_execution_serial_executor_test caors_execution_thread_pool_test caors_execution_timer_service_test caors_jobs_scheduler_test \
+            caors_diagnostics_counter_test caors_diagnostics_logger_test caors_diagnostics_trace_test
+      - name: 验证接纳、关闭、取消、作业依赖及诊断并发
         env:
           TSAN_OPTIONS: halt_on_error=1
-        run: ctest --test-dir build/tsan --output-on-failure --no-tests=error --timeout 120 -R '^caors[.](async[.]runtime|execution[.](manual_executor|serial_executor|thread_pool|timer_service)|jobs[.]scheduler)$'
+        run: ctest --test-dir build/tsan --output-on-failure --no-tests=error --timeout 120 -R '^caors[.](async[.]runtime|execution[.](manual_executor|serial_executor|thread_pool|timer_service)|jobs[.]scheduler|diagnostics[.](counter|logger|trace))$'
