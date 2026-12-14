@@ -11,6 +11,7 @@
 | `<caors/platform/build_info.h>` | `target_os`、`target_arch`、`target_compiler`、`target_abi`、`target_stdlib` 可在编译期查询。clang-cl 对应 Clang 前端和 MSVC ABI。另提供 `pointer_bits` 与 `native_endian` |
 | `page_size()` | 系统页大小，单位为字节。Windows 读取 `dwPageSize`，Linux 查询 `_SC_PAGESIZE`；单线程 Web 返回 65,536 字节的 WebAssembly 线性内存页。首次查询结果跨线程共享 |
 | `available_processor_count()` | 每次读取逻辑处理器亲和性快照。Windows 统计单处理器组的进程硬亲和性掩码，Linux 读取进程主线程的亲和性，单线程 Web 返回 1。Windows 的软 CPU Set 偏好、线程级覆盖及容器 CPU 时间配额不折算成核心数 |
+| [`read_environment(name)`](#进程环境) | 按 UTF-8 名称查询进程环境，返回独立副本，区分缺失和空值。 |
 | `secure_random(output)` | 填满调用方的字节区间，空区间直接成功。失败应丢弃整段输出。Windows 使用系统 CNG，POSIX 使用系统熵，Web 使用宿主 Web Crypto。 |
 | `query_support(cpu_feature)` | 查询 SSE2、AVX、AVX2、NEON 或 WebAssembly SIMD128。仅在返回 `support_status::supported` 时选择相应的已编译实现。未知与不支持均走基线实现 |
 
@@ -21,6 +22,40 @@
 Web 的 SIMD128 由模块编译配置决定。Windows 的 AVX 系列通过操作系统查询可用性，探测接口无法确认时返回 `unknown`。[Windows 处理器特性查询](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent)
 
 动态库加载继续使用 `shared_library::open` 和 `library_errc`；后台线程及动态库开关见[编译期配置](config.md)。
+
+## 跨模块构建配置
+
+`<caors/platform/abi_config.h>` 提供当前翻译单元的 `abi_configuration`。这是一个内部链接的
+`std::uint32_t` 数组对象，每个模块独立编译生成。仅用于同一受控构建中的兼容性初筛。
+配置包含格式号、库版本、目标、工具链、字节序、指针宽度、基础布局、默认对齐、异常、
+RTTI、静态链接、调试选项和标准库 ABI 等信息。
+
+宿主在注册类型或交换 C++ 对象之前，通过约定的 C 入口把 `data()` 和 `size()` 交给插件。
+双方须先约定基本调用约定、目标位数和该入口的签名。插件先验证元素个数，再比较每一个值，
+不一致就拒绝继续。参见[插件入口](../../tests/meta/plugin_identity/private_types.cpp)
+和[宿主加载测试](../../tests/meta/plugin_identity/plugin_identity_test.cpp)。
+
+相同的配置不能证明任意结构体布局、第三方宏、运行时实例、身份域或协议兼容。
+宿主仍要统一依赖配置和运行时，绑定共享类型键，并在卸载前释放对象、回调和借用。
+不要序列化配置数组，也不要用它替代协议版本。
+
+## 进程环境
+
+包含 `<caors/platform/environment.h>`，链接 `caors::platform`。
+`read_environment(name)` 返回 `result<std::optional<std::string>, std::error_code>`。
+建议在启动时读取并保存所需值。调用时，宿主须保证其他线程或第三方库不会同时改写环境。
+
+| 读取结果 | 含义 |
+| --- | --- |
+| `!result` | 失败，检查 `result.error()` |
+| `result && !result->has_value()` | 变量不存在 |
+| `result && result->has_value()` | `**result` 拥有值，允许空字符串 |
+
+名称为空、含等号或内嵌零时返回 `invalid_argument`，非法 UTF-8 或未配对 UTF-16 代理项返回
+`illegal_byte_sequence`。Windows 通过 [GetEnvironmentVariableW](https://learn.microsoft.com/windows/win32/api/processenv/nf-processenv-getenvironmentvariablew)
+读取并严格转码，POSIX 要求名称和值均为 UTF-8。Web 查询工具链提供的虚拟进程环境，
+不会尝试读取浏览器网址、本地存储或宿主配置。未支持的目标返回 `operation_not_supported`。
+接口只读，变量名称、默认值和类型解析由调用方决定。
 
 ## 虚拟地址区域
 

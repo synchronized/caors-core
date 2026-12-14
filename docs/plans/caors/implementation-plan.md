@@ -124,15 +124,15 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 |---|---|---|
 | CAORS-010 | **Implementation** | 实施中。已提取 CaorsBuild 的目标与宿主探测、编译器信息、私有警告、链接类型及可选 CTest 属性模块。保留 source_location 探针和 Web 拒绝检查。按 CMB01–18、TST01–04/12 继续验证 sanitizer 链接、C/CXX 工具链与依赖和打包辅助范围。 |
 | CAORS-011 | **Implementation** | 已核验 a5a28893 的 include、src、tests，无 getenv、GetEnvironmentVariable 或等价读取入口。线程池转码只处理线程名。按 [CPB01–10](../../design/platform-build.md) 转入只读环境实现，暂不增加写入或配置解析。 |
-| CAORS-012 | **Implementation** | Extend / Verify：复用 src/caors/core/utf8.h 的严格校验；补齐 Windows UTF-16 转换及错误边界，保留内嵌 NUL 校验与环境名称规则的区别。 |
-| CAORS-013 | **Verification** | 环境读取缺失/空值/Unicode/非法名称测试；依赖 011 调查与实际能力 |
-| CAORS-014 | **Research** | 核验 Web 虚拟环境与浏览器宿主环境来源；不从线程或 DLL 能力推导环境能力 |
-| CAORS-015 | **Implementation** | Extend / Verify：复用 build_info.h 的 target_os/arch/compiler/abi/stdlib/endian/pointer_bits；核验完整 ABI 配置及宿主/插件比较，不重复枚举。 |
+| CAORS-012 | **Implementation** | 将严格 UTF-8 校验移到内部 base 层供平台、Core 与序列化共用。Windows 使用宽字符 API，验证长值、补充平面码点及非法代理项，见[环境测试](../../../tests/platform/system/environment_test.cpp)。 |
+| CAORS-013 | **Verification** | 已在 MSVC 运行[读取测试](../../../tests/platform/system/environment_test.cpp)，覆盖缺失、空值、独立副本、Unicode、非法名称及编码。 |
+| CAORS-014 | **Research** | 已在 [Chrome 宿主测试](../../../tests/web/browser_smoke.cpp)验证虚拟进程环境，URL 和本地存储同名值不进入读取结果。 |
+| CAORS-015 | **Implementation** | 已复用 build_info 提供[受控构建配置](../../reference/platform.md#跨模块构建配置)，在真实插件入口逐字段注入差异并核验长度。配置相同仍须验证运行时身份及领域依赖。 |
 | CAORS-016 | **Implementation** | 待验收。已按 CPB50/CMB10 提取 caors_resolve_linkage，区分宿主未设置与显式 OFF。继续验证实际桌面、Android 与 Web 工具链及宿主覆盖。 |
 | CAORS-017 | **Implementation** | Extend / Verify：保留现有精确版本 Target 复用及缓存锁、校验、staging；按 DPM06/08 解耦项目根及全局 CACHE 配置，公共机制与项目 Adapter 分离；验收显式来源、离线、冲突、父工程及安装消费者。不重写已满足契约的缓存算法。；DPM01–12：显式 PACKAGE/SOURCE 策略、兼容 Parent Target、Host/Target 分离、固定归档与 Bootstrap；TGT03/08–10 最终链接及导出依赖。 |
 | CAORS-018 | **Verification** | Verify：caors_glm INTERFACE 传播 GLM_FORCE_DEPTH_ZERO_TO_ONE，math 组件链接该 target；复用 glm_contract_test，验证父 target、安装消费者、冲突宏和跨模块 ABI。 |
-| CAORS-019 | **Verification** | Verify：复用 shared_type_key 显式绑定；math_identity 固定 GUID 与 Native ID 分离；现有 game/peer 测试仅证明声明一致性，须验证真实 DLL 首次绑定、冲突、卸载及共同 Runtime。 |
-| CAORS-020 | **Verification** | Verify：manual_executor poll_batch 已有各 Lane 快照、重入拒绝、软时间预算；timer_service Web 宿主 poll；验证实际 Web 进展及长任务限制 |
+| CAORS-019 | **Verification** | 复用[双插件加载测试](../../../tests/meta/plugin_identity/plugin_identity_test.cpp)与[私有类型绑定](../../../tests/meta/plugin_identity/private_types.cpp)，MSVC 正反加载顺序、首次绑定、迟绑定冲突及重新加载通过。数学类型 GUID 与 GLM 配置另见 018。 |
+| CAORS-020 | **Verification** | 已在[浏览器测试](../../../tests/web/browser_smoke.cpp)验证宿主限次推进、超时预算、关闭后兑现与协程恢复；同步回调开始后须主动返回，预算仅限制继续领取。 |
 | CAORS-021 | **Implementation** | [无异常调用方](../../../tests/no_exceptions/main.cpp)已覆盖实际定时到期、续体不足、睡眠取消和组合撤回。库仍按常规配置构建，整库禁用异常另验。 |
 | CAORS-022 | **Verification** | CPB/CMB/DPM/TGT/TST/CI 综合验收：纯 CMake source/install 消费、重复加载及版本冲突、父工程与第三方隔离、交叉编译不运行目标程序、离线缓存、Sanitizer 最终链接、测试注册；与250–256共享证据，不重复实施。 |
 
