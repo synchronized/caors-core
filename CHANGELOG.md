@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- [字节预算](docs/reference/memory.md#字节预算)新增 `set_limit()` 和 `snapshot()`。
+  降额保留已有凭证，超额时拒绝新的正额度申请。
+
 - [字节缓冲](docs/reference/core.md#按容量限制字节缓冲)可绑定 `memory_budget`，新增 `try_reserve`。
   扩容及冻结复制检查峰值，非空切片保留原分配的额度。`byte_buffer` 布局已变化，调用方及插件须同步重编译。
 

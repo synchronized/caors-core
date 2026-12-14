@@ -48,3 +48,17 @@ terminal 后验证初始化长度并 finish，不保证裸指针不逃逸。后�
 仍须保证分配失败不提前释放原块，并验证 allocator 和无异常构建行为。
 
 CAI01-A 现有 Freeze/alias/allocator 测试；B writer；C backing 转移；D 异步取消。CAI02-A reservation 组合；B slice；C 峰值失败；D budgeted resource 研究；E IO/transfer 消费者验收。复制可先满足正确性。
+
+## 预算资源的计费边界
+
+CAORS-044 首轮研究建议保留显式容量计费。资源包装器放在不同位置，约束的对象也会变化。
+
+- 在缓冲与 Arena 之间拦截请求，可以限制存活请求的字节数，但
+  [Arena 的逐块释放](../../src/caors/memory/arena_resource.cpp)不会归还上游分配。
+  [缓冲测试](../../tests/core/byte_buffer/byte_buffer_test.cpp)用 tracking_resource 观察到，
+  缓冲销毁后凭证用量归零，Arena 执行 release 后上游用量才归零。
+- 在 Arena 上游拦截请求，计入的是整块容量及管理分配。预置外部存储绕过上游，
+  同一块内的多个缓冲也无法仅凭上游请求分别计费。
+
+若后续需要约束整个资源域的上游分配，再评估资源包装器。先明确计费层次、等价资源跨实例释放、
+元数据分配失败与回滚，以及无异常环境下的拒绝方式。避免把同一份预算同时用于缓冲容量和上游分配。
