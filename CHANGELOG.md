@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- [构建依赖](docs/guides/third-party-dependencies.md)支持显式选择源码或安装包，独立的 CaorsBuild 提供离线源码缓存函数。
+
 - [跨模块构建配置](docs/reference/platform.md#跨模块构建配置)新增 `abi_configuration`，供宿主与插件在绑定类型前核对构建差异。
 - [Platform](docs/reference/platform.md#进程环境) 新增 `read_environment`，返回拥有型 UTF-8 值，区分变量缺失、空值及读取失败。
 

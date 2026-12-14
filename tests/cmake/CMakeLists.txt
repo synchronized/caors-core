@@ -29,16 +29,18 @@ foreach(CAORS_TEST_LIBRARY_TYPE IN ITEMS STATIC SHARED)
 endforeach()
 
 foreach(CAORS_DEPENDENCY_CASE IN ITEMS complete base_only incompatible unknown
-                                      ctrack_complete ctrack_incompatible ctrack_unknown)
+                                      ctrack_complete ctrack_incompatible ctrack_unknown
+                                      glm_package glm_package_incomplete glm_parent glm_conflict glm_invalid)
+  set(dependency_probe)
+  if(NOT CAORS_DEPENDENCY_CASE MATCHES "^(complete|ctrack_complete|glm_package|glm_parent)$")
+    set(dependency_probe "${CMAKE_COMMAND}" "-DCASE=${CAORS_DEPENDENCY_CASE}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/check_dependency_rejection.cmake" --)
+  endif()
   add_test(NAME caors.cmake.catch_${CAORS_DEPENDENCY_CASE}
-    COMMAND ${CAORS_PARENT_PROJECT_TEST_COMMAND}
+    COMMAND ${dependency_probe} ${CAORS_PARENT_PROJECT_TEST_COMMAND}
       -S "${CMAKE_CURRENT_SOURCE_DIR}/dependency_project"
       -B "${CMAKE_CURRENT_BINARY_DIR}/catch_${CAORS_DEPENDENCY_CASE}"
       "-DCAORS_DEPENDENCY_CASE=${CAORS_DEPENDENCY_CASE}")
-  if(NOT CAORS_DEPENDENCY_CASE STREQUAL "complete" AND
-     NOT CAORS_DEPENDENCY_CASE STREQUAL "ctrack_complete")
-    set_tests_properties(caors.cmake.catch_${CAORS_DEPENDENCY_CASE} PROPERTIES WILL_FAIL TRUE)
-  endif()
 endforeach()
 
 add_test(NAME caors.cmake.dependency_cache
@@ -55,6 +57,20 @@ add_test(NAME caors.cmake.build_consumer
     ${CAORS_TEST_GENERATOR_ARGS}
     "-DCAORS_BUILD_SOURCE=${CAORS_ROOT_DIR}")
 caors_configure_test(caors.cmake.build_consumer TIMEOUT 90 LABELS cmake)
+
+# 仅安装构建模块，不要求 Runtime 或目标工具链。安装和消费使用隔离目录。
+set(build_prefix "${CMAKE_CURRENT_BINARY_DIR}/build-only-prefix")
+add_test(NAME caors.cmake.install_build
+  COMMAND "${CMAKE_COMMAND}" --install "${PROJECT_BINARY_DIR}" --component CaorsBuild
+    --config "$<CONFIG>" --prefix "${build_prefix}")
+set_tests_properties(caors.cmake.install_build PROPERTIES FIXTURES_SETUP caors_build_only)
+add_test(NAME caors.cmake.installed_build_consumer
+  COMMAND ${CMAKE_COMMAND} -S "${CMAKE_CURRENT_SOURCE_DIR}/build_consumer"
+    -B "${CMAKE_CURRENT_BINARY_DIR}/installed_build_consumer"
+    ${CAORS_TEST_GENERATOR_ARGS}
+    "-DCaorsBuild_DIR=${build_prefix}/${CMAKE_INSTALL_LIBDIR}/cmake/CaorsBuild"
+    "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE")
+set_tests_properties(caors.cmake.installed_build_consumer PROPERTIES FIXTURES_REQUIRED caors_build_only)
 
 foreach(case IN ITEMS web_shared unknown_target mixed_sources)
   add_test(NAME caors.cmake.reject_${case}

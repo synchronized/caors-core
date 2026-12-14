@@ -5,13 +5,17 @@
 
 include_guard(GLOBAL)
 
-set(CAORS_DEPENDENCY_SOURCE_CACHE_DIR "${CAORS_ROOT_DIR}/vendor/cache" CACHE PATH
-    "第三方归档及只读源码缓存，不包含编译产物")
-option(CAORS_DEPENDENCY_OFFLINE "依赖只使用已有缓存，不访问网络" OFF)
-set(CAORS_DEPENDENCY_LOCK_TIMEOUT "300" CACHE STRING "等待单项依赖缓存锁的秒数")
-
 # 锁覆盖检查到发布全过程；失败保留现有项及本次 staging，避免误删用户数据。
-function(caors_prepare_source_cache name url sha256 marker output)
+function(caors_cache_source output)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "NAME;URL;SHA256;MARKER;ROOT;OFFLINE;TIMEOUT" "")
+  if(arg_UNPARSED_ARGUMENTS OR arg_KEYWORDS_MISSING_VALUES OR NOT IS_ABSOLUTE "${arg_ROOT}" OR
+     NOT arg_OFFLINE MATCHES "^(0|1|ON|OFF|YES|NO|TRUE|FALSE)$" OR NOT arg_URL)
+    message(FATAL_ERROR "caors_cache_source 需要绝对 ROOT、URL、显式 OFFLINE 和 TIMEOUT")
+  endif()
+  set(name "${arg_NAME}")
+  set(url "${arg_URL}")
+  set(sha256 "${arg_SHA256}")
+  set(marker "${arg_MARKER}")
   string(LENGTH "${sha256}" hash_length)
   if(NOT name MATCHES "^[A-Za-z0-9_-]+$" OR NOT hash_length EQUAL 64 OR
      NOT sha256 MATCHES "^[0-9a-f]+$" OR NOT output OR
@@ -19,18 +23,17 @@ function(caors_prepare_source_cache name url sha256 marker output)
      marker MATCHES "(^|/)\\.\\.?(/|$)")
     message(FATAL_ERROR "依赖缓存参数无效：${name}")
   endif()
-  if(NOT CAORS_DEPENDENCY_LOCK_TIMEOUT MATCHES "^[0-9]+$")
-    message(FATAL_ERROR "CAORS_DEPENDENCY_LOCK_TIMEOUT 必须为非负整数")
+  if(NOT arg_TIMEOUT MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "TIMEOUT 必须为非负整数")
   endif()
-  get_filename_component(root "${CAORS_DEPENDENCY_SOURCE_CACHE_DIR}" ABSOLUTE
-                         BASE_DIR "${CAORS_ROOT_DIR}")
+  set(root "${arg_ROOT}")
   file(MAKE_DIRECTORY "${root}/locks" "${root}/archives" "${root}/staging" "${root}/sources/${name}")
   file(REAL_PATH "${root}" root)
   set(key "${name}-${sha256}")
   set(source "${root}/sources/${name}/${sha256}")
   set(archive "${root}/archives/${key}.tar.gz")
   file(LOCK "${root}/locks/${key}.lock" GUARD FUNCTION
-       TIMEOUT "${CAORS_DEPENDENCY_LOCK_TIMEOUT}" RESULT_VARIABLE locked)
+       TIMEOUT "${arg_TIMEOUT}" RESULT_VARIABLE locked)
   if(NOT locked STREQUAL "0")
     message(FATAL_ERROR "依赖 ${name} 缓存锁失败：${root}：${locked}")
   endif()
@@ -50,7 +53,7 @@ function(caors_prepare_source_cache name url sha256 marker output)
     if(NOT actual STREQUAL "${sha256}")
       message(FATAL_ERROR "依赖 ${name} 归档摘要不匹配，请移走后重试：${archive}")
     endif()
-  elseif(CAORS_DEPENDENCY_OFFLINE)
+  elseif(arg_OFFLINE)
     message(FATAL_ERROR "离线依赖 ${name} 缓存缺失：${root}")
   endif()
 
