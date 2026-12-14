@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/config.h"
 #include "caors/data/value.h"
+#include "caors/memory/arena_resource.h"
 #include "caors/memory/memory_tag.h"
+#include "caors/memory/tracking.h"
 
 #include <array>
 #include <catch2/catch_all.hpp>
@@ -10,6 +13,7 @@
 #include <limits>
 #include <memory_resource>
 #include <new>
+#include <stdexcept>
 #include <utility>
 
 namespace {
@@ -84,6 +88,43 @@ TEST_CASE("预算预留支持无异常拒绝并在释放竞争额度后重试", 
   CHECK(budget.used() == 64);
 }
 
+TEST_CASE("缓冲预算归还与 Arena 向上游归还内存相互独立", "[core][memory]") {
+  caors::tracking_resource upstream;
+  caors::arena_resource arena{256, &upstream};
+  caors::memory_budget budget{32};
+  {
+    caors::byte_buffer bytes{budget, arena};
+    bytes.reserve(32);
+    CHECK(budget.used() == 32);
+  }
+  CHECK(budget.used() == 0);
+  CHECK(upstream.statistics().bytes_in_use > 0);
+  arena.release();
+  CHECK(upstream.statistics().bytes_in_use == 0);
+}
+
+TEST_CASE("降额期间可直接冻结并切片，最后归还后恢复接纳", "[core][memory]") {
+  caors::memory_budget budget{32};
+  caors::byte_buffer bytes{budget};
+  bytes.reserve(32);
+  bytes.resize(4);
+  budget.set_limit(8);
+  CHECK_FALSE(bytes.try_reserve(64));
+  caors::shared_byte_buffer last;
+  {
+    auto frozen = std::move(bytes).freeze();
+    REQUIRE(frozen);
+    last = frozen->slice(0, 1).value();
+  }
+  CHECK(last.view().size() == 1);
+  CHECK(budget.snapshot().overcommitted);
+  CHECK(budget.used() == 32);
+  CHECK_FALSE(bytes.try_reserve(1));
+  last = {};
+  CHECK(budget.snapshot().available == 8);
+  CHECK(bytes.try_reserve(8));
+}
+
 TEST_CASE("直接冻结与嵌套切片只占一份容量，空切片不保活", "[core][memory]") {
   caors::memory_budget budget{32};
   caors::shared_byte_buffer last, empty;
@@ -153,6 +194,13 @@ TEST_CASE("预算缓冲移动后沿用来源预算，冻结结果可活过预算
 }
 
 #if CAORS_HAS_EXCEPTIONS
+TEST_CASE("超长预留抛出长度错误且不占用预算", "[core][memory]") {
+  caors::memory_budget budget{32};
+  caors::byte_buffer bytes{budget};
+  REQUIRE_THROWS_AS(bytes.reserve((std::numeric_limits<std::size_t>::max)()), std::length_error);
+  CHECK(budget.used() == 0);
+}
+
 TEST_CASE("峰值被拒或资源分配失败均保留原容量和额度", "[core][memory]") {
   caors::memory_budget budget{96};
   budget_probe probe{budget};
