@@ -211,7 +211,7 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-100 | **Integration** | JOB-000–009 见[历史验收](../../records/2026-12-12-jobs-platform-acceptance.md)。B–F 共 25 项按下方专项映射与[复验计划](jobs-implementation-plan.md)逐项核验，历史记录不作为本轮通过证据。 |
+| CAORS-100 | **Integration** | JOB-000–009 见[历史验收](../../records/2026-12-12-jobs-platform-acceptance.md)。B–F 共 25 项已按[逐项复验记录](../../records/2026-12-15-jobs-verification.md)完成本地验证。固定发布版本另按 250–258 验收。 |
 | CAORS-101 | **Implementation** | 已实现可选 cancel_remaining，默认继续独立分支。已验证调度器观察失败后停止领取、子图失败传播、在途协作取消和不同运行隔离，见[调度测试](../../../tests/jobs/scheduler/manual_drive_test.cpp)。 |
 | CAORS-102 | **Implementation** | 已增加 [try_await_job](../../reference/jobs.md)，作用域接纳失败及撤回不取消已提交图。[手动调度回归](../../../tests/jobs/scheduler/manual_drive_test.cpp)与无异常调用方验证 full 及实际终态。 |
 | CAORS-103 | **Implementation** | 已核验[节点临时空间](../../../tests/jobs/scheduler/scheduler_test.cpp)的嵌套回滚及多 worker 隔离、[子图容量](../../../tests/jobs/scheduler/joined_test.cpp)与[接纳回收](../../../tests/jobs/admission/allocation_test.cpp)，禁异常不注入 bad_alloc。 |

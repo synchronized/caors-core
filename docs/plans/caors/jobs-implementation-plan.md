@@ -16,7 +16,7 @@ updated: 2026-12-14
 
 ## 1. Codex 使用方式与权威来源
 
-本文件面向 synchronized/caors-core 独立仓库。与 [Caors Jobs Design](../../design/jobs.md) 一起提供给 Codex；后者 CJ01–CJ140 是目标契约，最新一致性决议优先于历史草案。Gneiss 文档仅供接入背景，不是 Caors 编译依赖。历史发布基线 v0.10.0；当前仓库记录 v0.12.0 发布 commit `f224bbee63c69f790bf9c2928685843933b4432b`，JOB-000–009 历史归档，B–F 25 项 Verify，当前版本运行证据待补；实施前核对当前 HEAD、工作树及全库 Roadmap，禁止覆盖用户已有改动。候选 API 不是当前接口。不得假设内部源码路径或测试命令；先从 CMake、CI、目录树定位。保留 C++20、snake_case、现有错误/内存约定和模块依赖。不得自行提交、推送、发布版本或修改 Gneiss。
+本文件面向 synchronized/caors-core 独立仓库。与 [Caors Jobs Design](../../design/jobs.md) 一起提供给 Codex；后者 CJ01–CJ140 是目标契约，最新一致性决议优先于历史草案。Gneiss 文档仅供接入背景，不是 Caors 编译依赖。历史发布基线 v0.10.0；当前仓库记录 v0.12.0 发布 commit `f224bbee63c69f790bf9c2928685843933b4432b`，JOB-000–009 历史归档，B–F 25 项 Verify 已有[逐项复验记录](../../records/2026-12-15-jobs-verification.md)；实施前核对当前 HEAD、工作树及全库 Roadmap，禁止覆盖用户已有改动。候选 API 不是当前接口。不得假设内部源码路径或测试命令；先从 CMake、CI、目录树定位。保留 C++20、snake_case、现有错误/内存约定和模块依赖。不得自行提交、推送、发布版本或修改 Gneiss。
 
 支持单任务、相关批次及持续计划实施。默认按 Caors Implementation Plan 的 Hard Dependency DAG 选择可执行任务；共享实施可批次化，但每个 JOB ID 保留独立验收结论。先核验现有实现与差距，再做必要修改并运行适用测试。遇到设计冲突、ABI 变更、无法验证的平台或异常策略，记录阻塞并请求决策，不以静默降级代替契约。未运行的测试不得标为通过。
 
