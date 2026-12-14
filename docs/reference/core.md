@@ -92,6 +92,33 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `caors::byte_buffer` 独占可增长的写入缓冲，`resize_uninitialized` 扩展出的字节须先写完。使用 Memory 长期堆时，`std::move(bytes).freeze()` 在当前块从未借出可写地址时直接转交分配；若通过非常量的 `data()`、`view()`、下标或迭代器访问过当前块，则复制已写入的字节。只读访问可用 `std::as_const(bytes).view()`。切片继续共享冻结结果。冻结后所有旧可写视图失效。来自外部资源的内容可通过 `shared_byte_buffer::copy(bytes.view())` 复制发布。[字节缓冲公共头](../../include/caors/core/byte_buffer.h)
 
+### 按容量限制字节缓冲
+
+构造 `byte_buffer{budget}` 或 `byte_buffer{budget, resource}` 可让多个缓冲共享一份
+[字节预算](memory.md#字节预算)。可变缓冲借用预算对象和资源，两者都要活过缓冲。
+移动赋值会带走来源的预算与资源绑定。冻结后的不可变值只持有额度凭证，可以活过原预算对象。
+普通构造和 `shared_byte_buffer::copy(bytes)` 不绑定预算。
+
+```cpp
+caors::memory_budget budget{96};
+caors::byte_buffer bytes{budget};
+bytes.resize(32);
+if (bytes.try_reserve(64)) {
+  // 扩容期间占 32 + 64 字节。成功后用量回落至 64，长度仍为 32。
+  auto frozen = std::move(bytes).freeze();
+}
+```
+
+- 按请求的容量计费，不含分配器页、对齐开销或共享控制块。`clear()` 和缩短长度保留容量及额度。
+  所有者释放底层块后才归还额度。
+- `try_reserve` 在容量超限、额度不足或分配可恢复地失败时返回 `false`。旧地址、容量、内容和额度保持不变。
+  `reserve`、`resize`、`resize_uninitialized` 和 `append` 扩容遇到额度不足时抛出 `std::bad_alloc`，
+  无异常构建会终止。需要处理拒绝时，先用 `try_reserve` 预留足够容量。
+- 直接冻结转交整块容量。需要复制时，旧块仍占用额度，同时按有效长度申请副本额度。
+  额度不足返回 `errc::out_of_memory`，仍可使用原缓冲。底层分配和控制块分配仍可能抛出异常。
+  冻结空缓冲会释放预留容量。
+- 非空切片和它的副本共同保留整块额度，最后一个所有者释放时归还。空切片不保留额度。
+
 不可变值、构建器、路径和补丁见 [Data 参考](data.md)。
 
 ## 可调用对象

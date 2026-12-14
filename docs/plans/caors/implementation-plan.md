@@ -143,9 +143,9 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 |---|---|---|
 | CAORS-030 | **Verification** | Verify：复用 allocator_test.cpp、block_test.cpp：显式资源、嵌套传播、原始释放参数、零字节、跨资源移动已具断言；剩余 copy/move propagation 边界、跨模块及无异常实际运行。 |
 | CAORS-031 | **Verification** | 待验收。byte_buffer_test.cpp 已覆盖默认资源转移、自身追加、切片溢出与独立寿命、临时资源拒绝、可写别名隔离、等价非同一资源及扩容失败。继续核对适用平台配置。 |
-| CAORS-032 | **Implementation** | Extend：已读 byte_buffer/shared_byte_buffer 与 memory_block 实现无内置 Reservation；按 CBS16–21 增加可选预算 Backing 组合，保留普通 Buffer，不强制全局预算 allocator；CBS16–21：Reservation 随实际 Backing 保活，释放顺序及移动赋值不得提前归还额度。 |
-| CAORS-033 | **Implementation** | Extend/Verify：现有 Slice aliasing shared_ptr 与零长度不保活已实现；仅验收预算 Backing 单次计费及最后释放顺序，不重写 Slice |
-| CAORS-034 | **Implementation** | Extend/Verify：现有 reserve/append 先分配新块再复制并替换；仅补预算峰值接纳及失败归还，保留旧块及额度 |
+| CAORS-032 | **Implementation** | 已实现[可选预算缓冲](../../reference/core.md#按容量限制字节缓冲)，析构与移动赋值先释放底层块再归还额度，普通 memory_block 不变。 |
+| CAORS-033 | **Implementation** | 复用共享所有权，补充非空嵌套切片单次计费、最后释放及空切片不保活的[回归测试](../../../tests/core/byte_buffer/byte_buffer_test.cpp)。 |
+| CAORS-034 | **Implementation** | 已实现扩容和冻结复制峰值检查、拒绝与分配失败回滚，支持 try_reserve 后重试。 |
 | CAORS-035 | **Implementation** | Extend：现有 resize_uninitialized 不是受控固定 Writer；按 CBS06–12 补独占 Writer，先核验其他模块是否已有等价设施 |
 | CAORS-036 | **Implementation** | Extend/Verify：现有 resize_uninitialized 由调用者负责初始化；受控 Writer 验证实际完成长度及 backend terminal，不发布未初始化字节 |
 | CAORS-037 | **Research** | 控制块预分配研究 |

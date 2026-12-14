@@ -2,7 +2,8 @@
 <!-- Copyright (c) 2026 CAORS contributors -->
 
 # Caors Byte Storage — v0.264
-已确认 CBS01–36；CAI01–02、上游审计 CI04–11 的细化，尚未实现验收。
+已确认 CBS01–36，细化 CAI01–02 与上游审计 CI04–11。预算缓冲的现行行为见
+[Core 参考](../reference/core.md#按容量限制字节缓冲)。受控写入和异步交付仍是目标设计。
 
 - CBS01：保留 memory_block 基础所有权
 - CBS02：保留 byte_buffer 通用可变构建
@@ -42,6 +43,8 @@
 - CBS36：CAI01–02 分别验收，零拷贝非正确性门禁
 
 ## 实施
-保留 byte_buffer 的 writable_alias_ 保守复制；固定容量 move-only writer 由实际 IO operation 持有，terminal 后验证初始化长度并 finish；不保证裸指针不逃逸。候选 backing 组合 reservation 在 block 之前声明，析构及替换先释放 block 再归还 reservation；不得依赖默认逐成员 move assignment 实现该顺序。共享控制块可预先准备，具体 allocator 与 no-exceptions 待验证。预算首版按请求容量，元数据及 allocator page 单独说明。32 MiB 扩容到 64 MiB 峰值 96 MiB。
+保留 byte_buffer 的 writable_alias_ 保守复制。固定容量 move-only writer 应由实际 IO operation 持有，
+terminal 后验证初始化长度并 finish，不保证裸指针不逃逸。后续研究预先准备共享控制块时，
+仍须保证分配失败不提前释放原块，并验证 allocator 和无异常构建行为。
 
 CAI01-A 现有 Freeze/alias/allocator 测试；B writer；C backing 转移；D 异步取消。CAI02-A reservation 组合；B slice；C 峰值失败；D budgeted resource 研究；E IO/transfer 消费者验收。复制可先满足正确性。

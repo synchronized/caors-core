@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- [字节缓冲](docs/reference/core.md#按容量限制字节缓冲)可绑定 `memory_budget`，新增 `try_reserve`。
+  扩容及冻结复制检查峰值，非空切片保留原分配的额度。`byte_buffer` 布局已变化，调用方及插件须同步重编译。
+
 - **破坏性变更**。Memory、Identity、Containers、Execution 的 C++ 声明移入 `caors`。
   例如 `caors::memory::allocator<T>` 改为 `caors::allocator<T>`，`caors::execution::executor_ref`
   改为 `caors::executor_ref`。类型名称和 GUID 的[定制点](docs/reference/traits.md)也移入根命名空间。
