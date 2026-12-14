@@ -244,9 +244,9 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 | CAORS-123 | **Implementation** | 生成既有 sequence_insert 与 sequence_move 操作。已验证排除源后双向移动、相邻不变及逆补丁恢复。 |
 | CAORS-124 | **Implementation** | 拒绝缺失、自引用、nil 参照、首尾多余身份和位置序列混用，未引入自动回退。 |
 | CAORS-125 | **Implementation** | 已实现[持久逻辑路径](../../reference/data.md#持久逻辑路径)，[自描述格式复验](../../../tests/serialization/value/path_codec_test.cpp)覆盖步骤、逻辑名、严格键、完整标记、未知格式及 wasm32 下标范围。 |
-| CAORS-126 | **Implementation** | Extend / Verify：复用 value_path；核验 Native 路径解析及跨代权限，不把逻辑路径当原生地址 |
-| CAORS-127 | **Verification** | Value Ref（Verify）：保留现有位置模型；值 getter 拥有 any、引用 getter 借用入口；核验 mutable borrow 授权、setter 失败及跨代拒绝，不承诺领域事务 |
-| CAORS-128 | **Verification** | Verify：审计现有 JSON/MessagePack Reader/Writer；区分 Authoring、Runtime、Wire、Canonical 用途；核验输入字节、深度、节点、集合、字符串、二进制及输出限制，记录现有分配/工作量预算缺口；允许直接 Reader/Writer 或领域 Codec，不强制 Value 中间树。 |
+| CAORS-126 | **Implementation** | 已复验[原生路径](../../../tests/meta/value/value_path_test.cpp)。逻辑字段往返后按当前注册代解析，拒绝旧代读、写与可写定位。 |
+| CAORS-127 | **Verification** | 已复验临时 getter 保活、借用授予、只读限制和 setter 拒绝。原生位置不保证领域事务。 |
+| CAORS-128 | **Verification** | 已审计[格式用途和预算](../../reference/serialization.md#格式用途和预算)，[双向用例](../../../tests/serialization/value/format_limits_test.cpp)覆盖自描述输入与输出字节、深度、节点、集合、字符串和二进制。未提供总分配或 CPU 硬上限。 |
 | CAORS-129 | **Implementation** | Extend / Verify：建立版本化 Canonical Profile；基于 CDI55–59 核验 NaN/零、逻辑种类、严格键、身份模式、Tag 及 Schema Fingerprint 输入边界；Fingerprint 基于逻辑 Schema，不依赖节点顺序或 C++ ABI；不默认新增格式。 |
 | CAORS-130 | **Implementation** | Verify / Extend：复用现有格式测试，补跨平台 Canonical Golden Vectors；覆盖逻辑等价 Schema 的节点重编号、递归及不可达节点规则，并验证同版本不同 Fingerprint 诊断；具体字节规则在审计后冻结。 |
 | CAORS-131 | **Research** | Research：依据 CDI60 / CAI16 评估是否需要独立持久 Hash Sink 或增量编码；先测量现有 Writer/Codec 与 Canonical Profile 的实际需求，不默认新增 API、格式或 Release Gate。 |

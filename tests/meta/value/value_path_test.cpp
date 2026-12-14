@@ -105,6 +105,37 @@ TEST_CASE("派生宿主按名定位非首基类的属性并调用只写 setter",
   CHECK(log == "L");
 }
 
+TEST_CASE("持久字段步骤需要按当前注册代和借用权限重新解析", "[meta][path]") {
+  auto old_registry = types();
+  auto current = types();
+  std::string log;
+  leaf host{7, &log};
+  auto previous = ref(old_registry, host);
+  value_path logical{property_step{"number"}};
+  auto document = encode_value_path(logical);
+  REQUIRE(document);
+  auto restored = decode_value_path(*document);
+  REQUIRE(restored);
+  meta::value_path path{std::get<property_step>(restored->front())};
+
+  CHECK_FALSE(meta::read_path(current, previous, path));
+  CHECK_FALSE(meta::resolve_path<read_write>(current, previous, path));
+  int next = 12;
+  CHECK_FALSE(meta::set_path(current, previous, path, ref(current, next)));
+  CHECK(host.number == 7);
+
+  auto location = meta::resolve_path(current, ref(current, std::as_const(host)), path);
+  REQUIRE(location);
+  CHECK_FALSE(location->borrowable());
+  CHECK(location->try_borrow_const().data() == &host.number);
+  auto writable = meta::resolve_path<read_write>(current, ref(current, host), path);
+  REQUIRE(writable);
+  auto address = writable->try_borrow().try_get_mutable<int>();
+  REQUIRE(address == &host.number);
+  *address = 9;
+  CHECK(*meta::read_path(current, ref(current, host), path)->try_cast<const int>() == 9);
+}
+
 TEST_CASE("原生路径保活临时 getter，解析持久位置要求中间节点可借用", "[meta][path]") {
   auto r = types();
   std::string log;

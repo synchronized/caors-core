@@ -404,6 +404,21 @@ auto field = property.metadata().find<caors::serialization::field>();
 
 对已注册的独占多态对象调用 `json::restore_into(plan, owner, text)`。冻结计划根据类型 GUID 选择当前注册代允许的派生类型，验证并构造载荷后替换目标。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
 
+### 格式用途和预算
+
+Authoring 可用具名字段的普通 JSON，Runtime 可按冻结契约读取普通 MessagePack。
+Wire 需要双方约定契约或使用自描述信封。直接 Reader、Writer 或领域 Codec 可独立使用，
+无需先构造整棵 Value。普通传输字节不保证适合作为 Canonical 输入。
+
+自描述 JSON 和 MessagePack 的 `value_format_limits` 限制单次输入或输出字节、
+逻辑节点、深度、单个集合项数、单个字符串和二进制长度。根深度为 1，深度选项最大 256。
+普通契约读取跳过未知字段时仍检查物理结构。直接接口各有选项，例如 JSON 的解析深度，
+MessagePack 的解析深度、字符串和集合大小，不能假设所有入口共享上述限额。
+
+编码器可能在写出部分内容后才拒绝超限，JSON 解析还有分词和临时存储成本。
+这些限制无法约束累计分配、峰值内存或 CPU 时间。处理不可信数据时，宿主仍须限制输入、
+资源与执行时间。验证见[读写预算测试](../../tests/serialization/value/format_limits_test.cpp)。
+
 ### JSON
 
 JSON 字符串和字段名必须是有效 UTF-8。直接读取和 DOM 解析都检查原始字节与转义字符。
