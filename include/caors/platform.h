@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/platform/abi_config.h"
 #include "caors/platform/build_info.h"
 #include "caors/platform/config.h"
 #include "caors/platform/cpu_features.h"
