@@ -20,7 +20,16 @@
 `caors::read_path` 返回拥有的子值，`caors::replace_path` 返回新根。字段、序列位置、元素身份、映射键与分支标记均严格匹配；失败结果记录具体步序和原因。空路径指向整棵树。[路径公共头](../../include/caors/data/path.h)
 
 `caors::diff(before, after)` 生成确定性的补丁，`apply_patch(before, patch)` 返回修改后的新根。
+### 差异输出预算
+
 带预算的 `diff(before, after, {.max_work = n})` 对值比较、容器扫描、路径复制和身份序列槽位移动计费。超限返回 `diff_errc::work_limit`，调用方可以提高额度重试或自行选择存快照。额度衡量结构工作量，字节比较和分配耗时需另行评估。
+
+四参数 `diff(before, after, limits, max_operations)` 在加入每项前另查输出操作数。
+超过上限返回 `diff_errc::output_limit`，不交付部分补丁。上限为零仍允许空差异。
+身份序列在为索引申请空间前先扣扫描额度，索引、路径和候选补丁仍会分配内存，
+操作数也不衡量单项引用的载荷大小。输入输出字节应由[格式层](serialization.md#格式用途和预算)
+分别限制。Diff 没有总分配硬上限或实时保证。逆序补丁只针对成功产生的不可变候选，
+不承诺外部对象或一批领域操作的原子提交。
 需要撤销时使用 `apply_patch_with_inverse`，将返回的 `inverse` 应用于同次返回的 `output`。
 批中任一步失败，错误包含从零开始的操作序号和路径步序，原树保持有效。
 可用 `test_value{expected}` 在修改前检查当前值。例如先校验生命值仍为 10，再替换为 8。校验观察同批之前的修改，按值种类和逻辑内容比较。值不符返回 `path_errc::value_mismatch`，定位路径失败则保留原路径错误。校验成功无需撤销。

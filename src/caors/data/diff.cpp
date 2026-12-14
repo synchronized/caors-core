@@ -36,7 +36,9 @@ const void* shared_node(const value& item) noexcept {
 
 class diff_builder {
 public:
-  explicit diff_builder(std::optional<diff_limits> limits) : limits_(limits) {}
+  explicit diff_builder(std::optional<diff_limits> limits,
+                        std::optional<std::size_t> max_operations = {})
+      : limits_(limits), max_operations_(max_operations) {}
 
   result<value_patch, diff_errc> run(const value& before, const value& after) {
     if (!spend())
@@ -48,7 +50,7 @@ public:
       compare(std::move(node));
     }
     if (exhausted_)
-      return unexpected{diff_errc::work_limit};
+      return unexpected{*exhausted_};
     return std::move(patch_);
   }
 
@@ -59,7 +61,7 @@ private:
     if (!limits_)
       return true;
     if (count > limits_->max_work) {
-      exhausted_ = true;
+      exhausted_ = diff_errc::work_limit;
       return false;
     }
     limits_->max_work -= count;
@@ -76,8 +78,18 @@ private:
     pending_.push_back({&before, &after, std::move(path)});
   }
 
+  bool can_emit(const value_path& path) {
+    if (!spend(path.size()))
+      return false;
+    if (max_operations_ && patch_.size() >= *max_operations_) {
+      exhausted_ = diff_errc::output_limit;
+      return false;
+    }
+    return true;
+  }
+
   void emit(const value_path& path, patch_action action) {
-    if (spend(path.size()))
+    if (can_emit(path))
       patch_.push_back({path, std::move(action)});
   }
 
@@ -166,6 +178,8 @@ private:
         if (!spend(static_cast<std::size_t>(order.end() - pos)))
           return;
         emit(path, sequence_insert{i, item});
+        if (exhausted_)
+          return;
         order.insert(pos, &item);
       } else {
         child(path, identity_step{item.identity}, (*found)->content, item.content);
@@ -175,6 +189,8 @@ private:
           if (!spend(static_cast<std::size_t>(found - pos) + 1))
             return;
           emit(path, sequence_move{identity_step{item.identity}, i});
+          if (exhausted_)
+            return;
           std::rotate(pos, found, found + 1);
         }
       }
@@ -216,12 +232,13 @@ private:
         return;
       }
     }
-    if (spend(node.path.size()))
+    if (can_emit(node.path))
       patch_.push_back({std::move(node.path), replace_value{b}});
   }
 
   std::optional<diff_limits> limits_;
-  bool exhausted_ = false;
+  std::optional<std::size_t> max_operations_;
+  std::optional<diff_errc> exhausted_;
   // 小记录及单叶变更通常只有很少的待比较子项；宽节点仍可增长。
   caors::small_vector<comparison, 4> pending_;
   value_patch patch_;
@@ -234,5 +251,10 @@ value_patch diff(const value& before, const value& after) {
 
 result<value_patch, diff_errc> diff(const value& before, const value& after, diff_limits limits) {
   return diff_builder{limits}.run(before, after);
+}
+
+result<value_patch, diff_errc> diff(const value& before, const value& after, diff_limits limits,
+                                    std::size_t max_operations) {
+  return diff_builder{limits, max_operations}.run(before, after);
 }
 } // namespace caors

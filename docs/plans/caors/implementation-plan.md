@@ -250,7 +250,7 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 | CAORS-129 | **Implementation** | 已实现[规范编码 v1](../../reference/serialization.md#规范编码-v1)，复用自描述 MessagePack。固定浮点、严格键、身份与 Tag 语义，按逻辑图计算带域的 SHA-256。 |
 | CAORS-130 | **Implementation** | 已补[固定向量](../../../tests/serialization/value/canonical_test.cpp)，覆盖递归、重编号、不可达、同版本摘要变化及约束。Windows 和 Web 复用同一测试源。 |
 | CAORS-131 | **Research** | Research：依据 CDI60 / CAI16 评估是否需要独立持久 Hash Sink 或增量编码；先测量现有 Writer/Codec 与 Canonical Profile 的实际需求，不默认新增 API、格式或 Release Gate。 |
-| CAORS-132 | **Implementation** | Verify / Extend：保留不可变 Patch Candidate、逆序 Inverse；核验 Diff 工作量与 CPU 时间分离，以及输入字节、分配、输出限制；Patch Batch 不默认承诺原子强保证。 |
+| CAORS-132 | **Implementation** | 已复验[候选、逆序和失败重试](../../../tests/data/value/patch_test.cpp)，新增独立输出操作数上限。结构工作量不计 CPU 时间、分配和载荷字节，见[边界](../../reference/data.md#差异输出预算)。 |
 | CAORS-133 | **Research** | Benchmark |
 | CAORS-134 | **Implementation** | Implement / Extend：审计现有 `type_guid_traits`、`value_record.type`、`schema_record.type`、`record_revision.type` 的 GUID 使用；实现独立强类型 `caors::meta::stable_type_id`（底层 `caors::guid`，不是 alias），显式构造/转换及比较、Hash、持久 Codec/注册映射；身份由显式声明/注册确定，不提供随机生成入口。保留既有已声明 GUID 值；不替代 Native `type_id`、Registry-local Handle、Schema Version 或 Fingerprint；核验重命名保留身份、重复注册拒绝、跨进程/注册代 round-trip、无额外分配及 ABI/消费者影响。 |
 | CAORS-135 | **Implementation** | Extend / Verify：复用现有引用扫描与委托；复合地址使用 Record/Codec 表达 `instance_path` / `object_id`；核验结构化路径、循环/重复/未加载目标、预算及 Unsupported 状态；Unsupported Scan 不得报告为无引用。 |

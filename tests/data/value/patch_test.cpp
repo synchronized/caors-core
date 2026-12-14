@@ -165,6 +165,10 @@ TEST_CASE("差异预算按实际扫描与移动计费，失败后可重试", "[c
   CHECK(denied.error() == diff_errc::work_limit);
   REQUIRE(diff(old, next, {1})->size() == 1);
   REQUIRE(diff(old, old, {1})->empty());
+  CHECK(diff(old, old, {1}, 0)->empty());
+  auto no_output = diff(old, next, {1}, 0);
+  REQUIRE_FALSE(no_output);
+  CHECK(no_output.error() == diff_errc::output_limit);
 
   auto before = ordered(sequence_mode::identified, {{a, old}, {b, old}, {c, old}});
   auto after = ordered(sequence_mode::identified, {{c, next}, {b, old}, {a, old}});
@@ -175,6 +179,14 @@ TEST_CASE("差异预算按实际扫描与移动计费，失败后可重试", "[c
   REQUIRE(retry);
   REQUIRE(retry->size() == diff(before, after).size());
   REQUIRE(apply_patch(before, *retry).value() == after);
+  auto partial = diff(before, after, {64}, retry->size() - 1);
+  REQUIRE_FALSE(partial);
+  CHECK(partial.error() == diff_errc::output_limit);
+  auto exact = diff(before, after, {64}, retry->size());
+  REQUIRE(exact);
+  auto result = apply_patch_with_inverse(before, *exact);
+  REQUIRE(result);
+  CHECK(apply_patch(after, result->inverse).value() == before);
 
   auto positional = ordered(sequence_mode::positional, {{{}, old}, {{}, old}});
   auto changed = ordered(sequence_mode::positional, {{{}, next}, {{}, next}});

@@ -70,8 +70,9 @@ struct test_value {
   value expected;
 };
 
-using patch_action = std::variant<replace_value, record_insert, record_remove, sequence_insert,
-                                  sequence_remove, sequence_move, map_insert, map_remove, test_value>;
+using patch_action =
+    std::variant<replace_value, record_insert, record_remove, sequence_insert, sequence_remove,
+                 sequence_move, map_insert, map_remove, test_value>;
 /** @brief 替换与校验的路径指向目标值，其余操作的路径指向容器。 */
 struct patch_operation {
   value_path path;
@@ -103,8 +104,12 @@ struct diff_limits {
   std::size_t max_work;
 };
 
-/** @brief 结构工作额度耗尽，未交付部分补丁。 */
-enum class diff_errc { work_limit };
+/** @brief 结构工作或输出额度耗尽，未交付部分补丁。 */
+enum class diff_errc { work_limit, output_limit };
+
+/** @brief 独立限制输出操作数，超限返回 output_limit 且不交付部分结果。字节预算由格式层执行。 */
+[[nodiscard]] CAORS_API result<value_patch, diff_errc>
+diff(const value& before, const value& after, diff_limits limits, std::size_t max_operations);
 
 /** @brief 在指定工作额度内生成补丁。超限时由调用方决定是否改用快照。 */
 [[nodiscard]] CAORS_API result<value_patch, diff_errc> diff(const value& before, const value& after,
