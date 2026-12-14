@@ -9,7 +9,7 @@ int main() {
   using namespace caors;
   execution::manual_executor workers{1}, game{2};
   jobs::scheduler scheduler{execution::executor_ref{workers}};
-  async::async_runtime runtime;
+  caors::async_runtime runtime;
   unsigned calls = 0;
   auto run = jobs::parallel_for(scheduler, 1, 1, [&](std::size_t) noexcept { ++calls; });
   if (!run)

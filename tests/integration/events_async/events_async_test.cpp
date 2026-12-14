@@ -17,7 +17,7 @@ namespace {
 using namespace caors;
 
 TEST_CASE("只观察开始等待后的首个事件，关闭执行器后仍能取回载荷") {
-  async::async_runtime runtime;
+  caors::async_runtime runtime;
   execution::manual_executor game{1};
   events::dispatcher events;
   auto source = events.sink<std::string>();
@@ -42,7 +42,7 @@ TEST_CASE("只观察开始等待后的首个事件，关闭执行器后仍能取
 #if CAORS_HAS_EXCEPTIONS
 TEST_CASE("事件与撤回等待按完成顺序结算，并在原执行域收回订阅") {
   const bool event_first = GENERATE(false, true);
-  async::async_runtime runtime;
+  caors::async_runtime runtime;
   execution::manual_executor game{1};
   events::dispatcher events;
   auto source = events.sink<int>();
@@ -71,7 +71,7 @@ TEST_CASE("事件与撤回等待按完成顺序结算，并在原执行域收回
     CHECK(*std::move(*wait).get() == 17);
   } else {
     CHECK(wait->cancelled());
-    CHECK_THROWS_AS(std::move(*wait).get(), async::operation_cancelled);
+    CHECK_THROWS_AS(std::move(*wait).get(), caors::operation_cancelled);
   }
   CHECK(source.empty());
   events.trigger(42);
@@ -81,7 +81,7 @@ TEST_CASE("事件与撤回等待按完成顺序结算，并在原执行域收回
 
 TEST_CASE("运行时额度或续体席位不足时不遗留订阅") {
   const bool exhaust_operations = GENERATE(false, true);
-  async::async_runtime runtime{{.max_active_operations = exhaust_operations ? 1u : 2u}};
+  caors::async_runtime runtime{{.max_active_operations = exhaust_operations ? 1u : 2u}};
   execution::manual_executor game{1, 0};
   events::dispatcher events;
   auto source = events.sink<int>();
@@ -97,7 +97,7 @@ TEST_CASE("运行时额度或续体席位不足时不遗留订阅") {
 
 TEST_CASE("事件源销毁或清除订阅会唤醒等待者") {
   const bool clear_first = GENERATE(false, true);
-  async::async_runtime runtime;
+  caors::async_runtime runtime;
   execution::manual_executor game{1};
   auto events = std::make_unique<events::dispatcher>();
   auto wait = runtime.root_scope().spawn(integration::await_event(events->sink<int>()),
@@ -110,7 +110,7 @@ TEST_CASE("事件源销毁或清除订阅会唤醒等待者") {
     events.reset();
   REQUIRE(game.poll() == 1);
   REQUIRE(wait->cancelled());
-  CHECK_THROWS_AS(std::move(*wait).get(), async::operation_cancelled);
+  CHECK_THROWS_AS(std::move(*wait).get(), caors::operation_cancelled);
   CHECK(runtime.drained());
 }
 
@@ -122,7 +122,7 @@ struct copy_probe {
 
 TEST_CASE("载荷复制重入、抛错与取消竞争均只唤醒一次") {
   const bool cancel_in_copy = GENERATE(false, true);
-  async::async_runtime runtime;
+  caors::async_runtime runtime;
   execution::manual_executor game{1};
   events::signal<void(const copy_probe&)> source;
   auto wait = runtime.root_scope().spawn(
@@ -144,7 +144,7 @@ TEST_CASE("载荷复制重入、抛错与取消竞争均只唤醒一次") {
   REQUIRE(game.poll() == 1);
   REQUIRE(wait->ready());
   if (cancel_in_copy)
-    CHECK_THROWS_AS(std::move(*wait).get(), async::operation_cancelled);
+    CHECK_THROWS_AS(std::move(*wait).get(), caors::operation_cancelled);
   else
     CHECK_THROWS_WITH(std::move(*wait).get(), "copy");
   CHECK(copies == 1);

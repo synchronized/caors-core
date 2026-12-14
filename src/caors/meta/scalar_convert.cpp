@@ -27,8 +27,8 @@ result<Result> visit_number(const cap::scalar_ops& ops, F&& visit) {
 
 template <typename T>
 result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding,
-                           const data::value& input, caors::memory::memory_resource* resource) {
-  auto number = data::numeric_cast<T>(input);
+                           const caors::value& input, caors::memory::memory_resource* resource) {
+  auto number = caors::numeric_cast<T>(input);
   if (!number)
     return unexpected{error{std::make_error_code(std::errc::result_out_of_range)}};
   const auto& ops = binding.ops;
@@ -69,12 +69,12 @@ result<void> scalar_convert(const value_ref& target, const const_any_ref& source
   const auto* to = cap::detail::selected_binding<cap::scalar>(native);
   if (!from || !to)
     return unexpected{error{registration_errc::unsupported}};
-  auto input = visit_number<data::value>(from->ops, [&]<typename T>() -> result<data::value> {
+  auto input = visit_number<caors::value>(from->ops, [&]<typename T>() -> result<caors::value> {
     auto read = from->ops.reader<T>();
     T number{};
     if (!read || !read(source.data(), number))
       return unexpected{error{registration_errc::invalid_argument}};
-    return data::value{number};
+    return caors::value{number};
   });
   if (!input)
     return unexpected{input.error()};

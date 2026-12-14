@@ -255,21 +255,21 @@ struct nested_vector_actor {
 };
 
 [[nodiscard]] inline bool reflection_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result == caors::meta::registration_errc::duplicate_field ||
+  return result.ok() || result == caors::meta::registration_errc::duplicate_field ||
          result == caors::meta::registration_errc::duplicate_method;
 }
 
 [[nodiscard]] inline bool serialization_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result == caors::meta::registration_errc::duplicate_component ||
+  return result.ok() || result == caors::meta::registration_errc::duplicate_component ||
          result == caors::meta::registration_errc::duplicate_id;
 }
 
 [[nodiscard]] inline bool registration_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result == caors::meta::registration_errc::duplicate_id;
+  return result.ok() || result == caors::meta::registration_errc::duplicate_id;
 }
 
 [[nodiscard]] inline bool type_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result == caors::meta::registration_errc::duplicate_id;
+  return result.ok() || result == caors::meta::registration_errc::duplicate_id;
 }
 
 template <typename T, typename Member>

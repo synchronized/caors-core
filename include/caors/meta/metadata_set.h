@@ -17,7 +17,7 @@ struct type_data;
 struct extension_entry;
 struct metadata_entry {
   identity::type_id id;
-  core::erased_storage payload;
+  caors::erased_storage payload;
 };
 } // namespace detail
 
@@ -39,7 +39,7 @@ public:
     using value_type = std::remove_cvref_t<T>;
     if (find<value_type>())
       return registration_errc::duplicate_component;
-    core::erased_storage payload{*entries_.get_allocator().resource()};
+    caors::erased_storage payload{*entries_.get_allocator().resource()};
     payload.emplace<value_type>(std::forward<Args>(args)...);
     entries_.push_back({type_id_of<value_type>(), std::move(payload)});
     return {};
@@ -74,7 +74,7 @@ template <typename Owner, typename M, typename... A>
 error emplace_type_metadata(metadata_set& set, A&&... args) {
   auto status = set.template emplace<M>(std::forward<A>(args)...);
   if constexpr (target_bound_metadata<Owner, std::remove_cvref_t<M>>) {
-    if (!status)
+    if (status.ok())
       bind_metadata_target(std::type_identity<Owner>{}, *set.template find_mutable<M>());
   }
   return status;

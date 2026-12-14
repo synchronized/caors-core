@@ -8,7 +8,7 @@
 #include <limits>
 #include <new>
 
-namespace caors::async::detail {
+namespace caors::detail {
 
 namespace {
 struct frame_header {
@@ -43,4 +43,4 @@ void deallocate_frame(void* ptr, std::size_t alignment) noexcept {
   header.owner->deallocate(block, header.total, alignment);
 }
 
-} // namespace caors::async::detail
+} // namespace caors::detail

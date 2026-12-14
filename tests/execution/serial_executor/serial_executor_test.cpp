@@ -29,7 +29,7 @@ TEST_CASE("底层队列已满时可用同一任务重试，回调重入投递留
   auto payload = std::make_unique<int>(1);
   work_item task{[&, data = std::move(payload)]() noexcept {
     trace = *data;
-    nested = port.try_post(work_item{[&]() noexcept { trace = 12; }}).succeeded();
+    nested = port.try_post(work_item{[&]() noexcept { trace = 12; }}).ok();
   }};
   REQUIRE(main.try_post(work_item{[]() noexcept {}}));
   REQUIRE(port.try_post(std::move(task)).error() == submit_error::full);
@@ -136,7 +136,7 @@ TEST_CASE("串行任务析构捕获对象后才运行后继，本地队列满时
   int trace = 0;
   bool nested = false;
   auto destroy = [&](int*) noexcept {
-    nested = serial.try_post(work_item{[&]() noexcept { trace = trace * 10 + 3; }}).succeeded();
+    nested = serial.try_post(work_item{[&]() noexcept { trace = trace * 10 + 3; }}).ok();
     trace = trace * 10 + 2;
   };
   std::unique_ptr<int, decltype(destroy)> payload{&trace, destroy};
@@ -172,7 +172,7 @@ TEST_CASE("底层先执行再返回投递结果时，串行席位只发布一次
   bool accepted = false;
   int calls = 0;
   std::jthread producer{
-      [&] { accepted = serial.try_post(work_item{[&]() noexcept { ++calls; }}).succeeded(); }};
+      [&] { accepted = serial.try_post(work_item{[&]() noexcept { ++calls; }}).ok(); }};
   backend.posted.wait();
   serial.close();
   CHECK(backend.main.poll() == 1);

@@ -8,7 +8,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::core {
+namespace caors {
 
 template <typename Signature> class delegate;
 
@@ -139,4 +139,4 @@ private:
   delegate_ops ops_{};
 };
 
-} // namespace caors::core
+} // namespace caors

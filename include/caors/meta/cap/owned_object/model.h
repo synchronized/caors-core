@@ -11,12 +11,12 @@
 namespace caors::meta::cap {
 /** @brief 从独占句柄的强类型操作生成绑定，保留宿主和对象的写权限。 */
 template <typename T>
-  requires owned_object_traits<core::owned_object<T>>::enabled
-struct model<owned_object, owned_object_traits<core::owned_object<T>>> {
-  using host = core::owned_object<T>;
+  requires owned_object_traits<caors::owned_object<T>>::enabled
+struct model<owned_object, owned_object_traits<caors::owned_object<T>>> {
+  using host = caors::owned_object<T>;
   using traits = owned_object_traits<host>;
   static binding<owned_object> make() {
-    using access = core::detail::owned_object_access;
+    using access = caors::detail::owned_object_access;
     owned_object_ops ops{};
     ops.dynamic_id = [](const void* p) noexcept {
       return access::dynamic_id(*static_cast<const host*>(p));

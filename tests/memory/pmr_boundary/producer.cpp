@@ -29,7 +29,7 @@ void* make_heap_block(std::size_t bytes, caors::memory::memory_tag tag) {
   return caors::memory::heap_allocate(bytes, 128, tag);
 }
 
-caors::core::unique_function<int()> make_callback(std::pmr::memory_resource& resource,
+caors::unique_function<int()> make_callback(std::pmr::memory_resource& resource,
                                                   int& destructions) {
   struct alignas(64) callback {
     explicit callback(int& counter) : destroyed(counter) {}

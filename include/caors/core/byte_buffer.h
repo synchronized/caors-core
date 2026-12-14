@@ -12,7 +12,7 @@
 #include <span>
 #include <utility>
 
-namespace caors::core {
+namespace caors {
 
 /** @brief 不可变的共享字节区间。切片独立持有底层分配，可跨线程只读。 */
 class shared_byte_buffer final {
@@ -106,4 +106,4 @@ private:
   bool writable_alias_ = false;
 };
 
-} // namespace caors::core
+} // namespace caors

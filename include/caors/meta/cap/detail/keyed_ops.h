@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <span>
 #include <utility>
-namespace caors::core {
+namespace caors {
 class erased_storage;
 }
 
@@ -28,8 +28,8 @@ using keyed_visit = bool (*)(const void*, void*, keyed_visitor);
 // 迭代器仅从支持跨步借用的适配器产生。记录配套 visit 以识别被替换的映射。
 struct keyed_iteration {
   keyed_visit visit;
-  void (*open)(core::erased_storage&, const void*, bool);
-  void (*copy)(core::erased_storage&, const void*);
+  void (*open)(caors::erased_storage&, const void*, bool);
+  void (*copy)(caors::erased_storage&, const void*);
   void (*advance)(void*);
   bool (*equal)(const void*, const void*);
   std::pair<const void*, const void*> (*entry)(const void*);

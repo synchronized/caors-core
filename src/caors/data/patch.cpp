@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace caors::data {
+namespace caors {
 namespace {
 
 result<std::size_t, path_errc> resolve(const value_sequence& seq, const sequence_selector& source) {
@@ -158,25 +158,25 @@ edited edit(const value& current, const map_remove& op, patch_action* undo) {
   return *value::map(entries);
 }
 
-result<value, patch_error> apply(const value& root, std::span<const patch_operation> patch,
+result<value, value_patch_error> apply(const value& root, std::span<const patch_operation> patch,
                                  value_patch* inverse) {
   value candidate = root;
   for (std::size_t i = 0; i < patch.size(); ++i) {
     const auto& op = patch[i];
     auto current = read_path(candidate, op.path);
     if (!current)
-      return unexpected{patch_error{i, current.error()}};
+      return unexpected{value_patch_error{i, current.error()}};
     patch_action undo;
     auto next = std::visit(
         [&](const auto& action) { return edit(*current, action, inverse ? &undo : nullptr); },
         op.action);
     if (!next)
-      return unexpected{patch_error{i, {op.path.size(), next.error()}}};
+      return unexpected{value_patch_error{i, {op.path.size(), next.error()}}};
     if (std::holds_alternative<test_value>(op.action))
       continue;
     auto rebuilt = replace_path(candidate, op.path, std::move(*next));
     if (!rebuilt)
-      return unexpected{patch_error{i, rebuilt.error()}};
+      return unexpected{value_patch_error{i, rebuilt.error()}};
     candidate = std::move(*rebuilt);
     if (inverse)
       inverse->push_back({op.path, std::move(undo)});
@@ -186,11 +186,11 @@ result<value, patch_error> apply(const value& root, std::span<const patch_operat
 
 } // namespace
 
-result<value, patch_error> apply_patch(const value& root, std::span<const patch_operation> patch) {
+result<value, value_patch_error> apply_patch(const value& root, std::span<const patch_operation> patch) {
   return apply(root, patch, nullptr);
 }
 
-result<patch_result, patch_error> apply_patch_with_inverse(const value& root,
+result<patch_result, value_patch_error> apply_patch_with_inverse(const value& root,
                                                            std::span<const patch_operation> patch) {
   patch_result result;
   auto output = apply(root, patch, &result.inverse);
@@ -200,4 +200,4 @@ result<patch_result, patch_error> apply_patch_with_inverse(const value& root,
   std::ranges::reverse(result.inverse);
   return result;
 }
-} // namespace caors::data
+} // namespace caors

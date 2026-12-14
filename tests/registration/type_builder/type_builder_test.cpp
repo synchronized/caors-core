@@ -111,7 +111,7 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
           .property("second", &duplicate_actor::second, caors::serialization::field{})
           .metadata(caors::serialization::record{})
           .commit();
-  REQUIRE(duplicate_status);
+  REQUIRE(duplicate_status.failed());
   CHECK(duplicate_status == caors::meta::registration_errc::duplicate_id);
 
   const caors::meta::type meta_type = test_registry.find_type<duplicate_actor>();
@@ -167,7 +167,7 @@ TEST_CASE("registration - type builder validate reports frozen registry", "[regi
   builder.property("value", &registration_frozen_validate_type::value);
 
   const caors::error status = builder.validate();
-  REQUIRE(status);
+  REQUIRE(status.failed());
   CHECK(status.code().category() == caors::meta::error_category());
   CHECK(status == caors::meta::registration_errc::frozen);
   CHECK_FALSE(registry.find_type<registration_frozen_validate_type>());
@@ -192,13 +192,13 @@ TEST_CASE("Schema 注册分配失败时撤销所有索引，再次注册可成�
     resource.fail_at = resource.allocations + attempt;
     try {
       const auto status = builder.commit();
-      REQUIRE_FALSE(status);
+      REQUIRE(status.ok());
       break;
     } catch (const std::bad_alloc&) {
       CHECK_FALSE(registry.find_type(name));
       CHECK_FALSE(registry.find_type(id));
       CHECK_FALSE(registry.find_type(type_id_of<registration_validate_type>()));
-      REQUIRE_FALSE(make().commit());
+      REQUIRE(make().commit().ok());
       REQUIRE(registry.find_type(name).metadata().find<serialization::record>());
     }
   }

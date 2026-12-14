@@ -9,7 +9,7 @@
 #include <cmath>
 #include <limits>
 
-namespace caors::data {
+namespace caors {
 
 /** @brief 显式数值转换的失败原因。 */
 enum class numeric_errc { wrong_kind, out_of_range, precision_loss, fractional, nonfinite };
@@ -80,4 +80,4 @@ template <typename To>
     return unexpected{numeric_errc::wrong_kind};
   }
 }
-} // namespace caors::data
+} // namespace caors

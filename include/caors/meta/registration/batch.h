@@ -124,7 +124,7 @@ public:
     for (std::size_t index = 0; index < items_.size(); ++index) {
       item_base& item = *items_[index];
       const error item_status = item.commit();
-      if (item_status) {
+      if (item_status.failed()) {
         status_ = item_status;
         failure_ = batch_diagnostic{item.kind(), index, item.id(), item.name(), item_status};
         return status_;
@@ -149,14 +149,14 @@ public:
     for (std::size_t index = 0; index < items_.size(); ++index) {
       item_base& item = *items_[index];
       const error duplicate_status = validate_unique_batch_identity(item, seen_ids, seen_names);
-      if (duplicate_status) {
+      if (duplicate_status.failed()) {
         status_ = duplicate_status;
         failure_ = batch_diagnostic{item.kind(), index, item.id(), item.name(), duplicate_status};
         return status_;
       }
 
       const error item_status = item.validate();
-      if (item_status) {
+      if (item_status.failed()) {
         status_ = item_status;
         failure_ = batch_diagnostic{item.kind(), index, item.id(), item.name(), item_status};
         return status_;
@@ -172,9 +172,9 @@ public:
   }
 
   [[nodiscard]] error result() const noexcept { return status_; }
-  [[nodiscard]] bool succeeded() const noexcept { return !status_; }
+  [[nodiscard]] bool succeeded() const noexcept { return status_.ok(); }
   [[nodiscard]] std::size_t size() const noexcept { return items_.size(); }
-  [[nodiscard]] bool has_diagnostic() const noexcept { return static_cast<bool>(failure_.status); }
+  [[nodiscard]] bool has_diagnostic() const noexcept { return failure_.status.failed(); }
   [[nodiscard]] const batch_diagnostic* diagnostic() const noexcept {
     return has_diagnostic() ? &failure_ : nullptr;
   }

@@ -12,7 +12,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::core {
+namespace caors {
 
 /**
  * @brief 拥有单个类型擦除的对象。对象须可无异常析构，调用方负责记录其类型。
@@ -127,4 +127,4 @@ private:
   void* data_ = nullptr;
 };
 
-} // namespace caors::core
+} // namespace caors

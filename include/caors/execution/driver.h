@@ -12,7 +12,7 @@ struct driver_state;
 /** @brief 一轮有限工作返回后的动作。again 重新排队，idle 等待唤醒，stop 释放席位。 */
 enum class driver_action { idle, again, stop };
 /** @brief 每个席位同一时间最多执行一次该回调。 */
-using driver_callback = core::unique_function<driver_action() noexcept>;
+using driver_callback = caors::unique_function<driver_action() noexcept>;
 
 /** @brief 独占持续驱动席位。底层执行器和回调代码须活过席位及在途轮次。 */
 class CAORS_API driver_slot {

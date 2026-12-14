@@ -24,7 +24,7 @@ TEST_CASE("队列满时保留原任务，重试成功后只在下一轮执行") 
   bool posted = false;
   std::size_t nested = 1;
   work_item first{[&]() noexcept {
-    posted = executor.try_post(std::move(retry)).succeeded();
+    posted = executor.try_post(std::move(retry)).ok();
     nested = owner.poll();
   }};
   REQUIRE(executor.try_post(std::move(first)));
@@ -102,7 +102,7 @@ TEST_CASE("关闭与外部续体提交竞争时，执行中的回调阻止提前
       finish.arrive_and_wait();
     }};
     race.arrive_and_wait();
-    posted = permit->try_post(std::move(item)).succeeded();
+    posted = permit->try_post(std::move(item)).ok();
   }};
   race.arrive_and_wait();
   owner.close();
@@ -127,7 +127,7 @@ TEST_CASE("跨执行器的既有工作在目标关闭后仍能投递预留的续
   int completed = 0;
   bool posted = false;
   REQUIRE(source.try_post(work_item{[&, permit = std::move(*reserved)]() mutable noexcept {
-    posted = permit.try_post(work_item{[&]() noexcept { ++completed; }}).succeeded();
+    posted = permit.try_post(work_item{[&]() noexcept { ++completed; }}).ok();
   }}));
   target.close();
   source.close();

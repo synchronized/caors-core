@@ -9,13 +9,13 @@
 
 TEST_CASE("math - meta registration helper registers built in math types", "[math][meta]") {
   caors::meta::registry_builder first, second;
-  REQUIRE_FALSE(caors::integration::register_math_types(first));
+  REQUIRE(caors::integration::register_math_types(first).ok());
   auto registry = first.build().value();
   auto empty = second.build().value();
   CHECK_FALSE(empty.resolve("caors.math.vec3"));
   CHECK_FALSE(registry.resolve("caors.math.dvec3"));
   caors::meta::registry_builder another;
-  REQUIRE_FALSE(caors::integration::register_math_types(another));
+  REQUIRE(caors::integration::register_math_types(another).ok());
   auto other = another.build().value();
   CHECK_FALSE(registry.resolve<glm::vec3>().same_context_type(other.resolve<glm::vec3>()));
   CHECK(registry.resolve<glm::vec3>().same_context_type(
@@ -109,26 +109,26 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
 
 TEST_CASE("数学类型重复或与已有 GUID 冲突时返回错误", "[math][meta]") {
   caors::meta::registry_builder duplicate;
-  REQUIRE_FALSE(caors::integration::register_math_type<glm::vec3>(duplicate));
-  CHECK(caors::integration::register_math_type<caors::vec3>(duplicate));
+  REQUIRE(caors::integration::register_math_type<glm::vec3>(duplicate).ok());
+  CHECK(caors::integration::register_math_type<caors::vec3>(duplicate).failed());
 
   struct other_type {};
   caors::meta::registry_builder conflict;
   auto other = conflict.type<other_type>(
       caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"), "other");
-  REQUIRE_FALSE(other.commit());
-  CHECK(caors::integration::register_math_types(conflict));
+  REQUIRE(other.commit().ok());
+  CHECK(caors::integration::register_math_types(conflict).failed());
 }
 
 TEST_CASE("math - meta registration helper supports scalar template aliases", "[math][meta]") {
   caors::meta::registry_builder builder;
-  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::dvec2>(builder));
-  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::ivec3>(builder));
-  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::irect>(builder));
-  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::dray>(builder));
-  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::dsphere>(builder));
-  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::dplane>(builder));
-  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::dfrustum>(builder));
+  REQUIRE(caors::integration::register_math_type<caors::math::dvec2>(builder).ok());
+  REQUIRE(caors::integration::register_math_type<caors::math::ivec3>(builder).ok());
+  REQUIRE(caors::integration::register_math_type<caors::math::irect>(builder).ok());
+  REQUIRE(caors::integration::register_math_type<caors::math::dray>(builder).ok());
+  REQUIRE(caors::integration::register_math_type<caors::math::dsphere>(builder).ok());
+  REQUIRE(caors::integration::register_math_type<caors::math::dplane>(builder).ok());
+  REQUIRE(caors::integration::register_math_type<caors::math::dfrustum>(builder).ok());
   auto registry = builder.build().value();
 
   const caors::meta::type dvec2_type = registry.resolve<caors::math::dvec2>();

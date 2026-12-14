@@ -9,6 +9,16 @@
 
 ## Unreleased
 
+- **破坏性变更**。Core、Data、Async 的公共声明移入 `caors`。移除原命名空间限定，
+  `data::path_error`、`data::patch_error` 分别改为 `caors::value_path_error`、`caors::value_patch_error`。
+  Meta 原生路径继续使用 `caors::meta::value_path`。头文件路径与 CMake 组件名保持不变，库、插件和调用方须一起重编译。
+- `caors::error` 的成功值使用 `error{}`，状态判断用 `.ok()` 或 `.failed()`。
+  原先的 `if (status)` 对 error 应改为 `if (status.failed())`。result 的布尔转换仍表示成功，
+  两类的 `.succeeded()` 都改为 `.ok()`。见[错误处理](docs/reference/error.md)。
+- 新增可独立安装的 [CaorsBuild](docs/guides/build.md#单独使用-caorsbuild)。
+  未设置 BUILD_SHARED_LIBS 时，AUTO 在支持的桌面平台和 Android 默认构建共享库。需要静态库时显式选 STATIC。
+- 新增[反向深度投影](docs/reference/math.md)及[当前读数和峰值统计](docs/reference/diagnostics.md)。
+
 ## v0.12.0 — 2026-12-13（alpha 源码）
 
 - Jobs 支持类型化运行参数、分块算法组合、变换与前缀扫描，以及显式预算内的结构化子图。静态图可在提交时绑定多个执行域。

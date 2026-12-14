@@ -65,11 +65,11 @@ int main(int argc, char** argv) {
     return fail("无法加载跨库反射测试模块");
   caors::meta::registry registry{};
   if (caors::meta::registration::type_<host_primary_type>(registry, "caors.test.plugin.host_primary")
-          .commit()) {
+          .commit().failed()) {
     return fail("host primary 类型注册失败");
   }
   if (!register_module(*first, registry, observation) ||
-      !register_module(*second, registry, observation) || registry.freeze() ||
+      !register_module(*second, registry, observation) || registry.freeze().failed() ||
       !registry.find_type("caors.test.plugin.host_primary"))
     return fail("宿主和两个模块的注册结果未能一起冻结");
 
@@ -84,7 +84,7 @@ int main(int argc, char** argv) {
   auto second_owned = caors::meta::make_any(second_type);
   auto logical_view = second_owned.borrow().capability<caors::serialization::cap::codec>();
   caors::serialization::value_writer output{};
-  if (!logical_view || logical_view->write(output.events()))
+  if (!logical_view || logical_view->write(output.events()).failed())
     return fail("插件逻辑 Codec 写出失败");
   auto second_value = output.finish();
   if (!second_value || !second_value->as_string())
@@ -194,7 +194,7 @@ int main(int argc, char** argv) {
     auto codec = reflected.capability<caors::serialization::cap::codec>();
     auto codec_view = owned.borrow().capability<caors::serialization::cap::codec>();
     caors::serialization::value_writer encoded{};
-    if (!codec_view || codec_view->write(encoded.events()))
+    if (!codec_view || codec_view->write(encoded.events()).failed())
       return fail("插件 Codec 写出整数失败");
     const auto codec_value = encoded.finish();
     if (!reflected || !reflected_property || !reflected_accessor || !reflected_method ||
@@ -219,7 +219,7 @@ int main(int argc, char** argv) {
         record_metadata()->policy != caors::serialization::record_policy::explicit_only ||
         !proxy_facade || !typed_proxy || typed_proxy.proxy_value() != 42 || !codec ||
         constructed_value == nullptr || *constructed_value != 88 || !codec.can_write() ||
-        !codec_value || *codec_value != caors::data::value{std::int64_t{42}}) {
+        !codec_value || *codec_value != caors::value{std::int64_t{42}}) {
       return fail("插件反射类型、方法或能力没有发布");
     }
     observation.destructions.store(0);

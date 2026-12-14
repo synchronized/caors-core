@@ -29,7 +29,7 @@ bool failure(const char* message) {
 // 旧存档只认识 points。当前契约从模块登记的原生类型导出。
 bool load_edit_save(const ser::plan& plan) {
   const std::array<ser::schema_node, 2> old_nodes{
-      ser::schema_record{scene_player_guid, 1, {{"points", 1, false}}}, data::value_kind::int64};
+      ser::schema_record{scene_player_guid, 1, {{"points", 1, false}}}, caors::value_kind::int64};
   auto old_schema = ser::data_schema::build(old_nodes);
   auto current = plan.export_schema();
   if (!old_schema || !current)
@@ -70,7 +70,7 @@ bool run_scene(decltype(&register_scene) setup, bool& unloaded) {
     return failure("构建注册代失败");
   auto player = registry->resolve(scene_player_guid);
   ser::plan_set_builder builder{*registry};
-  if (builder.add_root(player, ser::plan_operation::capture | ser::plan_operation::restore_into))
+  if (builder.add_root(player, ser::plan_operation::capture | ser::plan_operation::restore_into).failed())
     return failure("登记存档根失败");
   auto plans = builder.build();
   if (!plans)
@@ -81,7 +81,7 @@ bool run_scene(decltype(&register_scene) setup, bool& unloaded) {
 
   execution::manual_executor jobs_queue{1}, game{1};
   jobs::scheduler scheduler{execution::executor_ref{jobs_queue}};
-  async::async_runtime runtime;
+  caors::async_runtime runtime;
   jobs::job_graph_builder graph;
   graph.add([&](jobs::job_context& job) noexcept {
 #if CAORS_HAS_EXCEPTIONS

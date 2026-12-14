@@ -10,9 +10,9 @@
 #include "caors/meta/value/value_ref.h"
 
 namespace caors::meta {
-using data::identity_step;
-using data::index_step;
-using data::property_step;
+using caors::identity_step;
+using caors::index_step;
+using caors::property_step;
 /** @brief 进入当前存在的可空值。 */
 struct optional_step {};
 /** @brief 进入指定下标的当前分支。 */
@@ -43,7 +43,7 @@ resolve_path(const registry_ref& registry, std::type_identity_t<basic_any_ref<A>
                                               caors::memory::memory_resource* resource = nullptr);
 
 namespace detail {
-using path_leaf_edit = core::delegate<result<void>(const value_ref&)>;
+using path_leaf_edit = caors::delegate<result<void>(const value_ref&)>;
 CAORS_API result<void> edit_path(const registry_ref&, any_ref, std::span<const value_step>,
                                  path_leaf_edit, const any* source_owner, caors::memory::memory_resource*);
 }

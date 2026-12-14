@@ -32,7 +32,7 @@ bool can_construct(const plan_node& node) {
 bool scalar_writable(const plan_node& node) {
   const auto* ops = node.scalar_binding ? &node.scalar_binding->ops : nullptr;
   if (!ops)
-    return node.scalar_kind == data::value_kind::guid;
+    return node.scalar_kind == caors::value_kind::guid;
   using enum meta::cap::scalar_kind;
   switch (ops->kind) {
   case boolean:
@@ -302,10 +302,10 @@ error scalar_value(const plan_node& node, reader_node input, void* dest,
 }
 
 result<std::size_t, plan_error> tagged_index(const plan_node& node,
-                                             std::optional<data::value_tag> tagged) {
+                                             std::optional<caors::value_tag> tagged) {
   if (!tagged)
     return failure(errc::invalid_type);
-  const auto* tag = std::get_if<data::scoped_tag>(&*tagged);
+  const auto* tag = std::get_if<caors::scoped_tag>(&*tagged);
   if (!tag || tag->domain != node.guid)
     return failure(errc::invalid_type);
   const auto at = std::ranges::find(node.alternatives, tag->id, &detail::plan_alternative::id);
@@ -315,10 +315,10 @@ result<std::size_t, plan_error> tagged_index(const plan_node& node,
 }
 
 const detail::plan_owned_candidate* owned_candidate(const plan_node& node,
-                                                    std::optional<data::value_tag> tagged) {
+                                                    std::optional<caors::value_tag> tagged) {
   if (!tagged)
     return nullptr;
-  const auto* tag = std::get_if<data::global_tag>(&*tagged);
+  const auto* tag = std::get_if<caors::global_tag>(&*tagged);
   if (!tag)
     return nullptr;
   const auto found =
@@ -377,10 +377,10 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     const auto& fields = node.codec_reference_fields;
     if (scan && !fields)
       return failure(errc::unsupported);
-    if (!node.codec.nullable() && input.kind() == data::value_kind::null)
+    if (!node.codec.nullable() && input.kind() == caors::value_kind::null)
       return failure(errc::invalid_type);
-    if (scan && !fields->empty() && input.kind() != data::value_kind::null) {
-      if (input.kind() != data::value_kind::record)
+    if (scan && !fields->empty() && input.kind() != caors::value_kind::null) {
+      if (input.kind() != caors::value_kind::record)
         return failure(errc::invalid_type);
       --remaining;
       const auto count = *input.size();
@@ -391,7 +391,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
         const auto name = *input.field_name(i);
         if (name.size() > options.max_string_bytes)
           return failure(std::make_error_code(std::errc::value_too_large));
-        if (!caors::core::detail::is_valid_utf8(name))
+        if (!caors::detail::is_valid_utf8(name))
           return failure(errc::invalid_argument);
         const auto field = fields->find(name);
         const auto value = *input.at(i);
@@ -416,11 +416,11 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
   }
   if (node.representation)
     return preflight(plans, node.element_node, input, options, depth, remaining, true, scan);
-  if (node.optional && input.kind() != data::value_kind::null)
+  if (node.optional && input.kind() != caors::value_kind::null)
     return preflight(plans, node.element_node, input, options, depth, remaining, true, scan);
   --remaining;
   if (node.owner) {
-    if (input.kind() == data::value_kind::null)
+    if (input.kind() == caors::value_kind::null)
       return {};
     auto tagged = input.tag();
     auto* candidate = owned_candidate(node, tagged);
@@ -450,7 +450,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
   if (node.optional)
     return {};
   if (node.enumeration) {
-    if (auto cause = assign_enumeration(*node.enumeration, input, nullptr, options))
+    if (auto cause = assign_enumeration(*node.enumeration, input, nullptr, options); cause.failed())
       return failure(cause);
     return {};
   }
@@ -462,12 +462,12 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
         return failure(std::make_error_code(std::errc::value_too_large));
       return {};
     }
-    if (auto cause = scalar_value(node, input, nullptr, options))
+    if (auto cause = scalar_value(node, input, nullptr, options); cause.failed())
       return failure(cause);
     return {};
   }
   if (node.keyed) {
-    if (input.kind() != data::value_kind::map)
+    if (input.kind() != caors::value_kind::map)
       return failure(errc::invalid_type);
     if (*input.size() > options.max_container_items || *input.size() > remaining / 2)
       return failure(std::make_error_code(std::errc::value_too_large));
@@ -481,7 +481,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
         if (!checked)
           return detail::at_entry(std::move(checked).error(), i, false);
       } else {
-        if (content.kind() != data::value_kind::null)
+        if (content.kind() != caors::value_kind::null)
           return detail::at_entry(plan_error{errc::invalid_type}, i, false);
         --remaining;
       }
@@ -490,7 +490,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
   }
   if (node.sequence) {
     const auto mode =
-        node.sequence_identity ? data::sequence_mode::identified : data::sequence_mode::positional;
+        node.sequence_identity ? caors::sequence_mode::identified : caors::sequence_mode::positional;
     if (input.sequence_mode() != mode)
       return failure(errc::invalid_type);
     const auto count = *input.size();
@@ -632,7 +632,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto cause = view->restore_into(input, &context);
     if (context.issue)
       return unexpected{std::move(*context.issue)};
-    if (cause)
+    if (cause.failed())
       return failure(cause);
     return {};
   }
@@ -652,7 +652,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.owner) {
-    if (input.kind() == data::value_kind::null) {
+    if (input.kind() == caors::value_kind::null) {
       node.owner->reset(target.data());
       return {};
     }
@@ -697,7 +697,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.optional) {
-    if (input.kind() == data::value_kind::null) {
+    if (input.kind() == caors::value_kind::null) {
       if (!node.optional->reset(target.data()))
         return failure(errc::invalid_field);
       return {};
@@ -710,12 +710,12 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.enumeration) {
-    if (auto cause = assign_enumeration(*node.enumeration, input, target.data(), options))
+    if (auto cause = assign_enumeration(*node.enumeration, input, target.data(), options); cause.failed())
       return failure(cause);
     return {};
   }
   if (node.is_scalar()) {
-    if (auto cause = scalar_value(node, input, target.data(), options))
+    if (auto cause = scalar_value(node, input, target.data(), options); cause.failed())
       return failure(cause);
     return {};
   }

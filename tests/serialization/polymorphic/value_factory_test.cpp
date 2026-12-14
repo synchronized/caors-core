@@ -23,9 +23,9 @@ using shared_actor = std::shared_ptr<actor>;
 template <class Owner> struct player_codec {
   static ser::data_schema schema() {
     const std::array<ser::schema_node, 5> nodes{
-        ser::schema_optional{1}, ser::schema_tagged{{{data::global_tag{factory_player_guid}, 2}}},
+        ser::schema_optional{1}, ser::schema_tagged{{{caors::global_tag{factory_player_guid}, 2}}},
         ser::schema_record{factory_player_guid, 1, {{"level", 3, true}, {"name", 4, true}}},
-        data::value_kind::int64, data::value_kind::string};
+        caors::value_kind::int64, caors::value_kind::string};
     return ser::data_schema::build(nodes).value();
   }
 
@@ -35,19 +35,19 @@ template <class Owner> struct player_codec {
     const auto* actual = dynamic_cast<const player*>(owner.get());
     if (!actual)
       return ser::errc::invalid_type;
-    if (auto e = out.begin_tagged(data::global_tag{factory_player_guid}))
+    if (auto e = out.begin_tagged(caors::global_tag{factory_player_guid}); e.failed())
       return e;
-    if (auto e = out.begin_record(factory_player_guid, 2))
+    if (auto e = out.begin_record(factory_player_guid, 2); e.failed())
       return e;
-    if (auto e = out.field("level"))
+    if (auto e = out.field("level"); e.failed())
       return e;
-    if (auto e = out.write_i64(actual->level))
+    if (auto e = out.write_i64(actual->level); e.failed())
       return e;
-    if (auto e = out.field("name"))
+    if (auto e = out.field("name"); e.failed())
       return e;
-    if (auto e = out.write_string(actual->name))
+    if (auto e = out.write_string(actual->name); e.failed())
       return e;
-    if (auto e = out.end_record())
+    if (auto e = out.end_record(); e.failed())
       return e;
     return out.end_tagged();
   }
@@ -57,9 +57,9 @@ template <class Owner> struct player_codec {
   }
 
   static result<Owner> construct(ser::reader_node input, caors::memory::memory_resource* resource) {
-    if (input.kind() == data::value_kind::null)
+    if (input.kind() == caors::value_kind::null)
       return Owner{};
-    if (input.tag() != data::value_tag{data::global_tag{factory_player_guid}})
+    if (input.tag() != caors::value_tag{caors::global_tag{factory_player_guid}})
       return caors::unexpected{error{ser::errc::invalid_type}};
     auto payload = input.content();
     if (!payload)
@@ -93,13 +93,13 @@ template <class Owner> struct player_codec {
 template <class Holder, auto Member> void check_player_factory(guid holder_id, guid pointer_id) {
   using pointer = std::remove_cvref_t<decltype(std::declval<Holder&>().*Member)>;
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<pointer>(pointer_id)
+  REQUIRE(types.type<pointer>(pointer_id)
                     .capability(ser::cap::codec::of<pointer, player_codec<pointer>>())
-                    .commit());
-  REQUIRE_FALSE(types.type<Holder>(holder_id)
+                    .commit().ok());
+  REQUIRE(types.type<Holder>(holder_id)
                     .template property<Member>("actor")
                     .metadata(ser::record{ser::record_policy::all})
-                    .commit());
+                    .commit().ok());
   auto [plans, type] = record_plans<Holder>(types);
   const auto plan = plans.find(type).value();
   tracking_resource tracking{&caors::memory::default_resource()};

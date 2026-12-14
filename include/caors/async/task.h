@@ -16,7 +16,7 @@
 #include <stop_token>
 #include <tuple>
 
-namespace caors::async {
+namespace caors {
 class scope;
 class async_runtime;
 template <class T> class task;
@@ -314,4 +314,4 @@ struct cancellation_token : std::suspend_never {
   std::stop_token await_resume() const noexcept { return token; }
 };
 }
-} // namespace caors::async
+} // namespace caors

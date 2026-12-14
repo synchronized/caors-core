@@ -200,7 +200,7 @@ TEST_CASE("Events 信号复制左值并允许显式借用同一个函数对象",
   } source;
   caors::events::signal<void()> signal;
   auto owned = signal.connect(source);
-  caors::core::delegate<void()> borrowed;
+  caors::delegate<void()> borrowed;
   borrowed.connect(source);
   auto external = signal.connect(borrowed);
   signal.emit();

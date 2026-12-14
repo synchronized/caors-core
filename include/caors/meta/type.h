@@ -133,7 +133,7 @@ public:
   }
 
   /** @brief 借用静态存储表。仅可借用的原生类型返回空指针。 */
-  [[nodiscard]] const core::storage_ops* storage_ops() const noexcept;
+  [[nodiscard]] const caors::storage_ops* storage_ops() const noexcept;
   /** @brief 借用静态构造与赋值操作。无原生描述时返回空指针。 */
   [[nodiscard]] const native_type_ops* native_ops() const noexcept;
 

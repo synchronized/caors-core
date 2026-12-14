@@ -58,7 +58,7 @@ public:
       if (!can_edit())
         return {*this, 0};
       const auto stored = string_name::try_intern(name, status_);
-      if (status_)
+      if (status_.failed())
         return {*this, 0};
       auto index = pending_.add_property(
           detail::property_model<T, Member, Setter>::make(stored, pending_.resource()));
@@ -91,7 +91,7 @@ public:
         return {*this, {}};
       }
       const auto stored = string_name::try_intern(name, status_);
-      if (status_)
+      if (status_.failed())
         return {*this, {}};
       auto record = detail::make_method_data<T>(stored, Method, pending_.resource());
       const auto position = pending_.add_method_overload(std::move(record));
@@ -115,7 +115,7 @@ public:
         return {*this, 0};
       const auto index = enumerators_->data.entries.size();
       const auto stored = string_name::try_intern(name, status_);
-      if (status_)
+      if (status_.failed())
         return {*this, 0};
       status_ = registration::add(*enumerators_, stored, item);
       return {*this, index};
@@ -132,11 +132,11 @@ public:
 
     /** @brief 授权此类型作为独占 Base 句柄的可创建候选，无需先登记反射父类。 */
     template <typename Base>
-      requires core::detail::owned_object_constructible<Base, T>
+      requires caors::detail::owned_object_constructible<Base, T>
     type_registration& polymorphic_as() {
       if (!can_edit())
         return *this;
-      using host = core::owned_object<Base>;
+      using host = caors::owned_object<Base>;
       const auto key = type_id_of<host>();
       using declarations = cap::detail::owned_candidate_declarations;
       if (!candidates_)
@@ -148,7 +148,7 @@ public:
       } else {
         candidates_->entries.push_back({key, [](void* owner) {
                                          *static_cast<host*>(owner) =
-                                             core::make_owned_as<Base, T>();
+                                             caors::make_owned_as<Base, T>();
                                        }});
       }
       return *this;
@@ -203,7 +203,7 @@ public:
 
     /** @brief 将本地声明提交到构建器。成功后消耗候选，分配失败可继续编辑并重试。基类依赖在 build() 时检查。 */
     [[nodiscard]] error commit() {
-      if (status_)
+      if (status_.failed())
         return status_;
       auto target = writable_registry();
       if (!target)
@@ -211,7 +211,7 @@ public:
       if (enumerators_ && !cap::enumeration::validate(*enumerators_))
         return registration_errc::invalid_argument;
       const auto status = target->stage_type(pending_);
-      if (!status)
+      if (status.ok())
         registry_.reset();
       return status;
     }
@@ -224,7 +224,7 @@ public:
       auto owned = cap::detail::make_owned_capability(std::move(data), pending_.resource());
       auto* value = &owned->value();
       status_ = pending_.add_owned_capability(key, std::move(owned));
-      return status_ ? nullptr : value;
+      return status_.failed() ? nullptr : value;
     }
 
     construction_proxy add_construction(detail::construction_data signature) {
@@ -242,9 +242,9 @@ public:
     }
 
     bool can_edit() {
-      if (!status_ && !writable_registry())
+      if (status_.ok() && !writable_registry())
         status_ = registration_errc::invalid_argument;
-      return !status_;
+      return status_.ok();
     }
 
     template <detail::proxy_target Target, typename Index, typename M>
@@ -279,7 +279,7 @@ public:
         : status_(name ? error{} : name.error()), registry_(target),
           pending_(type_id_of<T>(), name.value_or(string_name{}),
                    target ? target->internal_resource() : nullptr) {
-      if (status_)
+      if (status_.failed())
         return;
       if (!target) {
         status_ = registration_errc::invalid_argument;

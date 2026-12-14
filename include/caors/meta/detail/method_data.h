@@ -33,7 +33,7 @@ struct method_data final {
   const method_ops* ops = nullptr;
   method_parameters parameters{};
   memory::unique_ptr<metadata_set> metadata{};
-  core::erased_storage state{};
+  caors::erased_storage state{};
 
   method_data() noexcept = default;
 

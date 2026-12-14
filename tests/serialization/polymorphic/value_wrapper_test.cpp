@@ -14,7 +14,7 @@ using namespace caors::tests::serialization::polymorphic_value_wrapper;
 
 namespace {
 struct owned_player_record {
-  caors::core::owned_object<polymorphic_value_actor> owner;
+  caors::owned_object<polymorphic_value_actor> owner;
 };
 } // namespace
 
@@ -22,20 +22,20 @@ TEST_CASE("冻结记录按获准派生类型的 GUID 采集并恢复独占字段
   namespace ser = caors::serialization;
   using player = polymorphic_value_player;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(types.type<player>(player_guid)
+  REQUIRE(types.type<player>(player_guid)
                     .polymorphic_as<polymorphic_value_actor>()
                     .property<&player::level>("level")
                     .property<&player::name>("name")
                     .metadata(ser::record{ser::record_policy::all})
-                    .commit());
-  REQUIRE_FALSE(
+                    .commit().ok());
+  REQUIRE(
       types.type<owned_player_record>(caors::guid::literal("28e214af-82e0-4885-ad8b-220404bdc431"))
           .property<&owned_player_record::owner>("owner")
           .metadata(ser::record{ser::record_policy::all})
-          .commit());
+          .commit().ok());
   auto [plans, type] = record_plans<owned_player_record>(types);
   const auto plan = plans.find(type).value();
-  owned_player_record source{caors::core::make_owned_as<polymorphic_value_actor, player>()};
+  owned_player_record source{caors::make_owned_as<polymorphic_value_actor, player>()};
   auto* native = static_cast<player*>(source.owner.get());
   native->level = 17;
   native->name = "Ada";
@@ -45,7 +45,7 @@ TEST_CASE("冻结记录按获准派生类型的 GUID 采集并恢复独占字段
   REQUIRE(owner);
   const auto* tagged = owner->content.as_tagged();
   REQUIRE(tagged);
-  const auto* tag = std::get_if<caors::data::global_tag>(&tagged->tag);
+  const auto* tag = std::get_if<caors::global_tag>(&tagged->tag);
   REQUIRE(tag);
   CHECK(tag->id == player_guid);
   owned_player_record decoded{};
@@ -67,24 +67,24 @@ TEST_CASE("不同注册代独立授权多态候选，拒绝载荷时保留原对
   namespace ser = caors::serialization;
   using base = polymorphic_value_actor;
   using player = polymorphic_value_player;
-  using owner = caors::core::owned_object<base>;
+  using owner = caors::owned_object<base>;
   caors::meta::registry_builder first, second;
-  REQUIRE_FALSE(
+  REQUIRE(
       first.type<isolated_player>(caors::guid::literal("c1244390-ac7e-4f40-bd43-641a81cc18d6"))
           .polymorphic_as<base>()
           .property<&isolated_player::score>("score")
           .metadata(ser::record{ser::record_policy::all})
-          .commit());
-  REQUIRE_FALSE(second.type<player>(player_guid)
+          .commit().ok());
+  REQUIRE(second.type<player>(player_guid)
                     .polymorphic_as<base>()
                     .property<&player::level>("level")
                     .metadata(ser::record{ser::record_policy::all})
-                    .commit());
+                    .commit().ok());
   auto [first_plans, first_type] = record_plans<owner>(first);
   auto [second_plans, second_type] = record_plans<owner>(second);
   const auto plan = first_plans.find(first_type).value();
   const auto other = second_plans.find(second_type).value();
-  auto source = caors::core::make_owned_as<base, isolated_player>();
+  auto source = caors::make_owned_as<base, isolated_player>();
   static_cast<isolated_player&>(*source).score = 37;
   auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
@@ -94,7 +94,7 @@ TEST_CASE("不同注册代独立授权多态候选，拒绝载荷时保留原对
   REQUIRE(actual);
   CHECK(actual->score == 37);
 
-  auto target = caors::core::make_owned_as<base, player>();
+  auto target = caors::make_owned_as<base, player>();
   auto* original = target.get();
   auto invalid_json = *json;
   auto type_pos = invalid_json.find("c1244390");

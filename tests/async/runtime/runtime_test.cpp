@@ -12,7 +12,7 @@
 #include <thread>
 #endif
 namespace {
-using namespace caors::async;
+using namespace caors;
 using namespace caors::execution;
 task<int> child(executor_ref to) {
   if (!(co_await schedule_on{to}))

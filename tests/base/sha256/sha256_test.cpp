@@ -47,11 +47,11 @@ TEST_CASE("base - SHA-256 matches known byte and padding boundary digests", "[ba
     for (std::size_t split = 0; split <= size; ++split) {
       CAPTURE(split);
       caors::base::sha256_hasher start;
-      REQUIRE(start.update(bytes.first(split)).succeeded());
+      REQUIRE(start.update(bytes.first(split)).ok());
       const auto prefix = start.digest();
       auto continued = start;
-      REQUIRE(continued.update({}).succeeded());
-      REQUIRE(continued.update(bytes.subspan(split)).succeeded());
+      REQUIRE(continued.update({}).ok());
+      REQUIRE(continued.update(bytes.subspan(split)).ok());
       CHECK(continued.digest() == *one);
       CHECK(start.digest() == prefix);
     }
@@ -63,7 +63,7 @@ TEST_CASE("base - SHA-256 hashes one million a bytes in chunks", "[base]") {
   std::array<std::byte, 1000> chunk;
   chunk.fill(std::byte{'a'});
   for (int i = 0; i < 1000; ++i) {
-    REQUIRE(hasher.update(chunk).succeeded());
+    REQUIRE(hasher.update(chunk).ok());
   }
   CHECK(hex(hasher.digest()) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
 }

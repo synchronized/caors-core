@@ -19,8 +19,8 @@ struct right {};
 struct both : left, right {};
 struct left_only : left {};
 using contract = meta::cap::owned_object;
-using left_owner = core::owned_object<left>;
-using right_owner = core::owned_object<right>;
+using left_owner = caors::owned_object<left>;
+using right_owner = caors::owned_object<right>;
 constexpr auto both_id = guid::literal("5c3a708f-cf36-4288-8d90-10a02571a78a");
 constexpr auto left_id = guid::literal("d44d74ac-d57d-41a9-b778-4f645886a86b");
 }
@@ -29,9 +29,9 @@ TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布
   meta::registry_builder builder;
   CHECK(builder.type<both>(both_id).polymorphic_as<left>().polymorphic_as<left>().commit() ==
         meta::registration_errc::duplicate_component);
-  REQUIRE_FALSE(
-      builder.type<both>(both_id).polymorphic_as<left>().polymorphic_as<right>().commit());
-  REQUIRE_FALSE(builder.type<left_only>(left_id).polymorphic_as<left>().commit());
+  REQUIRE(
+      builder.type<both>(both_id).polymorphic_as<left>().polymorphic_as<right>().commit().ok());
+  REQUIRE(builder.type<left_only>(left_id).polymorphic_as<left>().commit().ok());
   auto registry = builder.build().value();
   auto for_left = registry.resolve<left_owner>().capability<contract>().candidates();
   REQUIRE(for_left.size() == 2);
@@ -45,7 +45,7 @@ TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布
   CHECK(for_right.front().same_context_type(registry.resolve<both>()));
 
   meta::registry_builder next;
-  REQUIRE_FALSE(next.type<both>(both_id).polymorphic_as<right>().commit());
+  REQUIRE(next.type<both>(both_id).polymorphic_as<right>().commit().ok());
   auto next_generation = next.build().value();
   CHECK(next_generation.resolve<left_owner>().capability<contract>().candidates().empty());
   left_owner host;
@@ -73,7 +73,7 @@ TEST_CASE("类型提交在任一分配点失败后可用原候选继续登记", 
         REQUIRE_THROWS_AS(candidate.commit(), std::bad_alloc);
         candidate.polymorphic_as<right>().constructor<const both&>();
       }
-      REQUIRE_FALSE(candidate.commit());
+      REQUIRE(candidate.commit().ok());
       if (!step) {
         allocations = resource.allocations - before;
         REQUIRE(allocations > 0);
@@ -114,7 +114,7 @@ TEST_CASE("枚举候选提交失败后原有枚举项和代理仍可用", "[meta
   REQUIRE_THROWS_AS(candidate.commit(), std::bad_alloc);
   candidate.value("running", mode::running)(22);
   idle(true);
-  REQUIRE_FALSE(candidate.commit());
+  REQUIRE(candidate.commit().ok());
   auto generation = builder.build().value();
   auto values = generation.resolve<mode>().capability<meta::cap::enumeration>();
   REQUIRE(values.entries().size() == 2);
@@ -136,9 +136,9 @@ TEST_CASE("多基类路径索引分配失败后可以重新冻结", "[meta][regi
     tests::failing_resource resource;
     {
       meta::registry_builder builder{meta::registry_options{&resource}};
-      REQUIRE_FALSE(builder.type<left>({}).commit());
-      REQUIRE_FALSE(builder.type<right>({}).commit());
-      REQUIRE_FALSE(builder.type<both>(both_id).base<left>().base<right>().commit());
+      REQUIRE(builder.type<left>({}).commit().ok());
+      REQUIRE(builder.type<right>({}).commit().ok());
+      REQUIRE(builder.type<both>(both_id).base<left>().base<right>().commit().ok());
       const auto before = resource.allocations;
       if (step) {
         resource.fail_at = before + step;
@@ -162,9 +162,9 @@ TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只
   for (std::size_t step = 0; step <= allocations; ++step) {
     tests::failing_resource resource;
     meta::registry_builder builder{meta::registry_options{&resource}};
-    REQUIRE_FALSE(builder.extend<int>().metadata(3).commit());
-    REQUIRE_FALSE(builder.type<host>({}).property<&host::n>("n").commit());
-    REQUIRE_FALSE(builder.extend<host>().metadata(7).property("n", 9).commit());
+    REQUIRE(builder.extend<int>().metadata(3).commit().ok());
+    REQUIRE(builder.type<host>({}).property<&host::n>("n").commit().ok());
+    REQUIRE(builder.extend<host>().metadata(7).property("n", 9).commit().ok());
     const auto before = resource.allocations;
     if (step) {
       resource.fail_at = before + step;
@@ -192,12 +192,12 @@ TEST_CASE("候选索引分配失败后可重试冻结，已冻结的旧代保持
   auto original = meta::registry_builder{}.build().value();
   auto old_facade = original.resolve<left_owner>().capability<contract>();
   meta::registry_builder next{meta::registry_options{.internal_resource = &resource}};
-  REQUIRE_FALSE(next.type<both>(both_id).polymorphic_as<left>().commit());
+  REQUIRE(next.type<both>(both_id).polymorphic_as<left>().commit().ok());
   auto pending = next.type<left_only>(left_id);
   resource.fail_at = resource.allocations + 1;
   REQUIRE_THROWS_AS(next.build(), std::bad_alloc);
   CHECK(old_facade.candidates().empty());
-  REQUIRE_FALSE(pending.commit());
+  REQUIRE(pending.commit().ok());
   auto result = next.build();
   REQUIRE(result);
   auto visible = result->resolve<left_owner>().capability<contract>().candidates();

@@ -58,6 +58,6 @@ struct execution_options {
 };
 
 /** @brief 序列化中间值构造结果。 */
-using value_result = result<data::value>;
+using value_result = result<caors::value>;
 
 } // namespace caors::serialization

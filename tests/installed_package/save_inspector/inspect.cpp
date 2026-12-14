@@ -17,9 +17,9 @@ int main() {
   namespace ser = serialization;
   constexpr auto id = guid::literal("59146620-7757-4a24-b138-ebe821fdaa73");
   const std::array<ser::schema_node, 2> v1{
-      ser::schema_record{id, 1, {{"points", 1, true}}}, data::value_kind::int64};
+      ser::schema_record{id, 1, {{"points", 1, true}}}, caors::value_kind::int64};
   const std::array<ser::schema_node, 2> v2{
-      ser::schema_record{id, 2, {{"score", 1, true}}}, data::value_kind::int64};
+      ser::schema_record{id, 2, {{"score", 1, true}}}, caors::value_kind::int64};
 
   const auto old_schema = ser::data_schema::build(v1);
   const auto new_schema = ser::data_schema::build(v2);
@@ -36,7 +36,7 @@ int main() {
   if (!upgraded || !new_schema->validate(*upgraded))
     return 1;
   const auto* score = upgraded->find_field("score");
-  if (!score || score->content != data::value{std::int64_t{73}} || upgraded->find_field("points"))
+  if (!score || score->content != caors::value{std::int64_t{73}} || upgraded->find_field("points"))
     return 1;
   const auto packed = ser::messagepack::encode(*new_schema, *upgraded);
   if (!packed)

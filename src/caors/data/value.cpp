@@ -10,7 +10,7 @@
 #include <cmath>
 #include <functional>
 
-namespace caors::data {
+namespace caors {
 namespace {
 template <typename T, typename... Args> std::shared_ptr<const T> publish(Args&&... args) {
   return std::allocate_shared<T>(memory::allocator<T>{}, std::forward<Args>(args)...);
@@ -29,7 +29,7 @@ void mix(std::size_t& hash, std::size_t part) noexcept {
 bool value::is_map_key() const noexcept { return is_map_key_kind(kind()); }
 
 result<value> value::text(std::string_view input) {
-  if (!caors::core::detail::is_valid_utf8(input))
+  if (!caors::detail::is_valid_utf8(input))
     return unexpected{error{errc::invalid_argument}};
   return value{publish<containers::string>(input)};
 }
@@ -44,7 +44,7 @@ const record_field* value::find_field(std::string_view name) const noexcept {
 
 result<value> value::record(identity::guid type, std::span<const record_field> fields) {
   for (const auto& field : fields)
-    if (!caors::core::detail::is_valid_utf8(field.name))
+    if (!caors::detail::is_valid_utf8(field.name))
       return unexpected{error{errc::invalid_argument}};
   value_record node{type, {fields.begin(), fields.end()}};
   std::ranges::sort(node.fields, {}, &record_field::name);
@@ -104,8 +104,8 @@ bool value::operator==(const value& other) const noexcept {
   case value_kind::string:
     return as_string() == other.as_string() || *as_string() == *other.as_string();
   case value_kind::binary:
-    return std::ranges::equal(get_if<core::shared_byte_buffer>()->view(),
-                              other.get_if<core::shared_byte_buffer>()->view());
+    return std::ranges::equal(get_if<caors::shared_byte_buffer>()->view(),
+                              other.get_if<caors::shared_byte_buffer>()->view());
   case value_kind::record:
     return as_record() == other.as_record() || *as_record() == *other.as_record();
   case value_kind::sequence:
@@ -145,7 +145,7 @@ std::size_t value::hash() const noexcept {
     mix(seed, std::hash<std::string_view>{}(*as_string()));
     break;
   case value_kind::binary:
-    for (auto b : get_if<core::shared_byte_buffer>()->view())
+    for (auto b : get_if<caors::shared_byte_buffer>()->view())
       mix(seed, std::to_integer<unsigned>(b));
     break;
   case value_kind::record:
@@ -184,4 +184,4 @@ std::size_t value::hash() const noexcept {
   }
   return seed;
 }
-} // namespace caors::data
+} // namespace caors

@@ -146,18 +146,18 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
     else if (n.owner) {
       schema_tagged branches;
       for (const auto& c : n.candidates)
-        branches.cases.push_back({data::global_tag{c.tag}, link(c.child)});
+        branches.cases.push_back({caors::global_tag{c.tag}, link(c.child)});
       shape = schema_optional{nodes.size()};
       nodes.emplace_back(std::move(branches));
     } else if (n.variant) {
       schema_tagged branches;
       for (const auto& c : n.alternatives)
-        branches.cases.push_back({data::scoped_tag{n.guid, c.id}, link(c.child)});
+        branches.cases.push_back({caors::scoped_tag{n.guid, c.id}, link(c.child)});
       shape = std::move(branches);
     } else if (n.optional)
       shape = schema_optional{link(n.element_node)};
     else if (n.reference)
-      shape = data::value_kind::guid;
+      shape = caors::value_kind::guid;
     else if (n.is_scalar())
       shape = n.scalar_kind;
     else if (n.enumeration) {
@@ -172,8 +172,8 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
       shape = std::move(enumeration);
     } else if (n.sequence) {
       schema_sequence sequence{link(n.element_node), n.sequence_identity
-                                                         ? data::sequence_mode::identified
-                                                         : data::sequence_mode::positional};
+                                                         ? caors::sequence_mode::identified
+                                                         : caors::sequence_mode::positional};
       if (n.sequence->data.fixed_extent != meta::cap::dynamic_sequence_size)
         sequence.extent = n.sequence->data.fixed_extent;
       shape = sequence;
@@ -181,7 +181,7 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
       const auto key = link(n.key_node);
       const auto mapped = n.mapped_node ? link(*n.mapped_node) : nodes.size();
       if (!n.mapped_node)
-        nodes.emplace_back(data::value_kind::null);
+        nodes.emplace_back(caors::value_kind::null);
       shape = schema_map{key, mapped};
     } else {
       schema_record record{n.guid, n.record_version};

@@ -138,7 +138,7 @@ result<string_name> string_name::try_intern(std::string_view name) {
 }
 
 string_name string_name::try_intern(std::string_view name, error& status) {
-  if (status)
+  if (status.failed())
     return {};
   auto stored = try_intern(name);
   if (!stored) {

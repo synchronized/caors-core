@@ -16,19 +16,19 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(integration::register_math_records(types));
+  REQUIRE(integration::register_math_records(types).ok());
   auto registry = types.build().value();
   auto vector = registry.resolve<glm::vec3>();
   auto matrix = registry.resolve<glm::mat3>();
   ser::plan_set_builder plans{registry};
   const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;
-  REQUIRE_FALSE(plans.add_root(vector, operations));
-  REQUIRE_FALSE(plans.add_root(matrix, operations));
-  REQUIRE_FALSE(plans.add_root<glm::quat>(operations));
-  REQUIRE_FALSE(plans.add_root(registry.resolve<math::frustum>(), operations));
-  REQUIRE_FALSE(plans.add_root(registry.resolve<math::aabb>(), operations));
-  REQUIRE_FALSE(plans.add_root(registry.resolve<math::sphere>(), operations));
-  REQUIRE_FALSE(plans.add_root(registry.resolve<math::ray>(), operations));
+  REQUIRE(plans.add_root(vector, operations).ok());
+  REQUIRE(plans.add_root(matrix, operations).ok());
+  REQUIRE(plans.add_root<glm::quat>(operations).ok());
+  REQUIRE(plans.add_root(registry.resolve<math::frustum>(), operations).ok());
+  REQUIRE(plans.add_root(registry.resolve<math::aabb>(), operations).ok());
+  REQUIRE(plans.add_root(registry.resolve<math::sphere>(), operations).ok());
+  REQUIRE(plans.add_root(registry.resolve<math::ray>(), operations).ok());
   auto frozen = plans.build();
   REQUIRE(frozen);
   auto vec_plan = frozen->find(vector);
@@ -95,12 +95,12 @@ TEST_CASE("局部变换通过三个具名字段在 JSON 和 MessagePack 中往�
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(integration::register_math_records(types));
+  REQUIRE(integration::register_math_records(types).ok());
   auto registry = types.build().value();
   auto type = registry.resolve<transform>();
   ser::plan_set_builder plans{registry};
   const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;
-  REQUIRE_FALSE(plans.add_root(type, operations));
+  REQUIRE(plans.add_root(type, operations).ok());
   auto frozen = plans.build().value();
   auto plan = frozen.find(type).value();
 
@@ -115,12 +115,12 @@ TEST_CASE("局部变换通过三个具名字段在 JSON 和 MessagePack 中往�
   }
   transform restored;
   SECTION("覆盖嵌套字段并从补丁恢复原生变换") {
-    const data::value_path path{data::property_step{"translation"}, data::property_step{"x"}};
-    const auto edited = data::replace_path(value, path, data::value{8.0F}).value();
-    const auto changes = data::diff(value, edited);
+    const caors::value_path path{caors::property_step{"translation"}, caors::property_step{"x"}};
+    const auto edited = caors::replace_path(value, path, caors::value{8.0F}).value();
+    const auto changes = caors::diff(value, edited);
     REQUIRE(changes.size() == 1);
     CHECK(changes.front().path.size() == 2);
-    const auto patched = data::apply_patch(value, changes).value();
+    const auto patched = caors::apply_patch(value, changes).value();
     REQUIRE(plan.restore_into(meta::make_any_ref(type, restored), patched));
     CHECK(restored.translation == vec3{8, -5, 7});
     CHECK(restored.scale == local.scale);
@@ -152,7 +152,7 @@ TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", 
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(integration::register_math_records(types));
+  REQUIRE(integration::register_math_records(types).ok());
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
   const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;
@@ -174,7 +174,7 @@ TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", 
                     registry.resolve<math::ivec4>(),  registry.resolve<math::irect>(),
                     registry.resolve<math::iaabb>(),  registry.resolve<math::uvec2>(),
                     registry.resolve<math::uvec3>(),  registry.resolve<math::uvec4>()}) {
-    REQUIRE_FALSE(plans.add_root(root, operations));
+    REQUIRE(plans.add_root(root, operations).ok());
   }
   auto frozen = plans.build();
   REQUIRE(frozen);

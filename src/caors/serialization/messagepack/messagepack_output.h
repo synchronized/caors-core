@@ -7,18 +7,18 @@
 #include "caors/serialization/error.h"
 #include <limits>
 namespace caors::serialization::detail::mp {
-inline void append_byte(core::byte_buffer& output, std::uint8_t value) {
+inline void append_byte(caors::byte_buffer& output, std::uint8_t value) {
   output.push_back(static_cast<std::byte>(value));
 }
 
-template <typename T> void append_big_endian(core::byte_buffer& output, T value) {
+template <typename T> void append_big_endian(caors::byte_buffer& output, T value) {
   static_assert(std::is_unsigned_v<T>);
   for (std::size_t shift = sizeof(T); shift != 0; --shift) {
     append_byte(output, static_cast<std::uint8_t>(value >> ((shift - 1U) * 8U)));
   }
 }
 
-inline void append_unsigned(core::byte_buffer& output, std::uint64_t value) {
+inline void append_unsigned(caors::byte_buffer& output, std::uint64_t value) {
   if (value <= 0x7FU) {
     append_byte(output, static_cast<std::uint8_t>(value));
   } else if (value <= std::numeric_limits<std::uint8_t>::max()) {
@@ -36,7 +36,7 @@ inline void append_unsigned(core::byte_buffer& output, std::uint64_t value) {
   }
 }
 
-inline void append_signed(core::byte_buffer& output, std::int64_t value) {
+inline void append_signed(caors::byte_buffer& output, std::int64_t value) {
   if (value >= 0) {
     append_unsigned(output, static_cast<std::uint64_t>(value));
   } else if (value >= -32) {
@@ -56,7 +56,7 @@ inline void append_signed(core::byte_buffer& output, std::int64_t value) {
   }
 }
 
-inline error append_size(core::byte_buffer& output, std::size_t size, std::uint8_t fixed_marker,
+inline error append_size(caors::byte_buffer& output, std::size_t size, std::uint8_t fixed_marker,
                          std::uint8_t marker16, std::uint8_t marker32) {
   if (size <= 15U) {
     append_byte(output, static_cast<std::uint8_t>(fixed_marker | size));
@@ -72,8 +72,8 @@ inline error append_size(core::byte_buffer& output, std::size_t size, std::uint8
   return {};
 }
 
-inline error append_string(core::byte_buffer& output, std::string_view value) {
-  if (!caors::core::detail::is_valid_utf8(value))
+inline error append_string(caors::byte_buffer& output, std::string_view value) {
+  if (!caors::detail::is_valid_utf8(value))
     return errc::invalid_argument;
   if (value.size() <= 31U) {
     append_byte(output, static_cast<std::uint8_t>(0xA0U | value.size()));

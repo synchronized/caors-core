@@ -6,7 +6,7 @@
 int main() {
   using namespace caors;
   meta::registry_builder builder;
-  if (integration::register_math_types(builder))
+  if (integration::register_math_types(builder).failed())
     return 1;
   const auto registry = builder.build();
   if (!registry)

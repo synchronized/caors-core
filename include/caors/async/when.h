@@ -7,7 +7,7 @@
 #include <array>
 #include <span>
 
-namespace caors::async::detail {
+namespace caors::detail {
 struct join_access {
   template <class T> static std::shared_ptr<completion_state> state(join_handle<T>& handle) {
     return handle.state_;
@@ -94,9 +94,9 @@ task<std::conditional_t<Any, std::size_t, void>> wait_group(std::array<group_ent
   if constexpr (Any)
     co_return index;
 }
-} // namespace caors::async::detail
+} // namespace caors::detail
 
-namespace caors::async {
+namespace caors {
 /** @brief 等待全部已启动任务进入终态。结果和异常留给各自的句柄读取。 */
 template <class... T> task<void> when_all(join_handle<T>&... handles) {
   return detail::wait_group<false>(std::array<detail::group_entry, sizeof...(T)>{
@@ -109,4 +109,4 @@ task<std::size_t> when_any(join_handle<T>&... handles) {
   return detail::wait_group<true>(std::array<detail::group_entry, sizeof...(T)>{
       detail::group_entry{detail::join_access::state(handles)}...});
 }
-} // namespace caors::async
+} // namespace caors

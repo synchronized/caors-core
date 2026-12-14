@@ -10,7 +10,7 @@ using namespace test_meta;
 
 TEST_CASE("类型注册可以使用已声明的名称", "[meta]") {
   caors::meta::registry registry;
-  REQUIRE_FALSE(caors::meta::registration::type_<named_field_value>(registry).commit());
+  REQUIRE(caors::meta::registration::type_<named_field_value>(registry).commit().ok());
   CHECK(registry.find_type<named_field_value>().name() == "caors.test.meta.named_field_value");
 }
 

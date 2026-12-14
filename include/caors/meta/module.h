@@ -79,7 +79,7 @@ public:
   module_builder& function(std::string_view name, Callable&& callable);
 
   [[nodiscard]] error result() const noexcept { return status_; }
-  [[nodiscard]] bool succeeded() const noexcept { return !status_; }
+  [[nodiscard]] bool succeeded() const noexcept { return status_.ok(); }
 
 private:
   [[nodiscard]] error add_property(detail::property_data property);

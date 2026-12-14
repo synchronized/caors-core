@@ -98,16 +98,16 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
   observed = &observation;
   if (caors::meta::registration::type_<plugin_object>(draft, plugin_object::object_type_name)
           .factory(&create_plugin_object, &destroy_plugin_object)
-          .commit() ||
+          .commit().failed() ||
       caors::meta::registration::enum_<plugin_enum>(draft, "caors.test.plugin.enum")
           .value("value", plugin_enum::value)
-          .commit() ||
-      caors::meta::registration::type_<plugin_nested_type>(draft, "caors.test.plugin.nested").commit()) {
+          .commit().failed() ||
+      caors::meta::registration::type_<plugin_nested_type>(draft, "caors.test.plugin.nested").commit().failed()) {
     return false;
   }
   auto reflected =
       caors::meta::registration::type_<plugin_reflected_type>(draft, "caors.test.plugin.reflected");
-  return !reflected.metadata(module_category{"fixture"})
+  return reflected.metadata(module_category{"fixture"})
               .property("value", &plugin_reflected_type::value, caors::serialization::field{})
               .property("values", &plugin_reflected_type::values)
               .property("tags", &plugin_reflected_type::tags)
@@ -126,5 +126,5 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
               .constructor<>()
               .constructor<int>()
               .metadata(caors::serialization::record{})
-              .commit();
+              .commit().ok();
 }

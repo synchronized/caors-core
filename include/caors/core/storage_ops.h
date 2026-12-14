@@ -10,7 +10,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::core {
+namespace caors {
 /** @brief 在调用方提供的存储上管理对象寿命。回调所在模块须活过所有借用者。 */
 struct storage_ops {
   using copy_fn = void (*)(void*, const void*, caors::memory::memory_resource*);
@@ -51,4 +51,4 @@ const storage_ops& storage_ops_for() noexcept {
   }();
   return table;
 }
-} // namespace caors::core
+} // namespace caors

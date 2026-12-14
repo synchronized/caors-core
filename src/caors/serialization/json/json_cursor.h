@@ -63,7 +63,7 @@ public:
     while (!eof()) {
       const char character = text_[position_++];
       if (character == '"') {
-        return caors::core::detail::is_valid_utf8(output) ? error{} : invalid_json();
+        return caors::detail::is_valid_utf8(output) ? error{} : invalid_json();
       }
 
       if (character != '\\') {
@@ -102,7 +102,7 @@ public:
         break;
       case 'u': {
         const error status = parse_unicode_escape(output);
-        if (status) {
+        if (status.failed()) {
           return status;
         }
         break;

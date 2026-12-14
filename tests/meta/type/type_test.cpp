@@ -36,23 +36,23 @@ TEST_CASE("原生类型首次解析和插件注册遇到额度后可恢复", "[m
     identity::name_limits limits;
     ~restore_limits() { (void)string_name::set_limits(limits); }
   } reset{used.limits};
-  REQUIRE_FALSE(string_name::set_limits({used.entries, used.text_bytes}));
+  REQUIRE(string_name::set_limits({used.entries, used.text_bytes}).ok());
   auto native = meta::resolve<budget_type>();
   REQUIRE(native.valid());
   CHECK(native.name().empty());
   CHECK(plugin.type<budget_type>({}).commit().code() == std::errc::no_buffer_space);
   CHECK(plugin.extend<budget_type>().commit().code() == std::errc::no_buffer_space);
-  REQUIRE_FALSE(string_name::set_limits(used.limits));
+  REQUIRE(string_name::set_limits(used.limits).ok());
   CHECK(native.name() == "test.budget.type");
 
   auto type = plugin.type<budget_type>({});
   const auto after = string_name::statistics();
-  REQUIRE_FALSE(string_name::set_limits({after.entries, after.text_bytes}));
+  REQUIRE(string_name::set_limits({after.entries, after.text_bytes}).ok());
   CHECK(type.property<&budget_type::field>("test.budget.field").commit().code() ==
         std::errc::no_buffer_space);
-  REQUIRE_FALSE(string_name::set_limits(used.limits));
-  REQUIRE_FALSE(
-      plugin.type<budget_type>({}).property<&budget_type::field>("test.budget.field").commit());
+  REQUIRE(string_name::set_limits(used.limits).ok());
+  REQUIRE(
+      plugin.type<budget_type>({}).property<&budget_type::field>("test.budget.field").commit().ok());
   REQUIRE(plugin.build());
 }
 
@@ -67,9 +67,9 @@ template <> struct caors::identity::type_guid_traits<identified_type> {
 TEST_CASE("无声明名称时，登记与扩展使用归一化类型的编译器名称", "[meta]") {
   using namespace caors;
   meta::registry_builder builder;
-  SECTION("登记类型") { REQUIRE_FALSE(builder.type<identified_type>(declared_guid).commit()); }
+  SECTION("登记类型") { REQUIRE(builder.type<identified_type>(declared_guid).commit().ok()); }
   SECTION("仅登记带 cv/ref 的扩展") {
-    REQUIRE_FALSE(builder.extend<const identified_type&>().metadata(7).commit());
+    REQUIRE(builder.extend<const identified_type&>().metadata(7).commit().ok());
   }
   const auto registry = builder.build();
   REQUIRE(registry);
@@ -92,8 +92,8 @@ TEST_CASE("名称和 GUID 可独立声明，注册代可补充另一项", "[meta
   meta::registry_builder builder;
   CHECK(builder.type<named_type>(assigned, "wrong.name").commit() ==
         meta::registration_errc::inconsistent_type);
-  REQUIRE_FALSE(builder.type<named_type>(assigned).commit());
-  REQUIRE_FALSE(builder.type<identified_type>({}, "test.identified").commit());
+  REQUIRE(builder.type<named_type>(assigned).commit().ok());
+  REQUIRE(builder.type<identified_type>({}, "test.identified").commit().ok());
   const auto registry = builder.build().value();
   REQUIRE(registry.resolve(assigned).valid());
   CHECK(registry.resolve(assigned).same_context_type(registry.resolve("test.named")));
@@ -105,9 +105,9 @@ TEST_CASE("两个注册代可以为同一容器指定各自的名称", "[meta]")
   using namespace caors;
   using scores = std::vector<int>;
   meta::registry_builder game, editor;
-  REQUIRE_FALSE(game.extend<scores>().metadata(7).commit());
-  REQUIRE_FALSE(game.type<scores>({}, "game.scores").commit());
-  REQUIRE_FALSE(editor.type<scores>({}, "editor.scores").commit());
+  REQUIRE(game.extend<scores>().metadata(7).commit().ok());
+  REQUIRE(game.type<scores>({}, "game.scores").commit().ok());
+  REQUIRE(editor.type<scores>({}, "editor.scores").commit().ok());
 
   const auto game_registry = game.build().value();
   const auto editor_registry = editor.build().value();
@@ -140,8 +140,8 @@ TEST_CASE("登记已驻留的别名不占用原生组合名额度", "[meta]") {
       identity::name_limits limits;
       ~reset_limits() { (void)string_name::set_limits(limits); }
     } reset{used.limits};
-    REQUIRE_FALSE(string_name::set_limits({used.entries, used.text_bytes}));
-    REQUIRE_FALSE(builder.type<samples>({}, alias).commit());
+    REQUIRE(string_name::set_limits({used.entries, used.text_bytes}).ok());
+    REQUIRE(builder.type<samples>({}, alias).commit().ok());
     CHECK(meta::resolve<samples>().name().empty());
     CHECK_FALSE(string_name::find(native_name));
   }
@@ -154,8 +154,8 @@ TEST_CASE("省略注册名时沿用组合名称", "[meta]") {
   using namespace caors;
   using scores = std::vector<int>;
   meta::registry_builder builder;
-  SECTION("正式登记") { REQUIRE_FALSE(builder.type<scores>({}).commit()); }
-  SECTION("仅登记扩展") { REQUIRE_FALSE(builder.extend<scores>().metadata(7).commit()); }
+  SECTION("正式登记") { REQUIRE(builder.type<scores>({}).commit().ok()); }
+  SECTION("仅登记扩展") { REQUIRE(builder.extend<scores>().metadata(7).commit().ok()); }
   const auto registry = builder.build().value();
   CHECK(registry.resolve("std.vector<int>")
             .same_context_type(registry.resolve<scores>()));
@@ -186,7 +186,7 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
   const caors::error conflict = caors::meta::registration::type_<declared_identity_type>(
                                     test_registry, "caors.test.type.wrong_identity")
                                     .commit();
-  REQUIRE(conflict);
+  REQUIRE(conflict.failed());
   CHECK(conflict == caors::meta::registration_errc::inconsistent_type);
   CHECK_FALSE(test_registry.find_type<declared_identity_type>());
 
@@ -197,7 +197,7 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
                                          test_registry, "caors.test.type.declared_identity")
                                          .guid(conflicting_guid)
                                          .commit();
-  REQUIRE(guid_conflict);
+  REQUIRE(guid_conflict.failed());
   CHECK(guid_conflict == caors::meta::registration_errc::inconsistent_type);
   CHECK_FALSE(test_registry.find_type<declared_identity_type>());
 
@@ -232,7 +232,7 @@ TEST_CASE("meta type - static type id is available before explicit registration"
   CHECK(static_value.size() == sizeof(anonymous_cpp_type));
   CHECK(static_value.alignment() == alignof(anonymous_cpp_type));
 
-  REQUIRE_FALSE(builder.type<anonymous_cpp_type>({}, "caors.test.type.anonymous_cpp").commit());
+  REQUIRE(builder.type<anonymous_cpp_type>({}, "caors.test.type.anonymous_cpp").commit().ok());
   const auto registry = builder.build().value();
   CHECK_FALSE(registry.resolve("caors.test.type.unregistered_name").id());
 

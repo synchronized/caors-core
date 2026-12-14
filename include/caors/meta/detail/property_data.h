@@ -39,7 +39,7 @@ enum class property_storage_kind { member, accessor, global };
 struct property_data final {
   string_name name{};
   const property_ops* ops{};
-  core::erased_storage state{};
+  caors::erased_storage state{};
   memory::unique_ptr<metadata_set> metadata{};
   std::size_t offset{};
   property_storage_kind kind = property_storage_kind::accessor;

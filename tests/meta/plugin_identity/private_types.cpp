@@ -42,5 +42,5 @@ CAORS_TEST_PLUGIN_EXPORT std::uint64_t caors_test_private_id() noexcept {
 CAORS_TEST_PLUGIN_EXPORT bool caors_test_register_private(caors::meta::registry_builder& registry,
                                                           const char* name) {
   return !caors::identity::declare_shared_type<local_state>() &&
-         !registry.type<local_state>({}, name).commit();
+         registry.type<local_state>({}, name).commit().ok();
 }

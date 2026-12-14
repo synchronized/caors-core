@@ -127,7 +127,7 @@ public:
   type_builder& method(std::string_view name, Member member, Entries&&... entries) {
     if (const auto position = add_method(name, member)) {
       auto apply = [&](auto&& entry) {
-        if (!status_)
+        if (status_.ok())
           status_ = detail::apply_method_entry(pending_.method_at(*position),
                                                std::forward<decltype(entry)>(entry));
       };
@@ -151,7 +151,7 @@ public:
   /** @brief 注册自定义 factory。 */
   type_builder& factory(meta::construction::resource_factory_fn construct,
                         meta::construction::resource_destroy_fn destroy) {
-    if (status_)
+    if (status_.failed())
       return *this;
     if (!construct || !destroy || !std::is_nothrow_destructible_v<value_type>) {
       status_ = {meta::registration_errc::invalid_type};
@@ -165,7 +165,7 @@ public:
 
   /** @brief 登记可由运行期参数调用的原生构造签名。 */
   template <typename... Parameters> type_builder& constructor() {
-    if (status_)
+    if (status_.failed())
       return *this;
     if constexpr (std::is_constructible_v<value_type, Parameters...> &&
                   std::is_nothrow_destructible_v<value_type> &&
@@ -187,14 +187,14 @@ public:
   template <typename C>
     requires meta::cap::contract<C>
   type_builder& capability(meta::cap::binding<C> binding) {
-    if (!status_)
+    if (status_.ok())
       status_ = detail::add_binding(pending_, std::move(binding));
     return *this;
   }
 
   /** @brief 将类型化元数据保存在本类型的草稿中，同类注解重复登记时返回错误。 */
   template <typename M> type_builder& metadata(M value) {
-    if (!status_)
+    if (status_.ok())
       status_ = meta::detail::emplace_type_metadata<T, M>(pending_.annotations(), std::move(value));
     return *this;
   }
@@ -202,12 +202,12 @@ public:
   /** @brief 提交 pending 类型数据；已注册类型不会被继续修改。 */
   [[nodiscard]] error commit() {
     status_ = prepare_for_commit();
-    if (status_) {
+    if (status_.failed()) {
       return status_;
     }
 
     status_ = registry_->commit_type(std::move(pending_));
-    if (!status_)
+    if (status_.ok())
       committed_type_ = registry_->template find_type<value_type>();
     return status_;
   }
@@ -215,7 +215,7 @@ public:
   /** @brief 校验 pending 类型数据和 registry 冲突，不发布类型记录。 */
   [[nodiscard]] error validate() {
     status_ = prepare_for_commit();
-    if (status_) {
+    if (status_.failed()) {
       return status_;
     }
 
@@ -230,11 +230,11 @@ public:
   }
 
   [[nodiscard]] error result() const noexcept { return status_; }
-  [[nodiscard]] bool succeeded() const noexcept { return !status_; }
+  [[nodiscard]] bool succeeded() const noexcept { return status_.ok(); }
 
 private:
   [[nodiscard]] error prepare_for_commit() {
-    if (status_) {
+    if (status_.failed()) {
       return status_;
     }
 
@@ -250,7 +250,7 @@ private:
   template <typename Member>
   [[nodiscard]] identity::string_name add_property(std::string_view name, Member member,
                                                std::string_view type_name = {}) {
-    if (status_) {
+    if (status_.failed()) {
       return {};
     }
 
@@ -262,7 +262,7 @@ private:
                   "Property member pointer owner must match builder type");
 
     auto stored = string_name::try_intern(name, status_);
-    if (status_)
+    if (status_.failed())
       return {};
     meta::detail::property_data property =
         detail::make_property_data(*registry_, stored, type_name, member, pending_.resource());
@@ -276,7 +276,7 @@ private:
 
   template <typename M>
   type_builder& apply_property_entry(identity::string_name property_name, M&& entry) {
-    if (!status_)
+    if (status_.ok())
       status_ = pending_.mutable_find_property_ptr(property_name)
                     ->mutable_metadata()
                     .template emplace<std::remove_cvref_t<M>>(std::forward<M>(entry));
@@ -286,7 +286,7 @@ private:
   template <typename Getter, typename Setter>
   [[nodiscard]] identity::string_name add_property(std::string_view name, Getter getter,
                                                Setter setter) {
-    if (status_) {
+    if (status_.failed()) {
       return {};
     }
 
@@ -296,7 +296,7 @@ private:
                   "registration::type_builder::property setter must be a member function pointer");
 
     auto stored = string_name::try_intern(name, status_);
-    if (status_)
+    if (status_.failed())
       return {};
     meta::detail::property_data property = detail::make_accessor_property_data<value_type>(
         stored, getter, setter, pending_.resource());
@@ -310,7 +310,7 @@ private:
 
   template <typename Getter>
   [[nodiscard]] identity::string_name add_readonly_property(std::string_view name, Getter getter) {
-    if (status_) {
+    if (status_.failed()) {
       return {};
     }
 
@@ -319,7 +319,7 @@ private:
         "registration::type_builder::property_readonly requires a member function pointer");
 
     auto stored = string_name::try_intern(name, status_);
-    if (status_)
+    if (status_.failed())
       return {};
     meta::detail::property_data property =
         detail::make_readonly_property_data<value_type>(stored, getter, pending_.resource());
@@ -334,7 +334,7 @@ private:
   template <typename Member>
   [[nodiscard]] std::optional<meta::detail::method_position> add_method(std::string_view name,
                                                                         Member member) {
-    if (status_) {
+    if (status_.failed()) {
       return {};
     }
 
@@ -346,7 +346,7 @@ private:
                   "Method member pointer owner must match builder type");
 
     auto stored = string_name::try_intern(name, status_);
-    if (status_)
+    if (status_.failed())
       return {};
     meta::detail::method_data method =
         meta::detail::make_method_data<value_type>(stored, member, pending_.resource());
@@ -366,7 +366,7 @@ private:
   }
 
   type_builder& add_nested(std::string_view name, meta::type nested_type) {
-    if (status_) {
+    if (status_.failed()) {
       return *this;
     }
 
@@ -377,7 +377,7 @@ private:
     }
 
     auto stored = string_name::try_intern(name, status_);
-    if (!status_)
+    if (status_.ok())
       status_ = pending_.add_nested_type(meta::detail::nested_type_data{stored, nested_type.id()});
     return *this;
   }

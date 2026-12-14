@@ -28,8 +28,8 @@ TEST_CASE("摄像机与几何字段通过同一数学记录计划往返", "[seri
   using namespace caors;
   namespace ser = caors::serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(integration::register_math_records(types));
-  REQUIRE_FALSE(types.type<math_codec_actor>(guid::literal("3fba0310-2f19-4284-b14c-1bcd3f1dfa19"))
+  REQUIRE(integration::register_math_records(types).ok());
+  REQUIRE(types.type<math_codec_actor>(guid::literal("3fba0310-2f19-4284-b14c-1bcd3f1dfa19"))
                     .metadata(ser::record{ser::record_policy::all})
                     .property<&math_codec_actor::position>("position")
                     .property<&math_codec_actor::rotation>("rotation")
@@ -40,11 +40,11 @@ TEST_CASE("摄像机与几何字段通过同一数学记录计划往返", "[seri
                     .property<&math_codec_actor::sphere>("sphere")
                     .property<&math_codec_actor::plane>("plane")
                     .property<&math_codec_actor::frustum>("frustum")
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root<math_codec_actor>(ser::plan_operation::capture |
-                                                 ser::plan_operation::restore_into));
+  REQUIRE(plans.add_root<math_codec_actor>(ser::plan_operation::capture |
+                                                 ser::plan_operation::restore_into).ok());
   auto frozen = plans.build().value();
   auto compiled = frozen.find(registry.resolve<math_codec_actor>()).value();
   math_codec_actor actor{};

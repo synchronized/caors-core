@@ -18,7 +18,7 @@ TEST_CASE("自描述格式拒绝布尔键并允许布尔值", "[serialization]")
                              1, 0x81, 0xc3, 0xc2};
   CHECK_FALSE(ser::messagepack::decode(std::as_bytes(std::span{bytes})));
 
-  using namespace caors::data;
+  using namespace caors;
   const auto map =
       value::map(std::array{map_entry{value::text("enabled").value(), value{false}}}).value();
   CHECK(ser::json::decode(ser::json::encode(map).value()).value() == map);

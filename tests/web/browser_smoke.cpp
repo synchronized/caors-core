@@ -19,8 +19,8 @@ struct browser_host {
   manual_executor game{1, 1, queue_memory};
   manual_executor workers{0, 2, queue_memory};
   jobs::scheduler scheduler{executor_ref{workers}, 1, 1};
-  async::async_runtime runtime;
-  std::optional<async::join_handle<jobs::job_status>> observer;
+  caors::async_runtime runtime;
+  std::optional<caors::join_handle<jobs::job_status>> observer;
   int value = 0;
 };
 std::optional<browser_host> host;

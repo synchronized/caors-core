@@ -140,13 +140,13 @@ int main(int argc, char** argv) {
   caors::meta::registry_builder first_builder, second_builder;
   caors::error status;
   plugin_a_register(&first_builder, &status);
-  if (status)
+  if (status.failed())
     return fail("共享库 A 登记失败");
   plugin_b_register(&first_builder, &status);
   if (status != caors::meta::registration_errc::duplicate_id)
     return fail("同代重复类型未被拒绝");
   plugin_b_register(&second_builder, &status);
-  if (status)
+  if (status.failed())
     return fail("共享库 B 登记失败");
   auto left_register =
       reloaded_plugin_a.find_function<private_register_fn>("caors_test_register_private");

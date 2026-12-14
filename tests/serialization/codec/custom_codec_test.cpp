@@ -28,7 +28,7 @@ struct policy_custom_codec_actor {
 template <int Offset> struct offset_codec {
   static constexpr bool nullable = false;
   static ser::data_schema schema() {
-    return ser::data_schema::build(std::array<ser::schema_node, 1>{data::value_kind::int64})
+    return ser::data_schema::build(std::array<ser::schema_node, 1>{caors::value_kind::int64})
         .value();
   }
   static error write(ser::writer& out, const policy_custom_codec_value& source) {
@@ -48,20 +48,20 @@ template <int Offset> struct offset_codec {
 constexpr auto record_id = guid::literal("bf3a36d5-6ff2-4c41-ae2d-a241721cd7cb");
 
 void register_actor(meta::registry_builder& types, std::uint32_t version) {
-  REQUIRE_FALSE(types.type<policy_custom_codec_actor>(record_id)
+  REQUIRE(types.type<policy_custom_codec_actor>(record_id)
                     .property<&policy_custom_codec_actor::value>("value")(ser::field{})
                     .metadata(ser::record{.version = version})
-                    .commit());
+                    .commit().ok());
 }
 
 template <int Offset> auto codec_record_plans(std::uint32_t version) {
   meta::registry_builder types;
   register_actor(types, version);
   const auto id = guid::literal("e2aa8aaa-7778-4189-a6fd-cd9cc7206902");
-  REQUIRE_FALSE(
+  REQUIRE(
       types.type<policy_custom_codec_value>(id)
           .capability(ser::cap::codec::of<policy_custom_codec_value, offset_codec<Offset>>())
-          .commit());
+          .commit().ok());
   return record_plans<policy_custom_codec_actor>(types);
 }
 
@@ -82,7 +82,7 @@ TEST_CASE("冻结记录中的自定义 Codec 由所属注册代决定", "[serial
   const auto snapshot = b.capture(meta::make_any_ref(second_type, std::as_const(actor)));
   REQUIRE(snapshot);
   REQUIRE(snapshot->find_field("value"));
-  CHECK(snapshot->find_field("value")->content == data::value{std::int64_t{242}});
+  CHECK(snapshot->find_field("value")->content == caors::value{std::int64_t{242}});
   policy_custom_codec_actor restored{};
   REQUIRE(a.restore_into(meta::make_any_ref(first_type, restored), *snapshot));
   CHECK(restored.value.value == 142);
@@ -113,7 +113,7 @@ TEST_CASE("冻结记录中的自定义 Codec 由所属注册代决定", "[serial
   register_actor(types, 1);
   auto registry = types.build().value();
   ser::plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<policy_custom_codec_actor>(ser::plan_operation::capture));
+  REQUIRE(builder.add_root<policy_custom_codec_actor>(ser::plan_operation::capture).ok());
   const auto missing = builder.build();
   REQUIRE_FALSE(missing);
   CHECK(missing.error().cause == ser::errc::unsupported);

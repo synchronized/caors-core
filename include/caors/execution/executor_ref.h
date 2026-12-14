@@ -15,7 +15,7 @@
 namespace caors::execution {
 
 /** @brief 独占的无异常工作项。提交失败时调用方仍持有目标。 */
-using work_item = core::unique_function<void() noexcept>;
+using work_item = caors::unique_function<void() noexcept>;
 
 /** @brief 提交或预留失败的原因。 */
 enum class submit_error { invalid, full, closed, out_of_memory };

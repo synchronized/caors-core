@@ -53,7 +53,7 @@ const benchmark_actor_plan& frozen_actor_plan() {
                           .property<&benchmark_actor::health>("health")
                           .property<&benchmark_actor::active>("active")
                           .property<&benchmark_actor::name>("name")
-                          .commit()) {
+                          .commit(); status.failed()) {
       std::cerr << "注册角色序列化基准类型失败" << '\n';
       std::exit(EXIT_FAILURE);
     }
@@ -61,7 +61,7 @@ const benchmark_actor_plan& frozen_actor_plan() {
     auto type = registry.resolve<benchmark_actor>();
     serialization::plan_set_builder builder{registry};
     if (builder.add_root(type, serialization::plan_operation::capture |
-                                   serialization::plan_operation::restore_into)) {
+                                   serialization::plan_operation::restore_into).failed()) {
       std::cerr << "登记角色序列化基准计划失败" << '\n';
       std::exit(EXIT_FAILURE);
     }
@@ -71,9 +71,9 @@ const benchmark_actor_plan& frozen_actor_plan() {
   return fixture;
 }
 
-data::value make_benchmark_actor_record(const benchmark_actor& actor) {
-  using data::value;
-  const std::array<data::record_field, 4> fields{{
+caors::value make_benchmark_actor_record(const benchmark_actor& actor) {
+  using caors::value;
+  const std::array<caors::record_field, 4> fields{{
       {"id", value{actor.id}},
       {"health", value{actor.health}},
       {"active", value{actor.active}},
@@ -84,23 +84,23 @@ data::value make_benchmark_actor_record(const benchmark_actor& actor) {
 
 caors::error write_benchmark_actor_json_direct(caors::serialization::writer& writer,
                                                const benchmark_actor& actor) {
-  if (auto e = writer.begin_record({}, 4))
+  if (auto e = writer.begin_record({}, 4); e.failed())
     return e;
-  if (auto e = writer.field("id"))
+  if (auto e = writer.field("id"); e.failed())
     return e;
-  if (auto e = writer.write_i64(actor.id))
+  if (auto e = writer.write_i64(actor.id); e.failed())
     return e;
-  if (auto e = writer.field("health"))
+  if (auto e = writer.field("health"); e.failed())
     return e;
-  if (auto e = writer.write_f32(actor.health))
+  if (auto e = writer.write_f32(actor.health); e.failed())
     return e;
-  if (auto e = writer.field("active"))
+  if (auto e = writer.field("active"); e.failed())
     return e;
-  if (auto e = writer.write_bool(actor.active))
+  if (auto e = writer.write_bool(actor.active); e.failed())
     return e;
-  if (auto e = writer.field("name"))
+  if (auto e = writer.field("name"); e.failed())
     return e;
-  if (auto e = writer.write_string(actor.name))
+  if (auto e = writer.write_string(actor.name); e.failed())
     return e;
   return writer.end_record();
 }

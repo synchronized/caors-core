@@ -36,7 +36,7 @@ TEST_CASE("枚举按首名输出、接受别名并保留完整无符号数值", 
   auto active = registration.value("active", state::active);
   registration.value("on", state::active)(editor_hidden{}, label{20});
   active(label{10});
-  REQUIRE_FALSE(registration.commit());
+  REQUIRE(registration.commit().ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<state>();
   auto facade = type.capability<contract>();
@@ -58,15 +58,15 @@ TEST_CASE("枚举按首名输出、接受别名并保留完整无符号数值", 
   CHECK(alias->metadata().find<label>()->code == 20);
   CHECK(canonical->metadata().find<label>()->code == 10);
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::restore_into));
+  REQUIRE(plans.add_root(type, plan_operation::capture | plan_operation::restore_into).ok());
   const auto compiled_plans = plans.build().value();
   auto plan = compiled_plans.find(type).value();
   state current = state::idle;
   auto host = meta::make_any_ref(type, current);
-  REQUIRE(plan.restore_into(host, data::value::text("on").value()));
+  REQUIRE(plan.restore_into(host, caors::value::text("on").value()));
   CHECK(current == state::active);
-  CHECK(plan.capture(host).value() == data::value::text("active").value());
-  CHECK_FALSE(plan.restore_into(host, data::value::text("missing").value()));
+  CHECK(plan.capture(host).value() == caors::value::text("active").value());
+  CHECK_FALSE(plan.restore_into(host, caors::value::text("missing").value()));
   CHECK(current == state::active);
   auto view = host.capability<contract, meta::cap::access::read_write>();
   REQUIRE(view);
@@ -78,10 +78,10 @@ TEST_CASE("枚举按首名输出、接受别名并保留完整无符号数值", 
 TEST_CASE("非作用域枚举拒绝未声明值、符号错误及越界值", "[meta]") {
   meta::registry_builder builder;
   auto type_id = guid::literal("45a7023b-2212-45d9-8700-d28712521639");
-  REQUIRE_FALSE(
+  REQUIRE(
       builder.type<flag>(type_id)
           .capability<contract>(model<flag>::make({{"disabled", disabled}, {"enabled", enabled}}))
-          .commit());
+          .commit().ok());
   auto registry = builder.build().value();
   flag current = enabled;
   auto view = meta::make_any_ref(registry.resolve<flag>(), current)
@@ -97,7 +97,7 @@ TEST_CASE("非作用域枚举拒绝未声明值、符号错误及越界值", "[m
   CHECK(invalid.type<state>(state_id)
             .capability<contract>(
                 model<state>::make({{"same", state::idle}, {"same", state::active}}))
-            .commit());
+            .commit().failed());
 }
 
 TEST_CASE("重复枚举注解拒绝整项注册，不可移动注解可原位构造", "[meta]") {
@@ -109,10 +109,10 @@ TEST_CASE("重复枚举注解拒绝整项注册，不可移动注解可原位构
 
   auto binding = model<state>::make({{"active", state::active}});
   auto& metadata = binding.data.entries.front().metadata();
-  REQUIRE_FALSE(metadata.emplace<immovable>(37));
+  REQUIRE(metadata.emplace<immovable>(37).ok());
   CHECK(metadata.emplace<const immovable>(99) == meta::registration_errc::duplicate_component);
   meta::registry_builder retry;
-  REQUIRE_FALSE(retry.type<state>(state_id).capability<contract>(std::move(binding)).commit());
+  REQUIRE(retry.type<state>(state_id).capability<contract>(std::move(binding)).commit().ok());
   auto registry = retry.build().value();
   auto facade = registry.resolve<state>().capability<contract>();
   REQUIRE(facade.find("active"));

@@ -42,6 +42,6 @@ TEST_CASE("base - fatal terminates after reporting its location", "[.fatal-probe
 
 TEST_CASE("Core 空可调用对象触发致命诊断", "[.empty-function-probe]") {
   std::set_terminate([] { std::_Exit(73); });
-  caors::core::unique_function<void()> empty;
+  caors::unique_function<void()> empty;
   empty();
 }

@@ -16,7 +16,7 @@ namespace caors::integration {
   const auto annotate = [](auto& type) {
     type.metadata(serialization::record{serialization::record_policy::all, 1});
   };
-  if (auto status = detail::add_float_math_types(builder, annotate))
+  if (auto status = detail::add_float_math_types(builder, annotate); status.failed())
     return status;
   return detail::add_math_types<
       dvec2, dvec3, dvec4, dquat, dmat2, dmat3, dmat4, drect, daabb, dtriangle, dray, dsphere,

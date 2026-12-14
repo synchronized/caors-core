@@ -32,7 +32,7 @@ struct player final : prefix, base_part {
   inline static int live = 0;
 };
 struct other : base_part {};
-using owner = caors::core::owned_object<base_part>;
+using owner = caors::owned_object<base_part>;
 using contract = caors::meta::cap::owned_object;
 constexpr auto player_id = caors::guid::literal("e81ee7fd-664b-4cfc-9c22-c069b5aa3c99");
 }
@@ -41,11 +41,11 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   using namespace caors;
   using namespace caors::serialization;
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<player>(player_id)
+  REQUIRE(builder.type<player>(player_id)
                     .polymorphic_as<base_part>()
                     .property<&player::level, &player::set_level>("level")
                     .metadata(record{record_policy::all})
-                    .commit());
+                    .commit().ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<owner>();
   auto facade = type.capability<contract>();
@@ -69,11 +69,11 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   CHECK_FALSE(view->emplace(foreign.resolve<player>()));
   CHECK_FALSE(view->emplace(registry.resolve<other>()));
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::restore_into));
+  REQUIRE(plans.add_root(type, plan_operation::capture | plan_operation::restore_into).ok());
   auto frozen = plans.build();
   REQUIRE(frozen);
   auto plan = frozen->find(type).value();
-  owner target = core::make_owned_as<base_part, player>();
+  owner target = caors::make_owned_as<base_part, player>();
   auto dest = meta::make_any_ref(type, target);
   auto* original = target.get();
   const auto previous_live = player::live;
@@ -87,7 +87,7 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   auto encoded = plan.capture(host);
   REQUIRE(encoded);
   REQUIRE(encoded->as_tagged());
-  const auto* tag = std::get_if<data::global_tag>(&encoded->as_tagged()->tag);
+  const auto* tag = std::get_if<caors::global_tag>(&encoded->as_tagged()->tag);
   REQUIRE(tag);
   CHECK(tag->id == player_id);
   REQUIRE(plan.restore_into(dest, *encoded));
@@ -100,8 +100,8 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   REQUIRE(messagepack::restore_into(plan, dest, bytes->view()));
   CHECK(static_cast<player*>(target.get())->stored == 12);
   CHECK(player::live == previous_live);
-  REQUIRE(plan.restore_into(dest, data::value{}));
+  REQUIRE(plan.restore_into(dest, caors::value{}));
   CHECK_FALSE(target);
-  auto unauthorized = core::make_owned_as<base_part, other>();
+  auto unauthorized = caors::make_owned_as<base_part, other>();
   CHECK_FALSE(plan.capture(meta::make_any_ref(type, unauthorized)));
 }

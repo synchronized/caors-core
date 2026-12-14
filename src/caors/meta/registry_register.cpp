@@ -64,7 +64,7 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
     return {registration_errc::frozen};
   }
 
-  if (dependency_error)
+  if (dependency_error.failed())
     return dependency_error;
 
   if (state.types.contains(candidate.id.value())) {
@@ -89,16 +89,16 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
 error insert_pending_type(detail::registry_state& state, detail::type_data& candidate,
                           error dependency_error) {
   error status = candidate.validate();
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
-  if (dependency_error)
+  if (dependency_error.failed())
     return dependency_error;
 
   std::lock_guard lock(state.mutex);
   status = validate_pending_type_locked(state, candidate, {});
-  if (status)
+  if (status.failed())
     return status;
   candidate.rebind_resource(state.resource);
   return insert_type(state, candidate);
@@ -108,7 +108,7 @@ error insert_pending_type(detail::registry_state& state, detail::type_data& cand
 
 error registry::validate_type(const detail::type_data& candidate) const {
   error status = candidate.validate();
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 

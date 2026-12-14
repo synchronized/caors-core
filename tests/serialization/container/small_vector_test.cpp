@@ -22,15 +22,15 @@ TEST_CASE("冻结 Plan 用 JSON 和 MessagePack 恢复 small_vector 并保留目
           "[serialization][messagepack][small_vector]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(
+  REQUIRE(
       types.type<small_vector_actor>(caors::guid::literal("26b8b864-a536-41a6-908a-f8fd93aa1f30"))
           .property<&small_vector_actor::values>("values")(ser::field{.required = true})
           .metadata(ser::record{})
-          .commit());
+          .commit().ok());
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root<small_vector_actor>(ser::plan_operation::capture |
-                                                   ser::plan_operation::restore_into));
+  REQUIRE(plans.add_root<small_vector_actor>(ser::plan_operation::capture |
+                                                   ser::plan_operation::restore_into).ok());
   auto frozen = plans.build().value();
   auto plan = frozen.find(registry.resolve<small_vector_actor>()).value();
   std::pmr::monotonic_buffer_resource source_resource, target_resource;

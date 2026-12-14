@@ -90,7 +90,7 @@ public:
   }
 
   [[nodiscard]] constexpr bool has_value() const noexcept { return data_.index() == 0; }
-  [[nodiscard]] constexpr bool succeeded() const noexcept { return has_value(); }
+  [[nodiscard]] constexpr bool ok() const noexcept { return has_value(); }
   [[nodiscard]] constexpr bool failed() const noexcept { return !has_value(); }
   [[nodiscard]] explicit constexpr operator bool() const noexcept { return has_value(); }
 

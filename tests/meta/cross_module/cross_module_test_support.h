@@ -35,7 +35,7 @@ struct cross_module_static_type {
 [[nodiscard]] const void* scalar_binding_from_support_tu() noexcept;
 
 [[nodiscard]] inline bool meta_property_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result == caors::meta::registration_errc::duplicate_field ||
+  return result.ok() || result == caors::meta::registration_errc::duplicate_field ||
          result == caors::meta::registration_errc::duplicate_method;
 }
 

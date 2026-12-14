@@ -76,12 +76,12 @@ public:
     return {};
   }
 
-  result<data::value> materialize(std::size_t index) const {
+  result<caors::value> materialize(std::size_t index) const {
     const auto& node = nodes_[index];
     auto* scratch = nodes_.get_allocator().resource();
     if (auto* array = std::get_if<detail::mp::array_header>(&node.item)) {
-      caors::containers::vector<data::sequence_element> elements{
-          caors::memory::allocator<data::sequence_element>{scratch}};
+      caors::containers::vector<caors::sequence_element> elements{
+          caors::memory::allocator<caors::sequence_element>{scratch}};
       elements.reserve(array->count);
       for (std::size_t i = 0; i < array->count; ++i) {
         auto element = materialize(node.children + i);
@@ -89,13 +89,13 @@ public:
           return unexpected{element.error()};
         elements.push_back({{}, std::move(*element)});
       }
-      return data::value::sequence(data::sequence_mode::positional, elements);
+      return caors::value::sequence(caors::sequence_mode::positional, elements);
     }
     if (auto* map = std::get_if<detail::mp::map_header>(&node.item)) {
-      caors::containers::vector<data::record_field> fields{
-          caors::memory::allocator<data::record_field>{scratch}};
-      caors::containers::vector<data::map_entry> entries{
-          caors::memory::allocator<data::map_entry>{scratch}};
+      caors::containers::vector<caors::record_field> fields{
+          caors::memory::allocator<caors::record_field>{scratch}};
+      caors::containers::vector<caors::map_entry> entries{
+          caors::memory::allocator<caors::map_entry>{scratch}};
       if (node.named)
         fields.reserve(map->count);
       else
@@ -115,16 +115,16 @@ public:
           entries.push_back({std::move(*decoded), std::move(*value)});
         }
       }
-      return node.named ? data::value::record({}, fields) : data::value::map(entries);
+      return node.named ? caors::value::record({}, fields) : caors::value::map(entries);
     }
     return std::visit(
         [](const auto& scalar) -> value_result {
           if constexpr (std::same_as<std::remove_cvref_t<decltype(scalar)>, std::string_view>)
-            return data::value::text(scalar);
-          else if constexpr (requires { data::value{scalar}; })
-            return data::value{scalar};
+            return caors::value::text(scalar);
+          else if constexpr (requires { caors::value{scalar}; })
+            return caors::value{scalar};
           else
-            return data::value{};
+            return caors::value{};
         },
         node.item);
   }
@@ -139,7 +139,7 @@ value_result messagepack::parse(std::span<const std::byte> bytes, messagepack::o
                                 caors::memory::memory_resource* scratch_resource) {
   detail::scratch_memory_scope scope{scratch_resource};
   indexed_input input{scope.resource()};
-  if (auto status = input.open(bytes, options))
+  if (auto status = input.open(bytes, options); status.failed())
     return unexpected{status};
   return input.materialize(0);
 }

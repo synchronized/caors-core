@@ -8,7 +8,7 @@
 #include <catch2/catch_all.hpp>
 
 namespace {
-using namespace caors::data;
+using namespace caors;
 
 TEST_CASE("文本值与记录字段在进入 Data 时校验 UTF-8", "[data]") {
   static_assert(!std::is_constructible_v<value, std::string_view>);

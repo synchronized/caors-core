@@ -25,7 +25,7 @@ error registry::freeze() {
   std::lock_guard lock{state_->mutex};
   if (state_->frozen)
     return {};
-  if (auto status = detail::validate_registry(*state_); status.cause)
+  if (auto status = detail::validate_registry(*state_); status.cause.failed())
     return status.cause;
   return state_->freeze().cause;
 }

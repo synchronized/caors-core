@@ -22,21 +22,21 @@ int main() {
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  if (integration::register_math_records(types) ||
+  if (integration::register_math_records(types).failed() ||
       types.type<camera_config>(guid::literal("e7ea1257-d020-423a-a88a-20670a5f11b2"))
           .metadata(ser::record{ser::record_policy::all, 1})
           .property<&camera_config::position>("position")
           .property<&camera_config::rotation>("rotation")
           .property<&camera_config::viewport>("viewport")
           .property<&camera_config::projection>("projection")
-          .commit())
+          .commit().failed())
     return 1;
   auto registry = types.build();
   if (!registry)
     return 1;
   auto type = registry->resolve<camera_config>();
   ser::plan_set_builder plans{*registry};
-  if (plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into))
+  if (plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into).failed())
     return 1;
   auto frozen = plans.build();
   if (!frozen)

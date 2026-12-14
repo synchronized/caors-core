@@ -13,7 +13,7 @@
 namespace caors::serialization {
 namespace {
 
-using data::value;
+using caors::value;
 using detail::plan_node;
 using detail::plan_set_data;
 
@@ -38,7 +38,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
   const auto kind = node.scalar_binding ? node.scalar_binding->ops.kind : none;
   if (node.reference || node.enumeration || kind == string || kind == character || kind == none) {
     containers::string text{memory::allocator<char>{options.scratch_resource}};
-    if (auto status = input.read_string(text))
+    if (auto status = input.read_string(text); status.failed())
       return failed(status);
     if (text.size() > options.max_string_bytes)
       return failed(std::make_error_code(std::errc::value_too_large));
@@ -55,7 +55,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
   }
   if (kind == boolean) {
     bool b{};
-    if (auto status = input.read_bool(b))
+    if (auto status = input.read_bool(b); status.failed())
       return failed(status);
     return value{b};
   }
@@ -64,7 +64,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
   };
   if (kind == floating_point) {
     double n{};
-    if (auto status = input.read_f64(n); !status) {
+    if (auto status = input.read_f64(n); status.ok()) {
       if (!std::isfinite(n))
         return failed(errc::invalid_argument);
       if (!node.scalar_binding->ops.holds<float>())
@@ -78,7 +78,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
   // MessagePack 可把小正数存为无符号整数。先保留输入位宽，再转换到计划声明的逻辑类型。
   auto canonical = [&]<typename T>(T n) -> result<value, plan_error> {
     auto convert = [&]<typename To>() -> result<value, plan_error> {
-      auto result = data::numeric_cast<To>(value{n});
+      auto result = caors::numeric_cast<To>(value{n});
       if (!result)
         return failed(std::make_error_code(std::errc::result_out_of_range));
       return value{*result};
@@ -91,12 +91,12 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
                                                    : convert.template operator()<double>();
   };
   std::int64_t i{};
-  if (auto status = input.read_i64(i); !status)
+  if (auto status = input.read_i64(i); status.ok())
     return canonical(i);
   else if (!mismatch(status))
     return failed(status);
   std::uint64_t u{};
-  if (auto status = input.read_u64(u); !status)
+  if (auto status = input.read_u64(u); status.ok())
     return canonical(u);
   else
     return failed(status);
@@ -145,9 +145,9 @@ public:
 
 private:
   result<reader_node, plan_error> read_record(const plan_node& node, std::size_t depth) {
-    if (auto status = input_.begin_object(node.fields.size()))
+    if (auto status = input_.begin_object(node.fields.size()); status.failed())
       return failed(status);
-    auto& container = add_container(data::value_kind::record, node.guid);
+    auto& container = add_container(caors::value_kind::record, node.guid);
     auto& fields = container.children;
     for (std::size_t i = 0;; ++i) {
       auto name = input_.field_name_at(i);
@@ -169,18 +169,18 @@ private:
       if (!stored)
         return in_field(plan_error{stored.error()}, field->name);
       const field_schema schema{*stored};
-      if (auto status = input_.begin_field(schema))
+      if (auto status = input_.begin_field(schema); status.failed())
         return in_field(plan_error{status}, field->name);
       auto child = read(field->child, depth + 1);
       if (!child)
         return in_field(std::move(child).error(), field->name);
-      if (auto status = input_.end_field())
+      if (auto status = input_.end_field(); status.failed())
         return in_field(plan_error{status}, field->name);
       fields.push_back(
           {containers::string{field->name, memory::allocator<char>{options_.result_resource}},
            *child});
     }
-    if (auto status = input_.end_object())
+    if (auto status = input_.end_object(); status.failed())
       return failed(status);
     std::ranges::sort(fields, {}, &detail::indexed_child::name);
     auto duplicate = std::ranges::adjacent_find(fields, {}, &detail::indexed_child::name);
@@ -191,28 +191,28 @@ private:
 
   result<reader_node, plan_error> read_sequence(const plan_node& node, std::size_t depth) {
     std::size_t count{};
-    if (auto status = input_.begin_array(count))
+    if (auto status = input_.begin_array(count); status.failed())
       return failed(status);
     if (count > options_.max_container_items || count > remaining_)
       return failed(std::make_error_code(std::errc::value_too_large));
-    auto& container = add_container(data::value_kind::sequence, {});
+    auto& container = add_container(caors::value_kind::sequence, {});
     container.children.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
-      if (auto status = input_.begin_element(i))
+      if (auto status = input_.begin_element(i); status.failed())
         return detail::at_index(plan_error{status}, i);
       auto child = read(node.element_node, depth + 1);
       if (!child)
         return detail::at_index(std::move(child).error(), i);
-      if (auto status = input_.end_element())
+      if (auto status = input_.end_element(); status.failed())
         return detail::at_index(plan_error{status}, i);
       container.children.push_back({{}, *child});
     }
-    if (auto status = input_.end_array())
+    if (auto status = input_.end_array(); status.failed())
       return failed(status);
     return reader_node{container};
   }
 
-  detail::indexed_container& add_container(data::value_kind kind, identity::guid guid) {
+  detail::indexed_container& add_container(caors::value_kind kind, identity::guid guid) {
     document_.containers.push_back(
         {kind, guid,
          containers::vector<detail::indexed_child>{
@@ -240,14 +240,14 @@ detail::format_plan::index(const plan& compiled, field_reader& input,
   return std::unique_ptr<reader>{std::move(result)};
 }
 
-std::unique_ptr<reader> detail::format_plan::document(data::value value) {
+std::unique_ptr<reader> detail::format_plan::document(caors::value value) {
   class owned_reader final : public reader {
   public:
-    explicit owned_reader(data::value v) : value_(std::move(v)) {}
+    explicit owned_reader(caors::value v) : value_(std::move(v)) {}
     reader_node root() const noexcept override { return reader_node{value_}; }
 
   private:
-    data::value value_;
+    caors::value value_;
   };
   return std::make_unique<owned_reader>(std::move(value));
 }

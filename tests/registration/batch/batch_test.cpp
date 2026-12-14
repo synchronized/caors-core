@@ -128,7 +128,7 @@ TEST_CASE("registration batch - stops at first failed item and records diagnosti
   batch.type_<batch_after_failure_type>("caors.test.registration.batch.after_failure");
 
   const caors::error status = batch.commit();
-  REQUIRE(status);
+  REQUIRE(status.failed());
   CHECK(status == caors::meta::registration_errc::duplicate_id);
 
   const caors::meta::registration::batch_diagnostic* diagnostic = batch.diagnostic();
@@ -160,7 +160,7 @@ TEST_CASE("registration batch - records enum item failure and stops following it
   batch.type_<batch_after_enum_failure_type>("caors.test.registration.batch.after_enum_failure");
 
   const caors::error status = batch.commit();
-  REQUIRE(status);
+  REQUIRE(status.failed());
   CHECK(status == caors::meta::registration_errc::duplicate_name);
 
   const caors::meta::registration::batch_diagnostic* diagnostic = batch.diagnostic();
@@ -211,7 +211,7 @@ TEST_CASE("registration batch - keeps prior commits when a later item fails", "[
   batch.type_<batch_lifecycle_after_type>("caors.test.registration.batch.lifecycle_after");
 
   const caors::error status = batch.commit();
-  REQUIRE(status);
+  REQUIRE(status.failed());
   CHECK(status == caors::meta::registration_errc::duplicate_id);
 
   const caors::meta::registration::batch_diagnostic* diagnostic = batch.diagnostic();
@@ -242,7 +242,7 @@ TEST_CASE("registration batch - validate_all catches batch-local duplicates with
       "caors.test.registration.batch.validate_duplicate");
 
   const caors::error status = batch.validate_all();
-  REQUIRE(status);
+  REQUIRE(status.failed());
   CHECK(status == caors::meta::registration_errc::duplicate_name);
   CHECK(batch.failed_index() == 1);
   CHECK(batch.failed_kind() == caors::meta::registration::batch_item_kind::type);
@@ -263,7 +263,7 @@ TEST_CASE("registration batch - validate_all catches registry conflicts before p
   batch.type_<batch_validate_existing_type>("caors.test.registration.batch.validate_existing");
 
   const caors::error status = batch.validate_all();
-  REQUIRE(status);
+  REQUIRE(status.failed());
   CHECK(status == caors::meta::registration_errc::duplicate_id);
   CHECK(batch.failed_index() == 1);
   CHECK_FALSE(test_registry.find_type<batch_validate_after_existing_type>());

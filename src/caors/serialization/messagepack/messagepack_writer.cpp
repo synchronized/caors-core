@@ -37,75 +37,75 @@ using detail::mp::append_size;
 using detail::mp::append_string;
 using detail::mp::append_unsigned;
 
-error append_value(byte_buffer& output, const data::value& value) {
+error append_value(byte_buffer& output, const caors::value& value) {
   switch (value.kind()) {
-  case data::value_kind::null:
+  case caors::value_kind::null:
     append_byte(output, 0xC0U);
     return {};
-  case data::value_kind::boolean:
+  case caors::value_kind::boolean:
     append_byte(output, *value.get_if<bool>() ? 0xC3U : 0xC2U);
     return {};
-  case data::value_kind::int64:
+  case caors::value_kind::int64:
     append_signed(output, *value.get_if<std::int64_t>());
     return {};
-  case data::value_kind::uint64:
+  case caors::value_kind::uint64:
     append_unsigned(output, *value.get_if<std::uint64_t>());
     return {};
-  case data::value_kind::float32:
+  case caors::value_kind::float32:
     append_byte(output, 0xCBU);
     append_big_endian(output,
                       std::bit_cast<std::uint64_t>(static_cast<double>(*value.get_if<float>())));
     return {};
-  case data::value_kind::float64:
+  case caors::value_kind::float64:
     append_byte(output, 0xCBU);
     append_big_endian(output, std::bit_cast<std::uint64_t>(*value.get_if<double>()));
     return {};
-  case data::value_kind::string:
+  case caors::value_kind::string:
     return append_string(output, *value.as_string());
-  case data::value_kind::sequence: {
-    if (value.as_sequence()->mode != data::sequence_mode::positional)
+  case caors::value_kind::sequence: {
+    if (value.as_sequence()->mode != caors::sequence_mode::positional)
       return errc::unsupported;
     error status = append_size(output, value.as_sequence()->elements.size(), 0x90U, 0xDCU, 0xDDU);
-    if (status) {
+    if (status.failed()) {
       return status;
     }
     for (const auto& element : value.as_sequence()->elements) {
       status = append_value(output, element.content);
-      if (status) {
+      if (status.failed()) {
         return status;
       }
     }
     return {};
   }
-  case data::value_kind::map: {
+  case caors::value_kind::map: {
     error status = append_size(output, value.as_map()->entries.size(), 0x80U, 0xDEU, 0xDFU);
-    if (status) {
+    if (status.failed()) {
       return status;
     }
-    for (const data::map_entry& entry : value.as_map()->entries) {
+    for (const caors::map_entry& entry : value.as_map()->entries) {
       status = append_value(output, entry.key);
-      if (!status) {
+      if (status.ok()) {
         status = append_value(output, entry.content);
       }
-      if (status) {
+      if (status.failed()) {
         return status;
       }
     }
     return {};
   }
-  case data::value_kind::record: {
+  case caors::value_kind::record: {
     if (value.as_record()->type)
       return errc::unsupported;
     error status = append_size(output, value.as_record()->fields.size(), 0x80U, 0xDEU, 0xDFU);
-    if (status) {
+    if (status.failed()) {
       return status;
     }
-    for (const data::record_field& member : value.as_record()->fields) {
+    for (const caors::record_field& member : value.as_record()->fields) {
       status = append_string(output, member.name);
-      if (!status) {
+      if (status.ok()) {
         status = append_value(output, member.content);
       }
-      if (status) {
+      if (status.failed()) {
         return status;
       }
     }
@@ -161,7 +161,7 @@ public:
     const auto status = kind == frame_kind::array
                             ? append_size(pending_, expected_size, 0x90, 0xdc, 0xdd)
                             : append_size(pending_, expected_size, 0x80, 0xde, 0xdf);
-    if (status)
+    if (status.failed())
       return status;
     frames_.push_back({kind, expected_size, offset});
     return {};
@@ -210,7 +210,7 @@ public:
   template <typename Emit> error scalar(Emit emit) {
     if (!can_accept_value())
       return invalid_messagepack();
-    if (auto status = emit(pending_))
+    if (auto status = emit(pending_); status.failed())
       return status;
     finish_value();
     return {};
@@ -291,7 +291,7 @@ error messagepack::field_writer::named_field(std::string_view name) {
   if (name.empty() || current.count == UINT32_MAX) {
     return invalid_messagepack();
   }
-  if (auto status = append_string(implementation_->pending_, name))
+  if (auto status = append_string(implementation_->pending_, name); status.failed())
     return status;
   current.slot_open = true;
   current.slot_written = false;
@@ -431,10 +431,10 @@ result<byte_buffer, plan_error> messagepack::encode(const plan& compiled, meta::
   return bytes;
 }
 
-byte_buffer_result messagepack::encode_plain(const data::value& value,
+byte_buffer_result messagepack::encode_plain(const caors::value& value,
                                              caors::memory::memory_resource* result_resource) {
   byte_buffer bytes = make_byte_buffer(result_resource);
-  if (const error status = append_value(bytes, value); status)
+  if (const error status = append_value(bytes, value); status.failed())
     return caors::unexpected{status};
   return bytes;
 }

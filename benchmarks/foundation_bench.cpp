@@ -31,7 +31,7 @@ template <class F> void measure(std::string_view name, int iterations, F run) {
 }
 
 void measure_values() {
-  using namespace caors::data;
+  using namespace caors;
   std::vector<sequence_element> items(1024, {{}, value{42}});
   const auto shared = value::sequence(sequence_mode::positional, items).value();
   const auto original =

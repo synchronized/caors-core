@@ -12,7 +12,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::core {
+namespace caors {
 
 template <typename Signature> class unique_function;
 
@@ -155,4 +155,4 @@ private:
   function target_;
 };
 
-} // namespace caors::core
+} // namespace caors

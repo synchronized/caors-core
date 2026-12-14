@@ -19,7 +19,7 @@
 namespace {
 using namespace caors::execution;
 using namespace caors::jobs;
-using completion = caors::core::unique_function<void(job_status) noexcept>;
+using completion = caors::unique_function<void(job_status) noexcept>;
 
 // 许可由真实队列发放；在成功取得许可与返回给 Scheduler 之间插入可控动作。
 struct observed_executor {

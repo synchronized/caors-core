@@ -10,7 +10,7 @@ Events 提供同步订阅、广播和按类型排队的派发器。宿主通过
 
 当前已覆盖：
 
-- `core::delegate<R(Args...)>`：非拥有函数委托，支持自由函数、成员函数和函数对象左值。
+- `caors::delegate<R(Args...)>`：非拥有函数委托，支持自由函数、成员函数和函数对象左值。
 - `events::signal<void(Args...)>`：按连接顺序同步广播多个监听者。
 - `events::sink<void(Args...)>`：signal 的连接视图，只允许连接、断开和查询，不暴露 `emit()`。
 - `events::connection`：手动断开一次 signal 订阅。
@@ -32,7 +32,7 @@ Events 提供同步订阅、广播和按类型排队的派发器。宿主通过
 
 | 类型 | 公共头文件 |
 | --- | --- |
-| `caors::core::delegate` | `caors/core/delegate.h` |
+| `caors::delegate` | `caors/core/delegate.h` |
 | `caors::events::signal` | `caors/events/signal.h` |
 | `caors::events::sink` | `caors/events/sink.h` |
 | `caors::events::connection`、`caors::events::scoped_connection` | `caors/events/connection.h` |
@@ -47,7 +47,7 @@ Events 提供同步订阅、广播和按类型排队的派发器。宿主通过
 ```cpp
 int double_value(int value);
 
-caors::core::delegate<int(int)> callback;
+caors::delegate<int(int)> callback;
 callback.connect<&double_value>();
 
 int result = callback(7);
@@ -61,7 +61,7 @@ struct listener {
 };
 
 listener target;
-caors::core::delegate<void(int)> callback;
+caors::delegate<void(int)> callback;
 callback.connect<&listener::on_value>(&target);
 callback(42);
 ```
@@ -74,7 +74,7 @@ auto add = [&](int value) {
   total += value;
 };
 
-caors::core::delegate<void(int)> callback;
+caors::delegate<void(int)> callback;
 callback.connect(add);
 callback(3);
 ```
@@ -124,7 +124,7 @@ changed.emit(20); // listener 已断开。
 
 - signal 按连接顺序同步调用监听者。
 - signal 不做线程同步；跨线程连接、断开或 emit 时调用方需要自行加锁。
-- `connect(f)` 复制左值、移动右值，保存的回调可以持有只移动的捕获。需要订阅原对象时，用 `core::delegate<void(...)>` 绑定左值再传给 `connect`。成员函数入口同样借用实例，目标须活过订阅。
+- `connect(f)` 复制左值、移动右值，保存的回调可以持有只移动的捕获。需要订阅原对象时，用 `caors::delegate<void(...)>` 绑定左值再传给 `connect`。成员函数入口同样借用实例，目标须活过订阅。
 - `connection` 和 `scoped_connection` 弱引用信号。信号销毁后句柄查询为假，断开返回 false，RAII 析构安全。
 - `connection::release()` 和 `scoped_connection::release()` 只释放句柄所有权，不会主动断开订阅。
 - emit 期间断开连接会延迟清理；新增的监听者从下一轮广播起可见，包括当前回调发起的嵌套广播。禁止在广播或清理回调期间销毁信号。
@@ -223,7 +223,7 @@ auto connection = caors::integration::connect_on(
 游戏脚本可链接 `caors::events_async`，包含 `caors/integration/events_async.h`，在事件源所属的主线程或串行执行器上等待。例如，场景要在下一次资源重载时刷新一次：
 
 ```cpp
-caors::async::task<void> refresh_once(caors::events::dispatcher& events, scene& current) {
+caors::task<void> refresh_once(caors::events::dispatcher& events, scene& current) {
   auto event = co_await caors::integration::await_event(events.sink<resource_reloaded>());
   current.refresh(event->guid);
 }
@@ -233,7 +233,7 @@ caors::async::task<void> refresh_once(caors::events::dispatcher& events, scene& 
 
 订阅、发布和协程恢复在同一串行执行域内进行。事件源须活到订阅安装完毕，此后销毁事件源或清除该订阅会唤醒等待者。其他线程可以请求取消；宿主继续驱动原执行器，直到任务结束并释放订阅。已交付的结果在恢复前仍有效。等待已撤回时，稍后发布的事件不会再恢复任务。
 
-等待占用根作用域一个外部操作名额，挂起时需要一个续体席位。启用异常的构建中，等待被取消时报告 `async::operation_cancelled`，额度不足时报告 `std::runtime_error`，复制事件失败时由等待者观察原异常。禁用异常时，取消和额度失败沿用 Async 的终止契约。[安装消费示例](../../tests/installed_package/components/events_async.cpp)
+等待占用根作用域一个外部操作名额，挂起时需要一个续体席位。启用异常的构建中，等待被取消时报告 `caors::operation_cancelled`，额度不足时报告 `std::runtime_error`，复制事件失败时由等待者观察原异常。禁用异常时，取消和额度失败沿用 Async 的终止契约。[安装消费示例](../../tests/installed_package/components/events_async.cpp)
 
 ## 跨插件共享事件
 

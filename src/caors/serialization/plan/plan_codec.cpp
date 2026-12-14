@@ -8,35 +8,35 @@
 
 namespace caors::serialization::detail {
 namespace {
-using kind = data::value_kind;
+using kind = caors::value_kind;
 
 error too_large() { return std::make_error_code(std::errc::value_too_large); }
 
 error check_text(std::string_view text, const execution_options& options) {
   if (text.size() > options.max_string_bytes)
     return too_large();
-  if (!caors::core::detail::is_valid_utf8(text))
+  if (!caors::detail::is_valid_utf8(text))
     return errc::invalid_argument;
   return {};
 }
 
 struct frame {
   frame(kind category, std::size_t declared, caors::memory::memory_resource* r)
-      : type(category), count(declared), fields(memory::allocator<data::record_field>{r}),
-        elements(memory::allocator<data::sequence_element>{r}),
-        entries(memory::allocator<data::map_entry>{r}) {}
+      : type(category), count(declared), fields(memory::allocator<caors::record_field>{r}),
+        elements(memory::allocator<caors::sequence_element>{r}),
+        entries(memory::allocator<caors::map_entry>{r}) {}
   kind type;
   std::size_t count;
   std::size_t written = 0;
   identity::guid id{};
-  data::sequence_mode mode{};
-  data::value_tag tag{};
+  caors::sequence_mode mode{};
+  caors::value_tag tag{};
   std::optional<containers::string> name;
-  std::optional<data::value> key;
-  data::value content;
-  containers::vector<data::record_field> fields;
-  containers::vector<data::sequence_element> elements;
-  containers::vector<data::map_entry> entries;
+  std::optional<caors::value> key;
+  caors::value content;
+  containers::vector<caors::record_field> fields;
+  containers::vector<caors::sequence_element> elements;
+  containers::vector<caors::map_entry> entries;
 
   bool expects_value() const noexcept {
     if (written >= count)
@@ -45,14 +45,14 @@ struct frame {
     case kind::record:
       return name.has_value();
     case kind::sequence:
-      return mode == data::sequence_mode::positional || bool(id);
+      return mode == caors::sequence_mode::positional || bool(id);
     case kind::map:
       return key.has_value();
     default:
       return true;
     }
   }
-  void append(data::value v) {
+  void append(caors::value v) {
     switch (type) {
     case kind::record:
       fields.push_back({std::move(*name), std::move(v)});
@@ -71,16 +71,16 @@ struct frame {
     }
     ++written;
   }
-  result<data::value> finish() {
+  result<caors::value> finish() {
     switch (type) {
     case kind::record:
-      return data::value::record(id, fields);
+      return caors::value::record(id, fields);
     case kind::sequence:
-      return data::value::sequence(mode, elements);
+      return caors::value::sequence(mode, elements);
     case kind::map:
-      return data::value::map(entries);
+      return caors::value::map(entries);
     default:
-      return data::value::tagged(tag, std::move(content));
+      return caors::value::tagged(tag, std::move(content));
     }
   }
 };
@@ -98,12 +98,12 @@ public:
     else
       --budget_.max_nodes;
   }
-  result<data::value, plan_error> finish(error status, bool nullable) {
+  result<caors::value, plan_error> finish(error status, bool nullable) {
     if (std::exchange(finished_, true))
       return unexpected{plan_error{errc::invalid_argument}};
-    if (error_)
+    if (error_.failed())
       return unexpected{plan_error{error_}};
-    if (status)
+    if (status.failed())
       return unexpected{plan_error{status}};
     if (!root_ || !stack_.empty() || (!nullable && root_->kind() == kind::null))
       return unexpected{plan_error{errc::invalid_argument}};
@@ -111,7 +111,7 @@ public:
   }
   result<void, plan_error> write_child(const plan_set_data& plans, std::size_t child_index,
                                        std::string_view name, const void* source) {
-    if (auto cause = field(name))
+    if (auto cause = field(name); cause.failed())
       return unexpected{plan_error{cause}};
     if (!start())
       return unexpected{plan_error{error_}};
@@ -121,19 +121,19 @@ public:
     append(std::move(*value));
     return {};
   }
-  error write_null() override { return atom(data::value{}); }
-  error write_bool(bool v) override { return atom(data::value{v}); }
-  error write_i64(std::int64_t v) override { return atom(data::value{v}); }
-  error write_u64(std::uint64_t v) override { return atom(data::value{v}); }
-  error write_f32(float v) override { return atom(data::value{v}); }
-  error write_f64(double v) override { return atom(data::value{v}); }
-  error write_guid(identity::guid v) override { return atom(data::value{v}); }
+  error write_null() override { return atom(caors::value{}); }
+  error write_bool(bool v) override { return atom(caors::value{v}); }
+  error write_i64(std::int64_t v) override { return atom(caors::value{v}); }
+  error write_u64(std::uint64_t v) override { return atom(caors::value{v}); }
+  error write_f32(float v) override { return atom(caors::value{v}); }
+  error write_f64(double v) override { return atom(caors::value{v}); }
+  error write_guid(identity::guid v) override { return atom(caors::value{v}); }
   error write_string(std::string_view s) override {
     if (!start())
       return error_;
     if (s.size() > budget_.max_string_bytes)
       return fail(too_large());
-    auto text = data::value::text(s);
+    auto text = caors::value::text(s);
     if (!text)
       return fail(errc::invalid_argument);
     append(std::move(*text));
@@ -144,7 +144,7 @@ public:
       return error_;
     if (b.size() > budget_.max_binary_bytes)
       return fail(too_large());
-    append(data::value{core::shared_byte_buffer::copy(b)});
+    append(caors::value{caors::shared_byte_buffer::copy(b)});
     return {};
   }
   error begin_record(identity::guid id, std::size_t n) override {
@@ -155,21 +155,21 @@ public:
   error field(std::string_view name) override {
     if (!at(kind::record) || stack_.back().name)
       return fail(errc::invalid_argument);
-    if (auto e = check_text(name, budget_))
+    if (auto e = check_text(name, budget_); e.failed())
       return fail(e);
     stack_.back().name.emplace(name);
     return {};
   }
   error end_record() override { return end(kind::record); }
-  error begin_sequence(data::sequence_mode mode, std::size_t n) override {
-    if (mode != data::sequence_mode::positional && mode != data::sequence_mode::identified)
+  error begin_sequence(caors::sequence_mode mode, std::size_t n) override {
+    if (mode != caors::sequence_mode::positional && mode != caors::sequence_mode::identified)
       return fail(errc::invalid_argument);
     if (begin(kind::sequence, n))
       stack_.back().mode = mode;
     return error_;
   }
   error element_identity(identity::guid id) override {
-    if (!at(kind::sequence) || stack_.back().mode != data::sequence_mode::identified || !id ||
+    if (!at(kind::sequence) || stack_.back().mode != caors::sequence_mode::identified || !id ||
         stack_.back().id)
       return fail(errc::invalid_argument);
     stack_.back().id = id;
@@ -180,20 +180,20 @@ public:
     begin(kind::map, n);
     return error_;
   }
-  error key(const data::value& k) override {
+  error key(const caors::value& k) override {
     if (!at(kind::map) || stack_.back().key || !k.is_map_key())
       return fail(errc::invalid_argument);
     if (!child())
       return error_;
     if (auto* text = k.as_string()) {
-      if (auto e = check_text(*text, budget_))
+      if (auto e = check_text(*text, budget_); e.failed())
         return fail(e);
     }
     stack_.back().key = k;
     return {};
   }
   error end_map() override { return end(kind::map); }
-  error begin_tagged(data::value_tag tag) override {
+  error begin_tagged(caors::value_tag tag) override {
     if (begin(kind::tagged, 1))
       stack_.back().tag = tag;
     return error_;
@@ -202,12 +202,12 @@ public:
 
 private:
   error fail(error e) {
-    if (!error_)
+    if (error_.ok())
       error_ = e;
     return error_;
   }
   bool at(kind k) const {
-    return !finished_ && !error_ && !stack_.empty() && stack_.back().type == k &&
+    return !finished_ && error_.ok() && !stack_.empty() && stack_.back().type == k &&
            stack_.back().written < stack_.back().count;
   }
   bool child() {
@@ -227,7 +227,7 @@ private:
       fail(errc::invalid_argument);
       return false;
     }
-    if (error_)
+    if (error_.failed())
       return false;
     if (root_ || (!stack_.empty() && !stack_.back().expects_value())) {
       fail(errc::invalid_argument);
@@ -235,13 +235,13 @@ private:
     }
     return stack_.empty() || child();
   }
-  void append(data::value value) {
+  void append(caors::value value) {
     if (stack_.empty())
       root_ = std::move(value);
     else
       stack_.back().append(std::move(value));
   }
-  error atom(data::value value) {
+  error atom(caors::value value) {
     if (start())
       append(std::move(value));
     return error_;
@@ -258,7 +258,7 @@ private:
     return true;
   }
   error end(kind k) {
-    if (finished_ || error_ || stack_.empty() || stack_.back().type != k ||
+    if (finished_ || error_.failed() || stack_.empty() || stack_.back().type != k ||
         stack_.back().written != stack_.back().count)
       return fail(errc::invalid_argument);
     auto v = stack_.back().finish();
@@ -271,7 +271,7 @@ private:
   execution_options& budget_;
   std::size_t depth_;
   containers::vector<frame> stack_;
-  std::optional<data::value> root_;
+  std::optional<caors::value> root_;
   error error_{};
   bool finished_ = false;
 };
@@ -315,7 +315,7 @@ private:
 };
 } // namespace
 
-result<data::value, plan_error> capture_codec(const plan_set_data& plans, std::size_t index,
+result<caors::value, plan_error> capture_codec(const plan_set_data& plans, std::size_t index,
                                               const meta::const_any_ref& source, std::size_t depth,
                                               execution_options& options) {
   const auto& codec = plans.nodes[index].codec;
@@ -348,9 +348,9 @@ result<void, plan_error> check_codec_input(reader_node value, const execution_op
     return unexpected{plan_error{too_large()}};
   --remaining;
   if (auto s = value.string()) {
-    if (auto e = check_text(*s, opts))
+    if (auto e = check_text(*s, opts); e.failed())
       return unexpected{plan_error{e}};
-  } else if (auto* b = value.get_if<core::shared_byte_buffer>()) {
+  } else if (auto* b = value.get_if<caors::shared_byte_buffer>()) {
     if (b->view().size() > opts.max_binary_bytes)
       return unexpected{plan_error{too_large()}};
   } else if (const auto count = value.size()) {
@@ -359,7 +359,7 @@ result<void, plan_error> check_codec_input(reader_node value, const execution_op
     for (std::size_t i = 0; i < *count; ++i) {
       const auto name = value.field_name(i);
       if (name) {
-        if (auto cause = check_text(*name, opts))
+        if (auto cause = check_text(*name, opts); cause.failed())
           return unexpected{plan_error{cause}};
       }
       if (auto key = value.key_at(i)) {
@@ -374,7 +374,7 @@ result<void, plan_error> check_codec_input(reader_node value, const execution_op
           issue.path.emplace(issue.path.begin(), *name);
           return unexpected{std::move(issue)};
         }
-        return value.kind() == data::value_kind::map ? at_entry(std::move(issue), i, false)
+        return value.kind() == caors::value_kind::map ? at_entry(std::move(issue), i, false)
                                                      : at_index(std::move(issue), i);
       }
     }
@@ -397,5 +397,5 @@ value_writer::value_writer(execution_options options)
     : data_(std::make_unique<implementation>(options)) {}
 value_writer::~value_writer() = default;
 writer& value_writer::events() noexcept { return data_->output; }
-result<data::value, plan_error> value_writer::finish() { return data_->output.finish({}, true); }
+result<caors::value, plan_error> value_writer::finish() { return data_->output.finish({}, true); }
 } // namespace caors::serialization

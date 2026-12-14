@@ -47,11 +47,11 @@ public:
   [[nodiscard]] CAORS_API result<containers::vector<reference_occurrence>, plan_error>
   scan_references(reader_node input, execution_options options = {}) const;
   [[nodiscard]] result<containers::vector<reference_occurrence>, plan_error>
-  scan_references(const data::value& input, execution_options options = {}) const {
+  scan_references(const caors::value& input, execution_options options = {}) const {
     return scan_references(reader_node{input}, options);
   }
   /** @brief 从同代同类型的原生根采集不可变值。 */
-  [[nodiscard]] CAORS_API result<data::value, plan_error>
+  [[nodiscard]] CAORS_API result<caors::value, plan_error>
   capture(meta::const_any_ref root, execution_options options = {}) const;
   /** @brief 将当前根按完整逻辑协议写入调用方提供的事件接收器。失败时接收器可能已收到部分事件。 */
   [[nodiscard]] CAORS_API result<void, plan_error> write(writer& output, meta::const_any_ref root,
@@ -67,17 +67,17 @@ public:
   restore_into(const meta::any_ref& target, reader_node input,
                execution_options options = {}) const;
   /** @brief 借用已有不可变值并走相同的节点读取协议。 */
-  [[nodiscard]] result<meta::any, plan_error> construct(const data::value& input,
+  [[nodiscard]] result<meta::any, plan_error> construct(const caors::value& input,
                                                         execution_options options = {}) const {
     return construct(reader_node{input}, options);
   }
   [[nodiscard]] result<void, plan_error> replace(const meta::value_ref& target,
-                                                 const data::value& input,
+                                                 const caors::value& input,
                                                  execution_options options = {}) const {
     return replace(target, reader_node{input}, options);
   }
   [[nodiscard]] result<void, plan_error> restore_into(const meta::any_ref& target,
-                                                      const data::value& input,
+                                                      const caors::value& input,
                                                       execution_options options = {}) const {
     return restore_into(target, reader_node{input}, options);
   }

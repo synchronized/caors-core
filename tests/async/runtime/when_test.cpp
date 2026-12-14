@@ -12,7 +12,7 @@
 #endif
 
 namespace {
-using namespace caors::async;
+using namespace caors;
 using namespace caors::execution;
 task<int> read(shared_operation<int> source) { co_return *(co_await source); }
 TEST_CASE("组合等待保留所有句柄，失败也计入终态") {

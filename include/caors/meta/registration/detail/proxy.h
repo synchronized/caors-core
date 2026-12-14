@@ -31,7 +31,7 @@ public:
       error status;
       auto add = [&](auto&& item) {
         status = owner_.template apply_entry<Target>(index_, std::forward<decltype(item)>(item));
-        return !status;
+        return status.ok();
       };
       (void)(add(std::forward<M>(annotations)) && ...);
       owner_.status_ = status;

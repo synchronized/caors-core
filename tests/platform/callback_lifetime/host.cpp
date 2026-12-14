@@ -22,7 +22,7 @@ struct queued_callback {
   void operator()() { run(payload.get()); }
 };
 
-caors::async::task<void> invoke(queued_callback callback) {
+caors::task<void> invoke(queued_callback callback) {
   callback();
   co_return;
 }
@@ -31,7 +31,7 @@ bool exercise(const char* path, bool cancel) {
   static lifetime_observation observed;
   observed = {};
   caors::execution::manual_executor queue{1, 0};
-  caors::async::async_runtime runtime;
+  caors::async_runtime runtime;
   auto library = caors::platform::shared_library::open(path);
   if (!library) {
     return false;

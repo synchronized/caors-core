@@ -27,8 +27,8 @@ struct player_save {
 static_assert(std::is_nothrow_move_assignable_v<player_save>);
 static_assert(std::is_nothrow_copy_assignable_v<player_save>);
 
-bool check_load(const caors::serialization::plan& plan, const caors::data::value& rejected,
-                const caors::data::value& accepted, const player_save& saved) {
+bool check_load(const caors::serialization::plan& plan, const caors::value& rejected,
+                const caors::value& accepted, const player_save& saved) {
   namespace ser = caors::serialization;
   const player_save previous{2, 60};
   player_save live = previous;
@@ -57,7 +57,7 @@ int main() {
           .constructor<>()
           .property<&player_save::level>("level")
           .property<&player_save::get_score, &player_save::set_score>("score")
-          .commit())
+          .commit().failed())
     return 1;
   const auto registry = types.build();
   if (!registry)
@@ -73,7 +73,7 @@ int main() {
     return 1;
   ser::plan_set_builder plans{*registry};
   if (plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into |
-                               ser::plan_operation::replace))
+                               ser::plan_operation::replace).failed())
     return 1;
   const auto frozen = plans.build();
   if (!frozen)

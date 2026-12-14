@@ -12,9 +12,9 @@
 namespace caors::meta::cap {
 
 /** @brief 带身份序列的完整适配。任何新增元素的操作均须提供 GUID。 */
-template <typename T> struct sequence_traits<data::identified_sequence<T>> {
-  using value_type = data::identified_sequence<T>;
-  using container = data::identified_sequence<T>;
+template <typename T> struct sequence_traits<caors::identified_sequence<T>> {
+  using value_type = caors::identified_sequence<T>;
+  using container = caors::identified_sequence<T>;
   using element_type = T;
   static constexpr bool enabled = true;
   static constexpr bool owns_elements = true;

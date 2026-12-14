@@ -15,12 +15,12 @@ namespace {
 auto guid_actor_plans() {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(
+  REQUIRE(
       types.type<codec_guid_actor>(caors::guid::literal("ec84573f-7cec-450b-af6f-747aed014cd7"))
           .property<&codec_guid_actor::id>("id")
           .property<&codec_guid_actor::type>("type")
           .metadata(ser::record{ser::record_policy::all})
-          .commit());
+          .commit().ok());
   return record_plans<codec_guid_actor>(types);
 }
 
@@ -33,7 +33,7 @@ TEST_CASE("GUID 可以直接作为冻结计划的根", "[serialization][plan-io]
   const auto plan = plans.find(type).value();
   const auto captured = plan.capture(caors::meta::make_any_ref(type, id));
   REQUIRE(captured);
-  CHECK(*captured == caors::data::value{id});
+  CHECK(*captured == caors::value{id});
   caors::guid target{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, target), *captured));
   CHECK(target == id);
@@ -47,7 +47,7 @@ TEST_CASE("冻结计划按 GUID 读写普通标识和类型标识", "[serializat
   auto value = plan.capture(caors::meta::make_any_ref(type, source));
   REQUIRE(value);
   REQUIRE(value->find_field("type"));
-  CHECK(value->find_field("type")->content == caors::data::value{source.type});
+  CHECK(value->find_field("type")->content == caors::value{source.type});
 
   auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);

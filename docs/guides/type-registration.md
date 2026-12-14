@@ -109,7 +109,7 @@ batch.enum_<actor_state>("game.actor_state")
     .value("idle", actor_state::running);
 
 caors::error status = batch.commit();
-if (status) {
+if (status.failed()) {
   caors::containers::string message = batch.diagnostic_message();
   const caors::meta::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   // diagnostic->kind / index / id / name / status 可用于日志、断言或工具链展示。

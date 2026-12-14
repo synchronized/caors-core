@@ -64,7 +64,7 @@ private:
   detail::node_execution& node_;
 };
 /** @brief 同步、无异常的 CPU 作业。 */
-using job_function = core::unique_function<void(job_context&) noexcept>;
+using job_function = caors::unique_function<void(job_context&) noexcept>;
 /** @brief 构建器内从零开始的节点编号。 */
 using job_id = std::size_t;
 /** @brief 拥有回调与静态拓扑的图。副本共享同一图，同一时刻只可运行一次。 */

@@ -31,19 +31,19 @@ struct scalar_text_actor {
 TEST_CASE("冻结计划按字段的持久化名称采集记录", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(types.type<dom_actor>(caors::guid::literal("bc2906b4-1ea2-46ff-a399-0dd86236ba94"))
+  REQUIRE(types.type<dom_actor>(caors::guid::literal("bc2906b4-1ea2-46ff-a399-0dd86236ba94"))
                     .property<&dom_actor::id>("id")(ser::field{.name = "actor_id"})
                     .metadata(ser::record{})
-                    .commit());
+                    .commit().ok());
   auto [plans, type] = record_plans<dom_actor>(types);
   const dom_actor actor{42};
   const auto result = plans.find(type).value().capture(caors::meta::make_any_ref(type, actor));
 
-  REQUIRE(result.succeeded());
-  CHECK(result->kind() == caors::data::value_kind::record);
+  REQUIRE(result.ok());
+  CHECK(result->kind() == caors::value_kind::record);
   REQUIRE(result->as_record()->fields.size() == 1);
   CHECK(result->as_record()->fields[0].name == "actor_id");
-  CHECK(result->as_record()->fields[0].content.kind() == caors::data::value_kind::int64);
+  CHECK(result->as_record()->fields[0].content.kind() == caors::value_kind::int64);
   CHECK(*result->as_record()->fields[0].content.get_if<std::int64_t>() == 42);
 }
 
@@ -66,21 +66,21 @@ struct inherited_record : prefix_field, middle_field {
 TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(types.type<prefix_field>({}).property<&prefix_field::sentinel>("sentinel").commit());
-  REQUIRE_FALSE(types.type<base_field>(caors::guid::literal("3e5c8f95-455a-4de7-baf9-2fd3bdac48e5"))
+  REQUIRE(types.type<prefix_field>({}).property<&prefix_field::sentinel>("sentinel").commit().ok());
+  REQUIRE(types.type<base_field>(caors::guid::literal("3e5c8f95-455a-4de7-baf9-2fd3bdac48e5"))
                     .property<&base_field::number>("number")
                     .property<&base_field::get_level, &base_field::set_level>("level")
-                    .commit());
-  REQUIRE_FALSE(
+                    .commit().ok());
+  REQUIRE(
       types.type<middle_field>(caors::guid::literal("74ec10eb-7865-46ce-83a8-62a8bfb9c0da"))
           .base<base_field>()
-          .commit());
-  REQUIRE_FALSE(
+          .commit().ok());
+  REQUIRE(
       types.type<inherited_record>(caors::guid::literal("847e7afa-74a0-44f2-8559-70bc27365534"))
           .base<prefix_field>()
           .base<middle_field>()
           .metadata(ser::record{ser::record_policy::all})
-          .commit());
+          .commit().ok());
   auto [plans, type] = record_plans<inherited_record>(types);
   const auto plan = plans.find(type).value();
   inherited_record object;
@@ -88,13 +88,13 @@ TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization
   REQUIRE(value);
   const auto* sentinel = test_field_value(*value, "sentinel");
   REQUIRE(sentinel);
-  CHECK(*sentinel == caors::data::value{31});
+  CHECK(*sentinel == caors::value{31});
   const auto* number = test_field_value(*value, "number");
   REQUIRE(number);
-  CHECK(*number == caors::data::value{7});
+  CHECK(*number == caors::value{7});
   const auto* level = test_field_value(*value, "level");
   REQUIRE(level);
-  CHECK(*level == caors::data::value{2});
+  CHECK(*level == caors::value{2});
   REQUIRE(caors::serialization::json::restore_into(
       plan, object, R"({"number":19,"level":5,"sentinel":42})"));
   CHECK(object.level == 5);
@@ -105,17 +105,17 @@ TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization
 TEST_CASE("继承字段与本地字段的持久化名称冲突会阻止计划冻结", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(types.type<base_field>(caors::guid::literal("3e5c8f95-455a-4de7-baf9-2fd3bdac48e5"))
+  REQUIRE(types.type<base_field>(caors::guid::literal("3e5c8f95-455a-4de7-baf9-2fd3bdac48e5"))
                     .property<&base_field::number>("number")
-                    .commit());
-  REQUIRE_FALSE(types.type<inherited_record>(caors::guid::literal("847e7afa-74a0-44f2-8559-70bc27365534"))
+                    .commit().ok());
+  REQUIRE(types.type<inherited_record>(caors::guid::literal("847e7afa-74a0-44f2-8559-70bc27365534"))
                     .base<base_field>()
                     .property<&inherited_record::own>("own")(ser::field{.name = "number"})
                     .metadata(ser::record{ser::record_policy::all})
-                    .commit());
+                    .commit().ok());
   const auto registry = types.build().value();
   ser::plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<inherited_record>(ser::plan_operation::capture));
+  REQUIRE(builder.add_root<inherited_record>(ser::plan_operation::capture).ok());
   const auto rejected = builder.build();
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().cause == ser::errc::duplicate_name);
@@ -133,10 +133,10 @@ TEST_CASE("冻结计划采集只读借用和拥有型 Any", "[serialization]") {
   namespace ser = caors::serialization;
   const auto registry = caors::meta::registry_builder{}.build().value();
   ser::plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<int>(ser::plan_operation::capture));
-  REQUIRE_FALSE(builder.add_root<caors::containers::string>(ser::plan_operation::capture));
-  REQUIRE_FALSE(builder.add_root<caors::string_name>(ser::plan_operation::capture));
-  REQUIRE_FALSE(builder.add_root<caors::guid>(ser::plan_operation::capture));
+  REQUIRE(builder.add_root<int>(ser::plan_operation::capture).ok());
+  REQUIRE(builder.add_root<caors::containers::string>(ser::plan_operation::capture).ok());
+  REQUIRE(builder.add_root<caors::string_name>(ser::plan_operation::capture).ok());
+  REQUIRE(builder.add_root<caors::guid>(ser::plan_operation::capture).ok());
   const auto plans = builder.build().value();
 
   const int number = 42;
@@ -145,14 +145,14 @@ TEST_CASE("冻结计划采集只读借用和拥有型 Any", "[serialization]") {
   const auto integer_plan = plans.find(integer).value();
   const auto captured = integer_plan.capture(owned.borrow());
   REQUIRE(captured);
-  CHECK(*captured == caors::data::value{number});
+  CHECK(*captured == caors::value{number});
 
   const caors::containers::string name = "Ada";
   const auto string_type = registry.resolve<caors::containers::string>();
   const auto name_result =
       plans.find(string_type).value().capture(caors::meta::make_any_ref(string_type, name));
   REQUIRE(name_result);
-  CHECK(*name_result == caors::data::value::text("Ada").value());
+  CHECK(*name_result == caors::value::text("Ada").value());
 
   const caors::containers::string malformed{"\xc2"};
   const auto rejected =
@@ -165,14 +165,14 @@ TEST_CASE("冻结计划采集只读借用和拥有型 Any", "[serialization]") {
   const auto token_result =
       plans.find(token_type).value().capture(caors::meta::make_any_ref(token_type, token));
   REQUIRE(token_result);
-  CHECK(*token_result == caors::data::value::text("player.actor").value());
+  CHECK(*token_result == caors::value::text("player.actor").value());
 
   constexpr auto id = caors::guid::literal("2f6d1f64-7a3a-4db2-9a2d-123456789abc");
   const auto guid_type = registry.resolve<caors::guid>();
   const auto guid_result =
       plans.find(guid_type).value().capture(caors::meta::make_any_ref(guid_type, id));
   REQUIRE(guid_result);
-  CHECK(*guid_result == caors::data::value{id});
+  CHECK(*guid_result == caors::value{id});
 
   const auto invalid = integer_plan.capture({});
   REQUIRE_FALSE(invalid);
@@ -182,13 +182,13 @@ TEST_CASE("冻结计划采集只读借用和拥有型 Any", "[serialization]") {
 TEST_CASE("serialization - scalar strings keep concrete target types", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(
+  REQUIRE(
       types.type<scalar_text_actor>(caors::guid::literal("dcd432a6-23cc-4ba7-9ef4-b551279e1cf7"))
           .property<&scalar_text_actor::standard_name>("standard_name")
           .property<&scalar_text_actor::owned_name>("owned_name")
           .property<&scalar_text_actor::token>("token")
           .metadata(ser::record{ser::record_policy::all})
-          .commit());
+          .commit().ok());
   auto [plans, type] = record_plans<scalar_text_actor>(types);
   const auto plan = plans.find(type).value();
 
@@ -199,7 +199,7 @@ TEST_CASE("serialization - scalar strings keep concrete target types", "[seriali
   };
 
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
-  REQUIRE(value.succeeded());
+  REQUIRE(value.ok());
   REQUIRE(value->as_record());
   REQUIRE(value->as_record()->fields.size() == 3);
   for (const auto& [field_name, expected] :
@@ -213,7 +213,7 @@ TEST_CASE("serialization - scalar strings keep concrete target types", "[seriali
 
   scalar_text_actor decoded{};
   const auto status = plan.restore_into(caors::meta::make_any_ref(type, decoded), *value);
-  REQUIRE(status.succeeded());
+  REQUIRE(status.ok());
   CHECK(decoded.standard_name == "std");
   CHECK(decoded.owned_name == "caors");
   CHECK(decoded.token == caors::string_name{"token.name"});
@@ -307,31 +307,31 @@ TEST_CASE("显式字段描述将数字编号传给自定义后端", "[serializat
   numeric_field_writer numeric;
   ser::field_writer& backend = numeric;
   const ser::field_schema field{caors::string_name{"hp"}, 17};
-  REQUIRE_FALSE(backend.begin_object());
-  REQUIRE_FALSE(backend.begin_field(field));
+  REQUIRE(backend.begin_object().ok());
+  REQUIRE(backend.begin_field(field).ok());
   CHECK(numeric.last_field_id == 17);
-  REQUIRE_FALSE(backend.end_field());
-  REQUIRE_FALSE(backend.end_object());
+  REQUIRE(backend.end_field().ok());
+  REQUIRE(backend.end_object().ok());
 }
 
 TEST_CASE("普通 JSON 保留匿名记录及其数组的输出形状", "[serialization]") {
   namespace ser = caors::serialization;
-  caors::containers::vector<caors::data::sequence_element> items;
-  items.push_back({{}, caors::data::value(std::int64_t{1})});
-  items.push_back({{}, caors::data::value(std::int64_t{2})});
+  caors::containers::vector<caors::sequence_element> items;
+  items.push_back({{}, caors::value(std::int64_t{1})});
+  items.push_back({{}, caors::value(std::int64_t{2})});
 
-  caors::containers::vector<caors::data::record_field> members;
-  members.push_back(caors::data::record_field{
+  caors::containers::vector<caors::record_field> members;
+  members.push_back(caors::record_field{
       "items",
-      caors::data::value::sequence(caors::data::sequence_mode::positional, items).value(),
+      caors::value::sequence(caors::sequence_mode::positional, items).value(),
   });
 
   const std::array<ser::schema_node, 3> nodes{
       ser::schema_record{{}, 0, {{"items", 1, true}}},
-      ser::schema_sequence{2, caors::data::sequence_mode::positional},
-      caors::data::value_kind::int64};
+      ser::schema_sequence{2, caors::sequence_mode::positional},
+      caors::value_kind::int64};
   auto schema = ser::data_schema::build(nodes).value();
-  const auto text = ser::json::encode(schema, caors::data::value::record({}, members).value());
+  const auto text = ser::json::encode(schema, caors::value::record({}, members).value());
   REQUIRE(text);
   CHECK(*text == R"({"items":[1,2]})");
 }
@@ -344,7 +344,7 @@ TEST_CASE("serialization - JSON escapes every ASCII control byte", "[serializati
 
   caors::containers::string encoded;
   caors::serialization::json::field_writer writer{encoded};
-  REQUIRE(writer.write_string(control).succeeded());
+  REQUIRE(writer.write_string(control).ok());
   CHECK(encoded.find("\\u0000") != caors::containers::string::npos);
   CHECK(encoded.find("\\u001f") != caors::containers::string::npos);
   for (const unsigned char byte : encoded) {
@@ -352,7 +352,7 @@ TEST_CASE("serialization - JSON escapes every ASCII control byte", "[serializati
   }
 
   const auto decoded = caors::serialization::json::parse(encoded);
-  REQUIRE(decoded.succeeded());
+  REQUIRE(decoded.ok());
   REQUIRE(decoded->as_string());
   CHECK(*decoded->as_string() == control);
 }

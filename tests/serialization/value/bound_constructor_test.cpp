@@ -32,18 +32,18 @@ struct document {
 constexpr guid token_id = guid::literal("b40208a1-e3a1-457e-8f19-fdded2a3c56a");
 constexpr guid doc_id = guid::literal("b40208a1-e3a1-457e-8f19-fdded2a3c56b");
 
-data::value record_value(guid id, std::initializer_list<data::record_field> fields) {
-  return data::value::record(id, {fields.begin(), fields.size()}).value();
+caors::value record_value(guid id, std::initializer_list<caors::record_field> fields) {
+  return caors::value::record(id, {fields.begin(), fields.size()}).value();
 }
 
 meta::registry_ref types_for_documents() {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<token>(token_id)
+  REQUIRE(types.type<token>(token_id)
                     .metadata(record{record_policy::all})
                     .property<&token::number>("number")
                     .constructor<int>()(constructor_binding{"number"})
-                    .commit());
-  REQUIRE_FALSE(types.type<document>(doc_id)
+                    .commit().ok());
+  REQUIRE(types.type<document>(doc_id)
                     .metadata(record{record_policy::all})
                     .property<&document::id>("token")(field{"id"})
                     .property<&document::title>("title")
@@ -51,7 +51,7 @@ meta::registry_ref types_for_documents() {
                     .property<&document::enabled>("enabled")
                     .constructor<token, containers::string&&, const int&>()(
                         constructor_binding{"id", "title", "version"})
-                    .commit());
+                    .commit().ok());
   return types.build().value();
 }
 
@@ -59,15 +59,15 @@ TEST_CASE("按精确参数顺序构造不可移动的根并恢复剩余字段", 
   const auto registry = types_for_documents();
   plan_set_builder builder{registry};
   const auto type = registry.resolve<document>();
-  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::construct));
+  REQUIRE(builder.add_root(type, plan_operation::capture | plan_operation::construct).ok());
   const auto plans = builder.build().value();
   const auto root = plans.find(type).value();
   const auto text = "a long name that requires independent storage after construction";
   const auto saved =
-      record_value(doc_id, {{"enabled", data::value{false}},
-                            {"id", record_value(token_id, {{"number", data::value{37}}})},
-                            {"title", data::value::text(text).value()},
-                            {"version", data::value{9}}});
+      record_value(doc_id, {{"enabled", caors::value{false}},
+                            {"id", record_value(token_id, {{"number", caors::value{37}}})},
+                            {"title", caors::value::text(text).value()},
+                            {"version", caors::value{9}}});
   std::pmr::unsynchronized_pool_resource output;
   meta::any native;
   const int before = token::live;
@@ -89,19 +89,19 @@ TEST_CASE("按精确参数顺序构造不可移动的根并恢复剩余字段", 
   native.reset();
   CHECK(token::live == before);
 
-  REQUIRE_FALSE(builder.add_root(type, plan_operation::restore_into));
+  REQUIRE(builder.add_root(type, plan_operation::restore_into).ok());
   CHECK_FALSE(builder.build());
 }
 
 TEST_CASE("构造绑定字段必须存在，执行前定位嵌套缺失字段", "[serialization]") {
   const auto registry = types_for_documents();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<document>(plan_operation::construct));
+  REQUIRE(builder.add_root<document>(plan_operation::construct).ok());
   const auto plans = builder.build().value();
   const auto root = plans.find(registry.resolve<document>()).value();
   auto missing = record_value(doc_id, {{"id", record_value(token_id, {})},
-                                       {"title", data::value::text("name").value()},
-                                       {"version", data::value{4}}});
+                                       {"title", caors::value::text("name").value()},
+                                       {"version", caors::value{4}}});
   const auto before = token::live;
   auto result = root.construct(missing);
   REQUIRE_FALSE(result);

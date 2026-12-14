@@ -7,7 +7,7 @@
 #include "caors/containers/vector.h"
 #include "caors/data/value.h"
 
-namespace caors::data {
+namespace caors {
 /** @brief 按拥有的字段名称定位记录成员。 */
 struct property_step {
   containers::string name;
@@ -33,15 +33,15 @@ using value_path = containers::vector<value_step>;
 
 /** @brief 路径错误的步序从零开始。 */
 enum class path_errc { wrong_kind, missing, invalid_key, tag_mismatch, duplicate, value_mismatch };
-struct path_error {
+struct value_path_error {
   std::size_t step;
   path_errc reason;
 };
 
 /** @brief 读取并持有路径所指的值，空路径返回根。 */
-[[nodiscard]] CAORS_API result<value, path_error> read_path(const value& root,
+[[nodiscard]] CAORS_API result<value, value_path_error> read_path(const value& root,
                                                             std::span<const value_step> path);
 /** @brief 用新值替换已存在的节点并返回新根。只重建祖先，失败时原树可继续使用。 */
-[[nodiscard]] CAORS_API result<value, path_error>
+[[nodiscard]] CAORS_API result<value, value_path_error>
 replace_path(const value& root, std::span<const value_step> path, value replacement);
-} // namespace caors::data
+} // namespace caors

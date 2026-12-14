@@ -17,7 +17,7 @@ struct player final : actor {
   int level{};
 };
 struct scene {
-  caors::core::owned_object<actor> owner;
+  caors::owned_object<actor> owner;
 };
 } // namespace
 
@@ -31,25 +31,25 @@ int main() {
           .polymorphic_as<actor>()
           .metadata(ser::record{ser::record_policy::all, 1})
           .property<&player::level>("level")
-          .commit() ||
+          .commit().failed() ||
       types.type<scene>(scene_id)
           .metadata(ser::record{ser::record_policy::all, 1})
           .property<&scene::owner>("owner")
-          .commit())
+          .commit().failed())
     return 1;
   auto registry = types.build();
   if (!registry)
     return 1;
   auto type = registry->resolve<scene>();
   ser::plan_set_builder plans{*registry};
-  if (plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into))
+  if (plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into).failed())
     return 1;
   auto frozen = plans.build();
   if (!frozen)
     return 1;
   auto plan = frozen->find(type).value();
 
-  scene source{core::make_owned_as<actor, player>()};
+  scene source{caors::make_owned_as<actor, player>()};
   static_cast<player&>(*source.owner).level = 12;
   auto json = ser::json::encode(plan, source);
   if (!json)

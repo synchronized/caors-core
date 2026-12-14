@@ -16,7 +16,7 @@ template <typename Contract> class keyed_iterator {
   static constexpr bool map = requires(typename Contract::data_type d) { d.mapped_type; };
   const_any_ref host_;
   const binding<Contract>* binding_{};
-  core::erased_storage cursor_;
+  caors::erased_storage cursor_;
 
   keyed_iterator(const_any_ref host, const binding<Contract>* binding, bool end)
       : host_(std::move(host)), binding_(binding) {

@@ -8,7 +8,7 @@
 
 namespace {
 using namespace caors;
-using data::value;
+using caors::value;
 
 void check_node(const value& v, std::string_view expected) {
   auto text = caors::serialization::json::encode(v);
@@ -35,26 +35,26 @@ TEST_CASE("自描述 JSON 保留标量宽度、整数边界、非有限数和转
              R"({"$kind":"string","$value":"\n\"\u0000"})");
   check_node(value{guid{}}, R"({"$kind":"guid","$value":"00000000-0000-0000-0000-000000000000"})");
   std::array bytes{std::byte{0xff}, std::byte{0}};
-  check_node(value{core::shared_byte_buffer::copy(bytes)}, R"({"$kind":"binary","$value":"/wA="})");
+  check_node(value{caors::shared_byte_buffer::copy(bytes)}, R"({"$kind":"binary","$value":"/wA="})");
 }
 
 TEST_CASE("自描述 JSON 保留集合模式、键的类型与标签", "[serialization]") {
   constexpr auto id = guid::literal("78618fa3-3339-46df-a002-93245574c021");
-  check_node(*value::sequence(data::sequence_mode::positional, {}),
+  check_node(*value::sequence(caors::sequence_mode::positional, {}),
              R"({"$kind":"sequence","$mode":"positional","$value":[]})");
-  std::array elements{data::sequence_element{id, value{}}};
+  std::array elements{caors::sequence_element{id, value{}}};
   check_node(
-      *value::sequence(data::sequence_mode::identified, elements),
+      *value::sequence(caors::sequence_mode::identified, elements),
       R"({"$kind":"sequence","$mode":"identified","$value":[{"$id":"78618fa3-3339-46df-a002-93245574c021","$value":{"$kind":"null"}}]})");
-  std::array entries{data::map_entry{value{7U}, value{false}}};
+  std::array entries{caors::map_entry{value{7U}, value{false}}};
   check_node(
       *value::map(entries),
       R"({"$kind":"map","$value":[[{"$kind":"u64","$value":"7"},{"$kind":"bool","$value":false}]]})");
   check_node(
-      *value::tagged(data::scoped_tag{id, 0}, value{}),
+      *value::tagged(caors::scoped_tag{id, 0}, value{}),
       R"({"$kind":"tagged","$domain":"78618fa3-3339-46df-a002-93245574c021","$case":0,"$value":{"$kind":"null"}})");
   check_node(
-      *value::tagged(data::global_tag{id}, value{}),
+      *value::tagged(caors::global_tag{id}, value{}),
       R"({"$kind":"tagged","$type":"78618fa3-3339-46df-a002-93245574c021","$value":{"$kind":"null"}})");
 }
 
@@ -64,8 +64,8 @@ TEST_CASE("自描述 JSON 拒绝超预算输出", "[serialization]") {
   REQUIRE(sample);
   CHECK(caors::serialization::json::encode(value{}, {.max_bytes = sample->size()}));
   CHECK_FALSE(caors::serialization::json::encode(value{}, {.max_bytes = sample->size() - 1}));
-  std::array elements{data::sequence_element{{}, value{}}};
-  auto seq = value::sequence(data::sequence_mode::positional, elements);
+  std::array elements{caors::sequence_element{{}, value{}}};
+  auto seq = value::sequence(caors::sequence_mode::positional, elements);
   REQUIRE(seq);
   CHECK_FALSE(caors::serialization::json::encode(*seq, {.max_depth = 1}));
   CHECK_FALSE(caors::serialization::json::encode(*seq, {.max_nodes = 1}));

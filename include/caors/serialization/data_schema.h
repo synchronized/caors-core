@@ -29,7 +29,7 @@ struct schema_record {
 /** @brief 序列保留元素身份模式和定长约束，空 extent 表示动态长度。 */
 struct schema_sequence {
   std::size_t element;
-  data::sequence_mode mode{};
+  caors::sequence_mode mode{};
   std::optional<std::size_t> extent{};
   bool operator==(const schema_sequence&) const = default;
 };
@@ -51,7 +51,7 @@ struct schema_enum {
 };
 /** @brief tag 与对应载荷的契约节点。 */
 struct schema_case {
-  data::value_tag tag;
+  caors::value_tag tag;
   std::size_t child;
   bool operator==(const schema_case&) const = default;
 };
@@ -66,14 +66,14 @@ struct schema_opaque {
   bool operator==(const schema_opaque&) const = default;
 };
 /** @brief 逻辑契约节点。value_kind 仅用于标量和二进制。 */
-using schema_node = std::variant<data::value_kind, schema_record, schema_sequence, schema_map,
+using schema_node = std::variant<caors::value_kind, schema_record, schema_sequence, schema_map,
                                  schema_optional, schema_enum, schema_tagged, schema_opaque>;
 
 /** @brief 契约或数据诊断。node 为出错的快照节点，path 为从输入根开始的逻辑路径。 */
 struct schema_error {
   error cause;
   std::size_t node{};
-  data::value_path path{};
+  caors::value_path path{};
 };
 /** @brief 含 opaque 载荷时只能报告已完成通用结构检查。 */
 enum class validation_status { complete, contains_opaque };
@@ -92,7 +92,7 @@ public:
   [[nodiscard]] CAORS_API result<data_schema, schema_error> sub_schema(std::size_t index) const;
   /** @brief 离线检查必需字段、精确种类、身份与遍历预算。失败时保留出错路径。 */
   [[nodiscard]] CAORS_API result<validation_status, schema_error>
-  validate(const data::value& value, value_format_limits limits = {}) const;
+  validate(const caors::value& value, value_format_limits limits = {}) const;
 
 private:
   data_schema(std::shared_ptr<const containers::vector<schema_node>> nodes, std::size_t root)
@@ -102,9 +102,9 @@ private:
 };
 
 /** @brief 用稳定名称和快照内的节点下标编码历史契约。结果可用任一自描述格式保存。 */
-[[nodiscard]] CAORS_API result<data::value> encode_schema(const data_schema& schema);
+[[nodiscard]] CAORS_API result<caors::value> encode_schema(const data_schema& schema);
 /** @brief 校验版本、节点及引用后恢复历史快照，无需原生注册代。 */
 [[nodiscard]] CAORS_API result<data_schema, schema_error>
-decode_schema(const data::value& document);
+decode_schema(const caors::value& document);
 
 } // namespace caors::serialization

@@ -7,7 +7,7 @@
 #include "caors/containers/vector.h"
 #include "caors/data/path.h"
 
-namespace caors::data {
+namespace caors {
 
 /** @brief 替换路径处的完整值，空路径表示根。 */
 struct replace_value {
@@ -58,9 +58,9 @@ struct patch_operation {
 using value_patch = containers::vector<patch_operation>;
 
 /** @brief operation 为失败操作下标；若为操作数错误，step 等于路径长度。 */
-struct patch_error {
+struct value_patch_error {
   std::size_t operation;
-  path_error location;
+  value_path_error location;
 };
 /** @brief inverse 按执行顺序保存，用于恢复本次 output 对应的输入。 */
 struct patch_result {
@@ -69,10 +69,10 @@ struct patch_result {
 };
 
 /** @brief 顺序应用所有操作并返回新的不可变根。失败时原根仍可使用。 */
-[[nodiscard]] CAORS_API result<value, patch_error>
+[[nodiscard]] CAORS_API result<value, value_patch_error>
 apply_patch(const value& root, std::span<const patch_operation> patch);
 /** @brief 成功时同时交付新根与逆补丁，失败时不交付部分结果。 */
-[[nodiscard]] CAORS_API result<patch_result, patch_error>
+[[nodiscard]] CAORS_API result<patch_result, value_patch_error>
 apply_patch_with_inverse(const value& root, std::span<const patch_operation> patch);
 
 /** @brief 差异计算的结构工作额度。每次比较值、扫描容器项、移动身份槽位或复制路径步消耗一个单位。
@@ -91,4 +91,4 @@ enum class diff_errc { work_limit };
 /** @brief 生成从 before 到 after 的确定性补丁。相同输入返回空补丁。 */
 [[nodiscard]] CAORS_API value_patch diff(const value& before, const value& after);
 
-} // namespace caors::data
+} // namespace caors

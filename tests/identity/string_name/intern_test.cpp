@@ -106,16 +106,16 @@ TEST_CASE("共享名称表的最后一个名额只发布一次，条数与字节
     ~reset_limits() { (void)string_name::set_limits(limits); }
   } reset{baseline.limits};
   constexpr std::array names{std::string_view{"race.a"}, std::string_view{"race.b"}};
-  REQUIRE_FALSE(string_name::set_limits({baseline.entries + 1, baseline.text_bytes + 5}));
+  REQUIRE(string_name::set_limits({baseline.entries + 1, baseline.text_bytes + 5}).ok());
   auto denied = string_name::try_intern(names[0]);
   REQUIRE_FALSE(denied);
   CHECK(denied.error().code() == std::errc::no_buffer_space);
   caors::error status;
   CHECK_FALSE(string_name::try_intern("", status));
-  REQUIRE_FALSE(status);
+  REQUIRE(status.ok());
   CHECK_FALSE(string_name::try_intern(names[0], status));
   REQUIRE(status.code() == std::errc::no_buffer_space);
-  REQUIRE_FALSE(string_name::set_limits({baseline.entries + 1, baseline.text_bytes + 6}));
+  REQUIRE(string_name::set_limits({baseline.entries + 1, baseline.text_bytes + 6}).ok());
   CHECK_FALSE(string_name::try_intern(names[0], status));
   CHECK(status.code() == std::errc::no_buffer_space);
   CHECK_FALSE(string_name::find(names[0]));
@@ -134,14 +134,14 @@ TEST_CASE("共享名称表的最后一个名额只发布一次，条数与字节
   status = {};
   const auto winner = names[success[0] ? 0 : 1];
   CHECK(string_name::try_intern(winner, status) == winner);
-  CHECK_FALSE(status);
+  CHECK(status.ok());
   CHECK(string_name::try_intern({})->empty());
   CHECK(string_name::set_limits({baseline.entries, baseline.text_bytes}).code() ==
         std::errc::invalid_argument);
   auto full = string_name::statistics();
   CHECK(full.entries == baseline.entries + 1);
   CHECK(full.text_bytes == baseline.text_bytes + 6);
-  REQUIRE_FALSE(string_name::set_limits({full.entries, full.text_bytes + 16}));
+  REQUIRE(string_name::set_limits({full.entries, full.text_bytes + 16}).ok());
   CHECK_FALSE(string_name::try_intern(names[success[0] ? 1 : 0]));
   CHECK_FALSE(string_name::find(names[success[0] ? 1 : 0]));
 }

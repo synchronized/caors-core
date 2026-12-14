@@ -35,7 +35,7 @@ TEST_CASE("构图拒绝非法边及有向环") {
 TEST_CASE("静态图接纳失败可重试，关闭后仍兑现后继，协程在原执行器读取终态") {
   manual_executor q{0, 2}, host{1, 1};
   scheduler s{executor_ref{q}, 1};
-  caors::async::async_runtime rt;
+  caors::async_runtime rt;
   job_graph_builder builder;
   int value{};
   auto first = builder.add([&](job_context&) noexcept { value = 7; });
@@ -96,7 +96,7 @@ TEST_CASE("取消或失败跳过后继，完成回调恰好一次且可重入查
   int calls{};
   auto observe = [&] {
     run->on_complete(
-        caors::core::unique_function<void(job_status) noexcept>{[&](job_status status) noexcept {
+        caors::unique_function<void(job_status) noexcept>{[&](job_status status) noexcept {
           if (run->status() == status)
             ++calls;
         }});
@@ -155,7 +155,7 @@ TEST_CASE("节点失败沿依赖边传播，关闭后独立分支仍能排空", 
   REQUIRE(run);
   job_status observed{};
   run->on_complete(
-      caors::core::unique_function<void(job_status) noexcept>{[&](job_status status) noexcept {
+      caors::unique_function<void(job_status) noexcept>{[&](job_status status) noexcept {
         observed = status;
         ++notifications;
       }});
@@ -321,7 +321,7 @@ TEST_CASE("有限协助轮换多个图，固定分块归约与执行顺序无关
 TEST_CASE("撤回 await_job 后生产者保活到图真正结束") {
   manual_executor backend{0, 1}, host{1, 1};
   scheduler s{executor_ref{backend}};
-  caors::async::async_runtime rt;
+  caors::async_runtime rt;
   auto run = parallel_for(s, 1, 1, [](std::size_t) noexcept {});
   REQUIRE(run);
   auto h = rt.root_scope().spawn(caors::integration::await_job(*run), executor_ref{host});
