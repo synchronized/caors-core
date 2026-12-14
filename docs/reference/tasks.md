@@ -137,9 +137,23 @@ auto handle = scene.spawn(std::move(task), game_executor);
 - `co_await with_timeout(std::move(task), 100ms)` 在期限内转交子任务的值或异常。到期后向子任务请求取消，等它退出并完成定时回调清理，再报告 `operation_timed_out`。非正时长直接报告超时，子任务不会启动。父任务取消或服务关闭时，通过同一清理路径报告 `operation_cancelled`。
 - 计时回调由执行器调度。若子任务长时间占用执行器，包装任务在子任务返回时也会检查截止时间。若子任务在清理时等待外部 I/O，实际返回时间可以晚于截止时间。共享 I/O 的单个等待者撤回后，生产者仍由其所属作用域追踪。
 
+无异常调用方可使用 `try_sleep_for`、`try_sleep_until` 和 `try_with_timeout`，返回
+`task<async_outcome<T>>`，睡眠时 `T` 为 `void`。定时服务未配置、已关闭或席位不足时返回
+`timer_rejected`，`submission` 保存对应的 `submit_error`。已接纳后取消返回 `cancelled`。
+超时返回 `timed_out`，正在执行的子任务仍需响应停止请求并完成清理。
+业务层的 `result` 保持在成功值内。非抛出入口不改变协程帧分配和子任务自身的失败约定。
+
 ### 组合已启动的任务
 
 包含 `caors/async/when.h`。`co_await when_all(a, b)` 等到所有输入都已释放任务帧，包括取消和失败的任务。`co_await when_any(a, b)` 返回先观察到终态的输入下标，从零开始；登记前已有多项就绪时返回其中最靠前的一项。两者都接受同一运行时内已启动的左值 join 句柄，支持不同结果类型，只需一个等待方续体席位。空的 `when_all()` 立即完成。
+
+同类外部操作可传入 `std::span<const shared_operation<T>>`，例如
+`co_await caors::when_any<int>(operations)`。调用时复制观察所需的状态，原数组可在任务启动前释放。
+复制数组和创建任务可能分配。动态 `when_all` 返回 `async_outcome<void>`，
+动态 `when_any` 返回 `async_outcome<std::size_t>`。空数组对前者表示完成，对后者返回 `invalid`。
+重复的操作逐个位置计入。登记前已有多个终态时选择最小下标，并发完成时以先到达组合等待的通知为准。
+取消组合等待只撤回本次观察，生产者仍须交付实际终态。生产者取消或失败也计入完成。
+等待方无法取得续体许可时返回 `no_permit` 并保留 `submission`。
 
 结果和异常仍由原句柄读取。首项就绪或组合等待被取消后，其余任务继续由原作用域保活。若调用方希望停止剩余工作，可显式向相应句柄请求取消，再等待整组清理。`as_result(task)`（头文件 `caors/async/as_result.h`）在启用异常的构建中将任务抛出的异常保存在 `result<T, std::exception_ptr>` 的错误分支，保留业务结果类型。
 
@@ -156,7 +170,7 @@ auto handle = scene.spawn(std::move(task), game_executor);
 `std::shared_ptr<const T>` 保活。单消费者的非 void 值须支持无异常移动。
 例如任务返回 `result<int>` 时，观察成功后仍须判断内层业务结果。
 失败分支的 `code` 区分句柄无效或运行时不匹配、尚未就绪、取消、无法取得续体许可和异常。
-仅 `exception` 携带异常指针。该接口覆盖观察过程，创建任务、创建生产端及提交仍有各自的失败契约。
+仅 `exception` 携带异常指针。定时等待还可报告超时和定时服务拒绝，外部完成登记失败返回 `admission_rejected`。该接口覆盖观察过程，创建任务、创建生产端及提交仍有各自的失败契约。
 
 `join_handle` 的观察跟踪任务实际结束。外部操作的观察可单独撤回。
 撤回、许可不足或运行时不匹配时，一次性的等待入口已消费，不会自动取消生产者。

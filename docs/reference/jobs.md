@@ -41,6 +41,11 @@ v0.10.0 使用者可按[升级指南](../guides/upgrade-v0-11.md)选择线程池
 
 安装包可通过 `find_package(caors CONFIG REQUIRED COMPONENTS jobs)` 请求作业调度，链接 `caors::jobs`。协程等待作业时，请求 `async_jobs` 并链接 `caors::async_jobs`。包含 `caors/integration/await_job.h`，在协程中用 `co_await caors::integration::await_job(run)` 取得图的终态。取消观察者会撤回本次等待。需要停止 CPU 工作时显式调用 `run.request_cancel()`；运行时登记的外部生产者保留到图的实际完成回调。
 
+需要直接检查观察失败时使用 `co_await caors::integration::try_await_job(run)`。
+根作用域拒绝完成通知时，返回 `admission_rejected` 及 `submission` 中的接纳错误。
+等待撤回返回 `cancelled`，图本身失败或取消则由成功观察到的 `job_status` 表达。
+观察失败不停止调用方已经提交的图。
+
 ## 运行参数和算法组合
 
 用 `job_graph_builder_for<T>` 登记接收 `(job_context&, const T&)` 的节点。先用 `run_binding<T>::own(...)` 构造一次提交的参数，或用 `borrow(std::cref(value))` 借用参数，再调用 `submit(graph, std::move(binding))` 或同形式的 `execute_inline`。成功才转移句柄，拒绝接纳或分配异常时可重试。借用的数据须活到终态。对参数中指针、引用和 `reference_wrapper` 指向的可变数据，由宿主同步访问。

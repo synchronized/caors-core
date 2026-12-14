@@ -133,7 +133,7 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | CAORS-018 | **Verification** | Verify：caors_glm INTERFACE 传播 GLM_FORCE_DEPTH_ZERO_TO_ONE，math 组件链接该 target；复用 glm_contract_test，验证父 target、安装消费者、冲突宏和跨模块 ABI。 |
 | CAORS-019 | **Verification** | Verify：复用 shared_type_key 显式绑定；math_identity 固定 GUID 与 Native ID 分离；现有 game/peer 测试仅证明声明一致性，须验证真实 DLL 首次绑定、冲突、卸载及共同 Runtime。 |
 | CAORS-020 | **Verification** | Verify：manual_executor poll_batch 已有各 Lane 快照、重入拒绝、软时间预算；timer_service Web 宿主 poll；验证实际 Web 进展及长任务限制 |
-| CAORS-021 | **Implementation** | Verify/Extend：no_exceptions_probe 仅定义编译探针，不能证明正常取消；与078–080 联合执行真实取消、容量失败及 timeout 路径 |
+| CAORS-021 | **Implementation** | [无异常调用方](../../../tests/no_exceptions/main.cpp)已覆盖实际定时到期、续体不足、睡眠取消和组合撤回。库仍按常规配置构建，整库禁用异常另验。 |
 | CAORS-022 | **Verification** | CPB/CMB/DPM/TGT/TST/CI 综合验收：纯 CMake source/install 消费、重复加载及版本冲突、父工程与第三方隔离、交叉编译不运行目标程序、离线缓存、Sanitizer 最终链接、测试注册；与250–256共享证据，不重复实施。 |
 
 ## M2 Memory
@@ -183,26 +183,26 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-070 | **Verification** | Verify：保留 runtime/scope，核验关闭竞争及实际 drain |
-| CAORS-071 | **Verification** | Verify：保留惰性单消费者 Task 与 frame_resource |
-| CAORS-072 | **Verification** | Verify：保留 resume_batch 分段对称转移，不冻结 32 |
-| CAORS-073 | **Verification** | Verify：已有 schedule_on/yield/return permit；bounded_queue 实现支持关闭后兑现、serial 双层预留及失败回收；复用 P05 drain 测试 |
-| CAORS-074 | **Verification** | Verify：已有 scope close/cancel/join，核验祖先接纳及清理竞争 |
-| CAORS-075 | **Verification** | Verify：已有独立 operation_state 与 frame，核验残余状态 |
-| CAORS-076 | **Verification** | Verify：根 frame 在 publish 前销毁；核验外部生产者清理；CAE54：Ready、生产者终态、清理及 Scope Drain 分别验收。 |
-| CAORS-077 | **Verification** | Verify：已有 PMR 状态；核验历史句柄、回调及资源寿命 |
-| CAORS-078 | **Implementation** | Extend：正常取消、timer sleep/timeout 及等待容量失败的非异常路径；现有 no_exceptions_probe 不是运行证据 |
+| CAORS-070 | **Verification** | 复用[运行时测试](../../../tests/async/runtime/runtime_test.cpp)验证关闭与新接纳、外部完成与汇合竞争，区分活动数与已排空。 |
+| CAORS-071 | **Verification** | [帧资源测试](../../../tests/async/runtime/frame_resource_test.cpp)覆盖惰性任务、参数移动异常、显式资源、过对齐及工作线程释放。 |
+| CAORS-072 | **Verification** | 已验证深层同域返回共用工作项，保留分段对称转移，不承诺固定段长。 |
+| CAORS-073 | **Verification** | [续体排空测试](../../../tests/async/runtime/continuation_drain_test.cpp)验证队列满、关闭后兑现、原执行器恢复和一次通知，结合串行执行器测试核验双层预留。 |
+| CAORS-074 | **Verification** | 已验证祖先关闭后拒绝接纳、子作用域取消和终态排空。组合撤回后外部生产者仍计入祖先。 |
+| CAORS-075 | **Verification** | 帧与观察状态独立。已验证未提交任务归还资源、结果保留期间先释放执行帧。 |
+| CAORS-076 | **Verification** | 已验证启动前取消先销毁帧再报告完成，撤回等待不提前结束外部生产者。设备实际清理仍由接入方确认。 |
+| CAORS-077 | **Verification** | [历史观察测试](../../../tests/async/runtime/when_test.cpp)在运行时销毁后读取结果，验证最后一个句柄释放后 PMR 余额归零。 |
+| CAORS-078 | **Implementation** | 新增[定时结果入口](../../reference/tasks.md#睡眠与超时)，覆盖正常取消、超时后实际清理和定时接纳失败，见 021。 |
 | CAORS-079 | **Implementation** | 已实现[非抛出观察](../../reference/tasks.md#非抛出观察)，同步读取与协程等待分别验证，保留业务结果层。 |
-| CAORS-080 | **Implementation** | Extend：保留 submit_error，分离终态与业务结果 |
-| CAORS-081 | **Implementation** | Extend：现有 variadic join_handle when_all；补动态组合 |
-| CAORS-082 | **Implementation** | Extend：现有 variadic when_any；补动态组合与选择规则 |
-| CAORS-083 | **Implementation** | Verify/Extend：已有 group cancel 撤回观察，扩展非抛出路径 |
+| CAORS-080 | **Implementation** | 保留 submit_error，定时和续体接纳失败通过 operation_failure 的 submission 传递，终态与业务结果不展开。 |
+| CAORS-081 | **Implementation** | 已实现动态同类共享操作 when_all，输入快照、空集合和重复位置见[组合测试](../../../tests/async/runtime/when_test.cpp)。 |
+| CAORS-082 | **Implementation** | 已实现动态 when_any，空集合返回 invalid，已就绪时选择最低下标，并发通知由唯一胜者决定。 |
+| CAORS-083 | **Implementation** | 已验证组合撤回不取消生产者、并发终态仅恢复一次，容量不足与跨运行时以结果返回。 |
 | CAORS-084 | **Implementation** | 已实现 [make_unique_completion](../../reference/tasks.md#外部完成通知)，与共享交付复用完成状态和生产端。 |
 | CAORS-085 | **Implementation** | 已验证只移动的观察权与额度凭证单次交付，撤回或丢弃观察不会取消生产者。 |
 | CAORS-086 | **Implementation** | 已验证后端在撤回后持有写入器至实际终态、无人领取时归还额度，以及生产端析构兜底取消。真实设备停止条件由接入方验证。 |
 | CAORS-087 | **Verification** | 已完成本地竞争验证。复用[续体排空](../../../tests/async/runtime/continuation_drain_test.cpp)，补充[终态竞争与未领取归还](../../../tests/async/runtime/outcome_test.cpp)。 |
-| CAORS-088 | **Implementation** | Verify/Extend：外部 source 报告终态，验证 backend quiescence 不由 observer 取消替代 |
-| CAORS-089 | **Research** | 异构观察研究 |
+| CAORS-088 | **Implementation** | 已用[后端写入测试](../../../tests/async/runtime/write_completion_test.cpp)及组合撤回测试区分生产者终态和观察者退出。真实设备接入时再验证设备相关寿命。 |
+| CAORS-089 | **Research** | [异构观察研究](../../design/async.md)保留既有 join 组合，动态共享操作先采用同类型集合。 |
 | CAORS-090 | **Implementation** | Extend / Verify：与105共享实施批次；先预留 Scope activity 和必要观察交付，再提交 Run；失败回滚，取消传播及真实清理后释放；复用074/088/102 |
 | CAORS-091 | **Verification** | Verify：复用现有 Executor/Async 测试，映射固定发布 SHA、Native/Web、固定/增长容量、Timer 与关闭；未测不通过；非异常正常取消及接纳失败实际运行，与078–088共享证据。 |
 
@@ -213,7 +213,7 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 |---|---|---|
 | CAORS-100 | **Integration** | Integration：JOB-000–009 历史归档，B–F 共25项 Verify；仅映射证据，不重复 JOB 实施 |
 | CAORS-101 | **Implementation** | Extend / Verify：CJI26–29，保留 Continue Independent，核验现有传播并补可选 Cancel Remaining；JOB-006 历史归档仅作证据，不重做；失败取消竞争及已开始节点退出 |
-| CAORS-102 | **Implementation** | Extend / Verify：await_job 已观察实际终态且撤回等待不取消图；completion 接纳失败走 raise，协调 078–080 非异常路径。 |
+| CAORS-102 | **Implementation** | 已增加 [try_await_job](../../reference/jobs.md)，作用域接纳失败及撤回不取消已提交图。[手动调度回归](../../../tests/jobs/scheduler/manual_drive_test.cpp)与无异常调用方验证 full 及实际终态。 |
 | CAORS-103 | **Implementation** | Extend / Verify：复用 allocation_test.cpp 的 manual/automatic submit 逐点 bad_alloc、Busy/permit 回收及 joined OOM 扫描；异常关闭时返回 77，不能证明无异常恢复；剩余 Run/Graph/Scratch 预算与接纳契约按原设计核验。 |
 | CAORS-104 | **Implementation** | Extend / Verify：CJI45–48；复用 JOB-008 历史基准及 Trace/Counter，和193共享观测实施；区分依赖等待与执行时间，核验可选粒度及禁用开销 |
 | CAORS-105 | **Implementation** | Extend / Verify：与090共享实施批次，不重复 Scope 机制；Jobs Core 不依赖 Async，验收 Scope cancel/join、提交失败、立即终态、回调及旧轮次排空边界 |

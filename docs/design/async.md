@@ -71,6 +71,9 @@ Web 验收时令一个外部操作跨多次宿主推进才结束。在等待者�
 ## 实施与验收
 CAI20-A/B/C：完整状态审计、执行成员提前清理、历史 Handle/Scope/Allocator 测试。单 State 清理优先，不强制两次分配。
 CAI21-A/B/C：正常取消非 Fatal、非抛出观察、Native/Web 无异常验收。as_result 外层捕获不能修复底层 Fatal。
-CAI22-A/B/C：动态同类型 Shared 组合、取消及并发、异构观察研究。已就绪输入优先最小下标为候选；并发以竞争胜者为准。
+CAI22-A/B/C：同类共享操作按[组合等待](../reference/tasks.md#组合已启动的任务)处理。
+CAORS-089 保留已有异构 join 句柄组合。共享操作的动态组只观察终态，各自类型和值仍由原句柄管理。
+当前没有必须抹除外部操作类型的调用点。若下游需要混合不同所有权或不同运行时，先明确其取消、
+取值与执行域约束，再评估额外观察接口。
 CAI23-A/B/C/D/E：单消费者状态机、移动交付、取消/完成/放弃竞争、Reservation/Writer、GPU Owner 验收。已实现 [unique_operation 和 async_outcome](../reference/tasks.md#非抛出观察)，两种交付模式共用 completion_source。生产者实际结束前保活外部资源；无人消费结果按领域合法执行域销毁。
 历史审计记录（实施顺序见全局任务 DAG）。固定源码 2eb59bee7dd173680b9d712e7d2f4feae54ada1e；task/completion/when/as_result 已读，runtime 前段已读，完整 Awaiter/Spawn 待审计。未编译测试。
