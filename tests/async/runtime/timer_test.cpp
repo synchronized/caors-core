@@ -11,7 +11,7 @@
 #endif
 
 namespace {
-using namespace caors::async;
+using namespace caors;
 using namespace caors::execution;
 using namespace std::chrono_literals;
 using clock_type = timer_service::clock;

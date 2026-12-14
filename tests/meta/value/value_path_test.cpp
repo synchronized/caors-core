@@ -60,13 +60,13 @@ struct root {
 
 meta::registry_ref types() {
   meta::registry_builder b;
-  REQUIRE_FALSE(b.type<root>(root_id).property<&root::get, &root::install>("branch").commit());
-  REQUIRE_FALSE(
-      b.type<branch>(branch_id).property<&branch::get, &branch::install>("leaf").commit());
-  REQUIRE_FALSE(b.type<leaf>(leaf_id)
+  REQUIRE(b.type<root>(root_id).property<&root::get, &root::install>("branch").commit().ok());
+  REQUIRE(
+      b.type<branch>(branch_id).property<&branch::get, &branch::install>("leaf").commit().ok());
+  REQUIRE(b.type<leaf>(leaf_id)
                     .property<&leaf::number>("number")
                     .property<nullptr, &leaf::install>("write")
-                    .commit());
+                    .commit().ok());
   return b.build().value();
 }
 
@@ -81,11 +81,11 @@ struct derived_leaf : first_base, leaf {};
 
 TEST_CASE("派生宿主按名定位非首基类的属性并调用只写 setter", "[meta][path]") {
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<leaf>(leaf_id)
+  REQUIRE(builder.type<leaf>(leaf_id)
                     .property<&leaf::number>("number")
                     .property<nullptr, &leaf::install>("write")
-                    .commit());
-  REQUIRE_FALSE(builder.type<derived_leaf>(root_id).base<leaf>().commit());
+                    .commit().ok());
+  REQUIRE(builder.type<derived_leaf>(root_id).base<leaf>().commit().ok());
   const auto registry = builder.build().value();
   std::string log;
   derived_leaf object{{}, {4, &log}};
@@ -163,13 +163,13 @@ struct temporary_root {
 
 TEST_CASE("多级不可复制 getter 在读取和定位失败时都先析构子对象", "[meta][path]") {
   meta::registry_builder builder;
-  REQUIRE_FALSE(
-      builder.type<temporary_root>(root_id).property<&temporary_root::parent>("parent").commit());
-  REQUIRE_FALSE(builder.type<temporary_parent>(branch_id)
+  REQUIRE(
+      builder.type<temporary_root>(root_id).property<&temporary_root::parent>("parent").commit().ok());
+  REQUIRE(builder.type<temporary_parent>(branch_id)
                     .property<&temporary_parent::child>("child")
-                    .commit());
-  REQUIRE_FALSE(
-      builder.type<temporary_child>(leaf_id).property<&temporary_child::get>("n").commit());
+                    .commit().ok());
+  REQUIRE(
+      builder.type<temporary_child>(leaf_id).property<&temporary_child::get>("n").commit().ok());
   auto registry = builder.build().value();
   lifetime_state state;
   temporary_root root{&state};
@@ -262,7 +262,7 @@ TEST_CASE("容器路径显式选择分支，键文本独立于原始输入", "[m
 
 TEST_CASE("原生路径按 GUID 跟随身份元素，独占对象步骤检查动态类型", "[meta][path]") {
   auto r = types();
-  data::identified_sequence<int> items;
+  caors::identified_sequence<int> items;
   REQUIRE(items.emplace(0, leaf_id, 1));
   REQUIRE(items.emplace(1, branch_id, 2));
   meta::value_path by_id{meta::identity_step{leaf_id}};
@@ -273,13 +273,13 @@ TEST_CASE("原生路径按 GUID 跟随身份元素，独占对象步骤检查动
   REQUIRE(items.erase(leaf_id));
   CHECK_FALSE(indexed->available());
 
-  auto owned = core::make_owned<int>(8);
+  auto owned = caors::make_owned<int>(8);
   meta::value_path object{meta::owned_object_step{type_id_of<int>()}};
   auto slot = meta::resolve_path<read_write>(r, ref(r, owned), object);
   REQUIRE(slot);
   owned.reset();
   CHECK_FALSE(slot->available());
-  owned = core::make_owned<int>(9);
+  owned = caors::make_owned<int>(9);
   REQUIRE(slot->available());
   CHECK(*slot->try_borrow().try_get<int>() == 9);
   object.front() = meta::owned_object_step{type_id_of<float>()};

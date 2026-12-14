@@ -27,8 +27,8 @@ bool register_scene(caors::meta::registry_builder& builder, bool* unloaded) {
   (void)unloaded;
 #endif
   using namespace caors::serialization;
-  return !builder.type<player>(scene_player_guid, "game.player")
+  return builder.type<player>(scene_player_guid, "game.player")
               .metadata(record{record_policy::all, 2})
               .property<&player::score>("score")
-              .commit();
+              .commit().ok();
 }

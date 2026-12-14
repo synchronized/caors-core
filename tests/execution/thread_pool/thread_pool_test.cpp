@@ -174,7 +174,7 @@ TEST_CASE("接纳普通任务后即使在移动捕获时关闭也不会丢失", 
   work_item item{callback{shared}};
   shared.armed = true;
   bool posted = false;
-  std::jthread producer{[&] { posted = pool.try_post(std::move(item)).succeeded(); }};
+  std::jthread producer{[&] { posted = pool.try_post(std::move(item)).ok(); }};
   shared.moving.wait();
   pool.close();
   CHECK(pool.state() == executor_state::draining);
@@ -197,7 +197,7 @@ TEST_CASE("手动执行器与线程池均关闭后，双向交付已预留的续
   main.close();
   pool.close();
   REQUIRE(to_pool->try_post(work_item{[&, back = std::move(*to_main)]() mutable noexcept {
-    returned = back.try_post(work_item{[&]() noexcept { ++calls; }}).succeeded();
+    returned = back.try_post(work_item{[&]() noexcept { ++calls; }}).ok();
   }}));
   CHECK(pool.join());
   CHECK(returned);

@@ -57,21 +57,21 @@ struct quantity_slot {
   }
 };
 
-data::value data(int x) {
-  const data::record_field field{"v", data::value{x}};
-  return data::value::record(key_id, {&field, 1}).value();
+caors::value data(int x) {
+  const caors::record_field field{"v", caors::value{x}};
+  return caors::value::record(key_id, {&field, 1}).value();
 }
 
 TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<key>(key_id)
+  REQUIRE(types.type<key>(key_id)
                     .metadata(record{record_policy::all})
                     .property<&key::value>("v")
                     .factory<&make_key>()(factory_binding{"v"})
-                    .commit());
+                    .commit().ok());
   const auto registry = types.build().value();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<key>(plan_operation::construct));
+  REQUIRE(builder.add_root<key>(plan_operation::construct).ok());
   const auto plans = builder.build().value();
   const auto root = plans.find(registry.resolve<key>()).value();
   auto candidate = root.construct(data(7));
@@ -94,15 +94,15 @@ TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serializat
 
 TEST_CASE("失败工厂保留错误分类，成功工厂只消费一次参数", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<quantity>(key_id)
+  REQUIRE(types.type<quantity>(key_id)
                     .metadata(record{record_policy::all})
                     .property<&quantity::value>("v")
                     .factory<&make_quantity>()(factory_binding{"v"})
-                    .commit());
+                    .commit().ok());
   const auto registry = types.build().value();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(
-      builder.add_root<quantity>(plan_operation::construct | plan_operation::restore_into));
+  REQUIRE(
+      builder.add_root<quantity>(plan_operation::construct | plan_operation::restore_into).ok());
   const auto plans = builder.build().value();
   const auto root = plans.find(registry.resolve<quantity>()).value();
   auto bad = root.construct(data(-2));
@@ -128,7 +128,7 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   auto one = factory.constructor<int>();
   factory(label{3});
   zero(label{1});
-  REQUIRE_FALSE(one(label{2}, constructor_binding{"v"}).commit());
+  REQUIRE(one(label{2}, constructor_binding{"v"}).commit().ok());
   const auto registry = builder.build().value();
   const auto type = registry.resolve<quantity>();
   const auto signatures = type.constructions();
@@ -148,7 +148,7 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   CHECK(signatures[1].source() == meta::construction_source::factory);
   CHECK_FALSE(type.metadata().find<constructor_binding>());
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root(type, plan_operation::construct));
+  REQUIRE(plans.add_root(type, plan_operation::construct).ok());
   const auto compiled_plans = plans.build().value();
   const auto root = compiled_plans.find(type).value();
   const auto restored = root.construct(data(-2));
@@ -157,7 +157,7 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   CHECK(restored->try_cast<const quantity>()->value == -2);
 
   meta::registry_builder next;
-  REQUIRE_FALSE(next.type<quantity>(key_id).constructor<>().commit());
+  REQUIRE(next.type<quantity>(key_id).constructor<>().commit().ok());
   const auto other = next.build().value();
   CHECK_FALSE(copied.invoke(other, other.resolve<quantity>(), {}, nullptr));
   CHECK_FALSE(copied.invoke(other.resolve<quantity>()));
@@ -196,18 +196,18 @@ TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[seri
   constexpr auto slot_id = guid::literal("9cc915a1-762f-4e96-bb78-af2621d904c5");
   factory_calls = 0;
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<quantity>(key_id)
+  REQUIRE(types.type<quantity>(key_id)
                     .metadata(record{record_policy::all})
                     .property<&quantity::value>("v")
                     .factory<&make_counted_quantity>()(factory_binding{"v"})
-                    .commit());
-  REQUIRE_FALSE(types.type<quantity_slot>(slot_id)
+                    .commit().ok());
+  REQUIRE(types.type<quantity_slot>(slot_id)
                     .property<&quantity_slot::get, &quantity_slot::install>("stored")
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   const auto native = registry.resolve<quantity>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(native, plan_operation::replace));
+  REQUIRE(builder.add_root(native, plan_operation::replace).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   quantity_slot slot;
@@ -298,25 +298,25 @@ TEST_CASE("构造签名与选中字段在计划发布前完整校验", "[seriali
   SECTION("未登记的逻辑名") { entry.constructor<int>(constructor_binding{"absent"}); }
   SECTION("原生参数类型不匹配") { entry.constructor<short>(constructor_binding{"v"}); }
   SECTION("同一字段只消费一次") { entry.constructor<int, int>(constructor_binding{"v", "v"}); }
-  REQUIRE_FALSE(entry.commit());
+  REQUIRE(entry.commit().ok());
   const auto registry = types.build().value();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<quantity>(plan_operation::construct));
+  REQUIRE(builder.add_root<quantity>(plan_operation::construct).ok());
   CHECK_FALSE(builder.build());
 }
 key make_default_key() { return key{91}; }
 TEST_CASE("零参数工厂在没有逻辑字段时仍可生成对象", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<key>(key_id)
+  REQUIRE(types.type<key>(key_id)
                     .metadata(record{})
                     .factory<&make_default_key>()(factory_binding{})
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<key>(plan_operation::construct));
+  REQUIRE(builder.add_root<key>(plan_operation::construct).ok());
   const auto plans = builder.build().value();
   const auto root = plans.find(registry.resolve<key>()).value();
-  auto value = root.construct(data::value::record(key_id, {}).value());
+  auto value = root.construct(caors::value::record(key_id, {}).value());
   REQUIRE(value);
   CHECK(value->try_cast<const key>()->value == 91);
 }
@@ -330,14 +330,14 @@ key make_nonnegative_key(int input) {
 
 TEST_CASE("工厂抛异常后释放临时参数与最终对象分配", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<key>(key_id)
+  REQUIRE(types.type<key>(key_id)
                     .metadata(record{record_policy::all})
                     .property<&key::value>("v")
                     .factory<&make_nonnegative_key>()(factory_binding{"v"})
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<key>(plan_operation::construct));
+  REQUIRE(builder.add_root<key>(plan_operation::construct).ok());
   const auto plans = builder.build().value();
   const auto root = plans.find(registry.resolve<key>()).value();
   memory::tracking_resource scratch;

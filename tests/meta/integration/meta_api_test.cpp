@@ -68,7 +68,7 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
           .property("health", &meta_api_actor::health)
           .method("add_health", &meta_api_actor::add_health)
           .commit();
-  CHECK_FALSE(status);
+  CHECK(status.ok());
 
   caors::meta::type type = registry.find_type<meta_api_actor>();
   REQUIRE(type.valid());
@@ -111,7 +111,7 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
                                   .property("health", &meta_api_cached_owner::health)
                                   .method("add_health", &meta_api_cached_owner::add_health)
                                   .commit();
-  CHECK_FALSE(status);
+  CHECK(status.ok());
 
   const caors::meta::type type = registry.find_type<meta_api_cached_owner>();
   REQUIRE(type);
@@ -143,7 +143,7 @@ TEST_CASE("meta api - enum builder registers enum type", "[meta][api]") {
   caors::meta::registry registry;
   const caors::error status =
       caors::meta::registration::enum_<meta_api_state>(registry, "caors.test.meta.api.state").commit();
-  CHECK_FALSE(status);
+  CHECK(status.ok());
 
   caors::meta::type type = registry.find_type<meta_api_state>();
   REQUIRE(type.valid());
@@ -159,7 +159,7 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
                                   .method("add_health", &meta_api_instance_owner::add_health)
                                   .method("read_health", &meta_api_instance_owner::read_health)
                                   .commit();
-  CHECK_FALSE(status);
+  CHECK(status.ok());
 
   meta_api_instance_owner owner{};
   auto instance =
@@ -223,7 +223,7 @@ TEST_CASE("meta api - const instance is read only", "[meta][api]") {
           .method("add_health", &meta_api_const_owner::add_health)
           .method("read_health", &meta_api_const_owner::read_health)
           .commit();
-  CHECK_FALSE(status);
+  CHECK(status.ok());
 
   meta_api_const_owner owner{};
   const meta_api_const_owner& readonly = owner;

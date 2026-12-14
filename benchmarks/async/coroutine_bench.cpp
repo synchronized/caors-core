@@ -27,14 +27,14 @@ struct latency_summary {
   std::uint64_t maximum_nanoseconds = 0;
 };
 
-async::task<void> wait_once(async::shared_operation<void> operation) { co_await operation; }
+caors::task<void> wait_once(caors::shared_operation<void> operation) { co_await operation; }
 
 void run_waits(std::size_t iterations, caors::memory::memory_resource* resource, std::size_t count,
                bool early) {
-  async::async_runtime runtime{{.resource = *resource}};
+  caors::async_runtime runtime{{.resource = *resource}};
   execution::manual_executor queue{count, count, *resource};
   for (std::size_t i = 0; i < iterations; ++i) {
-    auto completion = async::make_completion(runtime);
+    auto completion = caors::make_completion(runtime);
     if (!completion)
       std::abort();
     if (early && !completion->first.try_set_value())

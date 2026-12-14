@@ -51,3 +51,27 @@ TEST_CASE("并发累加保留所有增量并在越界后饱和", "[diagnostics][
   CHECK(drops.snapshot().overflowed);
 }
 #endif
+
+TEST_CASE("当前读数可下降，峰值保留最大样本", "[diagnostics][metrics]") {
+  caors::gauge current;
+  caors::peak high;
+  CHECK(current.snapshot() == 0);
+  CHECK(high.snapshot() == 0);
+  for (auto sample : {7u, 15u, 3u}) {
+    current.set(sample);
+    high.observe(sample);
+  }
+  CHECK(current.snapshot() == 3);
+  CHECK(high.snapshot() == 15);
+  const auto maximum = (std::numeric_limits<std::uint64_t>::max)();
+#if CAORS_HAS_BACKGROUND_THREADS
+  std::jthread worker{[&] { high.observe(maximum); }};
+  for (unsigned i = 0; i < 1024; ++i)
+    high.observe(i);
+  worker.join();
+#else
+  high.observe(maximum);
+#endif
+  high.observe(0);
+  CHECK(high.snapshot() == maximum);
+}

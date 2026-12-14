@@ -6,7 +6,7 @@
 #include "caors/containers/vector.h"
 #include "caors/data/value.h"
 
-namespace caors::data {
+namespace caors {
 
 /** @brief 在借用的临时资源上编辑记录，发布的值独立于资源。字段名按字节比较并由构建器拥有。 */
 class CAORS_API record_builder {
@@ -61,4 +61,4 @@ private:
   containers::vector<map_entry> entries_;
 };
 
-} // namespace caors::data
+} // namespace caors

@@ -257,7 +257,7 @@ struct run_state : std::enable_shared_from_this<run_state> {
   };
 
   struct completion_node {
-    using callback = core::unique_function<void(job_status) noexcept>;
+    using callback = caors::unique_function<void(job_status) noexcept>;
     explicit completion_node(callback&& cb) noexcept : notify(std::move(cb)) {}
     callback notify;
     std::unique_ptr<completion_node> next;
@@ -862,7 +862,7 @@ result<job_status, job_error> job_run::wait() const {
   s.changed.wait(lock, [&] { return terminal(state_->status); });
   return state_->status;
 }
-void job_run::on_complete(core::unique_function<void(job_status) noexcept> cb) const {
+void job_run::on_complete(caors::unique_function<void(job_status) noexcept> cb) const {
   if (!cb)
     return;
   auto run = state_;

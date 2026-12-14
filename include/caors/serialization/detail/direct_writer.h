@@ -46,7 +46,7 @@ public:
   }
   error begin_record(identity::guid, std::size_t count) override { return begin(true, count); }
   error field(std::string_view name) override {
-    if (failure_)
+    if (failure_.failed())
       return failure_;
     if (frames_.empty() || !frames_.back().record || frames_.back().pending ||
         !frames_.back().remaining)
@@ -61,7 +61,7 @@ public:
       parent.sorted = false;
     if (!parent.sorted && std::ranges::find(start, names_.end(), name, view) != names_.end())
       return fail(errc::duplicate_name);
-    if (auto status = backend_.named_field(name))
+    if (auto status = backend_.named_field(name); status.failed())
       return fail(status);
     names_.push_back({name_bytes_.size(), name.size()});
     name_bytes_.append(name);
@@ -69,8 +69,8 @@ public:
     return {};
   }
   error end_record() override { return end(true); }
-  error begin_sequence(data::sequence_mode mode, std::size_t count) override {
-    if (mode != data::sequence_mode::positional)
+  error begin_sequence(caors::sequence_mode mode, std::size_t count) override {
+    if (mode != caors::sequence_mode::positional)
       return fail(errc::unsupported);
     return begin(false, count);
   }
@@ -80,9 +80,9 @@ public:
   error element_identity(identity::guid) override { return fail(errc::unsupported); }
   error write_binary(std::span<const std::byte>) override { return fail(errc::unsupported); }
   error begin_map(std::size_t) override { return fail(errc::unsupported); }
-  error key(const data::value&) override { return fail(errc::unsupported); }
+  error key(const caors::value&) override { return fail(errc::unsupported); }
   error end_map() override { return fail(errc::unsupported); }
-  error begin_tagged(data::value_tag) override { return fail(errc::unsupported); }
+  error begin_tagged(caors::value_tag) override { return fail(errc::unsupported); }
   error end_tagged() override { return fail(errc::unsupported); }
 
   void reset() {
@@ -116,12 +116,12 @@ private:
     std::size_t name_offset;
   };
   error fail(error cause) {
-    if (!failure_)
+    if (failure_.ok())
       failure_ = cause;
     return failure_;
   }
   error start_value() {
-    if (failure_)
+    if (failure_.failed())
       return failure_;
     if (frames_.empty())
       return finished_ ? fail(errc::invalid_argument) : error{};
@@ -137,7 +137,7 @@ private:
     }
     auto& parent = frames_.back();
     auto status = parent.record ? backend_.end_field() : backend_.end_element();
-    if (!status) {
+    if (status.ok()) {
       --parent.remaining;
       ++parent.index;
       parent.pending = false;
@@ -145,26 +145,26 @@ private:
     return fail(status);
   }
   template <class Emit> error atom(Emit emit) {
-    if (auto status = start_value())
+    if (auto status = start_value(); status.failed())
       return fail(status);
-    if (auto status = emit())
+    if (auto status = emit(); status.failed())
       return fail(status);
     return finish_value();
   }
   error begin(bool record, std::size_t count) {
-    if (auto status = start_value())
+    if (auto status = start_value(); status.failed())
       return fail(status);
-    if (auto status = record ? backend_.begin_object() : backend_.begin_array(count))
+    if (auto status = record ? backend_.begin_object() : backend_.begin_array(count); status.failed())
       return fail(status);
     frames_.push_back({record, false, true, count, 0, names_.size()});
     return {};
   }
   error end(bool record) {
-    if (failure_)
+    if (failure_.failed())
       return failure_;
     if (frames_.empty() || frames_.back().record != record || frames_.back().remaining)
       return fail(errc::invalid_argument);
-    if (auto status = record ? backend_.end_object() : backend_.end_array())
+    if (auto status = record ? backend_.end_object() : backend_.end_array(); status.failed())
       return fail(status);
     const auto offset = frames_.back().name_offset;
     if (offset < names_.size()) {

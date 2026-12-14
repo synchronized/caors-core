@@ -10,14 +10,14 @@ int main() {
   namespace ser = serialization;
 
   meta::registry_builder types;
-  if (integration::register_math_records(types))
+  if (integration::register_math_records(types).failed())
     return 1;
   const auto registry = types.build();
   if (!registry)
     return 1;
   const auto type = registry->resolve<transform>();
   ser::plan_set_builder plans{*registry};
-  if (plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into))
+  if (plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into).failed())
     return 1;
   const auto frozen = plans.build();
   if (!frozen)

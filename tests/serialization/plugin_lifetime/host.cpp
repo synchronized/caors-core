@@ -53,7 +53,7 @@ bool schedule_load(execution::thread_pool& pool, decltype(&register_save) setup,
   }
   const auto player = registry->resolve(save_guid);
   ser::plan_set_builder builder{*registry};
-  if (builder.add_root(player, ser::plan_operation::restore_into))
+  if (builder.add_root(player, ser::plan_operation::restore_into).failed())
     return false;
   auto plans = builder.build();
   if (!plans) {

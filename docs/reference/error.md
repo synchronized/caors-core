@@ -3,7 +3,7 @@
 
 # Error
 
-Base 的 `caors::error` 透传一个整数值及其标准错误分类。默认构造或数值为零表示成功，布尔值为真表示失败。`status.code()` 取得 `std::error_code`，供日志和跨模块诊断使用。分类由提供它的 Runtime 或动态库拥有，在使用错误期间须保持加载。宿主与模块共用同一个 CAORS Runtime，才能按同一个 CAORS 分类判等。
+Base 的 `caors::error` 透传一个整数值及其标准错误分类。默认构造或数值为零表示成功，使用 `status.ok()` 检查成功，`status.failed()` 检查失败。error 不提供布尔转换。`status.code()` 取得 `std::error_code`，供日志和跨模块诊断使用。分类由提供它的 Runtime 或动态库拥有，在使用错误期间须保持加载。宿主与模块共用同一个 CAORS Runtime，才能按同一个 CAORS 分类判等。
 
 ## 错误分类与迁移
 
@@ -44,7 +44,7 @@ caors::result<int, parse_error> read_count(bool present) {
 }
 ```
 
-- `has_value()`、`succeeded()` 和布尔转换检查成功分支。先检查 `failed()` 再用 `error()` 取回错误。
+- `has_value()`、`ok()` 和布尔转换检查成功分支。先检查 `failed()` 再用 `error()` 取回错误。
 - `value()` 检查分支，失败时抛出 `std::bad_variant_access`。禁用异常的标准库会终止程序。`*` 和 `->` 要求成功。
 - `value_or(fallback)` 在失败时返回备用值，对右值结果可以移出成功值。构造、复制和移动期间，值或错误抛出的异常直接传给调用方。
 - `std::in_place` 支持原地构造不可移动的值。T 可以没有默认构造函数；T 和 E 均不可为引用。跨分支赋值要求值或错误至少一方可无异常移动构造，以便在另一方构造失败时保留原分支。两侧都支持从右值构造和赋值时可移动赋值。如果某一侧显式删除移动操作，而两侧均可复制构造和复制赋值，右值赋值会使用复制重载。同一分支内直接调用载荷的赋值操作，其异常保证由载荷决定。

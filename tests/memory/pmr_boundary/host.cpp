@@ -398,7 +398,7 @@ TEST_CASE("DLL 与宿主并发驻留同名时共享不可变字节") {
     caors::identity::name_limits limits;
     ~restore_limits() { (void)caors::string_name::set_limits(limits); }
   } reset{used.limits};
-  REQUIRE_FALSE(caors::string_name::set_limits({used.entries, used.text_bytes}));
+  REQUIRE(caors::string_name::set_limits({used.entries, used.text_bytes}).ok());
   REQUIRE(pmr_probe::intern_name(text).value() == local);
   auto denied = pmr_probe::intern_name("caors.test.dll.over.limit");
   REQUIRE_FALSE(denied);

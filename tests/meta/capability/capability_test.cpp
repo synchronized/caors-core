@@ -252,7 +252,7 @@ TEST_CASE("描述数据由注册表持有并按类型查询", "[meta]") {
                                                               "caors.test.runtime_capability_type")
               .metadata(capability)
               .commit()
-              .succeeded());
+              .ok());
 
   const caors::meta::type type = test_registry.find_type<runtime_capability_type>();
   const runtime_capability* found = type.metadata().find<runtime_capability>();
@@ -269,7 +269,7 @@ TEST_CASE("枚举以完整绑定登记显式协议", "[meta]") {
                                                               "caors.test.runtime_capability_enum")
               .capability<creator_capability>({capability})
               .commit()
-              .succeeded());
+              .ok());
   CHECK(test_registry.find_type<runtime_capability_enum>()
             .capability<creator_capability>()
             .value() == 31);
@@ -287,7 +287,7 @@ TEST_CASE("自定义矩阵协议拥有函数表并按宿主权限绑定视图", 
   REQUIRE(caors::meta::registration::type_<owned_matrix>(test_registry, "caors.test.owned_matrix")
               .capability(cap::binding<matrix_capability>{local_capability})
               .commit()
-              .succeeded());
+              .ok());
 
   const caors::meta::type type = test_registry.find_type<owned_matrix>();
   local_capability = {};
@@ -322,7 +322,7 @@ TEST_CASE("纯类型级创建器协议通过 facade 调用", "[meta]") {
                                                               "caors.test.creator_capability_type")
               .capability(cap::binding<creator_capability>{local_ops})
               .commit()
-              .succeeded());
+              .ok());
 
   const caors::meta::type type = test_registry.find_type<creator_capability_type>();
   const auto capability = type.capability<creator_capability>();
@@ -346,7 +346,7 @@ TEST_CASE("meta - type capability combines ops and dynamic data", "[meta]") {
       caors::meta::registration::type_<configured_matrix>(test_registry, "caors.test.configured_matrix")
           .capability(cap::binding<configured_matrix_capability>{local_ops, settings})
           .commit()
-          .succeeded());
+          .ok());
 
   const caors::meta::type type = test_registry.find_type<configured_matrix>();
   settings.bias = 0;
@@ -365,7 +365,7 @@ TEST_CASE("meta - proxy capability builder generates convention facade", "[meta]
                                                            "caors.test.builder_proxy_matrix")
               .capability(builder_matrix_capability::model<builder_proxy_matrix>::make())
               .commit()
-              .succeeded());
+              .ok());
 
   const caors::meta::type type = test_registry.find_type<builder_proxy_matrix>();
   builder_proxy_matrix matrix{};
@@ -392,13 +392,13 @@ TEST_CASE("Proxy 绑定校验函数表、宿主权限和注册代", "[meta]") {
   using C = builder_matrix_capability;
   constexpr auto id = guid::literal("114d3a0f-6a22-4fd3-8bc6-43bd644bbe7c");
   meta::registry_builder first, second;
-  REQUIRE(first.type<builder_proxy_matrix>(id).capability(meta::cap::binding<C>{}).commit());
-  REQUIRE_FALSE(first.type<builder_proxy_matrix>(id)
+  REQUIRE(first.type<builder_proxy_matrix>(id).capability(meta::cap::binding<C>{}).commit().failed());
+  REQUIRE(first.type<builder_proxy_matrix>(id)
                     .capability(C::model<builder_proxy_matrix>::make())
-                    .commit());
-  REQUIRE_FALSE(second.type<builder_proxy_matrix>(id)
+                    .commit().ok());
+  REQUIRE(second.type<builder_proxy_matrix>(id)
                     .capability(C::model<builder_proxy_matrix>::make())
-                    .commit());
+                    .commit().ok());
   auto registry = first.build().value();
   auto other = second.build().value();
   auto owner = registry.resolve<builder_proxy_matrix>();
@@ -464,10 +464,10 @@ TEST_CASE("meta - enum type capability facade converts bound enum values", "[met
 
 TEST_CASE("同一函数表类型的两个外部协议按 Contract 独立登记", "[meta]") {
   caors::meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<owned_matrix>({})
+  REQUIRE(builder.type<owned_matrix>({})
                     .capability<creator_capability>({{&creator_value}})
                     .capability<alternate_creator>({{[] { return 12; }}})
-                    .commit());
+                    .commit().ok());
   const auto registry = builder.build().value();
   auto owner = registry.resolve<owned_matrix>();
   REQUIRE(owner.capability<creator_capability>());

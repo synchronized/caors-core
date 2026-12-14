@@ -12,7 +12,7 @@
 #endif
 
 namespace {
-using namespace caors::async;
+using namespace caors;
 using namespace caors::execution;
 
 // 每个用例在该资源上最多保有一个帧，线程池测试在 join 后读取释放记录。

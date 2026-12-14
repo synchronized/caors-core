@@ -18,7 +18,7 @@ module_builder& module_builder::property(std::string_view name, Property* value)
   }
 
   const auto stored = string_name::try_intern(name, status_);
-  if (status_)
+  if (status_.failed())
     return *this;
   status_ =
       add_property(detail::make_global_property_data(stored, value, target->internal_resource()));
@@ -33,7 +33,7 @@ module_builder& module_builder::function(std::string_view name, Return (*functio
   }
 
   const auto stored = string_name::try_intern(name, status_);
-  if (status_)
+  if (status_.failed())
     return *this;
   status_ =
       add_method(detail::make_global_method_data(stored, function, target->internal_resource()));
@@ -50,7 +50,7 @@ module_builder& module_builder::function(std::string_view name, Callable&& calla
   }
 
   const auto stored = string_name::try_intern(name, status_);
-  if (status_)
+  if (status_.failed())
     return *this;
   status_ = add_method(detail::make_global_callable_method_data(
       stored, std::forward<Callable>(callable), target->internal_resource()));

@@ -14,27 +14,27 @@ TEST_CASE("serialization - deserializes hash map fields from dictionaries", "[se
       caors::guid::literal("2d9a6dca-30f4-52ab-959a-44d9c8fc03b0"), "labels");
   const auto plan = plans.find(type).value();
 
-  caors::containers::vector<caors::data::map_entry> entries;
-  entries.push_back(caors::data::map_entry{
-      caors::data::value(std::int64_t{1}),
-      caors::data::value::text("one").value(),
+  caors::containers::vector<caors::map_entry> entries;
+  entries.push_back(caors::map_entry{
+      caors::value(std::int64_t{1}),
+      caors::value::text("one").value(),
   });
-  entries.push_back(caors::data::map_entry{
-      caors::data::value(std::int64_t{2}),
-      caors::data::value::text("two").value(),
+  entries.push_back(caors::map_entry{
+      caors::value(std::int64_t{2}),
+      caors::value::text("two").value(),
   });
 
-  caors::containers::vector<caors::data::record_field> members;
-  members.push_back(caors::data::record_field{
+  caors::containers::vector<caors::record_field> members;
+  members.push_back(caors::record_field{
       "labels",
-      caors::data::value::map(entries).value(),
+      caors::value::map(entries).value(),
   });
 
   map_actor actor{};
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
-                                        caors::data::value::record(type.guid(), members).value());
+                                        caors::value::record(type.guid(), members).value());
 
-  REQUIRE(result.succeeded());
+  REQUIRE(result.ok());
   REQUIRE(actor.labels.size() == 2);
   CHECK(actor.labels.at(1) == "one");
   CHECK(actor.labels.at(2) == "two");
@@ -55,7 +55,7 @@ TEST_CASE("serialization - deserializes hash map fields from pair arrays", "[ser
   const auto result =
       caors::serialization::json::restore_into(plan, actor, R"({"labels":[[3,"three"]]})");
 
-  REQUIRE(result.succeeded());
+  REQUIRE(result.ok());
   REQUIRE(actor.labels.size() == 1);
   CHECK(actor.labels.at(3) == "three");
 }
@@ -71,21 +71,21 @@ TEST_CASE("serialization - deserializes hash set fields from arrays", "[serializ
       caors::guid::literal("ea810e9b-07eb-5281-9e2b-e4d471f779ed"), "ids");
   const auto plan = plans.find(type).value();
 
-  caors::containers::vector<caors::data::map_entry> ids;
-  ids.push_back({caors::data::value(std::int64_t{1}), {}});
-  ids.push_back({caors::data::value(std::int64_t{2}), {}});
+  caors::containers::vector<caors::map_entry> ids;
+  ids.push_back({caors::value(std::int64_t{1}), {}});
+  ids.push_back({caors::value(std::int64_t{2}), {}});
 
-  caors::containers::vector<caors::data::record_field> members;
-  members.push_back(caors::data::record_field{
+  caors::containers::vector<caors::record_field> members;
+  members.push_back(caors::record_field{
       "ids",
-      caors::data::value::map(ids).value(),
+      caors::value::map(ids).value(),
   });
 
   set_actor actor{};
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
-                                        caors::data::value::record(type.guid(), members).value());
+                                        caors::value::record(type.guid(), members).value());
 
-  REQUIRE(result.succeeded());
+  REQUIRE(result.ok());
   REQUIRE(actor.ids.size() == 2);
   CHECK(actor.ids.contains(1));
   CHECK(actor.ids.contains(2));
@@ -110,23 +110,23 @@ TEST_CASE("serialization - generic associative traits work without type registra
   REQUIRE(json);
   CHECK(*json == R"({"labels":[[6,"six"]]})");
 
-  caors::containers::vector<caors::data::map_entry> entries;
-  entries.push_back(caors::data::map_entry{
-      caors::data::value(std::int64_t{10}),
-      caors::data::value::text("ten").value(),
+  caors::containers::vector<caors::map_entry> entries;
+  entries.push_back(caors::map_entry{
+      caors::value(std::int64_t{10}),
+      caors::value::text("ten").value(),
   });
 
-  caors::containers::vector<caors::data::record_field> members;
-  members.push_back(caors::data::record_field{
+  caors::containers::vector<caors::record_field> members;
+  members.push_back(caors::record_field{
       "labels",
-      caors::data::value::map(entries).value(),
+      caors::value::map(entries).value(),
   });
 
   custom_map_actor decoded{};
-  const auto dom_value = caors::data::value::record(type.guid(), members).value();
+  const auto dom_value = caors::value::record(type.guid(), members).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, decoded), dom_value);
 
-  REQUIRE(result.succeeded());
+  REQUIRE(result.ok());
   REQUIRE(decoded.labels.values.size() == 1);
   CHECK(decoded.labels.values.at(10) == "ten");
 }
@@ -175,7 +175,7 @@ TEST_CASE("serialization - roundtrips std map fields", "[serialization]") {
   const auto result = caors::serialization::json::restore_into(
       plan, decoded, R"({"labels":[[3,"three"],[4,"four"]]})");
 
-  REQUIRE(result.succeeded());
+  REQUIRE(result.ok());
   REQUIRE(decoded.labels.size() == 2);
   CHECK(decoded.labels.at(3) == "three");
   CHECK(decoded.labels.at(4) == "four");
@@ -204,7 +204,7 @@ TEST_CASE("serialization - roundtrips std set fields", "[serialization]") {
   const auto result =
       caors::serialization::json::restore_into(plan, decoded, R"({"ids":[[2,null],[4,null]]})");
 
-  REQUIRE(result.succeeded());
+  REQUIRE(result.ok());
   REQUIRE(decoded.ids.size() == 2);
   CHECK(decoded.ids.contains(2));
   CHECK(decoded.ids.contains(4));
@@ -229,8 +229,8 @@ TEST_CASE("serialization - serializes hash map fields as dictionaries", "[serial
   CHECK(*text == R"({"labels":[[7,"seven"]]})");
 
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
-  REQUIRE(value.succeeded());
-  const caors::data::record_field* labels = value->find_field("labels");
+  REQUIRE(value.ok());
+  const caors::record_field* labels = value->find_field("labels");
   REQUIRE(labels != nullptr);
   REQUIRE(labels->content.as_map());
   REQUIRE(labels->content.as_map()->entries.size() == 1);
@@ -257,8 +257,8 @@ TEST_CASE("serialization - serializes hash set fields as arrays", "[serializatio
   CHECK(*text == R"({"ids":[[7,null]]})");
 
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
-  REQUIRE(value.succeeded());
-  const caors::data::record_field* ids = value->find_field("ids");
+  REQUIRE(value.ok());
+  const caors::record_field* ids = value->find_field("ids");
   REQUIRE(ids != nullptr);
   REQUIRE(ids->content.as_map());
   REQUIRE(ids->content.as_map()->entries.size() == 1);

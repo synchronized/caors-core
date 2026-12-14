@@ -425,7 +425,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 `meta::registration_errc::duplicate_id` 语义。
 通过 `type.capability<C>()` 查询协议。原生布局通过 `type.size()` 和 `type.alignment()` 查询。
 
-- `type.storage_ops()` 借用 `core::storage_ops`，提供析构、可选的复制构造与无异常搬迁。析构可能抛异常的类型仍可通过 `any_ref` 借用，其存储表为空。
+- `type.storage_ops()` 借用 `caors::storage_ops`，提供析构、可选的复制构造与无异常搬迁。析构可能抛异常的类型仍可通过 `any_ref` 借用，其存储表为空。
 - `type.native_ops()` 借用 `meta::native_type_ops`。值初始化在未初始化的目标存储上构造对象，复制赋值和移动赋值作用于已有对象。各操作按类型支持情况提供。
 - `meta::any` 通过 Core 存储管理自身构造的对象。满足大小、对齐和无异常搬迁要求的小对象内联存放，其余对象使用内存资源分配。显式复制可指定目标资源。使用自定义资源工厂创建的对象由对应的释放回调销毁。
 
@@ -615,7 +615,7 @@ const auto* range = property.metadata().find<editor_range>();
 
 ```cpp
 auto codec = caors::serialization::cap::codec::of<player, player_codec>();
-if (auto status = builder.extend<player>().capability(std::move(codec)).commit())
+if (auto status = builder.extend<player>().capability(std::move(codec)).commit(); status.failed())
   return status;
 return builder.type<player>(player_guid).property<&player::health>("health").commit();
 ```
@@ -643,7 +643,7 @@ auto declaration = builder.type<actor>(actor_guid);
 declaration.metadata(category{"gameplay"})
     .property<&actor::health>("health")(display_name{"Health"})
     .method<&actor::damage>("damage")(scriptable{});
-if (auto status = declaration.commit()) return status;
+if (auto status = declaration.commit(); status.failed()) return status;
 auto registry = builder.build().value();
 const auto* group = registry.resolve<actor>().metadata().find<category>();
 ```
@@ -817,7 +817,7 @@ if (view) view->set(1, 1, 42);
 - `meta::registration::type_<T>(registry, name).constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用选中签名的 `invoke(type, arguments)` 调用。
 
 - `meta::registry`：在指定注册表内登记类型、按 id/name/guid 或 C++ 类型查询、继承关系判断和 capability / metadata 挂载。
-- `meta::any` 独占原生对象，`any_ref` 借用对象，可持久化数据树使用 `data::value`。
+- `meta::any` 独占原生对象，`any_ref` 借用对象，可持久化数据树使用 `caors::value`。
 - `registry.validate()` 校验当前数据，可以继续向未冻结的注册表追加登记。
 - `registry.freeze()` 校验并冻结当前注册表。
 

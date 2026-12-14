@@ -17,7 +17,7 @@ struct type_descriptor {
   type_id id;
   std::size_t size;
   std::size_t alignment;
-  const core::storage_ops* storage;
+  const caors::storage_ops* storage;
   native_type_ops native;
   std::span<const cap::detail::capability_entry> intrinsic;
   // 显式名只受声明名约束；传空名时解析声明名或组合名。

@@ -23,7 +23,7 @@ struct object : first, view {
 
 int main() {
   int destructions = 0;
-  auto owner = caors::core::make_owned_as<view, object>(destructions);
+  auto owner = caors::make_owned_as<view, object>(destructions);
   if (!owner || owner->y != 2)
     return 1;
   owner.reset();

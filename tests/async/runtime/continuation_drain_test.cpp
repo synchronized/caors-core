@@ -18,7 +18,7 @@
 #include <vector>
 
 namespace {
-using namespace caors::async;
+using namespace caors;
 using namespace caors::execution;
 
 struct observation {
@@ -79,6 +79,7 @@ void complete_during_drain(E& home, async_runtime& rt, completion_source<int>& s
   CHECK_FALSE(duplicate);
   CHECK(home.state() == executor_state::draining);
   CHECK(rt.active_operations() == 1);
+  CHECK_FALSE(rt.drained());
 }
 
 TEST_CASE("P05-A 手动执行器在满队列关闭后由原轮询线程恢复一次", "[p05][drain]") {

@@ -22,14 +22,14 @@ constexpr auto links_id = guid::literal("c591d302-915f-48f0-9805-4f5aea80cd05");
 
 template <auto Member> void check_unsupported_field(std::string_view name) {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<links>(links_id)
+  REQUIRE(types.type<links>(links_id)
                     .property<Member>(name)
                     .metadata(ser::record{ser::record_policy::all})
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   for (const auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
     ser::plan_set_builder builder{registry};
-    REQUIRE_FALSE(builder.add_root<links>(operation));
+    REQUIRE(builder.add_root<links>(operation).ok());
     auto frozen = builder.build();
     REQUIRE_FALSE(frozen);
     CHECK(frozen.error().cause == ser::errc::unsupported);
@@ -42,12 +42,12 @@ TEMPLATE_TEST_CASE("普通 Record 注解不授权指针或借用根类型", "[se
                    std::shared_ptr<int>, std::unique_ptr<int>, std::weak_ptr<int>,
                    std::reference_wrapper<int>) {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<TestType>(links_id).commit());
-  REQUIRE_FALSE(types.extend<TestType>().metadata(ser::record{}).commit());
+  REQUIRE(types.type<TestType>(links_id).commit().ok());
+  REQUIRE(types.extend<TestType>().metadata(ser::record{}).commit().ok());
   auto registry = types.build().value();
   for (auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
     ser::plan_set_builder plans{registry};
-    REQUIRE_FALSE(plans.add_root<TestType>(operation));
+    REQUIRE(plans.add_root<TestType>(operation).ok());
     auto frozen = plans.build();
     REQUIRE_FALSE(frozen);
     CHECK(frozen.error().cause == ser::errc::unsupported);
@@ -63,12 +63,12 @@ TEST_CASE("选中的指针和借用字段需要持久化策略，冻结失败时
 
 TEST_CASE("冻结记录只读写选中的 Optional，自引用和借用保持原状", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<links>(links_id)
+  REQUIRE(types.type<links>(links_id)
                     .property<&links::next>("next")
                     .property<&links::borrowed>("borrowed")
                     .property<&links::score>("score")(ser::field{})
-                    .commit());
-  REQUIRE_FALSE(types.extend<links>().metadata(ser::record{}).commit());
+                    .commit().ok());
+  REQUIRE(types.extend<links>().metadata(ser::record{}).commit().ok());
   auto [plans, type] = record_plans<links>(types);
   auto plan = plans.find(type).value();
   int backing = 11;
@@ -96,11 +96,11 @@ TEST_CASE("冻结记录只读写选中的 Optional，自引用和借用保持原
 
 TEST_CASE("独占指针字段显式选用可空整数表达后可新建、替换和清空", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE_FALSE(register_owned_int(types));
-  REQUIRE_FALSE(types.type<links>(links_id)
+  REQUIRE(register_owned_int(types).ok());
+  REQUIRE(types.type<links>(links_id)
                     .property<&links::owned>("owned")(ser::field{})
                     .metadata(ser::record{})
-                    .commit());
+                    .commit().ok());
   auto [plans, type] = record_plans<links>(types);
   auto plan = plans.find(type).value();
   int backing = 0;
@@ -126,10 +126,10 @@ TEST_CASE("显式登记借用值的 getter 和 setter 可更新原对象", "[ser
     void set(int score) { value.get() = score; }
   };
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<borrowed_score>(guid::literal("65b308ec-4bfd-4404-9c4b-237685361b2a"))
+  REQUIRE(types.type<borrowed_score>(guid::literal("65b308ec-4bfd-4404-9c4b-237685361b2a"))
                     .property<&borrowed_score::get, &borrowed_score::set>("score")(ser::field{})
                     .metadata(ser::record{})
-                    .commit());
+                    .commit().ok());
   auto [plans, type] = record_plans<borrowed_score>(types);
   auto plan = plans.find(type).value();
   int score = 7;
@@ -146,7 +146,7 @@ TEST_CASE("透明 Optional 的两层空值在冻结时拒绝", "[serialization]"
   auto registry = types.build().value();
   for (const auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
     ser::plan_set_builder builder{registry};
-    REQUIRE_FALSE(builder.add_root<std::optional<std::optional<int>>>(operation));
+    REQUIRE(builder.add_root<std::optional<std::optional<int>>>(operation).ok());
     const auto result = builder.build();
     REQUIRE_FALSE(result);
     CHECK(result.error().cause == ser::errc::unsupported);

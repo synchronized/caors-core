@@ -9,7 +9,7 @@
 #include <limits>
 #include <stdexcept>
 
-namespace caors::core {
+namespace caors {
 namespace {
 constexpr std::size_t max_bytes =
     static_cast<std::size_t>((std::numeric_limits<std::ptrdiff_t>::max)());
@@ -121,4 +121,4 @@ result<shared_byte_buffer> shared_byte_buffer::slice(std::size_t offset,
     return shared_byte_buffer{};
   return shared_byte_buffer{std::shared_ptr<const std::byte>{bytes_, bytes.data() + offset}, size};
 }
-} // namespace caors::core
+} // namespace caors

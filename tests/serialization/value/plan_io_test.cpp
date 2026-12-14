@@ -24,31 +24,31 @@ struct encounter {
 TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[serialization][plan-io]") {
   namespace ser = caors::serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(
+  REQUIRE(
       types.type<wave>(guid::literal("5f6bb23d-8d33-4845-99fa-ac066d0d6011"))
           .property<&wave::seed>("random_seed")(ser::field{.name = "seed", .required = true})
           .property<&wave::limit>("limit")(ser::field{})
           .metadata(ser::record{})
-          .commit());
-  REQUIRE_FALSE(types.type<encounter>(guid::literal("5f6bb23d-8d33-4845-99fa-ac066d0d6012"))
+          .commit().ok());
+  REQUIRE(types.type<encounter>(guid::literal("5f6bb23d-8d33-4845-99fa-ac066d0d6012"))
                     .property<&encounter::spawn>("spawn")(ser::field{.required = true})
                     .property<&encounter::delays>("delays")(ser::field{})
                     .property<&encounter::transient>("transient")
                     .metadata(ser::record{})
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
-  REQUIRE_FALSE(
-      plans.add_root<encounter>(ser::plan_operation::capture | ser::plan_operation::restore_into));
+  REQUIRE(
+      plans.add_root<encounter>(ser::plan_operation::capture | ser::plan_operation::restore_into).ok());
   using groups = std::vector<std::vector<wave>>;
-  REQUIRE_FALSE(
-      plans.add_root<groups>(ser::plan_operation::capture | ser::plan_operation::restore_into));
-  REQUIRE_FALSE(plans.add_root<std::optional<int>>(ser::plan_operation::capture |
-                                                   ser::plan_operation::restore_into));
-  REQUIRE_FALSE(
-      plans.add_root<double>(ser::plan_operation::capture | ser::plan_operation::restore_into));
-  REQUIRE_FALSE(plans.add_root<std::vector<bool>>(ser::plan_operation::capture |
-                                                  ser::plan_operation::restore_into));
+  REQUIRE(
+      plans.add_root<groups>(ser::plan_operation::capture | ser::plan_operation::restore_into).ok());
+  REQUIRE(plans.add_root<std::optional<int>>(ser::plan_operation::capture |
+                                                   ser::plan_operation::restore_into).ok());
+  REQUIRE(
+      plans.add_root<double>(ser::plan_operation::capture | ser::plan_operation::restore_into).ok());
+  REQUIRE(plans.add_root<std::vector<bool>>(ser::plan_operation::capture |
+                                                  ser::plan_operation::restore_into).ok());
   auto compiled = plans.build();
   REQUIRE(compiled);
   auto plan = compiled->find(registry.resolve<encounter>()).value();
@@ -101,7 +101,7 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
       CHECK(*delays->at(1)->get_if<std::int64_t>() == 3);
       CHECK_FALSE(root.find("missing"));
       REQUIRE(spawn->find("limit"));
-      CHECK(spawn->find("limit")->kind() == data::value_kind::null);
+      CHECK(spawn->find("limit")->kind() == caors::value_kind::null);
       CHECK(root.find("spawn")->record_type() == spawn->record_type());
       encounter restored;
       REQUIRE(plan.restore_into(meta::make_any_ref(plan.root_type(), restored), root));
@@ -280,32 +280,32 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
 TEST_CASE("普通格式写出器保留浮点宽度并在 reset 后开始新根", "[serialization][plan-io]") {
   namespace ser = caors::serialization;
   ser::messagepack::writer bytes;
-  REQUIRE_FALSE(bytes.write_f32(1.5f));
+  REQUIRE(bytes.write_f32(1.5f).ok());
   REQUIRE(bytes.bytes().view().size() == 5);
   CHECK(bytes.bytes().view()[0] == std::byte{0xca});
   bytes.reset();
-  REQUIRE_FALSE(bytes.write_f64(1.5));
+  REQUIRE(bytes.write_f64(1.5).ok());
   REQUIRE(bytes.bytes().view().size() == 9);
   CHECK(bytes.bytes().view()[0] == std::byte{0xcb});
 
   ser::json::writer text;
-  REQUIRE_FALSE(text.begin_record({}, 3));
-  REQUIRE_FALSE(text.field("z"));
-  REQUIRE_FALSE(text.write_bool(true));
-  REQUIRE_FALSE(text.field("a"));
-  REQUIRE_FALSE(text.write_null());
+  REQUIRE(text.begin_record({}, 3).ok());
+  REQUIRE(text.field("z").ok());
+  REQUIRE(text.write_bool(true).ok());
+  REQUIRE(text.field("a").ok());
+  REQUIRE(text.write_null().ok());
   REQUIRE(text.field("z") == ser::errc::duplicate_name);
   CHECK(text.field("b") == ser::errc::duplicate_name);
   text.reset();
-  REQUIRE_FALSE(text.begin_record({}, 0));
-  REQUIRE_FALSE(text.end_record());
+  REQUIRE(text.begin_record({}, 0).ok());
+  REQUIRE(text.end_record().ok());
   CHECK(text.text() == "{}");
 }
 
 TEST_CASE("格式入口区分自描述 Value 与普通布尔值", "[serialization][plan-io]") {
   namespace json = caors::serialization::json;
   namespace mp = caors::serialization::messagepack;
-  const caors::data::value value{true};
+  const caors::value value{true};
 
   const auto text = json::encode(value);
   REQUIRE(text);

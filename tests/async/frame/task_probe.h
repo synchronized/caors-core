@@ -7,8 +7,8 @@
 
 namespace frame_probe {
 using namespace caors::execution;
-using task = caors::async::task<void>;
-using switch_to = caors::async::schedule_on;
+using task = caors::task<void>;
+using switch_to = caors::schedule_on;
 struct lifetime {
   int* destructions;
   explicit lifetime(int& count) noexcept : destructions(&count) {}

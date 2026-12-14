@@ -130,7 +130,7 @@ sha256_digest sha256_hasher::digest() const noexcept { return finish(state_, tai
 
 result<sha256_digest> sha256(std::span<const std::byte> bytes) noexcept {
   sha256_hasher hasher;
-  if (auto status = hasher.update(bytes)) {
+  if (auto status = hasher.update(bytes); status.failed()) {
     return unexpected{status};
   }
   return hasher.digest();

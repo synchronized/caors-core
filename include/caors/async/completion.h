@@ -5,7 +5,7 @@
 
 #include "caors/async/runtime.h"
 
-namespace caors::async {
+namespace caors {
 
 /** @brief 可复制的多等待者句柄。每个等待者回到各自的执行器，非 void 结果由共享只读指针保活。 */
 template <class T> class shared_operation {
@@ -101,4 +101,4 @@ template <class T>
 result<completion_pair<T>, execution::submit_error> make_completion(async_runtime& runtime) {
   return make_completion<T>(runtime.root_scope());
 }
-} // namespace caors::async
+} // namespace caors

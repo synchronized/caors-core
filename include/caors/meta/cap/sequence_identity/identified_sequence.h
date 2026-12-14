@@ -10,8 +10,8 @@
 namespace caors::meta::cap {
 
 /** @brief Data 身份序列的稳定 GUID 适配。 */
-template <typename T> struct sequence_identity_traits<data::identified_sequence<T>> {
-  using value_type = data::identified_sequence<T>;
+template <typename T> struct sequence_identity_traits<caors::identified_sequence<T>> {
+  using value_type = caors::identified_sequence<T>;
   using container = value_type;
   using element_type = T;
   static constexpr bool enabled = true;

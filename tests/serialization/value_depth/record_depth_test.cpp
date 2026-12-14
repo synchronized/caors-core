@@ -15,10 +15,10 @@ namespace {
 using namespace caors;
 namespace ser = serialization;
 
-data::value nested_record(std::size_t depth) {
-  data::value root{7};
+caors::value nested_record(std::size_t depth) {
+  caors::value root{7};
   for (std::size_t level = 1; level < depth; ++level) {
-    root = data::value::record({}, std::array{data::record_field{"child", root}}).value();
+    root = caors::value::record({}, std::array{caors::record_field{"child", root}}).value();
   }
   return root;
 }
@@ -32,7 +32,7 @@ TEST_CASE("记录树按每次调用的深度预算读写两种自描述格式", 
     const auto bytes = ser::messagepack::encode(root, exact);
     REQUIRE(text);
     REQUIRE(bytes);
-    const data::value_path path(depth - 1, data::property_step{"child"});
+    const caors::value_path path(depth - 1, caors::property_step{"child"});
     for (const auto limits :
          {ser::value_format_limits{}, exact, ser::value_format_limits{.max_depth = depth - 1},
           ser::value_format_limits{.max_depth = 257}}) {
@@ -46,8 +46,8 @@ TEST_CASE("记录树按每次调用的深度预算读写两种自描述格式", 
         REQUIRE(mp_out);
         REQUIRE(json_in);
         REQUIRE(mp_in);
-        REQUIRE(data::read_path(*json_in, path).value() == data::value{7});
-        REQUIRE(data::read_path(*mp_in, path).value() == data::value{7});
+        REQUIRE(caors::read_path(*json_in, path).value() == caors::value{7});
+        REQUIRE(caors::read_path(*mp_in, path).value() == caors::value{7});
       } else {
         const auto cause =
             limits.max_depth > 256 ? ser::errc::invalid_argument : ser::errc::recursion_limit;
@@ -66,31 +66,31 @@ TEST_CASE("记录树按每次调用的深度预算读写两种自描述格式", 
 
 TEST_CASE("两种格式在深层混合容器中恢复同级元素和标签", "[serialization][value-depth]") {
   constexpr auto id = guid::literal("5b971f36-ec9c-496f-a26c-7d2e439d0dc7");
-  data::value root{7};
-  data::value_path path;
+  caors::value root{7};
+  caors::value_path path;
   for (std::size_t level = 1; level < 256; ++level) {
     switch (level % 4) {
     case 0:
-      root = data::value::record(id, std::array{data::record_field{"a", root},
-                                                data::record_field{"b", data::value{11}}})
+      root = caors::value::record(id, std::array{caors::record_field{"a", root},
+                                                caors::record_field{"b", caors::value{11}}})
                  .value();
-      path.emplace_back(data::property_step{"a"});
+      path.emplace_back(caors::property_step{"a"});
       break;
     case 1:
-      root = data::value::tagged(data::global_tag{id}, root).value();
-      path.emplace_back(data::tagged_step{data::global_tag{id}});
+      root = caors::value::tagged(caors::global_tag{id}, root).value();
+      path.emplace_back(caors::tagged_step{caors::global_tag{id}});
       break;
     case 2:
-      root = data::value::sequence(data::sequence_mode::identified,
-                                   std::array{data::sequence_element{id, root}})
+      root = caors::value::sequence(caors::sequence_mode::identified,
+                                   std::array{caors::sequence_element{id, root}})
                  .value();
-      path.emplace_back(data::identity_step{id});
+      path.emplace_back(caors::identity_step{id});
       break;
     default:
-      root = data::value::map(std::array{data::map_entry{data::value{1U}, root},
-                                         data::map_entry{data::value{2U}, data::value{12}}})
+      root = caors::value::map(std::array{caors::map_entry{caors::value{1U}, root},
+                                         caors::map_entry{caors::value{2U}, caors::value{12}}})
                  .value();
-      path.emplace_back(data::key_step{data::value{1U}});
+      path.emplace_back(caors::key_step{caors::value{1U}});
       break;
     }
   }
@@ -104,8 +104,8 @@ TEST_CASE("两种格式在深层混合容器中恢复同级元素和标签", "[s
   const auto mp = ser::messagepack::decode(bytes->view(), limits);
   REQUIRE(json);
   REQUIRE(mp);
-  CHECK(data::read_path(*json, path).value() == data::value{7});
-  CHECK(data::read_path(*mp, path).value() == data::value{7});
+  CHECK(caors::read_path(*json, path).value() == caors::value{7});
+  CHECK(caors::read_path(*mp, path).value() == caors::value{7});
   // 重写整个文档，同时核对路径外的字段、映射项和身份。
   CHECK(ser::json::encode(*mp, limits).value() == *text);
   CHECK(std::ranges::equal(ser::messagepack::encode(*json, limits).value().view(), bytes->view()));
@@ -115,15 +115,15 @@ TEST_CASE("256 层记录树可修改叶子并在最后一个所有者离开后�
   const auto baseline = caors::memory::statistics({}).live_bytes;
   {
     const auto root = nested_record(256);
-    const data::value_path path(255, data::property_step{"child"});
-    const data::value_patch patch{{path, data::replace_value{data::value{8}}}};
-    const auto updated = data::apply_patch_with_inverse(root, patch);
+    const caors::value_path path(255, caors::property_step{"child"});
+    const caors::value_patch patch{{path, caors::replace_value{caors::value{8}}}};
+    const auto updated = caors::apply_patch_with_inverse(root, patch);
     REQUIRE(updated);
-    CHECK(data::read_path(root, path).value() == data::value{7});
-    CHECK(data::read_path(updated->output, path).value() == data::value{8});
-    const auto restored = data::apply_patch(updated->output, updated->inverse);
+    CHECK(caors::read_path(root, path).value() == caors::value{7});
+    CHECK(caors::read_path(updated->output, path).value() == caors::value{8});
+    const auto restored = caors::apply_patch(updated->output, updated->inverse);
     REQUIRE(restored);
-    CHECK(data::read_path(*restored, path).value() == data::value{7});
+    CHECK(caors::read_path(*restored, path).value() == caors::value{7});
     CHECK(caors::memory::statistics({}).live_bytes > baseline);
   }
   CHECK(caors::memory::statistics({}).live_bytes == baseline);

@@ -86,7 +86,7 @@ struct indirect_value_holder {
 };
 
 [[nodiscard]] inline bool type_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result == caors::meta::registration_errc::duplicate_id;
+  return result.ok() || result == caors::meta::registration_errc::duplicate_id;
 }
 
 template <typename T>

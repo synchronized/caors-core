@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace caors::data {
+namespace caors {
 namespace {
 struct edge {
   const value* child;
@@ -81,18 +81,18 @@ value rebuild(const value& parent, std::size_t index, value child) {
 }
 } // namespace
 
-result<value, path_error> read_path(const value& root, std::span<const value_step> path) {
+result<value, value_path_error> read_path(const value& root, std::span<const value_step> path) {
   const value* current = &root;
   for (std::size_t i = 0; i < path.size(); ++i) {
     auto found = locate(*current, path[i]);
     if (!found)
-      return unexpected{path_error{i, found.error()}};
+      return unexpected{value_path_error{i, found.error()}};
     current = found->child;
   }
   return *current;
 }
 
-result<value, path_error> replace_path(const value& root, std::span<const value_step> path,
+result<value, value_path_error> replace_path(const value& root, std::span<const value_step> path,
                                        value replacement) {
   struct ancestor {
     const value* parent;
@@ -104,7 +104,7 @@ result<value, path_error> replace_path(const value& root, std::span<const value_
   for (std::size_t i = 0; i < path.size(); ++i) {
     auto found = locate(*current, path[i]);
     if (!found)
-      return unexpected{path_error{i, found.error()}};
+      return unexpected{value_path_error{i, found.error()}};
     parents.push_back({current, found->index});
     current = found->child;
   }
@@ -113,4 +113,4 @@ result<value, path_error> replace_path(const value& root, std::span<const value_
   }
   return replacement;
 }
-} // namespace caors::data
+} // namespace caors

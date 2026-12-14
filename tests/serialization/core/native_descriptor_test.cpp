@@ -52,11 +52,11 @@ TEST_CASE("冻结计划从只读和拥有型枚举采集登记名称", "[seriali
   auto registration =
       types.type<static_enum_color>(caors::guid::literal("3370eb43-11ef-49b3-83fa-b0417099c094"));
   registration.value("blue", static_enum_color::blue);
-  REQUIRE_FALSE(registration.commit());
+  REQUIRE(registration.commit().ok());
   const auto registry = types.build().value();
   const auto type = registry.resolve<static_enum_color>();
   ser::plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<static_enum_color>(ser::plan_operation::capture));
+  REQUIRE(builder.add_root<static_enum_color>(ser::plan_operation::capture).ok());
   const auto plans = builder.build().value();
   const auto plan = plans.find(type).value();
   const auto color = static_enum_color::blue;
@@ -64,7 +64,7 @@ TEST_CASE("冻结计划从只读和拥有型枚举采集登记名称", "[seriali
   for (auto ref : {caors::meta::make_any_ref(type, color), owned.borrow()}) {
     const auto value = plan.capture(ref);
     REQUIRE(value);
-    CHECK(*value == caors::data::value::text("blue").value());
+    CHECK(*value == caors::value::text("blue").value());
   }
 }
 
@@ -99,11 +99,11 @@ TEST_CASE("枚举序列按名称往返，拒绝未知名称并定位未登记的
       types.type<static_enum_color>(guid::literal("3370eb43-11ef-49b3-83fa-b0417099c094"));
   colors.value("red", static_enum_color::red);
   colors.value("blue", static_enum_color::blue);
-  REQUIRE_FALSE(colors.commit());
-  REQUIRE_FALSE(types.type<static_enum_actor>(guid::literal("512b74b1-3753-42aa-9d81-643bb4a95147"))
+  REQUIRE(colors.commit().ok());
+  REQUIRE(types.type<static_enum_actor>(guid::literal("512b74b1-3753-42aa-9d81-643bb4a95147"))
                     .property<&static_enum_actor::colors>("colors")(ser::field{})
                     .metadata(ser::record{})
-                    .commit());
+                    .commit().ok());
   auto [plans, type] = record_plans<static_enum_actor>(types);
   const auto plan = plans.find(type).value();
   static_enum_actor actor{{static_enum_color::blue, static_enum_color::red}};
@@ -127,17 +127,17 @@ TEST_CASE("同一记录可分别保存枚举名称和显式的无符号整数表
   auto flags = types.type<legacy_flag>(guid::literal("9630c2c9-91fa-47c7-86ca-51980b9b10a0"));
   flags.value("stopped", stopped);
   flags.value("running", running);
-  REQUIRE_FALSE(flags.commit());
+  REQUIRE(flags.commit().ok());
   using contract = meta::cap::representation;
-  REQUIRE_FALSE(types.type<wide_state>(guid::literal("526f885b-936e-4198-bbae-afac93246efb"))
+  REQUIRE(types.type<wide_state>(guid::literal("526f885b-936e-4198-bbae-afac93246efb"))
                     .capability(meta::cap::model<contract, wide_state_representation>::make())
                     .metadata(ser::use_capability<contract>{})
-                    .commit());
-  REQUIRE_FALSE(types.type<enum_fields>(guid::literal("11f489be-95c9-4bdb-ad39-5aba6d50600e"))
+                    .commit().ok());
+  REQUIRE(types.type<enum_fields>(guid::literal("11f489be-95c9-4bdb-ad39-5aba6d50600e"))
                     .property<&enum_fields::flag>("flag")
                     .property<&enum_fields::value>("value")
                     .metadata(ser::record{ser::record_policy::all})
-                    .commit());
+                    .commit().ok());
   auto [plans, type] = record_plans<enum_fields>(types);
   const auto plan = plans.find(type).value();
   constexpr std::string_view json = R"({"flag":"running","value":18446744073709551615})";

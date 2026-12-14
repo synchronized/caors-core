@@ -55,7 +55,7 @@ TEST_CASE("扩展可先于声明提交，缺失属性可补声明后重试", "[m
   auto ext = builder.extend<extension_host>();
   ext.emplace_metadata<fixed_note>(7).emplace_property_metadata<fixed_note>("health", 9);
   auto moved = std::move(builder);
-  REQUIRE_FALSE(ext.commit());
+  REQUIRE(ext.commit().ok());
   CHECK(ext.commit() == meta::registration_errc::invalid_argument);
   auto failure = moved.build();
   REQUIRE_FALSE(failure);
@@ -63,10 +63,10 @@ TEST_CASE("扩展可先于声明提交，缺失属性可补声明后重试", "[m
   CHECK(failure.error().target == type_id_of<extension_host>());
   CHECK(failure.error().property == "health");
   CHECK(failure.error().annotation == type_id_of<fixed_note>());
-  REQUIRE_FALSE(moved.type<extension_host>(guid::nil(), "game.host")
+  REQUIRE(moved.type<extension_host>(guid::nil(), "game.host")
                     .property<&extension_host::health>("health")
-                    .commit());
-  REQUIRE_FALSE(moved.extend<extension_host>().metadata(context_capability{11}).commit());
+                    .commit().ok());
+  REQUIRE(moved.extend<extension_host>().metadata(context_capability{11}).commit().ok());
   auto unused = moved.extend<extension_host>();
   auto generation = moved.build().value();
   CHECK(unused.commit() == meta::registration_errc::invalid_argument);
@@ -83,11 +83,11 @@ TEST_CASE("扩展可先于声明提交，缺失属性可补声明后重试", "[m
 TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][registry]") {
   using namespace caors;
   meta::registry_builder b;
-  REQUIRE_FALSE(b.type<extension_host>(guid::nil())
+  REQUIRE(b.type<extension_host>(guid::nil())
                     .property<&extension_host::health>("health")(context_capability{1})
-                    .commit());
+                    .commit().ok());
   SECTION("正式声明与扩展的属性注解冲突") {
-    REQUIRE_FALSE(b.extend<extension_host>().property("health", context_capability{2}).commit());
+    REQUIRE(b.extend<extension_host>().property("health", context_capability{2}).commit().ok());
     auto r = b.build();
     REQUIRE_FALSE(r);
     CHECK(r.error().cause == meta::registration_errc::duplicate_component);
@@ -97,8 +97,8 @@ TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][r
     CHECK_FALSE(r.error().previous_extension);
   }
   SECTION("不允许修改继承属性") {
-    REQUIRE_FALSE(b.type<extension_child>(guid::nil()).base<extension_host>().commit());
-    REQUIRE_FALSE(b.extend<extension_child>().property("health", context_capability{2}).commit());
+    REQUIRE(b.type<extension_child>(guid::nil()).base<extension_host>().commit().ok());
+    REQUIRE(b.extend<extension_child>().property("health", context_capability{2}).commit().ok());
     auto r = b.build();
     REQUIRE_FALSE(r);
     CHECK(r.error().cause == meta::registration_errc::invalid_field);
@@ -108,8 +108,8 @@ TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][r
     auto rejected = b.extend<int>();
     CHECK(rejected.metadata(context_capability{1}).metadata(context_capability{2}).commit() ==
           meta::registration_errc::duplicate_component);
-    REQUIRE_FALSE(
-        b.extend<int>().capability<meta::cap::scalar>().metadata(context_capability{3}).commit());
+    REQUIRE(
+        b.extend<int>().capability<meta::cap::scalar>().metadata(context_capability{3}).commit().ok());
     auto generation = b.build().value();
     auto integer = generation.resolve(type_id_of<int>());
     REQUIRE(integer.valid());
@@ -122,8 +122,8 @@ TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][r
 TEST_CASE("冻结代按身份查询和枚举只返回本代登记的类型", "[meta]") {
   namespace meta = caors::meta;
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<context_identity_type>(context_identity_guid).commit());
-  REQUIRE_FALSE(builder.type<context_local_type>(caors::guid::nil()).commit());
+  REQUIRE(builder.type<context_identity_type>(context_identity_guid).commit().ok());
+  REQUIRE(builder.type<context_local_type>(caors::guid::nil()).commit().ok());
   auto generation = builder.build();
   REQUIRE(generation);
   const auto target = generation->resolve<context_identity_type>();

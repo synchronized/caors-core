@@ -40,13 +40,13 @@ public:
 private:
   [[nodiscard]] value_result parse_number() {
     const auto begin = position();
-    if (auto status = skip_number())
+    if (auto status = skip_number(); status.failed())
       return unexpected{status};
     const std::string_view number = text_.substr(begin, position_ - begin);
     auto parsed = decode_json_number(number);
     if (!parsed)
       return unexpected{parsed.error()};
-    return std::visit([](auto n) { return data::value{n}; }, *parsed);
+    return std::visit([](auto n) { return caors::value{n}; }, *parsed);
   }
 
   [[nodiscard]] bool at_container_depth_limit(std::uint32_t depth) const noexcept {
@@ -69,24 +69,24 @@ private:
     case '"': {
       containers::string value;
       const error status = parse_string(value);
-      if (status) {
+      if (status.failed()) {
         return caors::unexpected{status};
       }
-      return data::value::text(value);
+      return caors::value::text(value);
     }
     case 't':
       if (consume_text("true")) {
-        return data::value{true};
+        return caors::value{true};
       }
       break;
     case 'f':
       if (consume_text("false")) {
-        return data::value{false};
+        return caors::value{false};
       }
       break;
     case 'n':
       if (consume_text("null")) {
-        return data::value{};
+        return caors::value{};
       }
       break;
     default:
@@ -104,17 +104,17 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    caors::containers::vector<data::record_field> members{
-        caors::memory::allocator<data::record_field>{scratch_resource_}};
+    caors::containers::vector<caors::record_field> members{
+        caors::memory::allocator<caors::record_field>{scratch_resource_}};
     skip_space();
     if (consume('}')) {
-      return data::value::record({}, members);
+      return caors::value::record({}, members);
     }
 
     while (true) {
       containers::string name_text;
       error status = parse_string(name_text);
-      if (status) {
+      if (status.failed()) {
         return caors::unexpected{status};
       }
 
@@ -129,7 +129,7 @@ private:
       }
 
       status = add_object_member(members, std::move(name_text), *std::move(value));
-      if (status) {
+      if (status.failed()) {
         return caors::unexpected{status};
       }
 
@@ -151,7 +151,7 @@ private:
       }
     }
 
-    return data::value::record({}, members);
+    return caors::value::record({}, members);
   }
 
   [[nodiscard]] value_result parse_array(std::uint32_t depth) {
@@ -159,11 +159,11 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    caors::containers::vector<data::sequence_element> values{
-        caors::memory::allocator<data::sequence_element>{scratch_resource_}};
+    caors::containers::vector<caors::sequence_element> values{
+        caors::memory::allocator<caors::sequence_element>{scratch_resource_}};
     skip_space();
     if (consume(']')) {
-      return data::value::sequence(data::sequence_mode::positional, values);
+      return caors::value::sequence(caors::sequence_mode::positional, values);
     }
 
     while (true) {
@@ -191,12 +191,12 @@ private:
       }
     }
 
-    return data::value::sequence(data::sequence_mode::positional, values);
+    return caors::value::sequence(caors::sequence_mode::positional, values);
   }
 
-  [[nodiscard]] error add_object_member(caors::containers::vector<data::record_field>& members,
-                                        containers::string name, data::value value) const {
-    for (data::record_field& member : members) {
+  [[nodiscard]] error add_object_member(caors::containers::vector<caors::record_field>& members,
+                                        containers::string name, caors::value value) const {
+    for (caors::record_field& member : members) {
       if (member.name != name) {
         continue;
       }
@@ -213,7 +213,7 @@ private:
       break;
     }
 
-    members.push_back(data::record_field{std::move(name), std::move(value)});
+    members.push_back(caors::record_field{std::move(name), std::move(value)});
     return {};
   }
 

@@ -30,11 +30,11 @@ template <typename Traits, bool Map, keyed_visit Visit> const keyed_iteration* i
     }();
     if constexpr (std::forward_iterator<It> && readable) {
       static const keyed_iteration ops{Visit,
-                                       [](core::erased_storage& out, const void* p, bool end) {
+                                       [](caors::erased_storage& out, const void* p, bool end) {
                                          const auto& c = *static_cast<const C*>(p);
                                          out.emplace<It>(end ? Traits::end(c) : Traits::begin(c));
                                        },
-                                       [](core::erased_storage& out, const void* p) {
+                                       [](caors::erased_storage& out, const void* p) {
                                          out.emplace<It>(*static_cast<const It*>(p));
                                        },
                                        [](void* p) { ++*static_cast<It*>(p); },

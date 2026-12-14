@@ -299,18 +299,18 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   static_assert(std::ranges::random_access_range<const meta::property_range>);
   static_assert(std::ranges::random_access_range<const meta::method_range>);
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<root>({}, "range.root")
+  REQUIRE(builder.type<root>({}, "range.root")
                     .property<&root::value>("value")
                     .method<&root::increment>("increment")
                     .method<&root::read>("read")
                     .method<&root::select>("select")
-                    .commit());
-  REQUIRE_FALSE(builder.type<middle>({}, "range.middle")
+                    .commit().ok());
+  REQUIRE(builder.type<middle>({}, "range.middle")
                     .base<root>()
                     .method<&middle::select>("select")
-                    .commit());
-  REQUIRE_FALSE(
-      builder.type<leaf>({}, "range.leaf").base<middle>().property<&leaf::extra>("extra").commit());
+                    .commit().ok());
+  REQUIRE(
+      builder.type<leaf>({}, "range.leaf").base<middle>().property<&leaf::extra>("extra").commit().ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<leaf>();
   const auto fields = type.properties();
@@ -396,13 +396,13 @@ TEST_CASE("多个直接基类分别定位成员，独立基类的同名方法须
   };
   struct both : left, right {};
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<both>({}).base<left>().base<right>().commit());
-  REQUIRE_FALSE(builder.type<left>({}).property<&left::a>("a").method<&left::read>("read").commit());
+  REQUIRE(builder.type<both>({}).base<left>().base<right>().commit().ok());
+  REQUIRE(builder.type<left>({}).property<&left::a>("a").method<&left::read>("read").commit().ok());
   const auto incomplete = builder.build();
   REQUIRE_FALSE(incomplete);
   CHECK(incomplete.error().cause == meta::registration_errc::missing_parent);
   CHECK(incomplete.error().related == caors::type_id_of<right>());
-  REQUIRE_FALSE(builder.type<right>({}).property<&right::b>("b").method<&right::read>("read").commit());
+  REQUIRE(builder.type<right>({}).property<&right::b>("b").method<&right::read>("read").commit().ok());
   const auto generation = builder.build().value();
   const auto type = generation.resolve<both>();
   const auto bases = type.bases();
@@ -431,11 +431,11 @@ TEST_CASE("冻结拒绝同一祖先的多条反射路径，包括虚菱形", "[m
   struct vright : virtual root {};
   struct vdiamond : vleft, vright {};
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<root>({}).commit());
+  REQUIRE(builder.type<root>({}).commit().ok());
   auto register_diamond = [&]<typename L, typename R, typename D>() {
-    REQUIRE_FALSE(builder.type<L>({}).template base<root>().commit());
-    REQUIRE_FALSE(builder.type<R>({}).template base<root>().commit());
-    REQUIRE_FALSE(builder.type<D>({}).template base<L>().template base<R>().commit());
+    REQUIRE(builder.type<L>({}).template base<root>().commit().ok());
+    REQUIRE(builder.type<R>({}).template base<root>().commit().ok());
+    REQUIRE(builder.type<D>({}).template base<L>().template base<R>().commit().ok());
     for (int attempt = 0; attempt < 2; ++attempt) {
       const auto result = builder.build();
       REQUIRE_FALSE(result);

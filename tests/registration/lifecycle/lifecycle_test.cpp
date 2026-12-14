@@ -22,12 +22,12 @@ TEST_CASE("宿主显式登记到指定注册表并直接收到登记错误", "[r
   caors::meta::registry game;
   caors::meta::registry editor;
 
-  REQUIRE(register_actor(game).succeeded());
+  REQUIRE(register_actor(game).ok());
   CHECK(game.find_type<actor>());
   CHECK_FALSE(editor.find_type<actor>());
   CHECK(register_actor(game) == registration_errc::duplicate_id);
 
-  REQUIRE(editor.freeze().succeeded());
+  REQUIRE(editor.freeze().ok());
   CHECK(register_actor(editor) == registration_errc::frozen);
   CHECK_FALSE(editor.find_type<actor>());
 }

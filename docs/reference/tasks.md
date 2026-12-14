@@ -74,20 +74,20 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 
 ## Async 任务与结果
 
-包含 `caors/async/runtime.h`。返回 `async::task<T>` 的协程延迟启动。用 `runtime.root_scope().spawn(std::move(task), executor_ref{queue})` 启动根任务。接纳失败时可保留任务重试。成功后运行时追踪活动操作，根任务释放协程帧后才公布结果。丢弃返回的 `join_handle<T>` 不会取消工作。
+包含 `caors/async/runtime.h`。返回 `caors::task<T>` 的协程延迟启动。用 `runtime.root_scope().spawn(std::move(task), executor_ref{queue})` 启动根任务。接纳失败时可保留任务重试。成功后运行时追踪活动操作，根任务释放协程帧后才公布结果。丢弃返回的 `join_handle<T>` 不会取消工作。
 
 - **取结果**。在同一运行时中用 `co_await std::move(handle)` 取得一次结果。宿主可先检查 `ready()`，再用 `std::move(handle).get()` 读取；未完成时读取报错。业务错误可作为 `task<result<T, E>>` 的值返回。未捕获异常在读结果时重抛；无人观察的异常在最后一个结果所有者释放时交给运行时配置的处理函数，默认终止。
-- **切换执行器**。子任务继承父环境，`co_await async::schedule_on{target}` 显式切换。切换前取得目标席位，并在需要时预留返回父执行器的席位。预留失败时返回提交错误，协程仍在原执行器上。等待未完成的操作也需要一个续体席位，预留失败通过等待表达式报告错误。
-- **取消与关闭**。`handle.request_cancel()` 只向这项操作请求取消，`runtime.request_cancel()` 向整组根任务请求取消。尚未开始的协程在首次调度时跳过协程体并释放帧；运行中的协程可通过 `co_await async::this_coro::cancellation_token{}` 取得令牌并自行清理。确认取消后读取结果会抛出 `operation_cancelled`。关闭接纳后继续驱动执行器并兑现外部生产者，直到 `runtime.drained()`。
+- **切换执行器**。子任务继承父环境，`co_await caors::schedule_on{target}` 显式切换。切换前取得目标席位，并在需要时预留返回父执行器的席位。预留失败时返回提交错误，协程仍在原执行器上。等待未完成的操作也需要一个续体席位，预留失败通过等待表达式报告错误。
+- **取消与关闭**。`handle.request_cancel()` 只向这项操作请求取消，`runtime.request_cancel()` 向整组根任务请求取消。尚未开始的协程在首次调度时跳过协程体并释放帧；运行中的协程可通过 `co_await caors::this_coro::cancellation_token{}` 取得令牌并自行清理。确认取消后读取结果会抛出 `operation_cancelled`。关闭接纳后继续驱动执行器并兑现外部生产者，直到 `runtime.drained()`。
 - **所有权**。运行时和借用的执行器须活过相关工作；运行时配置的内存资源和实现模块还须活过最后一个结果句柄、回调及其释放过程。协程帧的资源在创建任务时选定，操作状态与等待者列表使用运行时配置的资源。禁用异常时，读取失败结果会触发致命诊断。
 
 ### 协程帧的内存资源
 
-普通 `task<T>` 在需要动态分配帧时使用 `caors::memory::default_resource()`。要把某个脚本的帧计入专用内存预算，可在协程签名中声明一个按值传递的 `caors::async::frame_resource` 形参，调用方直接传入 PMR 资源。普通业务参数可以继续使用 `memory_resource&`。
+普通 `task<T>` 在需要动态分配帧时使用 `caors::memory::default_resource()`。要把某个脚本的帧计入专用内存预算，可在协程签名中声明一个按值传递的 `caors::frame_resource` 形参，调用方直接传入 PMR 资源。普通业务参数可以继续使用 `memory_resource&`。
 
 ```cpp
-caors::async::task<int> read_texture(caors::async::frame_resource,
-                                     caors::async::shared_operation<int> texture) {
+caors::task<int> read_texture(caors::frame_resource,
+                                     caors::shared_operation<int> texture) {
   co_return *(co_await texture);
 }
 

@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <optional>
 
-namespace caors::data {
+namespace caors {
 
 /** @brief 带稳定 GUID 的有序集合。集合拥有身份和值，重排只移动身份顺序。
  * 插入、重排不会搬迁已有元素。删除元素、清空及替换容器会使相应借用失效。
@@ -146,4 +146,4 @@ private:
   containers::vector<identity::guid> order_;
   containers::map<identity::guid, T> values_;
 };
-} // namespace caors::data
+} // namespace caors

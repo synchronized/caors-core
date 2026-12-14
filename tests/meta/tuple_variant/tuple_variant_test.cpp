@@ -15,7 +15,7 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
   REQUIRE(caors::meta::registration::type_<pair_holder>(registry, "caors.test.meta.pair_holder")
               .property("value", &pair_holder::value)
               .commit()
-              .succeeded());
+              .ok());
 
   auto reflected = registry.find_type("caors.test.meta.pair_holder");
   REQUIRE(reflected);
@@ -70,7 +70,7 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
   REQUIRE(caors::meta::registration::type_<tuple_holder>(registry, "caors.test.meta.tuple_holder")
               .property("value", &tuple_holder::value)
               .commit()
-              .succeeded());
+              .ok());
 
   auto reflected = registry.find_type("caors.test.meta.tuple_holder");
   REQUIRE(reflected);
@@ -130,7 +130,7 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
   REQUIRE(caors::meta::registration::type_<variant_holder>(registry, "caors.test.meta.variant_holder")
               .property("value", &variant_holder::value)
               .commit()
-              .succeeded());
+              .ok());
 
   auto reflected = registry.find_type("caors.test.meta.variant_holder");
   REQUIRE(reflected);

@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace caors::data {
+namespace caors {
 namespace {
 auto field_at(containers::vector<record_field>& fields, std::string_view name) {
   return std::ranges::lower_bound(
@@ -21,7 +21,7 @@ auto invalid() { return unexpected{error{errc::invalid_argument}}; }
 } // namespace
 
 result<void> record_builder::insert(std::string_view name, value content) {
-  if (!caors::core::detail::is_valid_utf8(name))
+  if (!caors::detail::is_valid_utf8(name))
     return invalid();
   auto pos =
       fields_.empty() || fields_.back().name < name ? fields_.end() : field_at(fields_, name);
@@ -33,7 +33,7 @@ result<void> record_builder::insert(std::string_view name, value content) {
 }
 
 result<void> record_builder::set(std::string_view name, value content) {
-  if (!caors::core::detail::is_valid_utf8(name))
+  if (!caors::detail::is_valid_utf8(name))
     return invalid();
   auto pos = field_at(fields_, name);
   if (pos == fields_.end() || pos->name != name)
@@ -126,4 +126,4 @@ result<value> map_builder::build() && {
     entries_.clear();
   return published;
 }
-} // namespace caors::data
+} // namespace caors

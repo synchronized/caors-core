@@ -32,7 +32,7 @@ public:
   std::optional<std::size_t> error_offset() const noexcept { return error_offset_; }
 
   error start() {
-    if (auto status = select())
+    if (auto status = select(); status.failed())
       return status;
     if (!std::holds_alternative<map_header>(current_) &&
         !std::holds_alternative<array_header>(current_) && !input_.empty())
@@ -66,7 +66,7 @@ public:
   result<std::string_view> field_name_at(std::size_t index) const override {
     auto& frame = stack_.back();
     if (index == frame.index + 1 && frame.name) {
-      if (auto status = skip_value(stack_.size() + 1))
+      if (auto status = skip_value(stack_.size() + 1); status.failed())
         return unexpected{status};
       ++frame.index;
       frame.name.reset();
@@ -161,13 +161,13 @@ private:
       return item.error();
     if (auto* array = std::get_if<array_header>(&*item)) {
       for (std::size_t i = 0; i < array->count; ++i)
-        if (auto status = skip_value(depth + 1))
+        if (auto status = skip_value(depth + 1); status.failed())
           return status;
     } else if (auto* map = std::get_if<map_header>(&*item)) {
       for (std::size_t i = 0; i < map->count; ++i) {
-        if (auto status = skip_value(depth + 1))
+        if (auto status = skip_value(depth + 1); status.failed())
           return status;
-        if (auto status = skip_value(depth + 1))
+        if (auto status = skip_value(depth + 1); status.failed())
           return status;
       }
     }
@@ -208,7 +208,7 @@ messagepack::open_reader(const plan& compiled, std::span<const std::byte> bytes,
     return detail::format_plan::document(std::move(*v));
   }
   config_input input{bytes, options};
-  if (auto status = input.start())
+  if (auto status = input.start(); status.failed())
     return context.fail(plan_error{.cause = status, .offset = input.error_offset()});
   auto result = detail::format_plan::index(compiled, input, options);
   if (!result)

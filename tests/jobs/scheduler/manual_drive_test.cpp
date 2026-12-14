@@ -124,7 +124,7 @@ TEST_CASE("定向推进固定入口句柄，自动轮次独立排空", "[jobs.ta
   REQUIRE(run);
   const auto original = *run;
   original.on_complete(
-      caors::core::unique_function<void(job_status) noexcept>{[&](job_status) noexcept {
+      caors::unique_function<void(job_status) noexcept>{[&](job_status) noexcept {
         auto again = jobs.submit(*graph);
         if (again)
           *run = std::move(*again);
@@ -234,7 +234,7 @@ TEST_CASE("手动模式空图立即完成，失败分支只计实际运行的节
   REQUIRE(run);
   bool draining_at_delivery{};
   run->on_complete(
-      caors::core::unique_function<void(job_status) noexcept>{[&](job_status status) noexcept {
+      caors::unique_function<void(job_status) noexcept>{[&](job_status status) noexcept {
         draining_at_delivery = run->ready() && !jobs.drained();
         if (status == job_status::failed)
           ++notifications;
@@ -252,7 +252,7 @@ TEST_CASE("手动模式空图立即完成，失败分支只计实际运行的节
 TEST_CASE("手动图完成后等待协程回到自己的执行器", "[jobs.manual]") {
   scheduler jobs{manual_drive};
   manual_executor host{1, 1};
-  caors::async::async_runtime runtime;
+  caors::async_runtime runtime;
   job_graph_builder builder;
   builder.add([](job_context&) noexcept {});
   auto graph = std::move(builder).build();

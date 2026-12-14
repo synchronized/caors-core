@@ -10,7 +10,7 @@ namespace caors::meta {
 module_builder::module_builder(const std::shared_ptr<registry>& target, std::string_view text)
     : registry_(target) {
   auto name = string_name::try_intern(text, status_);
-  if (status_)
+  if (status_.failed())
     return;
   if (!name || !target) {
     status_ = registration_errc::invalid_argument;
@@ -21,7 +21,7 @@ module_builder::module_builder(const std::shared_ptr<registry>& target, std::str
 }
 
 std::shared_ptr<registry> module_builder::writable_registry() {
-  if (status_)
+  if (status_.failed())
     return {};
   auto target = registry_.lock();
   if (!target || target->frozen()) {

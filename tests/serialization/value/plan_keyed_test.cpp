@@ -32,11 +32,11 @@ result<item> make_item(int n) {
     return caors::unexpected{error{std::make_error_code(std::errc::result_out_of_range)}};
   return item{n};
 }
-data::value row(int n) {
-  return data::value::record(item_id, std::array{data::record_field{"n", data::value{n}}}).value();
+caors::value row(int n) {
+  return caors::value::record(item_id, std::array{caors::record_field{"n", caors::value{n}}}).value();
 }
-data::value table(std::initializer_list<data::map_entry> entries) {
-  return data::value::map({entries.begin(), entries.size()}).value();
+caors::value table(std::initializer_list<caors::map_entry> entries) {
+  return caors::value::map({entries.begin(), entries.size()}).value();
 }
 struct by_group {
   int width = 1;
@@ -46,17 +46,17 @@ struct by_group {
 TEST_CASE("映射预检使用目标比较器，键冲突不构造映射值", "[serialization]") {
   using container = std::pmr::map<int, item, by_group>;
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<item>(item_id)
+  REQUIRE(types.type<item>(item_id)
                     .metadata(record{record_policy::all})
                     .property<&item::n>("n")
                     .factory<&make_item>(factory_binding{"n"})
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   auto native = registry.resolve<container>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
+  REQUIRE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
                                              plan_operation::restore_into |
-                                             plan_operation::replace));
+                                             plan_operation::replace).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   memory::tracking_resource arena, scratch, output;
@@ -66,7 +66,7 @@ TEST_CASE("映射预检使用目标比较器，键冲突不构造映射值", "[s
   execution_options options{.scratch_resource = &scratch, .result_resource = &output};
   calls = 0;
   auto bad =
-      root.restore_into(ref, table({{data::value{1}, row(1)}, {data::value{9}, row(2)}}), options);
+      root.restore_into(ref, table({{caors::value{1}, row(1)}, {caors::value{9}, row(2)}}), options);
   REQUIRE_FALSE(bad);
   REQUIRE(bad.error().path.size() == 2);
   CHECK(bad.error().path[0] == "1");
@@ -74,11 +74,11 @@ TEST_CASE("映射预检使用目标比较器，键冲突不构造映射值", "[s
   CHECK(calls == 0);
   CHECK(target.at(40).n == 4);
   auto rejected = root.restore_into(
-      ref, table({{data::value{11}, row(1)}, {data::value{25}, row(-1)}}), options);
+      ref, table({{caors::value{11}, row(1)}, {caors::value{25}, row(-1)}}), options);
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().path.back() == "value");
   CHECK(target.at(40).n == 4);
-  const auto expected = table({{data::value{25}, row(8)}, {data::value{11}, row(7)}});
+  const auto expected = table({{caors::value{25}, row(8)}, {caors::value{11}, row(7)}});
   REQUIRE(root.restore_into(ref, expected, options));
   CHECK(target.get_allocator().resource() == &arena);
   CHECK(target.key_comp().width == 10);
@@ -98,17 +98,17 @@ TEST_CASE("运行期比较器可采集和恢复，构造资格单独检查", "[s
   auto registry = meta::registry_builder{}.build().value();
   auto native = registry.resolve<container>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::restore_into));
+  REQUIRE(builder.add_root(native, plan_operation::capture | plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   container dest(order);
   auto ref = meta::make_any_ref(native, dest);
-  REQUIRE(root.restore_into(ref, table({{data::value{12}, {}}, {data::value{21}, {}}})));
+  REQUIRE(root.restore_into(ref, table({{caors::value{12}, {}}, {caors::value{21}, {}}})));
   CHECK(dest.contains(18));
-  CHECK_FALSE(root.restore_into(ref, table({{data::value{11}, {}}, {data::value{18}, {}}})));
+  CHECK_FALSE(root.restore_into(ref, table({{caors::value{11}, {}}, {caors::value{18}, {}}})));
   CHECK(dest.size() == 2);
   plan_set_builder construction{registry};
-  REQUIRE_FALSE(construction.add_root(native, plan_operation::construct));
+  REQUIRE(construction.add_root(native, plan_operation::construct).ok());
   CHECK_FALSE(construction.build());
 }
 
@@ -119,9 +119,9 @@ TEST_CASE("哈希映射与集合生成规范键序，集合的值必须为 Null"
   plan_set_builder builder{registry};
   const auto operations =
       plan_operation::capture | plan_operation::restore_into | plan_operation::construct;
-  REQUIRE_FALSE(builder.add_root<map>(operations));
-  REQUIRE_FALSE(builder.add_root<hash_set>(operations));
-  REQUIRE_FALSE(builder.add_root<std::set<unsigned>>(operations));
+  REQUIRE(builder.add_root<map>(operations).ok());
+  REQUIRE(builder.add_root<hash_set>(operations).ok());
+  REQUIRE(builder.add_root<std::set<unsigned>>(operations).ok());
   auto plans = builder.build().value();
   auto map_type = registry.resolve<map>();
   auto map_plan = plans.find(map_type).value();
@@ -129,8 +129,8 @@ TEST_CASE("哈希映射与集合生成规范键序，集合的值必须为 Null"
   unordered.max_load_factor(0.4F);
   auto map_ref = meta::make_any_ref(map_type, unordered);
   auto saved = map_plan.capture(map_ref).value();
-  CHECK(saved.as_map()->entries.front().key == data::value{2});
-  REQUIRE(map_plan.restore_into(map_ref, table({{data::value{8}, data::value{6}}})));
+  CHECK(saved.as_map()->entries.front().key == caors::value{2});
+  REQUIRE(map_plan.restore_into(map_ref, table({{caors::value{8}, caors::value{6}}})));
   REQUIRE(unordered.size() == 1);
   CHECK(unordered.at(8) == 6);
   CHECK(unordered.max_load_factor() == 0.4F);
@@ -139,17 +139,17 @@ TEST_CASE("哈希映射与集合生成规范键序，集合的值必须为 Null"
   auto set_plan = plans.find(set_type).value();
   hash_set set{9};
   auto ref = meta::make_any_ref(set_type, set);
-  auto input = table({{data::value{8}, {}}, {data::value{2}, {}}});
+  auto input = table({{caors::value{8}, {}}, {caors::value{2}, {}}});
   CHECK_FALSE(set_plan.restore_into(ref, input, {.max_nodes = 4}));
   REQUIRE(set_plan.restore_into(ref, input, {.max_nodes = 5}));
   CHECK(set_plan.capture(ref).value() == input);
-  CHECK_FALSE(set_plan.restore_into(ref, table({{data::value{5}, data::value{0}}})));
-  CHECK_FALSE(set_plan.restore_into(ref, table({{data::value{5U}, {}}})));
+  CHECK_FALSE(set_plan.restore_into(ref, table({{caors::value{5}, caors::value{0}}})));
+  CHECK_FALSE(set_plan.restore_into(ref, table({{caors::value{5U}, {}}})));
   CHECK(set.contains(8));
   auto sorted = plans.find(registry.resolve<std::set<unsigned>>()).value();
-  REQUIRE(sorted.construct(table({{data::value{9U}, {}}})));
+  REQUIRE(sorted.construct(table({{caors::value{9U}, {}}})));
   plan_set_builder unsupported{registry};
-  REQUIRE_FALSE(unsupported.add_root<std::set<double>>());
+  REQUIRE(unsupported.add_root<std::set<double>>().ok());
   CHECK_FALSE(unsupported.build());
 }
 TEST_CASE("集合计划使用整份注册绑定，写入操作缺失时拒绝构建恢复计划",
@@ -167,20 +167,20 @@ TEST_CASE("集合计划使用整份注册绑定，写入操作缺失时拒绝构
   binding.ops.insert = nullptr;
   meta::registry_builder builder;
   constexpr auto id = guid::literal("87696e28-1d58-4031-9589-8b8cbb470abf");
-  REQUIRE_FALSE(builder.type<native>(id).capability<cap::set>(binding).commit());
+  REQUIRE(builder.type<native>(id).capability<cap::set>(binding).commit().ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<native>();
   plan_set_builder capture{registry};
-  REQUIRE_FALSE(capture.add_root(type, plan_operation::capture));
+  REQUIRE(capture.add_root(type, plan_operation::capture).ok());
   auto plans = capture.build().value();
   native values{1, 3};
   auto host = meta::make_any_ref(type, values);
   auto view = host.capability<cap::set>().value();
   CHECK_FALSE(view.iterable());
   CHECK(view.begin() == view.end());
-  CHECK(plans.find(type).value().capture(host).value() == table({{data::value{3}, {}}}));
+  CHECK(plans.find(type).value().capture(host).value() == table({{caors::value{3}, {}}}));
   plan_set_builder restore{registry};
-  REQUIRE_FALSE(restore.add_root(type, plan_operation::restore_into));
+  REQUIRE(restore.add_root(type, plan_operation::restore_into).ok());
   CHECK_FALSE(restore.build());
 }
 
@@ -192,7 +192,7 @@ TEST_CASE("原生集合与映射的布尔键在编译存档计划时被拒绝", 
   const auto registry = builder.build().value();
   for (auto type : {registry.resolve<std::set<bool>>(), registry.resolve<std::map<bool, int>>()}) {
     serialization::plan_set_builder plans{registry};
-    REQUIRE_FALSE(plans.add_root(type));
+    REQUIRE(plans.add_root(type).ok());
     auto compiled = plans.build();
     REQUIRE_FALSE(compiled);
     CHECK(compiled.error().cause == serialization::errc::unsupported);

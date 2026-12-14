@@ -29,7 +29,7 @@ enum class errc {
 [[nodiscard]] CAORS_API std::error_code make_error_code(errc code) noexcept;
 
 /**
- * @brief 保留错误分类和值的轻量状态。布尔值为真表示失败，零值统一表示成功。
+ * @brief 保留错误分类和值的轻量状态。零值统一表示成功，使用 ok() 或 failed() 查询。
  *
  * 标准错误分类由提供者拥有，提供者须活过错误对象及从中取得的 std::error_code。
  */
@@ -46,12 +46,10 @@ public:
     requires std::is_error_code_enum_v<E>
   error(E value) noexcept : error(std::error_code{value}) {}
 
-  [[nodiscard]] static constexpr error ok() noexcept { return {}; }
   /** @brief 取得分类内的数值，仅用于诊断。比较错误原因时应同时比较分类。 */
   [[nodiscard]] constexpr int value() const noexcept { return value_; }
-  [[nodiscard]] constexpr bool succeeded() const noexcept { return value_ == 0; }
-  [[nodiscard]] constexpr bool failed() const noexcept { return !succeeded(); }
-  [[nodiscard]] explicit constexpr operator bool() const noexcept { return failed(); }
+  [[nodiscard]] constexpr bool ok() const noexcept { return value_ == 0; }
+  [[nodiscard]] constexpr bool failed() const noexcept { return !ok(); }
   /** @brief 转换为保留来源分类的标准错误码。 */
   [[nodiscard]] std::error_code code() const noexcept {
     return {value_, category_ ? *category_ : error_category()};

@@ -42,12 +42,12 @@ serialization::format_features field_writer::features() const noexcept {
 
 error field_writer::begin_object() {
   error status = prepare_value();
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
   status = write_char('{');
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
@@ -64,33 +64,33 @@ error field_writer::named_field(std::string_view name) {
     return {errc::invalid_argument};
   }
 
-  if (name.empty() || !caors::core::detail::is_valid_utf8(name)) {
+  if (name.empty() || !caors::detail::is_valid_utf8(name)) {
     return {errc::invalid_field};
   }
 
   context& current = contexts_.back();
   if (!current.first) {
     error status = write_char(',');
-    if (status) {
+    if (status.failed()) {
       return status;
     }
   }
 
   error status = write_newline_and_indent(contexts_.size());
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   status = write_json_string(name);
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   status = write_char(':');
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   if (options_.pretty) {
     status = write_char(' ');
-    if (status) {
+    if (status.failed()) {
       return status;
     }
   }
@@ -101,12 +101,12 @@ error field_writer::named_field(std::string_view name) {
 
 error field_writer::begin_array(std::size_t) {
   error status = prepare_value();
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
   status = write_char('[');
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
@@ -123,13 +123,13 @@ error field_writer::begin_element(std::size_t) {
   context& current = contexts_.back();
   if (!current.first) {
     error status = write_char(',');
-    if (status) {
+    if (status.failed()) {
       return status;
     }
   }
 
   error status = write_newline_and_indent(contexts_.size());
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   current.first = false;
@@ -139,12 +139,12 @@ error field_writer::begin_element(std::size_t) {
 
 error field_writer::write_bool(bool value) {
   error status = prepare_value();
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
   status = write_text(value ? "true" : "false");
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   mark_value_written();
@@ -153,7 +153,7 @@ error field_writer::write_bool(bool value) {
 
 error field_writer::write_i64(std::int64_t value) {
   error status = prepare_value();
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
@@ -165,7 +165,7 @@ error field_writer::write_i64(std::int64_t value) {
 
   status = write_text(
       std::string_view{buffer.data(), static_cast<std::size_t>(result.ptr - buffer.data())});
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   mark_value_written();
@@ -174,7 +174,7 @@ error field_writer::write_i64(std::int64_t value) {
 
 error field_writer::write_u64(std::uint64_t value) {
   error status = prepare_value();
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
@@ -186,7 +186,7 @@ error field_writer::write_u64(std::uint64_t value) {
 
   status = write_text(
       std::string_view{buffer.data(), static_cast<std::size_t>(result.ptr - buffer.data())});
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   mark_value_written();
@@ -197,7 +197,7 @@ error field_writer::write_f32(float value) { return write_f64(value); }
 
 error field_writer::write_f64(double value) {
   error status = prepare_value();
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
@@ -213,7 +213,7 @@ error field_writer::write_f64(double value) {
     return {errc::invalid_argument};
   status = write_text(
       std::string_view{buffer.data(), static_cast<std::size_t>(result.ptr - buffer.data())});
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   mark_value_written();
@@ -221,15 +221,15 @@ error field_writer::write_f64(double value) {
 }
 
 error field_writer::write_string(std::string_view value) {
-  if (!caors::core::detail::is_valid_utf8(value))
+  if (!caors::detail::is_valid_utf8(value))
     return {errc::invalid_argument};
   error status = prepare_value();
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
   status = write_json_string(value);
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   mark_value_written();
@@ -238,12 +238,12 @@ error field_writer::write_string(std::string_view value) {
 
 error field_writer::write_null() {
   error status = prepare_value();
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
   status = write_text("null");
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   mark_value_written();
@@ -266,12 +266,12 @@ error field_writer::end_array() {
   const context current = contexts_.back();
   if (!current.first) {
     error status = write_newline_and_indent(contexts_.size() - 1);
-    if (status) {
+    if (status.failed()) {
       return status;
     }
   }
   error status = write_char(']');
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   contexts_.pop_back();
@@ -294,12 +294,12 @@ error field_writer::end_object() {
   const context current = contexts_.back();
   if (!current.first) {
     error status = write_newline_and_indent(contexts_.size() - 1);
-    if (status) {
+    if (status.failed()) {
       return status;
     }
   }
   error status = write_char('}');
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   contexts_.pop_back();
@@ -362,14 +362,14 @@ error field_writer::write_newline_and_indent(std::size_t depth) {
   }
 
   error status = write_char('\n');
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
   const std::size_t spaces = depth * static_cast<std::size_t>(options_.indent);
   for (std::size_t index = 0; index < spaces; ++index) {
     status = write_char(' ');
-    if (status) {
+    if (status.failed()) {
       return status;
     }
   }

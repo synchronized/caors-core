@@ -56,7 +56,7 @@ json::open_reader(const plan& compiled, std::string_view text, execution_options
                            options.scratch_resource};
   // 跳过未知字段前仍须检查其完整载荷，包括嵌套重名和数值溢出。
   if (options.ignore_unknown_fields) {
-    if (auto status = input.validate())
+    if (auto status = input.validate(); status.failed())
       return context.fail(status);
   }
   return context.finish(detail::format_plan::index(compiled, input, options));

@@ -27,11 +27,11 @@ struct sample {
 struct encode {
   static constexpr bool nullable = false;
   static error write(writer& out, const sample& item) {
-    if (auto e = out.begin_record({}, 1))
+    if (auto e = out.begin_record({}, 1); e.failed())
       return e;
-    if (auto e = out.field("count"))
+    if (auto e = out.field("count"); e.failed())
       return e;
-    if (auto e = out.write_i64(item.n))
+    if (auto e = out.write_i64(item.n); e.failed())
       return e;
     return out.end_record();
   }
@@ -58,18 +58,18 @@ struct full_codec : encode, decode, update {};
 
 template <typename Codec> auto registry_with_codec() {
   meta::registry_builder builder;
-  REQUIRE_FALSE(
-      builder.extend<sample>().capability(serialization::cap::codec::of<sample, Codec>()).commit());
-  REQUIRE_FALSE(builder.type<sample>(sample_id).commit());
+  REQUIRE(
+      builder.extend<sample>().capability(serialization::cap::codec::of<sample, Codec>()).commit().ok());
+  REQUIRE(builder.type<sample>(sample_id).commit().ok());
   return builder.build().value();
 }
 
 TEST_CASE("重复 Codec 诊断指向同一注册代的两份扩展", "[serialization][codec]") {
   using contract = serialization::cap::codec;
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.extend<sample>().capability(contract::of<sample, full_codec>()).commit());
-  REQUIRE_FALSE(builder.type<sample>(sample_id).commit());
-  REQUIRE_FALSE(builder.extend<sample>().capability(contract::of<sample, encode>()).commit());
+  REQUIRE(builder.extend<sample>().capability(contract::of<sample, full_codec>()).commit().ok());
+  REQUIRE(builder.type<sample>(sample_id).commit().ok());
+  REQUIRE(builder.extend<sample>().capability(contract::of<sample, encode>()).commit().ok());
   auto result = builder.build();
   REQUIRE_FALSE(result);
   CHECK(result.error().cause == meta::registration_errc::duplicate_component);
@@ -85,15 +85,15 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   using instant = base::system_clock::time_point;
   using codec = serialization::cap::codec;
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<path>(guid::literal("a0d04c14-666e-4070-bc92-953cac4ba9c6"))
+  REQUIRE(types.type<path>(guid::literal("a0d04c14-666e-4070-bc92-953cac4ba9c6"))
                     .capability(codec::of<path>())
-                    .commit());
-  REQUIRE_FALSE(types.type<duration>(guid::literal("71400b94-a3a7-490f-87b8-a276686b107a"))
+                    .commit().ok());
+  REQUIRE(types.type<duration>(guid::literal("71400b94-a3a7-490f-87b8-a276686b107a"))
                     .capability(codec::of<duration>())
-                    .commit());
-  REQUIRE_FALSE(types.type<instant>(guid::literal("afd6dd8b-4782-4f74-9ba0-61c589e5d7f0"))
+                    .commit().ok());
+  REQUIRE(types.type<instant>(guid::literal("afd6dd8b-4782-4f74-9ba0-61c589e5d7f0"))
                     .capability(codec::of<instant>())
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   auto path_type = registry.resolve<path>();
   auto duration_type = registry.resolve<duration>();
@@ -102,7 +102,7 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   auto operations =
       plan_operation::capture | plan_operation::restore_into | plan_operation::construct;
   for (const auto& type : {path_type, duration_type, time_type})
-    REQUIRE_FALSE(builder.add_root(type, operations));
+    REQUIRE(builder.add_root(type, operations).ok());
   auto plans = builder.build().value();
   auto path_plan = plans.find(path_type).value();
   path name{u8"地图/角色"};
@@ -110,17 +110,17 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   auto path_scan = path_plan.scan_references(path_plan.capture(host.as_const()).value());
   REQUIRE(path_scan);
   CHECK(path_scan->empty());
-  CHECK_FALSE(path_plan.scan_references(data::value{false}));
+  CHECK_FALSE(path_plan.scan_references(caors::value{false}));
   CHECK(json::encode(path_plan, host.as_const()).value() == R"("地图/角色")");
   auto wire = messagepack::encode(path_plan, host.as_const()).value();
   name.clear();
   REQUIRE(messagepack::restore_into(path_plan, host, wire.view()));
   CHECK(name == path{u8"地图/角色"});
   const char invalid_byte = static_cast<char>(0xff);
-  CHECK_FALSE(data::value::text(std::string_view{&invalid_byte, 1}));
+  CHECK_FALSE(caors::value::text(std::string_view{&invalid_byte, 1}));
   const std::string malformed = std::string{"\""} + invalid_byte + '"';
   CHECK_FALSE(json::restore_into(path_plan, host, malformed));
-  const data::value wrong_kind{42};
+  const caors::value wrong_kind{42};
   CHECK_FALSE(path_plan.restore_into(host, wrong_kind));
   auto path_view = path_type.capability<codec>().bind<meta::cap::access::read_write>(host);
   REQUIRE(path_view);
@@ -128,7 +128,7 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
         error{serialization::errc::invalid_argument});
   CHECK(name == path{u8"地图/角色"});
   auto duration_plan = plans.find(duration_type).value();
-  auto built = duration_plan.construct(data::value{std::int64_t{-7}});
+  auto built = duration_plan.construct(caors::value{std::int64_t{-7}});
   REQUIRE(built);
   REQUIRE(built->try_cast<const duration>());
   CHECK(*built->try_cast<const duration>() == duration{-7});
@@ -140,7 +140,7 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   CHECK(time == instant{std::chrono::milliseconds{14}});
   if constexpr (std::ratio_less_v<instant::duration::period, std::milli>) {
     CHECK_FALSE(
-        time_plan.restore_into(current, data::value{std::numeric_limits<std::int64_t>::max()}));
+        time_plan.restore_into(current, caors::value{std::numeric_limits<std::int64_t>::max()}));
     CHECK(time == instant{std::chrono::milliseconds{14}});
   }
 }
@@ -148,7 +148,7 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
 struct described_codec : full_codec {
   static data_schema schema() {
     return data_schema::build(std::array<schema_node, 2>{schema_record{{}, 0, {{"count", 1, true}}},
-                                                         data::value_kind::int64})
+                                                         caors::value_kind::int64})
         .value();
   }
 };
@@ -157,7 +157,7 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   auto registry = registry_with_codec<described_codec>();
   auto type = registry.resolve<sample>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into));
+  REQUIRE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into).ok());
   auto frozen = builder.build().value();
   auto plan = frozen.find(type).value();
   sample target{12};
@@ -171,7 +171,7 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   REQUIRE_FALSE(scan);
   CHECK(scan.error().cause == serialization::errc::unsupported);
   CHECK_FALSE(output.finish());
-  CHECK(output.events().write_null());
+  CHECK(output.events().write_null().failed());
   REQUIRE(plan.restore_into(ref, serialization::reader_node{*logical}));
   auto wire = messagepack::encode(plan, ref.as_const()).value();
   target.n = 0;
@@ -185,7 +185,7 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   CHECK_FALSE(json::restore_into(plan, ref, R"({"count":12,"extra":[[[5]]]})",
                                  {.max_depth = 3, .ignore_unknown_fields = true}));
   CHECK(target.n == 9);
-  auto missing = plan.restore_into(ref, data::value::record({}, {}).value());
+  auto missing = plan.restore_into(ref, caors::value::record({}, {}).value());
   REQUIRE_FALSE(missing);
   CHECK(missing.error().cause == serialization::errc::not_found);
   CHECK(missing.error().path == containers::vector<containers::string>{"count"});
@@ -197,13 +197,13 @@ TEST_CASE("普通格式读取 Codec 契约失败时保留路径与偏移", "[ser
       return data_schema::build(std::array<schema_node, 4>{
                                     schema_record{{}, 0, {{"samples", 1, true}}},
                                     schema_sequence{2}, schema_record{{}, 0, {{"count", 3, true}}},
-                                    data::value_kind::int64})
+                                    caors::value_kind::int64})
           .value();
     }
   };
   auto registry = registry_with_codec<samples_codec>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<sample>(plan_operation::restore_into));
+  REQUIRE(builder.add_root<sample>(plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto type = registry.resolve<sample>();
   auto plan = plans.find(type).value();
@@ -271,8 +271,8 @@ TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并�
   CHECK(codec.can_construct());
   CHECK(codec.can_restore_into());
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::construct |
-                                           plan_operation::restore_into));
+  REQUIRE(builder.add_root(type, plan_operation::capture | plan_operation::construct |
+                                           plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(type).value();
   sample item{47};
@@ -304,11 +304,11 @@ TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并�
     CHECK(item.n == 11);
   }
   SECTION("拒绝不匹配的逻辑数据并保留原生错误") {
-    auto status = root.restore_into(ref, data::value{false});
+    auto status = root.restore_into(ref, caors::value{false});
     REQUIRE_FALSE(status);
     CHECK(status.error().cause == serialization::errc::invalid_argument);
     CHECK(item.n == 11);
-    CHECK_FALSE(root.construct(data::value{}));
+    CHECK_FALSE(root.construct(caors::value{}));
   }
 }
 
@@ -316,9 +316,9 @@ TEST_CASE("Codec 三个方向分别授权且不会回退到其他策略", "[seri
   auto check = []<typename C>(plan_operation good, plan_operation missing) {
     auto registry = registry_with_codec<C>();
     plan_set_builder builder{registry};
-    REQUIRE_FALSE(builder.add_root<sample>(good));
+    REQUIRE(builder.add_root<sample>(good).ok());
     REQUIRE(builder.build());
-    REQUIRE_FALSE(builder.add_root<sample>(missing));
+    REQUIRE(builder.add_root<sample>(missing).ok());
     auto built = builder.build();
     REQUIRE_FALSE(built);
     CHECK(built.error().cause == serialization::errc::unsupported);
@@ -342,28 +342,28 @@ TEST_CASE("只提供构造的 Codec 可向记录 setter 安装候选，失败时
   };
   constexpr auto outer_id = guid::literal("ef0af648-fc94-4b70-ae59-e3811f6cfdee");
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<sample>(sample_id)
+  REQUIRE(types.type<sample>(sample_id)
                     .capability(serialization::cap::codec::of<sample, decode>())
-                    .commit());
-  REQUIRE_FALSE(types.type<envelope>(outer_id)
+                    .commit().ok());
+  REQUIRE(types.type<envelope>(outer_id)
                     .metadata(record{})
                     .property<&envelope::get, &envelope::set>("inner")(field{})
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   auto type = registry.resolve<envelope>();
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root(type, plan_operation::restore_into));
+  REQUIRE(plans.add_root(type, plan_operation::restore_into).ok());
   auto compiled = plans.build().value();
   auto root = compiled.find(type).value();
   envelope object;
   auto target = meta::make_any_ref(type, object);
-  data::record_field count{"count", data::value{11}};
-  data::record_field inner{"inner", data::value::record({}, std::span{&count, 1U}).value()};
-  REQUIRE(root.restore_into(target, data::value::record(outer_id, std::span{&inner, 1U}).value()));
+  caors::record_field count{"count", caors::value{11}};
+  caors::record_field inner{"inner", caors::value::record({}, std::span{&count, 1U}).value()};
+  REQUIRE(root.restore_into(target, caors::value::record(outer_id, std::span{&inner, 1U}).value()));
   CHECK(object.inner.n == 11);
-  inner.content = data::value{};
+  inner.content = caors::value{};
   auto status =
-      root.restore_into(target, data::value::record(outer_id, std::span{&inner, 1U}).value());
+      root.restore_into(target, caors::value::record(outer_id, std::span{&inner, 1U}).value());
   REQUIRE_FALSE(status);
   REQUIRE(status.error().path.size() == 1);
   CHECK(status.error().path.front() == "inner");
@@ -373,21 +373,21 @@ TEST_CASE("只提供构造的 Codec 可向记录 setter 安装候选，失败时
 struct tagged_map {
   static constexpr bool nullable = false;
   static error write(writer& out, const sample& item) {
-    if (auto e = out.begin_tagged(data::global_tag{sample_id}))
+    if (auto e = out.begin_tagged(caors::global_tag{sample_id}); e.failed())
       return e;
-    if (auto e = out.begin_map(1))
+    if (auto e = out.begin_map(1); e.failed())
       return e;
-    if (auto e = out.key(data::value{7U}))
+    if (auto e = out.key(caors::value{7U}); e.failed())
       return e;
-    if (auto e = out.begin_sequence(data::sequence_mode::identified, 1))
+    if (auto e = out.begin_sequence(caors::sequence_mode::identified, 1); e.failed())
       return e;
-    if (auto e = out.element_identity(sample_id))
+    if (auto e = out.element_identity(sample_id); e.failed())
       return e;
-    if (auto e = out.write_i64(item.n))
+    if (auto e = out.write_i64(item.n); e.failed())
       return e;
-    if (auto e = out.end_sequence())
+    if (auto e = out.end_sequence(); e.failed())
       return e;
-    if (auto e = out.end_map())
+    if (auto e = out.end_map(); e.failed())
       return e;
     return out.end_tagged();
   }
@@ -396,7 +396,7 @@ struct tagged_map {
 TEST_CASE("Codec 的嵌套容器保留标签、键和元素身份并计入共享预算", "[serialization][codec]") {
   auto registry = registry_with_codec<tagged_map>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<sample>());
+  REQUIRE(builder.add_root<sample>().ok());
   auto plans = builder.build().value();
   const auto type = registry.resolve<sample>();
   auto root = plans.find(type).value();
@@ -409,7 +409,7 @@ TEST_CASE("Codec 的嵌套容器保留标签、键和元素身份并计入共享
   REQUIRE(value);
   reader_node tagged{*value};
   REQUIRE(tagged.tag());
-  CHECK(*tagged.tag() == data::value_tag{data::global_tag{sample_id}});
+  CHECK(*tagged.tag() == caors::value_tag{caors::global_tag{sample_id}});
   auto map = tagged.content();
   REQUIRE(map);
   auto key = map->key_at(0);
@@ -434,7 +434,7 @@ struct malformed {
       (void)out.write_null();
       return {};
     }
-    if (auto e = out.begin_sequence(data::sequence_mode::positional, 1))
+    if (auto e = out.begin_sequence(caors::sequence_mode::positional, 1); e.failed())
       return e;
     return {};
   }
@@ -443,7 +443,7 @@ struct malformed {
 TEST_CASE("Codec 错误的事件序列不能发布部分值", "[serialization][codec]") {
   auto registry = registry_with_codec<malformed>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<sample>());
+  REQUIRE(builder.add_root<sample>().ok());
   auto plans = builder.build().value();
   auto type = registry.resolve<sample>();
   auto root = plans.find(type).value();
@@ -459,22 +459,22 @@ TEST_CASE("冻结计划拒绝错误的 Codec 宿主与冲突的显式策略", "[
   meta::registry_builder builder;
   struct other {};
   SECTION("错误宿主") {
-    REQUIRE_FALSE(builder.type<other>(sample_id)
+    REQUIRE(builder.type<other>(sample_id)
                       .capability(serialization::cap::codec::of<sample, full_codec>())
-                      .commit());
+                      .commit().ok());
   }
   SECTION("同一宿主选择两种策略") {
-    REQUIRE_FALSE(builder.type<sample>(sample_id)
+    REQUIRE(builder.type<sample>(sample_id)
                       .metadata(record{})
                       .metadata(use_capability<serialization::cap::codec>{})
                       .capability(serialization::cap::codec::of<sample, full_codec>())
-                      .commit());
+                      .commit().ok());
   }
   auto registry = builder.build().value();
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root(registry.resolve(caors::type_id_of<other>())
+  REQUIRE(plans.add_root(registry.resolve(caors::type_id_of<other>())
                                    ? registry.resolve<other>()
-                                   : registry.resolve<sample>()));
+                                   : registry.resolve<sample>()).ok());
   CHECK_FALSE(plans.build());
 }
 
@@ -511,23 +511,23 @@ TEST_CASE("同一数组的序列和自定义映射绑定分别安装自己的候
   auto native = types.type<pair_array>(sample_id);
   auto mapping = mc::model<mc::associative, single_mapping>::make();
   native.capability(mapping);
-  data::value input;
+  caors::value input;
   SECTION("按映射写入唯一键值对") {
     native.metadata(use_capability<mc::associative>{});
-    input = data::value::map(std::array{data::map_entry{data::value{5}, data::value{9}}}).value();
+    input = caors::value::map(std::array{caors::map_entry{caors::value{5}, caors::value{9}}}).value();
   }
   SECTION("按位置顺序写入两个元素") {
     native.metadata(use_capability<mc::sequence>{});
-    input = data::value::sequence(data::sequence_mode::positional,
-                                  std::array{data::sequence_element{{}, data::value{5}},
-                                             data::sequence_element{{}, data::value{9}}})
+    input = caors::value::sequence(caors::sequence_mode::positional,
+                                  std::array{caors::sequence_element{{}, caors::value{5}},
+                                             caors::sequence_element{{}, caors::value{9}}})
                 .value();
   }
-  REQUIRE_FALSE(native.commit());
+  REQUIRE(native.commit().ok());
   auto registry = types.build().value();
   auto type = registry.resolve<pair_array>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into));
+  REQUIRE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into).ok());
   auto plans = builder.build();
   REQUIRE(plans);
   auto root = plans->find(type).value();
@@ -557,32 +557,32 @@ TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力�
   auto native = types.type<pair_array>(sample_id);
   native.capability(mc::model<mc::associative, single_mapping>::make());
   native.capability(mc::model<mc::representation, array_expression>::make());
-  data::value_kind expected = data::value_kind::null;
+  caors::value_kind expected = caors::value_kind::null;
   std::int64_t expected_number = 10;
   containers::vector<containers::string> conflicts;
   auto op = plan_operation::capture;
   SECTION("两种默认能力必须点名") { conflicts = {"associative", "sequence"}; }
   SECTION("专门登记的 Codec 优先于两个默认能力") {
     native.capability(codec::of<pair_array, sum_codec>());
-    expected = data::value_kind::int64;
+    expected = caors::value_kind::int64;
   }
   SECTION("显式选择序列优先于 Codec") {
     native.capability(codec::of<pair_array, sum_codec>()).metadata(use_capability<mc::sequence>{});
-    expected = data::value_kind::sequence;
+    expected = caors::value_kind::sequence;
   }
   SECTION("显式选择原生表达优先于 Codec 和容器绑定") {
     native.capability(codec::of<pair_array, sum_codec>())
         .metadata(use_capability<mc::representation>{});
-    expected = data::value_kind::int64;
+    expected = caors::value_kind::int64;
     expected_number = 3;
   }
   SECTION("显式选择关联容器") {
     native.metadata(use_capability<mc::associative>{});
-    expected = data::value_kind::map;
+    expected = caors::value_kind::map;
   }
   SECTION("显式 Record 授权支持具有固有序列能力的类型") {
     native.metadata(record{record_policy::all});
-    expected = data::value_kind::record;
+    expected = caors::value_kind::record;
   }
   SECTION("两个显式选择冲突") {
     native.metadata(use_capability<mc::sequence>{}).metadata(use_capability<mc::associative>{});
@@ -596,11 +596,11 @@ TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力�
     native.capability(codec::of<pair_array, sum_codec>());
     op = plan_operation::restore_into;
   }
-  REQUIRE_FALSE(native.commit());
+  REQUIRE(native.commit().ok());
   auto registry = types.build().value();
   auto type = registry.resolve<pair_array>();
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root(type, op));
+  REQUIRE(plans.add_root(type, op).ok());
   auto compiled = plans.build();
   if (!conflicts.empty()) {
     REQUIRE_FALSE(compiled);
@@ -617,7 +617,7 @@ TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力�
   auto value = compiled->find(type).value().capture(meta::make_any_ref(type, input));
   REQUIRE(value);
   REQUIRE(value->kind() == expected);
-  if (expected == data::value_kind::int64)
+  if (expected == caors::value_kind::int64)
     CHECK(*value->get_if<std::int64_t>() == expected_number);
 }
 
@@ -627,16 +627,16 @@ TEST_CASE("子类型策略歧义保留字段路径并限定在登记它的注册
     pair_array items;
   };
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<pair_array>(sample_id)
+  REQUIRE(types.type<pair_array>(sample_id)
                     .capability(mc::model<mc::associative, single_mapping>::make())
-                    .commit());
-  REQUIRE_FALSE(types.type<holder>(guid::literal("eec99fbe-b7e7-4f81-9710-96b77aed9114"))
+                    .commit().ok());
+  REQUIRE(types.type<holder>(guid::literal("eec99fbe-b7e7-4f81-9710-96b77aed9114"))
                     .metadata(record{record_policy::all})
                     .property<&holder::items>("items")
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root<holder>());
+  REQUIRE(plans.add_root<holder>().ok());
   auto result = plans.build();
   REQUIRE_FALSE(result);
   REQUIRE(result.error().path.size() == 1);
@@ -648,26 +648,26 @@ TEST_CASE("子类型策略歧义保留字段路径并限定在登记它的注册
 
   auto other = meta::registry_builder{}.build().value();
   plan_set_builder defaults{other};
-  REQUIRE_FALSE(defaults.add_root<pair_array>());
+  REQUIRE(defaults.add_root<pair_array>().ok());
   auto compiled = defaults.build().value();
   pair_array values{1, 2};
   auto type = other.resolve<pair_array>();
   auto captured = compiled.find(type).value().capture(meta::make_any_ref(type, values));
   REQUIRE(captured);
-  CHECK(captured->kind() == data::value_kind::sequence);
+  CHECK(captured->kind() == caors::value_kind::sequence);
 }
 
 TEST_CASE("显式记录优先于为同一类型登记的 Codec", "[serialization][codec]") {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<sample>(sample_id)
+  REQUIRE(types.type<sample>(sample_id)
                     .capability(serialization::cap::codec::of<sample, full_codec>())
                     .metadata(record{record_policy::all})
                     .property<&sample::n>("native_count")
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   auto type = registry.resolve<sample>();
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root(type));
+  REQUIRE(plans.add_root(type).ok());
   auto compiled = plans.build().value();
   sample input{5};
   auto value = compiled.find(type).value().capture(meta::make_any_ref(type, input)).value();
@@ -686,17 +686,17 @@ struct parameter_codec {
   static data_schema schema() {
     return data_schema::build(std::array<schema_node, 3>{
                                   schema_record{{}, 0, {{"type", 1, true}, {"value", 2, true}}},
-                                  data::value_kind::guid, data::value_kind::int64})
+                                  caors::value_kind::guid, caors::value_kind::int64})
         .value();
   }
   static error write(writer& out, const parameter& p, codec_write_context& ctx) {
-    if (auto e = out.begin_record({}, 2))
+    if (auto e = out.begin_record({}, 2); e.failed())
       return e;
-    if (auto e = out.field("type"))
+    if (auto e = out.field("type"); e.failed())
       return e;
-    if (auto e = out.write_guid(p.value.get_type().guid()))
+    if (auto e = out.write_guid(p.value.get_type().guid()); e.failed())
       return e;
-    if (auto e = ctx.write_dynamic_field("value", p.value.borrow()))
+    if (auto e = ctx.write_dynamic_field("value", p.value.borrow()); e.failed())
       return e;
     return out.end_record();
   }
@@ -721,20 +721,20 @@ TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型
   constexpr auto minutes_id = guid::literal("38a2fcd7-d65d-4aa8-b7c5-7b91c537fa29");
   auto make_registry = [&] {
     meta::registry_builder types;
-    REQUIRE_FALSE(types.type<seconds>(seconds_id).capability(codec::of<seconds>()).commit());
-    REQUIRE_FALSE(
-        types.type<milliseconds>(millis_id).capability(codec::of<milliseconds>()).commit());
-    REQUIRE_FALSE(types.type<minutes>(minutes_id).capability(codec::of<minutes>()).commit());
-    REQUIRE_FALSE(types.type<parameter>(guid::literal("cc238299-876f-4f1b-a80a-8458062bfaed"))
+    REQUIRE(types.type<seconds>(seconds_id).capability(codec::of<seconds>()).commit().ok());
+    REQUIRE(
+        types.type<milliseconds>(millis_id).capability(codec::of<milliseconds>()).commit().ok());
+    REQUIRE(types.type<minutes>(minutes_id).capability(codec::of<minutes>()).commit().ok());
+    REQUIRE(types.type<parameter>(guid::literal("cc238299-876f-4f1b-a80a-8458062bfaed"))
                       .capability(codec::of<parameter, parameter_codec, seconds, milliseconds>())
-                      .commit());
+                      .commit().ok());
     return types.build().value();
   };
   auto registry = make_registry();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(
-      builder.add_root<parameter>(plan_operation::capture | plan_operation::restore_into));
-  REQUIRE_FALSE(builder.add_root<minutes>());
+  REQUIRE(
+      builder.add_root<parameter>(plan_operation::capture | plan_operation::restore_into).ok());
+  REQUIRE(builder.add_root<minutes>().ok());
   auto plans = builder.build().value();
   auto type = registry.resolve<parameter>();
   auto plan = plans.find(type).value();
@@ -761,7 +761,7 @@ TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型
   CHECK_FALSE(plan.restore_into(meta::make_any_ref(type, restored), valid, {.max_nodes = 2}));
   for (auto id : {minutes_id, guid{}}) {
     auto value =
-        data::replace_path(valid, data::value_path{data::property_step{"type"}}, data::value{id})
+        caors::replace_path(valid, caors::value_path{caors::property_step{"type"}}, caors::value{id})
             .value();
     auto rejected = plan.restore_into(meta::make_any_ref(type, restored), value);
     REQUIRE_FALSE(rejected);
@@ -790,13 +790,13 @@ struct envelope_codec {
     return data_schema::build(
                std::array<schema_node, 3>{schema_record{{}, 0, {{"payload", 1, true}}},
                                           schema_record{{}, 0, {{"count", 2, true}}},
-                                          data::value_kind::int64})
+                                          caors::value_kind::int64})
         .value();
   }
   static error write(writer& out, const envelope_sample& v, codec_write_context& ctx) {
-    if (auto e = out.begin_record({}, 1))
+    if (auto e = out.begin_record({}, 1); e.failed())
       return e;
-    if (auto e = ctx.write_field("payload", v.payload))
+    if (auto e = ctx.write_field("payload", v.payload); e.failed())
       return e;
     return out.end_record();
   }
@@ -819,7 +819,7 @@ struct envelope_codec {
 TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[serialization][codec]") {
   using codec = serialization::cap::codec;
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<sample>(sample_id).capability(codec::of<sample, full_codec>()).commit());
+  REQUIRE(types.type<sample>(sample_id).capability(codec::of<sample, full_codec>()).commit().ok());
   const auto parent_id = guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97");
   auto binding = codec::of<envelope_sample, envelope_codec, sample>();
   bool declared = true;
@@ -828,12 +828,12 @@ TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[seri
     binding = codec::of<envelope_sample, envelope_codec>();
     declared = false;
   }
-  REQUIRE_FALSE(types.type<envelope_sample>(parent_id).capability(std::move(binding)).commit());
+  REQUIRE(types.type<envelope_sample>(parent_id).capability(std::move(binding)).commit().ok());
   auto registry = types.build().value();
   auto type = registry.resolve<envelope_sample>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into |
-                                           plan_operation::construct));
+  REQUIRE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into |
+                                           plan_operation::construct).ok());
   auto plans = builder.build().value();
   REQUIRE_FALSE(plans.find(registry.resolve<sample>()));
   auto compiled = plans.find(type).value();
@@ -885,10 +885,10 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
   struct child_codec : tagged_map, decode {
     static data_schema schema() {
       return data_schema::build(
-                 std::array<schema_node, 5>{schema_tagged{{{data::global_tag{sample_id}, 1}}},
-                                            schema_map{2, 3}, data::value_kind::uint64,
-                                            schema_sequence{4, data::sequence_mode::identified},
-                                            data::value_kind::string})
+                 std::array<schema_node, 5>{schema_tagged{{{caors::global_tag{sample_id}, 1}}},
+                                            schema_map{2, 3}, caors::value_kind::uint64,
+                                            schema_sequence{4, caors::sequence_mode::identified},
+                                            caors::value_kind::string})
           .value();
     }
   };
@@ -899,15 +899,15 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
   };
   using codec = serialization::cap::codec;
   meta::registry_builder types;
-  REQUIRE_FALSE(
-      types.type<sample>(sample_id).capability(codec::of<sample, child_codec>()).commit());
-  REQUIRE_FALSE(types.type<envelope_sample>(guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97"))
+  REQUIRE(
+      types.type<sample>(sample_id).capability(codec::of<sample, child_codec>()).commit().ok());
+  REQUIRE(types.type<envelope_sample>(guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97"))
                     .capability(codec::of<envelope_sample, parent_codec, sample>())
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(
-      builder.add_root<envelope_sample>(plan_operation::capture | plan_operation::restore_into));
+  REQUIRE(
+      builder.add_root<envelope_sample>(plan_operation::capture | plan_operation::restore_into).ok());
   auto plans = builder.build();
   REQUIRE(plans);
   auto type = registry.resolve<envelope_sample>();
@@ -922,9 +922,9 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
   CHECK(written.error().phase == plan_phase::capture);
 
   value_writer out;
-  REQUIRE_FALSE(tagged_map::write(out.events(), source.payload));
-  data::record_field field{"payload", out.finish().value()};
-  auto restored = plan.restore_into(host, data::value::record({}, std::span{&field, 1U}).value());
+  REQUIRE(tagged_map::write(out.events(), source.payload).ok());
+  caors::record_field field{"payload", out.finish().value()};
+  auto restored = plan.restore_into(host, caors::value::record({}, std::span{&field, 1U}).value());
   REQUIRE_FALSE(restored);
   CHECK(restored.error().cause == serialization::errc::invalid_type);
   CHECK(restored.error().path == path);
@@ -935,15 +935,15 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
 TEST_CASE("父 Codec 在冻结时按执行方向检查子计划", "[serialization][codec]") {
   using codec = serialization::cap::codec;
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<sample>(sample_id).capability(codec::of<sample, encode>()).commit());
-  REQUIRE_FALSE(types.type<envelope_sample>(guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97"))
+  REQUIRE(types.type<sample>(sample_id).capability(codec::of<sample, encode>()).commit().ok());
+  REQUIRE(types.type<envelope_sample>(guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97"))
                     .capability(codec::of<envelope_sample, envelope_codec, sample>())
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<envelope_sample>(plan_operation::capture));
+  REQUIRE(builder.add_root<envelope_sample>(plan_operation::capture).ok());
   REQUIRE(builder.build());
-  REQUIRE_FALSE(builder.add_root<envelope_sample>(plan_operation::restore_into));
+  REQUIRE(builder.add_root<envelope_sample>(plan_operation::restore_into).ok());
   auto rejected = builder.build();
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().cause == serialization::errc::unsupported);
@@ -963,13 +963,13 @@ TEST_CASE("多个 Codec 读取同一存档时共用委托节点额度", "[serial
   using codec = serialization::cap::codec;
   using list = std::vector<envelope_sample>;
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<sample>(sample_id).capability(codec::of<sample, full_codec>()).commit());
-  REQUIRE_FALSE(types.type<envelope_sample>(guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97"))
+  REQUIRE(types.type<sample>(sample_id).capability(codec::of<sample, full_codec>()).commit().ok());
+  REQUIRE(types.type<envelope_sample>(guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97"))
                     .capability(codec::of<envelope_sample, repeated_decode, sample>())
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<list>(plan_operation::construct));
+  REQUIRE(builder.add_root<list>(plan_operation::construct).ok());
   auto plans = builder.build().value();
   auto plan = plans.find(registry.resolve<list>()).value();
   auto input = json::decode(plan.export_schema().value(),

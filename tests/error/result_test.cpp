@@ -14,7 +14,7 @@
 TEST_CASE("result - carries value or error status", "[error]") {
   caors::result<int> ok = caors::ok(42);
   CHECK(ok);
-  CHECK(ok.succeeded());
+  CHECK(ok.ok());
   CHECK_FALSE(ok.failed());
   CHECK(ok.has_value());
   CHECK(*ok == 42);
@@ -22,10 +22,10 @@ TEST_CASE("result - carries value or error status", "[error]") {
 
   caors::result<int> failed = caors::fail<int>(caors::error{caors::errc::invalid_argument});
   CHECK_FALSE(failed);
-  CHECK_FALSE(failed.succeeded());
+  CHECK_FALSE(failed.ok());
   CHECK(failed.failed());
   CHECK_FALSE(failed.has_value());
-  CHECK(failed.error());
+  CHECK(failed.error().failed());
   CHECK(failed.error().code().category() == caors::error_category());
   CHECK(failed.error() == caors::errc::invalid_argument);
   CHECK(failed.value_or(7) == 7);
@@ -65,7 +65,7 @@ TEST_CASE("result - supports void result helpers", "[error]") {
   caors::result<void> failed = caors::fail(caors::error{caors::errc::unsupported});
   CHECK_FALSE(failed);
   CHECK_FALSE(failed.has_value());
-  CHECK(failed.error());
+  CHECK(failed.error().failed());
   CHECK(failed.error().code().category() == caors::error_category());
   CHECK(failed.error() == caors::errc::unsupported);
 }

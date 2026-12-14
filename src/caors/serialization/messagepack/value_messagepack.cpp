@@ -15,7 +15,7 @@
 namespace caors::serialization {
 namespace {
 namespace mp = detail::mp;
-using data::value;
+using caors::value;
 // 数组信封区分命名记录、两种序列和两种分支。普通 map 始终对应严格键映射。
 enum class wrapper : std::uint8_t {
   record = 0,
@@ -30,21 +30,21 @@ error large() { return std::make_error_code(std::errc::value_too_large); }
 class encoder {
 public:
   explicit encoder(value_format_limits limits) : limits_(limits) {}
-  result<core::shared_byte_buffer> run(const value& v, const data_schema* schema = nullptr) {
+  result<caors::shared_byte_buffer> run(const value& v, const data_schema* schema = nullptr) {
     if (limits_.max_depth > 256)
       return unexpected{error{errc::invalid_argument}};
     if (schema) {
       if (auto checked = schema->validate(v, limits_); !checked)
         return unexpected{checked.error().cause};
       schema_ = schema->nodes();
-      if (auto e = guided(schema->root(), v, 1))
+      if (auto e = guided(schema->root(), v, 1); e.failed())
         return unexpected{e};
     } else {
       byte(0x93);
-      if (auto e = mp::append_string(out_, signature))
+      if (auto e = mp::append_string(out_, signature); e.failed())
         return unexpected{e};
       byte(1);
-      if (auto e = node(v, 1))
+      if (auto e = node(v, 1); e.failed())
         return unexpected{e};
     }
     if (out_.size() > limits_.max_bytes)
@@ -80,25 +80,25 @@ private:
     if (!room(1))
       return large();
     const auto& shape = schema_[index];
-    if (auto* opt = std::get_if<schema_optional>(&shape); opt && v.kind() != data::value_kind::null)
+    if (auto* opt = std::get_if<schema_optional>(&shape); opt && v.kind() != caors::value_kind::null)
       return guided(opt->element, v, depth);
     if (std::holds_alternative<schema_opaque>(shape))
       return node(v, depth);
     if (auto* r = v.as_record()) {
       const auto& fields = std::get<schema_record>(shape).fields;
-      if (auto e = container(true, r->fields.size()))
+      if (auto e = container(true, r->fields.size()); e.failed())
         return e;
       for (const auto& f : r->fields) {
-        if (auto e = text(f.name))
+        if (auto e = text(f.name); e.failed())
           return e;
         const auto it = std::ranges::lower_bound(fields, f.name, {}, &schema_field::name);
-        if (auto e = guided(it->child, f.content, depth + 1))
+        if (auto e = guided(it->child, f.content, depth + 1); e.failed())
           return e;
       }
       return {};
     }
     if (auto* seq = v.as_sequence()) {
-      if (auto e = container(false, seq->elements.size()))
+      if (auto e = container(false, seq->elements.size()); e.failed())
         return e;
       const auto child = std::get<schema_sequence>(shape).element;
       for (const auto& item : seq->elements) {
@@ -106,29 +106,29 @@ private:
           byte(0x92);
           guid(item.identity);
         }
-        if (auto e = guided(child, item.content, depth + 1))
+        if (auto e = guided(child, item.content, depth + 1); e.failed())
           return e;
       }
       return {};
     }
     if (auto* m = v.as_map()) {
       const auto& def = std::get<schema_map>(shape);
-      if (auto e = container(true, m->entries.size()))
+      if (auto e = container(true, m->entries.size()); e.failed())
         return e;
       for (const auto& item : m->entries) {
-        if (auto e = guided(def.key, item.key, depth + 1))
+        if (auto e = guided(def.key, item.key, depth + 1); e.failed())
           return e;
-        if (auto e = guided(def.mapped, item.content, depth + 1))
+        if (auto e = guided(def.mapped, item.content, depth + 1); e.failed())
           return e;
       }
       return {};
     }
     if (auto* t = v.as_tagged()) {
       byte(0x92);
-      if (auto* g = std::get_if<data::global_tag>(&t->tag))
+      if (auto* g = std::get_if<caors::global_tag>(&t->tag))
         guid(g->id);
       else
-        mp::append_unsigned(out_, std::get<data::scoped_tag>(t->tag).id);
+        mp::append_unsigned(out_, std::get<caors::scoped_tag>(t->tag).id);
       const auto& cases = std::get<schema_tagged>(shape).cases;
       return guided(std::ranges::find(cases, t->tag, &schema_case::tag)->child, t->content,
                     depth + 1);
@@ -170,7 +170,7 @@ private:
       guid(*id);
     else if (auto* str = v.as_string())
       return text(*str);
-    else if (auto* b = v.get_if<core::shared_byte_buffer>()) {
+    else if (auto* b = v.get_if<caors::shared_byte_buffer>()) {
       auto bytes = b->view();
       auto n = bytes.size();
       if (n > limits_.max_binary_bytes || n > UINT32_MAX || !room(n))
@@ -189,42 +189,42 @@ private:
     } else if (auto* r = v.as_record()) {
       wrapped(wrapper::record, 3);
       guid(r->type);
-      if (auto e = container(true, r->fields.size()))
+      if (auto e = container(true, r->fields.size()); e.failed())
         return e;
       for (const auto& f : r->fields) {
-        if (auto e = text(f.name))
+        if (auto e = text(f.name); e.failed())
           return e;
-        if (auto e = node(f.content, depth + 1))
+        if (auto e = node(f.content, depth + 1); e.failed())
           return e;
       }
     } else if (auto* s = v.as_sequence()) {
-      const bool ids = s->mode == data::sequence_mode::identified;
+      const bool ids = s->mode == caors::sequence_mode::identified;
       wrapped(ids ? wrapper::identified : wrapper::positional, 2);
-      if (auto e = container(false, s->elements.size()))
+      if (auto e = container(false, s->elements.size()); e.failed())
         return e;
       for (const auto& item : s->elements) {
         if (ids) {
           byte(0x92);
           guid(item.identity);
         }
-        if (auto e = node(item.content, depth + 1))
+        if (auto e = node(item.content, depth + 1); e.failed())
           return e;
       }
     } else if (auto* m = v.as_map()) {
-      if (auto e = container(true, m->entries.size()))
+      if (auto e = container(true, m->entries.size()); e.failed())
         return e;
       for (const auto& item : m->entries) {
-        if (auto e = node(item.key, depth + 1))
+        if (auto e = node(item.key, depth + 1); e.failed())
           return e;
-        if (auto e = node(item.content, depth + 1))
+        if (auto e = node(item.content, depth + 1); e.failed())
           return e;
       }
     } else if (auto* t = v.as_tagged()) {
-      if (auto* g = std::get_if<data::global_tag>(&t->tag)) {
+      if (auto* g = std::get_if<caors::global_tag>(&t->tag)) {
         wrapped(wrapper::global, 3);
         guid(g->id);
       } else {
-        const auto& tag = std::get<data::scoped_tag>(t->tag);
+        const auto& tag = std::get<caors::scoped_tag>(t->tag);
         wrapped(wrapper::scoped, 4);
         guid(tag.domain);
         mp::append_unsigned(out_, tag.id);
@@ -236,7 +236,7 @@ private:
   }
   std::span<const schema_node> schema_;
   value_format_limits limits_;
-  core::byte_buffer out_;
+  caors::byte_buffer out_;
 };
 
 class decoder {
@@ -327,7 +327,7 @@ private:
       mp::map_header h;
       if (size != 3 || !take(type) || !take(h) || !count(h.count))
         return false;
-      stack.push_back({data::value_record{type, {}}, &out, h.count});
+      stack.push_back({caors::value_record{type, {}}, &out, h.count});
       return true;
     }
     case wrapper::positional:
@@ -336,8 +336,8 @@ private:
       mp::array_header h;
       if (size != 2 || !take(h) || !count(h.count))
         return false;
-      const auto mode = ids ? data::sequence_mode::identified : data::sequence_mode::positional;
-      stack.push_back({data::value_sequence{mode, {}}, &out, h.count});
+      const auto mode = ids ? caors::sequence_mode::identified : caors::sequence_mode::positional;
+      stack.push_back({caors::value_sequence{mode, {}}, &out, h.count});
       return true;
     }
     case wrapper::global:
@@ -346,21 +346,21 @@ private:
       identity::guid domain;
       if (size != (local ? 4u : 3u) || !take(domain))
         return false;
-      data::value_tag tag = data::global_tag{domain};
+      caors::value_tag tag = caors::global_tag{domain};
       if (local) {
         std::uint64_t number{};
         if (!take(number) || number > UINT32_MAX)
           return false;
-        tag = data::scoped_tag{domain, static_cast<std::uint32_t>(number)};
+        tag = caors::scoped_tag{domain, static_cast<std::uint32_t>(number)};
       }
-      stack.push_back({data::tagged_value{tag, {}}, &out, 1});
+      stack.push_back({caors::tagged_value{tag, {}}, &out, 1});
       return true;
     }
     }
     return false;
   }
-  bool guided_scalar(data::value_kind k, const mp::logical_token& item, value& out) {
-    using enum data::value_kind;
+  bool guided_scalar(caors::value_kind k, const mp::logical_token& item, value& out) {
+    using enum caors::value_kind;
     if (k == null)
       return std::holds_alternative<std::monostate>(item);
     if (k == boolean) {
@@ -376,7 +376,7 @@ private:
         return false;
       if (b->size() > limits_.max_binary_bytes)
         return fail(large());
-      out = value{core::shared_byte_buffer::copy(*b)};
+      out = value{caors::shared_byte_buffer::copy(*b)};
       return true;
     }
     if (k == guid || k == string) {
@@ -425,7 +425,7 @@ private:
     } else
       return false;
     const auto convert = [&]<typename T>() {
-      auto num = data::numeric_cast<T>(n);
+      auto num = caors::numeric_cast<T>(n);
       if (!num)
         return fail(std::make_error_code(std::errc::result_out_of_range));
       out = value{*num};
@@ -493,10 +493,10 @@ private:
     if (auto* opaque = std::get_if<schema_opaque>(shape))
       return (opaque->nullable || !std::holds_alternative<std::monostate>(item)) &&
              logical_content(item, depth, out);
-    if (auto* scalar = std::get_if<data::value_kind>(shape))
+    if (auto* scalar = std::get_if<caors::value_kind>(shape))
       return guided_scalar(*scalar, item, out);
     if (auto* e = std::get_if<schema_enum>(shape)) {
-      return guided_scalar(data::value_kind::string, item, out) &&
+      return guided_scalar(caors::value_kind::string, item, out) &&
              (std::ranges::binary_search(e->names, *out.as_string()) ||
               e->aliases.contains(*out.as_string()));
     }
@@ -504,7 +504,7 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count))
         return false;
-      containers::vector<data::record_field> fields;
+      containers::vector<caors::record_field> fields;
       containers::set<std::string_view> unknown;
       for (std::size_t i = 0; i < h->count; ++i) {
         std::string_view name;
@@ -535,7 +535,7 @@ private:
         return false;
       for (const auto& f : record->fields)
         if (f.required && !std::ranges::binary_search(out.as_record()->fields, f.name, {},
-                                                      &data::record_field::name)) {
+                                                      &caors::record_field::name)) {
           failure_.offset = start;
           fail(errc::not_found);
           return path_.field(f.name);
@@ -546,10 +546,10 @@ private:
       auto* h = std::get_if<mp::array_header>(&item);
       if (!h || !count(h->count) || (seq->extent && *seq->extent != h->count))
         return false;
-      containers::vector<data::sequence_element> values;
+      containers::vector<caors::sequence_element> values;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = values.emplace_back();
-        if (seq->mode == data::sequence_mode::identified) {
+        if (seq->mode == caors::sequence_mode::identified) {
           mp::array_header pair;
           if (!take(pair) || pair.count != 2 || !take(e.identity))
             return path_.index(i);
@@ -563,7 +563,7 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count) || h->count > limits_.max_nodes / 2)
         return false;
-      containers::vector<data::map_entry> entries;
+      containers::vector<caors::map_entry> entries;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = entries.emplace_back();
         if (!guided(map->key, depth + 1, e.key))
@@ -577,17 +577,17 @@ private:
     if (!pair || pair->count != 2)
       return false;
     const auto& cases = std::get<schema_tagged>(*shape).cases;
-    data::value_tag tag;
-    if (auto* s = std::get_if<data::scoped_tag>(&cases.front().tag)) {
+    caors::value_tag tag;
+    if (auto* s = std::get_if<caors::scoped_tag>(&cases.front().tag)) {
       std::uint64_t id{};
       if (!take(id) || id > UINT32_MAX)
         return false;
-      tag = data::scoped_tag{s->domain, static_cast<std::uint32_t>(id)};
+      tag = caors::scoped_tag{s->domain, static_cast<std::uint32_t>(id)};
     } else {
       identity::guid id;
       if (!take(id))
         return false;
-      tag = data::global_tag{id};
+      tag = caors::global_tag{id};
     }
     auto branch = std::ranges::find(cases, tag, &schema_case::tag);
     if (branch == cases.end())
@@ -613,7 +613,7 @@ private:
   }
 
   bool next_child(value_frame& parent, value*& out) {
-    if (auto* record = std::get_if<data::value_record>(&parent.data)) {
+    if (auto* record = std::get_if<caors::value_record>(&parent.data)) {
       std::string_view name;
       if (!take(name))
         return false;
@@ -622,15 +622,15 @@ private:
       auto& field = record->fields.emplace_back();
       field.name = name;
       out = &field.content;
-    } else if (auto* seq = std::get_if<data::value_sequence>(&parent.data)) {
+    } else if (auto* seq = std::get_if<caors::value_sequence>(&parent.data)) {
       auto& element = seq->elements.emplace_back();
-      if (seq->mode == data::sequence_mode::identified) {
+      if (seq->mode == caors::sequence_mode::identified) {
         mp::array_header pair;
         if (!take(pair) || pair.count != 2 || !take(element.identity))
           return false;
       }
       out = &element.content;
-    } else if (auto* map = std::get_if<data::value_map>(&parent.data)) {
+    } else if (auto* map = std::get_if<caors::value_map>(&parent.data)) {
       if (!parent.mapped) {
         out = &map->entries.emplace_back().key;
         parent.mapped = true;
@@ -641,7 +641,7 @@ private:
       parent.mapped = false;
       out = &map->entries.back().content;
     } else {
-      out = &std::get<data::tagged_value>(parent.data).content;
+      out = &std::get<caors::tagged_value>(parent.data).content;
     }
     --parent.remaining;
     return true;
@@ -678,13 +678,13 @@ private:
           else if constexpr (std::same_as<T, mp::map_header>) {
             if (!count(v.count) || v.count > limits_.max_nodes / 2)
               return fail(large());
-            stack.push_back({data::value_map{}, &out, v.count});
+            stack.push_back({caors::value_map{}, &out, v.count});
             return true;
           } else {
             if constexpr (std::same_as<T, std::span<const std::byte>>) {
               if (v.size() > limits_.max_binary_bytes)
                 return fail(large());
-              out = value{core::shared_byte_buffer::copy(v)};
+              out = value{caors::shared_byte_buffer::copy(v)};
             } else if constexpr (std::same_as<T, std::string_view>) {
               if (v.size() > limits_.max_string_bytes)
                 return fail(large());
@@ -704,14 +704,14 @@ private:
   value_format_error failure_{errc::invalid_argument, 0};
 };
 } // namespace
-result<core::shared_byte_buffer> messagepack::encode(const value& v, value_format_limits limits) {
+result<caors::shared_byte_buffer> messagepack::encode(const value& v, value_format_limits limits) {
   return encoder{limits}.run(v);
 }
 result<value, value_format_error> messagepack::decode(std::span<const std::byte> b,
                                                       value_format_limits limits) {
   return decoder{b, limits}.run();
 }
-result<core::shared_byte_buffer> messagepack::encode(const data_schema& schema, const value& v,
+result<caors::shared_byte_buffer> messagepack::encode(const data_schema& schema, const value& v,
                                                      value_format_limits limits) {
   return encoder{limits}.run(v, &schema);
 }
@@ -720,7 +720,7 @@ result<value, value_format_error> messagepack::decode(const data_schema& schema,
                                                       value_format_limits limits) {
   return decoder{bytes, limits}.run(&schema);
 }
-result<data::value, value_format_error> detail::decode_document(const data_schema& schema,
+result<caors::value, value_format_error> detail::decode_document(const data_schema& schema,
                                                                 std::span<const std::byte> bytes,
                                                                 value_format_limits limits,
                                                                 decode_path path) {

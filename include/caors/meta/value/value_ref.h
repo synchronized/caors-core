@@ -79,7 +79,7 @@ public:
     }();
     basic_value_ref ref;
     if (native) {
-      ref.storage_ = core::erased_storage(resource);
+      ref.storage_ = caors::erased_storage(resource);
       ref.storage_.template emplace<Model>(std::move(model));
       ref.type_ = std::move(native);
       ref.ops_ = &ops;
@@ -212,7 +212,7 @@ private:
     return valid() ? ops_->access(storage_.data()) : location_access{};
   }
   type type_{};
-  core::erased_storage storage_{};
+  caors::erased_storage storage_{};
   const detail::location_ops* ops_ = nullptr;
 };
 

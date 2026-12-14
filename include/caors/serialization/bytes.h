@@ -7,7 +7,7 @@
 #include <cstddef>
 namespace caors::serialization {
 /** @brief 序列化编码的拥有式字节结果；不包含文件或流语义。 */
-using core::byte_buffer;
+using caors::byte_buffer;
 /** @brief 编码操作返回的字节结果。 */
 using byte_buffer_result = result<byte_buffer>;
 /** @brief 使用指定分配器构造编码缓冲区。 */

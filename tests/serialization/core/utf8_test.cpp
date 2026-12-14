@@ -39,15 +39,15 @@ TEST_CASE("serialization - JSON and MessagePack reject malformed UTF-8 text", "[
     CHECK(direct.read_string(decoded).failed());
     CHECK(decoded == "unchanged");
     CHECK(messagepack::parse(fixstr(bytes)).failed());
-    CHECK_FALSE(caors::data::value::text(bytes));
+    CHECK_FALSE(caors::value::text(bytes));
 
     json::field_writer json;
     CHECK(json.write_string(bytes).failed());
-    REQUIRE(json.write_string("ok").succeeded());
+    REQUIRE(json.write_string("ok").ok());
     CHECK(json.text() == R"("ok")");
     messagepack::field_writer packed;
     CHECK(packed.write_string(bytes).failed());
-    REQUIRE(packed.write_string("ok").succeeded());
+    REQUIRE(packed.write_string("ok").ok());
     CHECK(packed.bytes() == fixstr("ok"));
   }
 }
@@ -59,20 +59,20 @@ TEST_CASE("serialization - format writers and readers preserve UTF-8 boundary sc
   const auto bytes = "\0\x7F\xC2\x80\xDF\xBF\xE0\xA0\x80\xED\x9F\xBF"
                      "\xEE\x80\x80\xEF\xBF\xBF\xF0\x90\x80\x80\xF4\x8F\xBF\xBF"sv;
   json::field_writer json;
-  REQUIRE(json.write_string(bytes).succeeded());
+  REQUIRE(json.write_string(bytes).ok());
   const auto dom = json::parse(json.text());
-  REQUIRE(dom.succeeded());
+  REQUIRE(dom.ok());
   CHECK(*dom->as_string() == bytes);
   caors::containers::string decoded;
   json::field_reader direct{json.text()};
-  REQUIRE(direct.read_string(decoded).succeeded());
+  REQUIRE(direct.read_string(decoded).ok());
   CHECK(decoded == bytes);
 
-  const auto packed = messagepack::encode_plain(caors::data::value::text(bytes).value());
-  REQUIRE(packed.succeeded());
+  const auto packed = messagepack::encode_plain(caors::value::text(bytes).value());
+  REQUIRE(packed.ok());
   CHECK(*packed == fixstr(bytes));
   const auto unpacked = messagepack::parse(*packed);
-  REQUIRE(unpacked.succeeded());
+  REQUIRE(unpacked.ok());
   CHECK(*unpacked->as_string() == bytes);
 }
 
@@ -92,25 +92,25 @@ TEST_CASE("serialization - rejected text leaves the writer field available", "[s
   field_schema field{};
   for (field_writer* output :
        {static_cast<field_writer*>(&json), static_cast<field_writer*>(&packed)}) {
-    REQUIRE(output->begin_object().succeeded());
+    REQUIRE(output->begin_object().ok());
     field.field_name = caors::string_name{"first"};
-    REQUIRE(output->begin_field(field).succeeded());
-    REQUIRE(output->write_null().succeeded());
-    REQUIRE(output->end_field().succeeded());
+    REQUIRE(output->begin_field(field).ok());
+    REQUIRE(output->write_null().ok());
+    REQUIRE(output->end_field().ok());
     field.field_name = caors::string_name{"\x80"};
     CHECK(output->begin_field(field).failed());
     field.field_name = caors::string_name{"second"};
-    REQUIRE(output->begin_field(field).succeeded());
+    REQUIRE(output->begin_field(field).ok());
     CHECK(output->write_string("\x80").failed());
-    REQUIRE(output->write_string("ok").succeeded());
-    REQUIRE(output->end_field().succeeded());
-    REQUIRE(output->end_object().succeeded());
+    REQUIRE(output->write_string("ok").ok());
+    REQUIRE(output->end_field().ok());
+    REQUIRE(output->end_object().ok());
   }
   CHECK(json.text() == R"({"first":null,"second":"ok"})");
   const auto expected = json::parse(json.text());
-  REQUIRE(expected.succeeded());
+  REQUIRE(expected.ok());
   const auto encoded = messagepack::encode_plain(*expected);
-  REQUIRE(encoded.succeeded());
+  REQUIRE(encoded.ok());
   CHECK(packed.bytes() == *encoded);
 }
 
@@ -118,11 +118,11 @@ TEST_CASE("serialization - failed MessagePack encoding releases the partial buff
           "[serialization]") {
   using namespace caors::serialization;
   const std::array elements{
-      caors::data::sequence_element{{}, caors::data::value::text("prefix").value()},
-      caors::data::sequence_element{
-          {}, caors::data::value::sequence(caors::data::sequence_mode::identified, {}).value()}};
+      caors::sequence_element{{}, caors::value::text("prefix").value()},
+      caors::sequence_element{
+          {}, caors::value::sequence(caors::sequence_mode::identified, {}).value()}};
   auto value =
-      caors::data::value::sequence(caors::data::sequence_mode::positional, elements).value();
+      caors::value::sequence(caors::sequence_mode::positional, elements).value();
   caors::tracking_resource resource;
   const auto encoded = messagepack::encode_plain(value, &resource);
   REQUIRE(encoded.failed());
@@ -139,13 +139,13 @@ TEST_CASE("JSON 类型化读取不会驻留输入字段名", "[serialization]") 
   field.field_name = string_name::intern("known");
   caors::serialization::json::field_reader reader{
       R"({"caors.test.transient.input.member":0,"kn\u006fwn":17})"};
-  REQUIRE(reader.begin_object(1).succeeded());
-  REQUIRE(reader.begin_field(field).succeeded());
+  REQUIRE(reader.begin_object(1).ok());
+  REQUIRE(reader.begin_field(field).ok());
   std::int64_t number{};
-  REQUIRE(reader.read_i64(number).succeeded());
+  REQUIRE(reader.read_i64(number).ok());
   CHECK(number == 17);
-  REQUIRE(reader.end_field().succeeded());
-  REQUIRE(reader.end_object().succeeded());
+  REQUIRE(reader.end_field().ok());
+  REQUIRE(reader.end_object().ok());
   CHECK_FALSE(string_name::find(unknown));
 }
 
@@ -154,9 +154,9 @@ TEST_CASE("JSON 重复字段按解码文本比较，未驻留的键仍可区分"
   json::options options{};
   options.duplicate_key_policy = json::duplicate_key_policy::reject;
   json::field_reader distinct{R"({"caors.input.aaa":0,"caors.input.bbb":1})", options};
-  REQUIRE(distinct.begin_object(4).succeeded());
+  REQUIRE(distinct.begin_object(4).ok());
   CHECK(distinct.field_name_at(2).error() == caors::serialization::errc::not_found);
-  CHECK(distinct.end_object().succeeded());
+  CHECK(distinct.end_object().ok());
   json::field_reader duplicate{R"({"caors.input.aaa":0,"caors.input.aa\u0061":1})", options};
   CHECK(duplicate.begin_object() == caors::serialization::errc::duplicate_name);
   CHECK_FALSE(caors::string_name::find("caors.input.aaa"));

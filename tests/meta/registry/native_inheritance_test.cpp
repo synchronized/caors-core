@@ -32,11 +32,11 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
   using namespace caors;
   meta::registry registry;
   constexpr auto id = guid::literal("b728d8f3-f03b-4178-a972-adcbc7459350");
-  REQUIRE_FALSE(meta::registration::type_<actor>(registry, "test.actor").guid(id).commit());
-  REQUIRE_FALSE(meta::registration::type_<player>(registry, "test.player")
+  REQUIRE(meta::registration::type_<actor>(registry, "test.actor").guid(id).commit().ok());
+  REQUIRE(meta::registration::type_<player>(registry, "test.player")
                     .parent<actor>()
                     .factory(&create_player, &destroy_player)
-                    .commit());
+                    .commit().ok());
   auto type = registry.find_type("test.player");
   REQUIRE(registry.is_a(type.id(), type_id_of<actor>()));
   tracking_resource resource{&caors::memory::default_resource()};
@@ -61,20 +61,20 @@ TEST_CASE("只读和可写地址沿同一条登记路径转换到虚基类", "[m
   meta::registry registry;
   const auto ranked = type_id_of<ranked_player>();
   const auto parent = type_id_of<actor>();
-  REQUIRE_FALSE(meta::registration::type_<actor>(registry, "test.actor").commit());
-  REQUIRE_FALSE(meta::registration::type_<virtual_player>(registry, "test.virtual_player")
+  REQUIRE(meta::registration::type_<actor>(registry, "test.actor").commit().ok());
+  REQUIRE(meta::registration::type_<virtual_player>(registry, "test.virtual_player")
                     .parent<actor>()
-                    .commit());
-  REQUIRE_FALSE(meta::registration::type_<ranked_player>(registry, "test.ranked_player")
+                    .commit().ok());
+  REQUIRE(meta::registration::type_<ranked_player>(registry, "test.ranked_player")
                     .parent<virtual_player>()
-                    .commit());
-  REQUIRE_FALSE(
-      meta::registration::type_<player>(registry, "test.logical_player").parent(parent).commit());
+                    .commit().ok());
+  REQUIRE(
+      meta::registration::type_<player>(registry, "test.logical_player").parent(parent).commit().ok());
 
   const bool frozen = GENERATE(false, true);
   CAPTURE(frozen);
   if (frozen)
-    REQUIRE_FALSE(registry.freeze());
+    REQUIRE(registry.freeze().ok());
 
   ranked_player object;
   player logical;

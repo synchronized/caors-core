@@ -11,7 +11,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::core {
+namespace caors {
 
 namespace detail {
 struct owned_object_access;
@@ -97,4 +97,4 @@ template <typename T, typename... Args>
   return make_owned_as<T, std::remove_cv_t<T>>(std::forward<Args>(args)...);
 }
 
-} // namespace caors::core
+} // namespace caors

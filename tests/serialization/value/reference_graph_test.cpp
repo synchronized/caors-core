@@ -49,18 +49,18 @@ struct item_codec {
     using namespace caors::serialization;
     return data_schema::build(std::array<schema_node, 2>{
                                   schema_record{{}, 0, {{"id", 1, true}, {"target", 1, false}}},
-                                  caors::data::value_kind::guid})
+                                  caors::value_kind::guid})
         .value();
   }
   static caors::error write(caors::serialization::writer& out, const item& value,
                             caors::serialization::codec_write_context& ctx) {
-    if (auto e = out.begin_record({}, 2))
+    if (auto e = out.begin_record({}, 2); e.failed())
       return e;
-    if (auto e = out.field("id"))
+    if (auto e = out.field("id"); e.failed())
       return e;
-    if (auto e = out.write_guid(value.id))
+    if (auto e = out.write_guid(value.id); e.failed())
       return e;
-    if (auto e = ctx.write_field("target", value.target))
+    if (auto e = ctx.write_field("target", value.target); e.failed())
       return e;
     return out.end_record();
   }
@@ -75,9 +75,9 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   using link_type = graph_test::link;
   using contract = meta::cap::identity_reference;
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<link_type>(guid::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
+  REQUIRE(builder.type<link_type>(guid::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
                     .capability<contract>(meta::cap::model<contract, graph_test::adapter>::make())
-                    .commit());
+                    .commit().ok());
   auto binding = codec::of<graph_test::item, graph_test::item_codec, link_type>();
   caors::error expected;
   containers::string field = "target";
@@ -95,15 +95,15 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
     expected = serialization::errc::invalid_field;
     field = "missing";
   }
-  REQUIRE_FALSE(
+  REQUIRE(
       builder.type<graph_test::item>(guid::literal("b5379879-f7cd-4d25-af47-b91a14f74020"))
           .capability(std::move(binding))
-          .commit());
+          .commit().ok());
   auto registry = builder.build().value();
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root<graph_test::item>());
+  REQUIRE(plans.add_root<graph_test::item>().ok());
   auto frozen = plans.build();
-  if (expected) {
+  if (expected.failed()) {
     REQUIRE_FALSE(frozen);
     CHECK(frozen.error().cause == expected);
     CHECK(frozen.error().path == containers::vector<containers::string>{field});
@@ -130,10 +130,10 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   auto input = root.capture(meta::make_any_ref(type, item)).value();
   CHECK_FALSE(root.scan_references(input, {.max_nodes = 2}));
   auto absent =
-      data::value::record({}, std::array{data::record_field{"id", data::value{id}}}).value();
+      caors::value::record({}, std::array{caors::record_field{"id", caors::value{id}}}).value();
   REQUIRE(root.scan_references(absent).value().empty());
   auto malformed =
-      data::replace_path(input, data::value_path{data::property_step{"target"}}, data::value{false})
+      caors::replace_path(input, caors::value_path{caors::property_step{"target"}}, caors::value{false})
           .value();
   auto bad = root.scan_references(malformed);
   REQUIRE_FALSE(bad);
@@ -146,21 +146,21 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   using graph = std::vector<graph_test::node>;
   using contract = meta::cap::identity_reference;
   meta::registry_builder builder;
-  REQUIRE_FALSE(
+  REQUIRE(
       builder.type<graph_test::link>(guid::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
           .capability<contract>(meta::cap::model<contract, graph_test::adapter>::make())
-          .commit());
-  REQUIRE_FALSE(
+          .commit().ok());
+  REQUIRE(
       builder.type<graph_test::node>(guid::literal("89616db3-7f3d-41cb-90ba-720bb120a44b"))
           .property<&graph_test::node::id>("id")
           .property<&graph_test::node::links>("links")
           .metadata(record{record_policy::all})
-          .commit());
+          .commit().ok());
   auto registry = builder.build().value();
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root<graph>(plan_operation::capture | plan_operation::construct));
+  REQUIRE(plans.add_root<graph>(plan_operation::capture | plan_operation::construct).ok());
   using link_map = std::map<int, std::optional<graph_test::link>>;
-  REQUIRE_FALSE(plans.add_root<link_map>());
+  REQUIRE(plans.add_root<link_map>().ok());
   auto frozen = plans.build();
   REQUIRE(frozen);
   auto root = frozen->find(registry.resolve<graph>()).value();
@@ -206,9 +206,9 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   REQUIRE_FALSE(exhausted);
   CHECK(exhausted.error().cause == std::make_error_code(std::errc::value_too_large));
 
-  const data::value_path last_link{data::index_step{1}, data::property_step{"links"},
-                                   data::index_step{1}};
-  auto corrupt = data::replace_path(*decoded, last_link, data::value{false});
+  const caors::value_path last_link{caors::index_step{1}, caors::property_step{"links"},
+                                   caors::index_step{1}};
+  auto corrupt = caors::replace_path(*decoded, last_link, caors::value{false});
   REQUIRE(corrupt);
   auto invalid = root.scan_references(*corrupt);
   REQUIRE_FALSE(invalid);

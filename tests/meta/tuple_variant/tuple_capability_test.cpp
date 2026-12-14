@@ -71,11 +71,11 @@ TEST_CASE("位置视图使用宿主注册代选择的绑定", "[meta][tuple]") {
     return std::array{binding.ops.elements[1], binding.ops.elements[0]};
   }();
   meta::registry_builder types;
-  REQUIRE_FALSE(types
+  REQUIRE(types
                     .type<pair>(caors::guid::literal("d7357786-e420-4ed9-a84c-4dc7407ff014"),
                                 meta::resolve<pair>().name().view())
                     .capability(cap::binding<cap::tuple>{cap::tuple_ops{swapped}})
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   pair source{1, 3.5};
   const auto type = registry.resolve<pair>();

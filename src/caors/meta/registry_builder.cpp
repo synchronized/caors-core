@@ -70,9 +70,9 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
       if (!record) {
         detail::type_data implicit{id, batch.name, state.resource};
         auto status = implicit.set_static_data(&batch.native);
-        if (!status)
+        if (status.ok())
           status = registry_->stage_type(implicit);
-        if (status) {
+        if (status.failed()) {
           target.cause = status;
           return unexpected{target};
         }
@@ -87,7 +87,7 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
       target.name = record->name;
       for (auto& entry : batch.entries) {
         auto location = target;
-        if (auto status = entry.apply(*record, location)) {
+        if (auto status = entry.apply(*record, location); status.failed()) {
           location.cause = status;
           if (status == registration_errc::duplicate_component)
             location.previous_extension = transaction.previous_source(*record, location);
@@ -97,9 +97,9 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
       }
     }
   }
-  if (auto diagnostic = detail::validate_registry(state); diagnostic.cause)
+  if (auto diagnostic = detail::validate_registry(state); diagnostic.cause.failed())
     return unexpected{diagnostic};
-  if (auto diagnostic = state.freeze(); diagnostic.cause)
+  if (auto diagnostic = state.freeze(); diagnostic.cause.failed())
     return unexpected{diagnostic};
   transaction.batches.clear();
   extensions_.reset();

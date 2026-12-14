@@ -27,12 +27,12 @@ TEST_CASE("meta static type data is unique across translation units", "[meta]") 
 TEST_CASE("另一翻译单元登记的属性可冻结为序列化计划", "[meta][serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(register_schema_actor(types));
+  REQUIRE(register_schema_actor(types).ok());
   auto registry = types.build().value();
   auto type = registry.resolve<cross_module_schema_actor>();
   REQUIRE(type.properties().size() == 2);
   ser::plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root<cross_module_schema_actor>(ser::plan_operation::capture));
+  REQUIRE(plans.add_root<cross_module_schema_actor>(ser::plan_operation::capture).ok());
   auto frozen = plans.build().value();
   auto plan = frozen.find(type).value();
   auto schema = plan.export_schema().value();

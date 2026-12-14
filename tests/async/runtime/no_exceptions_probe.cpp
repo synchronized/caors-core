@@ -7,14 +7,14 @@
 #include "caors/async/when.h"
 
 namespace {
-[[maybe_unused]] caors::async::task<void>
+[[maybe_unused]] caors::task<void>
 no_exceptions_probe(caors::execution::executor_ref target,
-                    caors::async::shared_operation<void> completion, caors::async::scope& group) {
-  if (co_await caors::async::schedule_on{target})
+                    caors::shared_operation<void> completion, caors::scope& group) {
+  if (co_await caors::schedule_on{target})
     co_await completion;
   co_await group.join();
-  (void)co_await caors::async::as_result(caors::async::when_all());
-  co_await caors::async::with_timeout(caors::async::sleep_for(std::chrono::milliseconds{1}),
+  (void)co_await caors::as_result(caors::when_all());
+  co_await caors::with_timeout(caors::sleep_for(std::chrono::milliseconds{1}),
                                       std::chrono::seconds{1});
 }
 } // namespace

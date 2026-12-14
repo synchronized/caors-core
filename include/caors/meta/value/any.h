@@ -136,7 +136,7 @@ private:
 
   bool try_set_raw(const void* source);
   meta::type type_{};
-  core::erased_storage storage_;
+  caors::erased_storage storage_;
   // 自定义资源工厂可以返回使用专用释放回调的对象，storage_ 持有其所有者。
   void* factory_object_ = nullptr;
 };

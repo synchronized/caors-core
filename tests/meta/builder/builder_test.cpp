@@ -247,8 +247,8 @@ TEST_CASE("声明与扩展按使用方定义的类型登记编辑器范围", "[m
   auto entry =
       builder.type<annotated_sample>(guid::literal("ab9a662d-b7cf-4b58-8114-c703d413bd04"));
   entry.property<&annotated_sample::field>("field")(editor_range{1, 4});
-  REQUIRE_FALSE(entry.property<&annotated_sample::other>("other").commit());
-  REQUIRE_FALSE(builder.extend<annotated_sample>().property("other", editor_range{2, 8}).commit());
+  REQUIRE(entry.property<&annotated_sample::other>("other").commit().ok());
+  REQUIRE(builder.extend<annotated_sample>().property("other", editor_range{2, 8}).commit().ok());
 
   const auto registry = builder.build().value();
   const auto type = registry.resolve<annotated_sample>();
@@ -272,7 +272,7 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
     auto first = entry.property<&annotated_sample::field>("field");
     auto second = first.property<&annotated_sample::other>("other");
     second(label{4});
-    REQUIRE_FALSE(first(label{2}).commit());
+    REQUIRE(first(label{2}).commit().ok());
     auto registry = builder.build().value();
     const auto type = registry.resolve<annotated_sample>();
     const auto property = type.find_property("field");
@@ -353,7 +353,7 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
   const int* owned_number = nullptr;
   {
     meta::registry_builder source;
-    REQUIRE_FALSE(source.type<payload>({}).commit());
+    REQUIRE(source.type<payload>({}).commit().ok());
     const auto registry = source.build().value();
     auto owned = meta::make_any(registry.resolve<payload>());
     REQUIRE(owned.try_cast<const payload>());
@@ -361,8 +361,8 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
     entry.method<&receiver::read>("read")(meta::registration::parameter_name("fallback"),
                                           meta::registration::default_argument(std::move(owned)));
   }
-  REQUIRE_FALSE(entry.commit());
-  REQUIRE_FALSE(builder.type<payload>({}).commit());
+  REQUIRE(entry.commit().ok());
+  REQUIRE(builder.type<payload>({}).commit().ok());
   const auto registry = builder.build().value();
   const auto type = registry.resolve<receiver>();
   receiver object;
@@ -411,7 +411,7 @@ TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自
     reset(label{3});
     add(meta::registration::parameter_name("delta"), meta::registration::default_argument(4),
         label{2});
-    REQUIRE_FALSE(read(label{1}).commit());
+    REQUIRE(read(label{1}).commit().ok());
     auto registry = builder.build().value();
     auto type = registry.resolve<method_sample>();
     const auto methods = type.find_method("update");

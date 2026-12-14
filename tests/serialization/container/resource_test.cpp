@@ -38,20 +38,20 @@ auto resource_plans() {
   namespace ser = caors::serialization;
   using holder = resource_propagation_holder;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(types
+  REQUIRE(types
                     .type<decltype(holder::choice)>(
                         caors::guid::literal("a2a1e4cf-717a-426e-be93-e323c28db757"))
                     .metadata(ser::variant_schema{
                         caors::guid::literal("acd8e9e5-d432-4c82-96a5-fa63e60b67ef"), {10, 20, 30}})
-                    .commit());
-  REQUIRE_FALSE(types.type<holder>(caors::guid::literal("6636185b-9365-41dc-a4e1-52be21ca2266"))
+                    .commit().ok());
+  REQUIRE(types.type<holder>(caors::guid::literal("6636185b-9365-41dc-a4e1-52be21ca2266"))
                     .property<&holder::names>("names")
                     .property<&holder::groups>("groups")
                     .property<&holder::labels>("labels")
                     .property<&holder::maybe>("maybe")
                     .property<&holder::choice>("choice")
                     .metadata(ser::record{ser::record_policy::all})
-                    .commit());
+                    .commit().ok());
   return record_plans<holder>(types);
 }
 
@@ -86,7 +86,7 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
 
   const auto result = caors::serialization::json::restore_into(plan, *decoded, *json,
                                                                {.result_resource = &tracking});
-  REQUIRE(result.succeeded());
+  REQUIRE(result.ok());
 
   CHECK(decoded->names.get_allocator().resource() == &tracking);
   REQUIRE(decoded->names.size() == 2);

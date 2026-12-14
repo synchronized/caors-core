@@ -170,8 +170,8 @@ auto status = registration.commit();
   方法匹配允许安全数值 widening，例如 `int -> long long`、`unsigned int -> unsigned long long`、
   `float -> double`，以及能完整表示来源整数精度的整数到浮点转换；窄化、浮点到整数、
   有符号到无符号、可能丢失取值范围的转换和字符串解析都不会隐式发生。
-- 显式设置为 `string_parse` 时，方法匹配允许把 `containers::string`、`core::string_name` 或
-  `std::string_view` 解析为布尔、整数、浮点、`core::string_name`、`containers::string`、`std::string`、
+- 显式设置为 `string_parse` 时，方法匹配允许把 `containers::string`、`caors::string_name` 或
+  `std::string_view` 解析为布尔、整数、浮点、`caors::string_name`、`containers::string`、`std::string`、
   `guid` 和枚举值。枚举优先按已注册枚举项名称匹配，未命中时再按底层整数文本解析。
   解析要求完整消费输入。文本格式错误、溢出或非有限浮点值都视为参数不匹配。启用异常时，解析文本和准备匹配所需临时内存产生的分配异常传播给调用方。该策略不包含
   `numeric_safe` 的数值 widening。
@@ -685,7 +685,7 @@ auto reflected = registry.find_type<actor>();
 - `include/caors/meta/cap/intrinsic_traits.h` 提供 `std::vector`、`std::deque`、`std::list`、`std::forward_list`、`std::array`、`std::span`、
   `std::pair`、`std::tuple`、`std::variant`、`std::set`、`std::unordered_set`、`std::map`、`std::unordered_map` 以及 CAORS 容器别名的默认 traits 特化。
 - `include/caors/meta/cap/intrinsic_traits.h` 是 STL/CAORS 容器和反射 traits 适配的聚合入口，不包含序列化 codec。
-- `include/caors/meta/value.h` 是 meta value umbrella 头，提供运行期值和借用入口；持久化数据使用 `caors::data::value`。
+- `include/caors/meta/value.h` 是 meta value umbrella 头，提供运行期值和借用入口；持久化数据使用 `caors::value`。
 - 相关可运行示例位于 `examples/meta/` 和 `examples/serialization/`，示例组织规则见
   [examples/README.md](../../examples/README.md)。
 - 行为测试按 meta 能力主题位于 `tests/meta/property/`、`tests/meta/method/`、`tests/meta/value/`

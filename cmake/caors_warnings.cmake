@@ -15,18 +15,11 @@ function(caors_target_compile_warnings target)
     return()
   endif()
 
-  foreach(lang IN ITEMS C CXX)
-    # clang-cl 将 -Wall 解析为 MSVC /Wall；显式转交给 Clang 才是项目选用的警告组。
-    if(CMAKE_${lang}_COMPILER_ID STREQUAL "Clang" AND
-       CMAKE_${lang}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-      target_compile_options(${target} PRIVATE
-        "$<$<COMPILE_LANGUAGE:${lang}>:/clang:-Wall;/clang:-Wextra>")
-    else()
-      target_compile_options(${target} PRIVATE
-        "$<$<COMPILE_LANG_AND_ID:${lang},MSVC>:/W4>"
-        "$<$<COMPILE_LANG_AND_ID:${lang},GNU,Clang,AppleClang>:-Wall;-Wextra>")
-    endif()
-  endforeach()
+  set(level DEFAULT)
+  if(CAORS_ENABLE_PEDANTIC_WARNINGS)
+    set(level STRICT)
+  endif()
+  caors_target_warnings(${target} LEVEL ${level} WARNINGS_AS_ERRORS ${CAORS_WARNINGS_AS_ERRORS})
 
   # CAORS 的 C++ DLL 要求宿主统一重编译；不导出 STL 实现类型，也保留显式对齐填充。
   # 仅豁免这三个布局诊断，其他 /W4 诊断仍由 /WX 拦截，选项不传给下游。
@@ -34,32 +27,5 @@ function(caors_target_compile_warnings target)
     $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/wd4251>
     $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/wd4275>
     $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/wd4324>
-  )
-
-  if(CAORS_ENABLE_PEDANTIC_WARNINGS)
-    target_compile_options(
-      ${target}
-      PRIVATE
-        $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:-Wpedantic>
-        $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wpedantic>
-    )
-  endif()
-
-  if(NOT CAORS_WARNINGS_AS_ERRORS)
-    return()
-  endif()
-
-  if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.24")
-    set_property(TARGET ${target} PROPERTY COMPILE_WARNING_AS_ERROR ON)
-    return()
-  endif()
-
-  target_compile_options(
-    ${target}
-    PRIVATE
-      $<$<COMPILE_LANG_AND_ID:C,MSVC>:/WX>
-      $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/WX>
-      $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:-Werror>
-      $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Werror>
   )
 endfunction()

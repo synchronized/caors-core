@@ -7,7 +7,7 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("路径按字段、身份、键和完整分支替换节点并保留原树", "[core]") {
-  using namespace caors::data;
+  using namespace caors;
   constexpr auto id = caors::identity::guid::literal("d151cbf0-d0cb-4980-b483-e17315afd37b");
   const value_tag tag = scoped_tag{id, 0};
   auto branch = value::tagged(tag, value::text("before").value());

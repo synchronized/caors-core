@@ -35,7 +35,7 @@ template <std::size_t Index> [[nodiscard]] bool register_resource_type(meta::reg
       .method("get_value", &value_type::get_value)
       .metadata(caors::serialization::record{})
       .commit()
-      .succeeded();
+      .ok();
 }
 
 template <std::size_t... Indices>
@@ -56,7 +56,7 @@ void query_resource_types(meta::registry& registry, std::size_t iterations,
 [[nodiscard]] bool register_and_freeze(meta::registry& registry) {
   return register_resource_types(registry,
                                  std::make_index_sequence<registry_resource_type_count>{}) &&
-         registry.freeze().succeeded();
+         registry.freeze().ok();
 }
 
 void print_memory_sample(std::string_view strategy, std::string_view phase,

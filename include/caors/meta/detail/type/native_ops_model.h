@@ -157,13 +157,13 @@ void copy_construct_at(void* dest, const void* source, caors::memory::memory_res
   std::construct_at(static_cast<T*>(dest), value);
 }
 
-template <typename T> const core::storage_ops* storage_for() noexcept {
+template <typename T> const caors::storage_ops* storage_for() noexcept {
   if constexpr (!std::is_nothrow_destructible_v<T>)
     return nullptr;
   else if constexpr (meta_copy_constructible<T>::value)
-    return &core::storage_ops_for<T, &copy_construct_at<T>>();
+    return &caors::storage_ops_for<T, &copy_construct_at<T>>();
   else
-    return &core::storage_ops_for<T>();
+    return &caors::storage_ops_for<T>();
 }
 
 template <typename T, typename... Args>
@@ -189,7 +189,7 @@ template <typename T> void construct_array_element(T* value, memory::memory_reso
 #if CAORS_HAS_EXCEPTIONS
     } catch (...) {
       while (count > 0)
-        core::detail::destroy_at_reverse(std::addressof((*value)[--count]));
+        caors::detail::destroy_at_reverse(std::addressof((*value)[--count]));
       throw;
     }
 #endif

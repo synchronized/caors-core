@@ -156,7 +156,7 @@ TEST_CASE("选中的工厂失败后保留失败结果", "[meta][factory]") {
   builder.factory(
       +[](caors::memory::memory_resource*) -> void* { return nullptr; },
       +[](caors::memory::memory_resource*, void*) noexcept {});
-  REQUIRE_FALSE(builder.commit());
+  REQUIRE(builder.commit().ok());
   auto type = builder.get();
   REQUIRE(caors::meta::make_any(type));
   const auto signature = type.constructions().match(caors::meta::construction_source::factory);

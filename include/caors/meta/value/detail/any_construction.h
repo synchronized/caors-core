@@ -40,10 +40,10 @@ struct any_construction {
     error status;
     const bool constructed = candidate.storage_.emplace_erased(*storage, [&](void* dest) {
       status = init(dest);
-      return !status;
+      return status.ok();
     }, std::type_identity<T>{});
     if (!constructed)
-      return unexpected{status ? status : error{registration_errc::invalid_type}};
+      return unexpected{status.failed() ? status : error{registration_errc::invalid_type}};
     return candidate;
   }
 

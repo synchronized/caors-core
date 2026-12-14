@@ -15,10 +15,10 @@ struct text_snapshot {
 
 struct scores_snapshot {
   static error write(ser::writer& out, const std::span<int>& scores) {
-    if (auto status = out.begin_sequence(data::sequence_mode::positional, scores.size()))
+    if (auto status = out.begin_sequence(caors::sequence_mode::positional, scores.size()); status.failed())
       return status;
     for (auto score : scores)
-      if (auto status = out.write_i64(score))
+      if (auto status = out.write_i64(score); status.failed())
         return status;
     return out.end_sequence();
   }
@@ -30,14 +30,14 @@ TEST_CASE("借用文本不能通过内建 Scalar 获得持久化资格", "[seria
   meta::registry_builder types;
   SECTION("默认策略") {}
   SECTION("显式选择 Scalar") {
-    REQUIRE_FALSE(types.type<std::string_view>(text_id)
+    REQUIRE(types.type<std::string_view>(text_id)
                       .metadata(ser::use_capability<meta::cap::scalar>{})
-                      .commit());
+                      .commit().ok());
   }
   auto registry = types.build().value();
   for (auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
     ser::plan_set_builder plans{registry};
-    REQUIRE_FALSE(plans.add_root<std::string_view>(operation));
+    REQUIRE(plans.add_root<std::string_view>(operation).ok());
     auto rejected = plans.build();
     REQUIRE_FALSE(rejected);
     CHECK(rejected.error().cause == ser::errc::unsupported);
@@ -46,22 +46,22 @@ TEST_CASE("借用文本不能通过内建 Scalar 获得持久化资格", "[seria
 
 TEST_CASE("显式只写 Codec 生成独立的文本和序列快照", "[serialization][codec]") {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<std::string_view>(text_id)
+  REQUIRE(types.type<std::string_view>(text_id)
                     .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
-                    .commit());
-  REQUIRE_FALSE(types.type<std::span<int>>(guid::literal("c6943dc5-6625-4418-bf18-cf682e062ad4"))
+                    .commit().ok());
+  REQUIRE(types.type<std::span<int>>(guid::literal("c6943dc5-6625-4418-bf18-cf682e062ad4"))
                     .capability(ser::cap::codec::of<std::span<int>, scores_snapshot>())
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   const auto text_type = registry.resolve<std::string_view>();
   const auto scores_type = registry.resolve<std::span<int>>();
   ser::plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root(text_type, ser::plan_operation::capture));
-  REQUIRE_FALSE(plans.add_root(scores_type, ser::plan_operation::capture));
+  REQUIRE(plans.add_root(text_type, ser::plan_operation::capture).ok());
+  REQUIRE(plans.add_root(scores_type, ser::plan_operation::capture).ok());
   const auto owned_text = registry.resolve<std::string>();
   const auto owned_scores = registry.resolve<std::vector<int>>();
-  REQUIRE_FALSE(plans.add_root(owned_text, ser::plan_operation::restore_into));
-  REQUIRE_FALSE(plans.add_root(owned_scores, ser::plan_operation::restore_into));
+  REQUIRE(plans.add_root(owned_text, ser::plan_operation::restore_into).ok());
+  REQUIRE(plans.add_root(owned_scores, ser::plan_operation::restore_into).ok());
   auto frozen = plans.build().value();
 
   const auto text = [&] {
@@ -90,7 +90,7 @@ TEST_CASE("显式只写 Codec 生成独立的文本和序列快照", "[serializa
     for (auto operation : {ser::plan_operation::restore_into, ser::plan_operation::construct,
                            ser::plan_operation::replace}) {
       ser::plan_set_builder readers{registry};
-      REQUIRE_FALSE(readers.add_root(type, operation));
+      REQUIRE(readers.add_root(type, operation).ok());
       auto rejected = readers.build();
       REQUIRE_FALSE(rejected);
       CHECK(rejected.error().cause == ser::errc::unsupported);
@@ -103,17 +103,17 @@ TEST_CASE("借用文本作为记录字段可采集，恢复时在冻结阶段报
     std::string_view name;
   };
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<std::string_view>(text_id)
+  REQUIRE(types.type<std::string_view>(text_id)
                     .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
-                    .commit());
-  REQUIRE_FALSE(types.type<label>(guid::literal("2d94082c-c7af-45a4-86e4-2e774e6e95c7"))
+                    .commit().ok());
+  REQUIRE(types.type<label>(guid::literal("2d94082c-c7af-45a4-86e4-2e774e6e95c7"))
                     .property<&label::name>("name")(ser::field{})
                     .metadata(ser::record{})
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   const auto type = registry.resolve<label>();
   ser::plan_set_builder writer{registry};
-  REQUIRE_FALSE(writer.add_root(type, ser::plan_operation::capture));
+  REQUIRE(writer.add_root(type, ser::plan_operation::capture).ok());
   const auto plans = writer.build().value();
   const auto plan = plans.find(type).value();
   const auto snapshot = [&] {
@@ -127,7 +127,7 @@ TEST_CASE("借用文本作为记录字段可采集，恢复时在冻结阶段报
   CHECK(*field->content.as_string() == "borrowed from the game");
 
   ser::plan_set_builder reader{registry};
-  REQUIRE_FALSE(reader.add_root(type, ser::plan_operation::restore_into));
+  REQUIRE(reader.add_root(type, ser::plan_operation::restore_into).ok());
   const auto rejected = reader.build();
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().cause == ser::errc::unsupported);

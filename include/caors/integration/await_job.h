@@ -8,12 +8,12 @@
 
 namespace caors::integration {
 /** @brief 在当前运行时观察图的实际终态；撤回等待不会取消图。 */
-inline async::task<jobs::job_status> await_job(jobs::job_run run) {
-  auto& runtime = co_await async::this_coro::runtime{};
-  auto pair = async::make_completion<jobs::job_status>(runtime);
+inline caors::task<jobs::job_status> await_job(jobs::job_run run) {
+  auto& runtime = co_await caors::this_coro::runtime{};
+  auto pair = caors::make_completion<jobs::job_status>(runtime);
   if (!pair)
-    async::detail::raise(std::runtime_error{"cannot admit job completion"});
-  run.on_complete(core::unique_function<void(jobs::job_status) noexcept>{
+    caors::detail::raise(std::runtime_error{"cannot admit job completion"});
+  run.on_complete(caors::unique_function<void(jobs::job_status) noexcept>{
       [source = std::move(pair->first)](jobs::job_status status) noexcept {
         source.try_set_value(status);
       }});

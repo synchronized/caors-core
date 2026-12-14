@@ -28,7 +28,7 @@ struct alignas(128) immovable : first_base, second_base {
   int& destructions;
 };
 
-using owner = caors::core::owned_object<second_base>;
+using owner = caors::owned_object<second_base>;
 static_assert(!std::is_copy_constructible_v<owner>);
 static_assert(std::is_nothrow_move_assignable_v<owner>);
 static_assert(!std::has_virtual_destructor_v<second_base>);
@@ -37,7 +37,7 @@ TEST_CASE("P04 - moving ownership retains adjusted base view and destroys the co
   const auto before = caors::memory::statistics({});
   int destructions = 0;
   {
-    auto first = caors::core::make_owned_as<second_base, immovable>(destructions);
+    auto first = caors::make_owned_as<second_base, immovable>(destructions);
     auto* base = first.get();
     const void* complete = static_cast<immovable*>(base);
     REQUIRE(static_cast<const void*>(base) != complete);
@@ -46,7 +46,7 @@ TEST_CASE("P04 - moving ownership retains adjusted base view and destroys the co
     auto second = std::move(first);
     CHECK(first.get() == nullptr);
     CHECK(second.get() == base);
-    auto third = caors::core::make_owned_as<second_base, immovable>(destructions);
+    auto third = caors::make_owned_as<second_base, immovable>(destructions);
     third = std::move(second);
     CHECK(second.get() == nullptr);
     REQUIRE(third.get() == base);
@@ -65,7 +65,7 @@ struct throwing_object : second_base {
 
 TEST_CASE("P04 - failed in-place construction releases the original allocation") {
   const auto before = caors::memory::statistics({});
-  REQUIRE_THROWS_AS(caors::core::make_owned<throwing_object>(), std::runtime_error);
+  REQUIRE_THROWS_AS(caors::make_owned<throwing_object>(), std::runtime_error);
   CHECK(caors::memory::statistics({}).deallocation_count == before.deallocation_count + 1);
   CHECK(caors::memory::statistics({}).live_bytes == before.live_bytes);
 }

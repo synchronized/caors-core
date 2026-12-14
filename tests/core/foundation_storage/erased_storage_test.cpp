@@ -12,7 +12,7 @@
 
 namespace {
 
-using caors::core::erased_storage;
+using caors::erased_storage;
 
 struct heap_only {
   explicit heap_only(int& counter) : destroyed(counter) {}
@@ -29,7 +29,7 @@ TEST_CASE("擦除构造的原生布局不匹配时保留原对象") {
     called = true;
     return false;
   };
-  CHECK_FALSE(storage.emplace_erased(caors::core::storage_ops_for<char>(), init,
+  CHECK_FALSE(storage.emplace_erased(caors::storage_ops_for<char>(), init,
                                      std::type_identity<int>{}));
   CHECK_FALSE(called);
   CHECK(storage.data() == original);
@@ -110,18 +110,18 @@ namespace {
 struct return_value {
   int operator()() const { return 1; }
 };
-static_assert(!std::is_constructible_v<caors::core::unique_function<const int&()>, return_value>);
-static_assert(!std::is_copy_constructible_v<caors::core::unique_function<int()>>);
+static_assert(!std::is_constructible_v<caors::unique_function<const int&()>, return_value>);
+static_assert(!std::is_copy_constructible_v<caors::unique_function<int()>>);
 }
 
 TEST_CASE("Core 回调转发引用和只移动参数，空函数指针创建空句柄", "[core]") {
-  caors::core::unique_function<void()> empty{static_cast<void (*)()>(nullptr)};
+  caors::unique_function<void()> empty{static_cast<void (*)()>(nullptr)};
   CHECK_FALSE(empty);
   int observed = 0;
-  caors::core::unique_function<int&()> reference{[&]() -> int& { return observed; }};
+  caors::unique_function<int&()> reference{[&]() -> int& { return observed; }};
   reference() = 42;
   CHECK(observed == 42);
-  caors::core::unique_function<std::unique_ptr<int>(std::unique_ptr<int>)> transfer{
+  caors::unique_function<std::unique_ptr<int>(std::unique_ptr<int>)> transfer{
       [](std::unique_ptr<int> p) { return p; }};
   auto owned = std::make_unique<int>(7);
   auto* address = owned.get();

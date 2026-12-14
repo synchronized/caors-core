@@ -6,7 +6,7 @@
 #include "caors/async/runtime.h"
 #include "caors/execution/timer_service.h"
 
-namespace caors::async {
+namespace caors {
 
 /** @brief 操作超过截止时间，且被限时的协程已经结束清理。 */
 class operation_timed_out : public std::exception {
@@ -173,4 +173,4 @@ task<T> with_timeout(task<T> input, execution::timer_service::clock::duration de
   if constexpr (!std::is_void_v<T>)
     co_return std::move(*value);
 }
-} // namespace caors::async
+} // namespace caors

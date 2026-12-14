@@ -163,7 +163,7 @@ using vector_model = cap::model<cap::sequence, cap::sequence_traits<std::vector<
 static_assert(std::is_same_v<decltype(vector_model::make()), cap::binding<cap::sequence>>);
 static_assert(std::is_same_v<decltype(cap::contract_info_of<cap::sequence>()), cap::contract_info>);
 
-static_assert(std::is_same_v<decltype(caors::meta::type{}.storage_ops()), const caors::core::storage_ops*>);
+static_assert(std::is_same_v<decltype(caors::meta::type{}.storage_ops()), const caors::storage_ops*>);
 static_assert(std::is_same_v<decltype(caors::meta::type{}.native_ops()), const caors::meta::native_type_ops*>);
 
 template <typename R>
@@ -206,8 +206,8 @@ template <class... Args>
 concept restores = requires(Args&... args) { read_value_from(args...); };
 static_assert(!captures<execution_options, consumer_record>);
 static_assert(!captures<consumer_record> && !captures<caors::any> && !captures<caors::any_ref>);
-static_assert(!restores<consumer_record, caors::data::value> &&
-              !restores<execution_options, consumer_record, caors::data::value>);
+static_assert(!restores<consumer_record, caors::value> &&
+              !restores<execution_options, consumer_record, caors::value>);
 template <class... Args>
 concept writes_fields = requires(Args&... args) { serialize(args...); };
 template <class... Args>
@@ -240,7 +240,7 @@ static_assert(!reads_messagepack<caors::serialization::execution_options, consum
                                  std::span<const std::byte>>);
 
 [[nodiscard]] bool check(caors::error status, const char* step) {
-  if (!status) {
+  if (status.ok()) {
     return true;
   }
 
@@ -281,7 +281,7 @@ int main() {
   caors::base::sha256_hasher content;
   constexpr std::array payload{std::byte{'a'}, std::byte{'b'}, std::byte{'c'}};
   const auto digest = caors::base::sha256(payload);
-  if (!digest || content.update(payload) || content.digest() != *digest) {
+  if (!digest || content.update(payload).failed() || content.digest() != *digest) {
     return 1;
   }
   constexpr auto dns = caors::identity::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
@@ -345,7 +345,7 @@ int main() {
   caors::meta::registry direct_registry;
   if (caors::meta::registration::type_<consumer_record>(direct_registry, "consumer.record")
           .property("id", &consumer_record::id)
-          .commit() ||
+          .commit().failed() ||
       !direct_registry.find_type<consumer_record>().find_property("id"))
     return 1;
 

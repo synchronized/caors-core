@@ -17,7 +17,7 @@ namespace caors::execution {
 class timer_service;
 }
 
-namespace caors::async {
+namespace caors {
 
 /** @brief 操作已确认取消，读取结果时抛出。 */
 class operation_cancelled : public std::exception {
@@ -470,4 +470,4 @@ result<join_handle<T>, execution::submit_error> scope::spawn(task<T>&& input,
   }
   return join_handle<T>{std::move(state)};
 }
-} // namespace caors::async
+} // namespace caors

@@ -45,7 +45,7 @@ public:
   /** @brief 原位构造指定属性的注解，属性必须由 T 直接声明。 */
   template <typename M, typename... A>
   extension_builder& emplace_property_metadata(std::string_view property, A&&... args) {
-    if (property.empty() && !status_)
+    if (property.empty() && status_.ok())
       status_ = registration_errc::invalid_field;
     if (!editable())
       return *this;
@@ -114,9 +114,9 @@ private:
         status_(name ? error{} : name.error()) {}
 
   bool editable() {
-    if (!status_ && (!batch_ || queue_.expired()))
+    if (status_.ok() && (!batch_ || queue_.expired()))
       status_ = registration_errc::invalid_argument;
-    return !status_;
+    return status_.ok();
   }
   template <typename M, typename... A>
   extension_builder& annotate(string_name property, A&&... args) {
@@ -131,7 +131,7 @@ private:
         return *this;
       }
     }
-    core::erased_storage payload{*resource_};
+    caors::erased_storage payload{*resource_};
     [[maybe_unused]] auto& value = payload.emplace<U>(std::forward<A>(args)...);
     if constexpr (detail::target_bound_metadata<T, U>) {
       if (!property)

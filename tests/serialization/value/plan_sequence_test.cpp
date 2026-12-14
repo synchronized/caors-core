@@ -39,22 +39,22 @@ result<item> make_item(int n) {
 
 meta::registry_ref types() {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<item>(fixture_guid)
+  REQUIRE(types.type<item>(fixture_guid)
                     .metadata(record{record_policy::all})
                     .property<&item::number>("n")
                     .factory<&make_item>(factory_binding{"n"})
-                    .commit());
+                    .commit().ok());
   return types.build().value();
 }
-data::value row(int n) {
-  return data::value::record(fixture_guid, std::array{data::record_field{"n", data::value{n}}})
+caors::value row(int n) {
+  return caors::value::record(fixture_guid, std::array{caors::record_field{"n", caors::value{n}}})
       .value();
 }
-data::value items(std::initializer_list<data::value> values) {
-  containers::vector<data::sequence_element> seq;
+caors::value items(std::initializer_list<caors::value> values) {
+  containers::vector<caors::sequence_element> seq;
   for (const auto& v : values)
     seq.push_back({{}, v});
-  return data::value::sequence(data::sequence_mode::positional, seq).value();
+  return caors::value::sequence(caors::sequence_mode::positional, seq).value();
 }
 
 TEST_CASE("显式序列映射的采集和恢复使用同一绑定", "[serialization]") {
@@ -68,19 +68,19 @@ TEST_CASE("显式序列映射的采集和恢复使用同一绑定", "[serializat
     return i < 2 ? &(*static_cast<native*>(ptr))[1 - i] : nullptr;
   };
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<native>(fixture_guid).capability<sequence>(binding).commit());
+  REQUIRE(types.type<native>(fixture_guid).capability<sequence>(binding).commit().ok());
   auto registry = types.build().value();
   const auto type = registry.resolve<native>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into));
+  REQUIRE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(type).value();
   native values{1, 2};
   auto ref = meta::make_any_ref(type, values);
-  CHECK(root.capture(ref).value() == items({data::value{2}, data::value{1}}));
-  REQUIRE(root.restore_into(ref, items({data::value{5}, data::value{6}})));
+  CHECK(root.capture(ref).value() == items({caors::value{2}, caors::value{1}}));
+  REQUIRE(root.restore_into(ref, items({caors::value{5}, caors::value{6}})));
   CHECK(values == native{6, 5});
-  CHECK_FALSE(root.restore_into(ref, items({data::value{7}})));
+  CHECK_FALSE(root.restore_into(ref, items({caors::value{7}})));
   CHECK(values == native{6, 5});
 }
 
@@ -89,9 +89,9 @@ TEST_CASE("向量按完整序列构造只移动元素，恢复保留目标资源
   auto registry = types();
   auto native = registry.resolve<container>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
+  REQUIRE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
                                              plan_operation::replace |
-                                             plan_operation::restore_into));
+                                             plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   memory::tracking_resource scratch, output, target;
@@ -107,7 +107,7 @@ TEST_CASE("向量按完整序列构造只移动元素，恢复保留目标资源
   dest.emplace_back(9);
   auto ref = meta::make_any_ref(native, dest);
   calls = 0;
-  auto invalid = root.restore_into(ref, items({row(1), data::value{2}}), options);
+  auto invalid = root.restore_into(ref, items({row(1), caors::value{2}}), options);
   REQUIRE_FALSE(invalid);
   CHECK(calls == 0);
   REQUIRE(invalid.error().path.size() == 1);
@@ -134,8 +134,8 @@ TEST_CASE("拥有元素的序列按原顺序恢复，候选工厂失败时保留
   auto check = [&]<typename C>(C& values) {
     const auto native = registry.resolve<C>();
     plan_set_builder builder{registry};
-    REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
-                                               plan_operation::restore_into));
+    REQUIRE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
+                                               plan_operation::restore_into).ok());
     auto plans = builder.build().value();
     auto root = plans.find(native).value();
     auto ref = meta::make_any_ref(native, values);
@@ -172,7 +172,7 @@ TEST_CASE("拥有元素的序列按原顺序恢复，候选工厂失败时保留
   check(small);
   auto type = registry.resolve<decltype(small)>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(type, plan_operation::restore_into));
+  REQUIRE(builder.add_root(type, plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(type).value();
   REQUIRE(root.restore_into(meta::make_any_ref(type, small), items({row(3)})));
@@ -191,14 +191,14 @@ struct copy_only_item {
 TEST_CASE("small_vector 从候选恢复显式删除移动构造的内联元素", "[serialization]") {
   using container = containers::small_vector<copy_only_item, 2>;
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<copy_only_item>(fixture_guid)
+  REQUIRE(types.type<copy_only_item>(fixture_guid)
                     .metadata(record{record_policy::all})
                     .property<&copy_only_item::number>("n")
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   auto native = registry.resolve<container>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(native, plan_operation::restore_into));
+  REQUIRE(builder.add_root(native, plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   container values;
   REQUIRE(
@@ -213,7 +213,7 @@ TEST_CASE("链表采集保留失败节点的下标", "[serialization]") {
   std::forward_list<std::string> source{"a", "too long", "z"};
   auto native = registry.resolve<decltype(source)>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture));
+  REQUIRE(builder.add_root(native, plan_operation::capture).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   auto failed = root.capture(meta::make_any_ref(native, source), {.max_string_bytes = 1});
@@ -239,30 +239,30 @@ struct roster {
 
 TEST_CASE("记录内的集合 setter 接收完整候选，出错时报告字段和元素下标", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<roster>(fixture_guid)
+  REQUIRE(types.type<roster>(fixture_guid)
                     .metadata(record{record_policy::all})
                     .property<&roster::values, &roster::install>("items")
-                    .commit());
+                    .commit().ok());
   auto registry = types.build().value();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<roster>(plan_operation::restore_into));
+  REQUIRE(builder.add_root<roster>(plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto type = registry.resolve<roster>();
   auto root = plans.find(type).value();
   roster dest;
   auto ref = meta::make_any_ref(type, dest);
-  auto data = [](data::value seq) {
-    return data::value::record(fixture_guid,
-                               std::array{data::record_field{"items", std::move(seq)}})
+  auto data = [](caors::value seq) {
+    return caors::value::record(fixture_guid,
+                               std::array{caors::record_field{"items", std::move(seq)}})
         .value();
   };
-  auto invalid = root.restore_into(ref, data(items({data::value{3}, data::value{false}})));
+  auto invalid = root.restore_into(ref, data(items({caors::value{3}, caors::value{false}})));
   REQUIRE_FALSE(invalid);
   REQUIRE(invalid.error().path.size() == 2);
   CHECK(invalid.error().path[0] == "items");
   CHECK(invalid.error().path[1] == "1");
   CHECK(dest.writes == 0);
-  REQUIRE(root.restore_into(ref, data(items({data::value{7}}))));
+  REQUIRE(root.restore_into(ref, data(items({caors::value{7}}))));
   CHECK(dest.reads == 0);
   CHECK(dest.writes == 1);
   REQUIRE(dest.numbers.size() == 1);
@@ -273,20 +273,20 @@ TEST_CASE("固定序列检查长度和模式，借用序列缺少默认持久化
   using pair = std::array<int, 2>;
   auto registry = types();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<pair>(plan_operation::restore_into));
+  REQUIRE(builder.add_root<pair>(plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto native = registry.resolve<pair>();
   auto root = plans.find(native).value();
   pair dest{1, 2};
   auto ref = meta::make_any_ref(native, dest);
-  CHECK_FALSE(root.restore_into(ref, items({data::value{3}})));
+  CHECK_FALSE(root.restore_into(ref, items({caors::value{3}})));
   CHECK_FALSE(
-      root.restore_into(ref, data::value::sequence(data::sequence_mode::identified, {}).value()));
+      root.restore_into(ref, caors::value::sequence(caors::sequence_mode::identified, {}).value()));
   CHECK(dest[0] == 1);
-  REQUIRE(root.restore_into(ref, items({data::value{4}, data::value{5}})));
+  REQUIRE(root.restore_into(ref, items({caors::value{4}, caors::value{5}})));
   CHECK(dest[1] == 5);
   plan_set_builder borrowed{registry};
-  REQUIRE_FALSE(borrowed.add_root<std::span<int>>());
+  REQUIRE(borrowed.add_root<std::span<int>>().ok());
   CHECK_FALSE(borrowed.build());
 }
 
@@ -295,15 +295,15 @@ TEST_CASE("三维原生数组逐维恢复，形状或叶值错误在写入前报
   auto registry = types();
   auto native = registry.resolve<cube>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
-                                             plan_operation::restore_into));
+  REQUIRE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
+                                             plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   cube target{{{11, 12, 13}}, {{21, 22, 23}}};
   auto host = meta::make_any_ref(native, target);
   auto before = root.capture(host).value();
-  auto first = items({data::value{1}, data::value{2}, data::value{3}});
-  auto second = items({data::value{4}, data::value{5}, data::value{6}});
+  auto first = items({caors::value{1}, caors::value{2}, caors::value{3}});
+  auto second = items({caors::value{4}, caors::value{5}, caors::value{6}});
   auto plane = items({first});
 
   auto outer = root.restore_into(host, items({plane}));
@@ -315,13 +315,13 @@ TEST_CASE("三维原生数组逐维恢复，形状或叶值错误在写入前报
   CHECK(middle.error().cause == serialization::errc::invalid_argument);
   REQUIRE(middle.error().path.size() == 1);
   CHECK(middle.error().path[0] == "1");
-  auto inner = root.restore_into(host, items({plane, items({items({data::value{4}})})}));
+  auto inner = root.restore_into(host, items({plane, items({items({caors::value{4}})})}));
   REQUIRE_FALSE(inner);
   CHECK(inner.error().cause == serialization::errc::invalid_argument);
   REQUIRE(inner.error().path.size() == 2);
   CHECK(inner.error().path[0] == "1");
   CHECK(inner.error().path[1] == "0");
-  auto wrong = items({data::value{4}, data::value{5}, data::value{false}});
+  auto wrong = items({caors::value{4}, caors::value{5}, caors::value{false}});
   auto leaf = root.restore_into(host, items({plane, items({wrong})}));
   REQUIRE_FALSE(leaf);
   CHECK(leaf.error().cause == serialization::errc::invalid_type);
@@ -350,13 +350,13 @@ TEST_CASE("二维数组恢复容器叶值时保留每个目标元素的资源", 
   auto registry = types();
   auto native = registry.resolve<matrix>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(native, plan_operation::restore_into));
+  REQUIRE(builder.add_root(native, plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   memory::tracking_resource left, right, temporary;
   matrix target{{cell(&left)}, {cell(&right)}};
   auto input =
-      items({items({items({data::value{1}})}), items({items({data::value{2}, data::value{3}})})});
+      items({items({items({caors::value{1}})}), items({items({caors::value{2}, caors::value{3}})})});
   REQUIRE(root.restore_into(meta::make_any_ref(native, target), input,
                             {.result_resource = &temporary}));
   CHECK(std::ranges::equal(target[0][0], std::array{1}));
@@ -371,18 +371,18 @@ TEST_CASE("位向量计划采集和恢复布尔序列，失败保留原位与分
   auto registry = types();
   auto native = registry.resolve<bits>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
-                                             plan_operation::restore_into));
+  REQUIRE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
+                                             plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   memory::tracking_resource resource;
   bits target(&resource);
   auto host = meta::make_any_ref(native, target);
-  auto input = items({data::value{true}, data::value{false}, data::value{true}});
+  auto input = items({caors::value{true}, caors::value{false}, caors::value{true}});
   REQUIRE(root.restore_into(host, input));
   CHECK(root.capture(host).value() == input);
   CHECK(target.get_allocator().resource() == &resource);
-  auto bad = root.restore_into(host, items({data::value{false}, data::value{1}}));
+  auto bad = root.restore_into(host, items({caors::value{false}, caors::value{1}}));
   REQUIRE_FALSE(bad);
   REQUIRE(bad.error().path.size() == 1);
   CHECK(bad.error().path.front() == "1");
@@ -396,18 +396,18 @@ TEST_CASE("位向量计划采集和恢复布尔序列，失败保留原位与分
   CHECK(target.empty());
 }
 TEST_CASE("序列计划独立选择身份协议并保留 GUID 和顺序", "[serialization][capability]") {
-  using container = data::identified_sequence<int>;
+  using container = caors::identified_sequence<int>;
   constexpr auto a = guid::literal("04b5cdec-ba91-4339-b4cf-1cdfca8eef4b");
   constexpr auto b = guid::literal("499718ae-67ea-49d4-8869-e61ed02752d7");
   auto registry = meta::registry_builder{}.build().value();
   auto native = registry.resolve<container>();
   plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::restore_into));
+  REQUIRE(builder.add_root(native, plan_operation::capture | plan_operation::restore_into).ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
-  const auto input = data::value::sequence(data::sequence_mode::identified,
-                                           std::array{data::sequence_element{b, data::value{22}},
-                                                      data::sequence_element{a, data::value{11}}})
+  const auto input = caors::value::sequence(caors::sequence_mode::identified,
+                                           std::array{caors::sequence_element{b, caors::value{22}},
+                                                      caors::sequence_element{a, caors::value{11}}})
                          .value();
   container dest;
   auto host = meta::make_any_ref(native, dest);

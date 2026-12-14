@@ -99,13 +99,13 @@ using namespace caors::tests::serialization;
 TEST_CASE("serialization - reports missing serialization metadata", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(
+  REQUIRE(
       types.type<reflected_only_actor>(caors::guid::literal("da41cb33-94cd-4b7f-8776-23140cb98e5b"))
           .property<&reflected_only_actor::id>("id")
-          .commit());
+          .commit().ok());
   auto registry = types.build().value();
   ser::plan_set_builder builder{registry};
-  REQUIRE_FALSE(builder.add_root<reflected_only_actor>());
+  REQUIRE(builder.add_root<reflected_only_actor>().ok());
   auto result = builder.build();
   REQUIRE_FALSE(result);
   CHECK(result.error().cause == ser::errc::unsupported);
@@ -115,14 +115,14 @@ TEST_CASE("冻结计划拒绝缺少持久化策略的字段", "[serialization]")
   namespace ser = caors::serialization;
   auto check = []<class T>(caors::guid id) {
     caors::meta::registry_builder types;
-    REQUIRE_FALSE(types.type<T>(id)
+    REQUIRE(types.type<T>(id)
                       .template property<&T::value>("value")
                       .metadata(ser::record{ser::record_policy::all})
-                      .commit());
+                      .commit().ok());
     auto registry = types.build().value();
     for (auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
       ser::plan_set_builder builder{registry};
-      REQUIRE_FALSE(builder.add_root<T>(operation));
+      REQUIRE(builder.add_root<T>(operation).ok());
       auto rejected = builder.build();
       REQUIRE_FALSE(rejected);
       CHECK(rejected.error().cause == ser::errc::unsupported);
@@ -162,14 +162,14 @@ using namespace caors::tests::serialization;
 TEST_CASE("serialization - field metadata renames and skips fields", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(
+  REQUIRE(
       types.type<configured_actor>(caors::guid::literal("9edca841-77ec-45f9-8b74-c19bdb205206"))
           .property<&configured_actor::id>("id")
           .property<&configured_actor::health>("health")(ser::field{.name = "hp"})
           .property<&configured_actor::debug>("debug")(
               ser::field{.policy = ser::field_policy::exclude})
           .metadata(ser::record{ser::record_policy::all})
-          .commit());
+          .commit().ok());
   auto [plans, type] = record_plans<configured_actor>(types);
   const auto result = caors::serialization::json::encode(plans.find(type).value(),
                                                          configured_actor{7, 42.5F, true});

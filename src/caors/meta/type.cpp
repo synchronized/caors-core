@@ -24,7 +24,7 @@ type single_base(type owner) {
 
 bool type::valid() const noexcept { return native_ != nullptr; }
 
-const core::storage_ops* type::storage_ops() const noexcept {
+const caors::storage_ops* type::storage_ops() const noexcept {
   return native_ ? native_->storage : nullptr;
 }
 

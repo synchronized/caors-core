@@ -39,6 +39,35 @@ TEST_CASE("同一图逐次配置子图预算，默认拒绝动态接纳", "[jobs
   CHECK(calls == 1);
   CHECK(next->status() == job_status::succeeded);
 }
+TEST_CASE("累计子图额度用尽时拒绝第二个子图且后续运行重新计费", "[jobs.joined.budget]") {
+  unsigned calls{};
+  job_graph_builder children;
+  children.add([&](job_context&) noexcept { ++calls; });
+  auto child = std::move(children).build().value();
+  bool first{};
+  bool exhausted{};
+  job_graph_builder parent;
+  parent.add([&](job_context& ctx) noexcept {
+    first = ctx.spawn_joined(child).has_value();
+    auto second = ctx.spawn_joined(child);
+    exhausted = !second && second.error() == job_error::full;
+  });
+  auto graph = std::move(parent).build().value();
+  scheduler jobs{manual_drive};
+  for (unsigned run = 1; run <= 2; ++run) {
+    first = exhausted = false;
+    auto submitted = jobs.submit(
+        graph,
+        job_run_options{.subgraphs = {.max_live_nodes = 2, .max_total_nodes = 1, .max_depth = 1}});
+    REQUIRE(submitted);
+    REQUIRE(jobs.pump(3) == 2);
+    CHECK(submitted->status() == job_status::succeeded);
+    CHECK(first);
+    CHECK(exhausted);
+    CHECK(calls == run);
+  }
+}
+
 TEST_CASE("父回调接纳子图后才收尾，定向预算覆盖子图", "[jobs.joined]") {
   job_graph_builder b;
   int phase{};

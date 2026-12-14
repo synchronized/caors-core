@@ -8,6 +8,8 @@
 实施状态与验收证据按 [DAP / B06](governance.md) 分离记录；任务规划不证明源码状态，候选接口按 L1–L3 授权及实际依赖核验细化。
 CIP01–32 与 CA-A01–15 已确认；以下为剩余工作目录（CA-Audit-07 设计阶段收尾，集中验收入口），不是全部待开发。工作类型与实施/验收状态独立；Audit Pending 不授权生产代码修改。
 
+首批变更和对应配置见[基础库接口迁移记录](../../records/2026-12-14-foundation-contracts.md)。下文固定修订的历史观察仅供追溯。
+
 ## 上游审计主题索引
 
 CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，JOB 单列。各任务类型、依赖和发布条件仍由下文原表确定。上游审计 CI01–18 与 CAC01–20 见 [Caors Coordination](../../design/architecture.md)。本计划的构建与发布表中 CI 指平台验收矩阵。
@@ -113,20 +115,20 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | CAORS-005 | **Verification** | 核验全部活动任务的 Hard Dependency、共享实施/验收关系、消费者门禁及发布 Gate；维护本计划中的唯一任务 DAG，不创建平行任务清单。 |
 | CAORS-006 | **Research** | 复用 JOB-008 与扩展 benchmark；核验原始数据及必要补测 |
 | CAORS-007 | **Verification** | 归档充分验证任务，合并共享批次并保留 ID |
-| CAORS-008 | **Implementation** | Public Namespace Consolidation；000 后分批迁移，063/138/241 验收 |
+| CAORS-008 | **Implementation** | 实施中。Core、Data、Async 已迁入根命名空间，Meta 原生路径保持独立。后续按 CNP 核对其他领域、value_builder 语义、ADL、定制点与 ABI，063/138/241 验收。 |
 
 ## M1 Platform
 契约：CPB、CMB/DPM/TGT/TST/CI（见 [Platform & Build](../../design/platform-build.md)）。
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-010 | **Implementation** | Extend / Verify：现有 CMake source_location 与 Web 拒绝逻辑保留；补 Detection/Validation 分离、安装消费者及 C++ 一致性；按已确认 CMB 公共构建入口及 Warning/Sanitizer/Target/Package 辅助范围实施；先核验现有实现，具体签名按授权细化；CMB01–18、TST01–04/12：提供可选纯 CMake testing 模块，加载无语言启用、下载或全局测试副作用；复用原生 CTest/Catch2，按真实重复需求提取开发期支持。 |
+| CAORS-010 | **Implementation** | 实施中。已提取 CaorsBuild 的目标与宿主探测、编译器信息、私有警告、链接类型及可选 CTest 属性模块。保留 source_location 探针和 Web 拒绝检查。按 CMB01–18、TST01–04/12 继续验证 sanitizer 链接、C/CXX 工具链与依赖和打包辅助范围。 |
 | CAORS-011 | **Research** | 先检索 Environment 等价入口；确认缺失后按 CPB 原规格实施，重新分类，不授权直接新增 API |
 | CAORS-012 | **Implementation** | Extend / Verify：复用 src/caors/core/utf8.h 的严格校验；补齐 Windows UTF-16 转换及错误边界，保留内嵌 NUL 校验与环境名称规则的区别。 |
 | CAORS-013 | **Verification** | 环境读取缺失/空值/Unicode/非法名称测试；依赖 011 调查与实际能力 |
 | CAORS-014 | **Research** | 核验 Web 虚拟环境与浏览器宿主环境来源；不从线程或 DLL 能力推导环境能力 |
 | CAORS-015 | **Implementation** | Extend / Verify：复用 build_info.h 的 target_os/arch/compiler/abi/stdlib/endian/pointer_bits；核验完整 ABI 配置及宿主/插件比较，不重复枚举。 |
-| CAORS-016 | **Implementation** | Refactor / Verify：AUTO 当前未定义 BUILD_SHARED_LIBS 时为 STATIC；按 C05/CMB10 提取可复用 linkage 机制并调整平台默认，保留显式宿主覆盖及 Web 拒绝 |
+| CAORS-016 | **Implementation** | 待验收。已按 CPB50/CMB10 提取 caors_resolve_linkage，区分宿主未设置与显式 OFF。继续验证实际桌面、Android 与 Web 工具链及宿主覆盖。 |
 | CAORS-017 | **Implementation** | Extend / Verify：保留现有精确版本 Target 复用及缓存锁、校验、staging；按 DPM06/08 解耦项目根及全局 CACHE 配置，公共机制与项目 Adapter 分离；验收显式来源、离线、冲突、父工程及安装消费者。不重写已满足契约的缓存算法。；DPM01–12：显式 PACKAGE/SOURCE 策略、兼容 Parent Target、Host/Target 分离、固定归档与 Bootstrap；TGT03/08–10 最终链接及导出依赖。 |
 | CAORS-018 | **Verification** | Verify：caors_glm INTERFACE 传播 GLM_FORCE_DEPTH_ZERO_TO_ONE，math 组件链接该 target；复用 glm_contract_test，验证父 target、安装消费者、冲突宏和跨模块 ABI。 |
 | CAORS-019 | **Verification** | Verify：复用 shared_type_key 显式绑定；math_identity 固定 GUID 与 Native ID 分离；现有 game/peer 测试仅证明声明一致性，须验证真实 DLL 首次绑定、冲突、卸载及共同 Runtime。 |
@@ -140,7 +142,7 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | Task | 工作类型 | 范围 |
 |---|---|---|
 | CAORS-030 | **Verification** | Verify：复用 allocator_test.cpp、block_test.cpp：显式资源、嵌套传播、原始释放参数、零字节、跨资源移动已具断言；剩余 copy/move propagation 边界、跨模块及无异常实际运行。 |
-| CAORS-031 | **Verification** | Verify：复用 byte_buffer_test.cpp 五项测试（默认资源转移、自身追加、slice 溢出、临时资源拒绝、可写 alias 隔离及移动、换块、独立存活）；补等价非同一资源、分配失败及实际运行证据。 |
+| CAORS-031 | **Verification** | 待验收。byte_buffer_test.cpp 已覆盖默认资源转移、自身追加、切片溢出与独立寿命、临时资源拒绝、可写别名隔离、等价非同一资源及扩容失败。继续核对适用平台配置。 |
 | CAORS-032 | **Implementation** | Extend：已读 byte_buffer/shared_byte_buffer 与 memory_block 实现无内置 Reservation；按 CBS16–21 增加可选预算 Backing 组合，保留普通 Buffer，不强制全局预算 allocator；CBS16–21：Reservation 随实际 Backing 保活，释放顺序及移动赋值不得提前归还额度。 |
 | CAORS-033 | **Implementation** | Extend/Verify：现有 Slice aliasing shared_ptr 与零长度不保活已实现；仅验收预算 Backing 单次计费及最后释放顺序，不重写 Slice |
 | CAORS-034 | **Implementation** | Extend/Verify：现有 reserve/append 先分配新块再复制并替换；仅补预算峰值接纳及失败归还，保留旧块及额度 |
@@ -161,7 +163,7 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-050 | **Implementation** | Refactor：CCE45–49 已确认 API 差距；error/result 查询命名与 bool 语义迁移，保留现有存储与 ok/fail，核验调用者及回归 |
+| CAORS-050 | **Implementation** | 待验收。按 CCE45–49 迁移 error/result 查询，保留存储及自由函数 ok/fail。继续核对真实下游调用、分类寿命与 060、063 回归。 |
 | CAORS-051 | **Verification** | Verify：复用 erased_storage_test.cpp：布局拒绝、inline relocation、heap 地址保持、异常候选回滚及内存平衡已有断言；剩余分配故障、模块寿命及实际运行。 |
 | CAORS-052 | **Verification** | Verify：复用 storage_test.cpp：128 对齐、不可移动、多继承调整、非虚析构、移动赋值及构造异常回收已有断言；剩余模块寿命及实际运行。 |
 | CAORS-053 | **Verification** | Verify：复用 erased_storage_test.cpp：空函数指针、引用返回、拒绝临时引用、move-only 参数已有断言；剩余 noexcept、空调用契约及实际运行。 |
@@ -300,7 +302,7 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 | CAORS-187 | **Implementation** | Extend：捕获 session identity |
 | CAORS-188 | **Implementation** | Extend：迟到及跨捕获边界策略 |
 | CAORS-189 | **Verification** | Verify：已有饱和 counter 与 overflowed；非全局一致快照 |
-| CAORS-190 | **Implementation** | Extend / Verify：复用 memory_statistics 的当前及峰值统计；通用 Gauge/Peak 等价实现待检索 |
+| CAORS-190 | **Implementation** | 实施中。已有独立的无符号 gauge、peak 读数及并发采样测试。继续核对与 memory_statistics 的集成和其他指标需求。 |
 | CAORS-191 | **Verification** | Verify：已有 execution_trace/work_observer 适配 |
 | CAORS-192 | **Implementation** | Extend / Verify：同线程 Zone 不跨挂起；复用 Trace，核验 coroutine resume 区间及逻辑 Span |
 | CAORS-193 | **Implementation** | Extend / Verify：与 104 共享 Jobs 观测；Work Observer 不等于 Node 计时 |
@@ -320,7 +322,7 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 | CAORS-210 | **Verification** | Verify：核验 GLM 有效配置、公开类型别名、右手/Y-Up/−Z Forward、弧度、Column Vector、RH_ZO 约定及相关测试；补齐实际运行证据。跨模块 ABI 消费者由 219/255 验收，不以 sizeof 检查替代 ABI。 |
 | CAORS-211 | **Verification** | Verify：核验 TRS/Affine、仿射逆、法线逆转置、反射、剪切、极小尺度、受检分解、负号规范化及重组容差；补齐实际运行证据。只验收 Caors 数学契约；Gneiss 层级事务与物理约束由 220 及 Gneiss 阶段验收。 |
 | CAORS-212 | **Implementation** | Extend / Verify：在保留 quaternion 分量比较语义的前提下，提供独立的旋转等价判断；明确受检输入、归一化/容差边界及等价测试，不改变现有 nearly_equal。 |
-| CAORS-213 | **Implementation** | Extend / Verify：核验并补齐明确配置的 Reverse-Z 透视映射，覆盖有限/无限远平面、Zero-to-one Clip Depth、参数验证及退化输入；Reverse-Z 非唯一默认模式，GPU Depth Clear/Compare 与重建消费由 Granit 验收。 |
+| CAORS-213 | **Implementation** | 待验收。已提供显式 Reverse-Z 透视映射，覆盖有限/无限远面、左右手系、零到一深度和退化输入。常规投影默认值不变，215 继续核对视锥，GPU 深度清屏、比较与重建由 Granit 验收。 |
 | CAORS-214 | **Verification** | Verify：核验 AABB 空盒与零体积语义、仿射变换八角点极值、非有限/溢出输入策略及边界分类；现有测试定义不等于运行通过，补齐完整断言和实际运行证据。 |
 | CAORS-215 | **Implementation** | Extend / Verify：保留六平面保守 Frustum Classification，覆盖有限/无限远投影、Reverse-Z、退化平面与边界对象；依赖 213 的投影/深度映射定义。Granit 的 Backend Y 方向、Depth Clear/Compare 与实际 GPU Culling 由 Granit 验收。 |
 | CAORS-216 | **Verification** | Verify：核验 register_math_type/register_math_types 的固定 Stable Type ID、属性及字段语义、Registry Generation 生命周期、重复/冲突注册和安装消费者；不以注册函数存在证明契约通过。 |
@@ -467,7 +469,7 @@ flowchart TD
 | CAORS-184、186 | CAORS-187 | Trace Capture Identity 依赖显式上下文及有界 Trace Buffer。 |
 | CAORS-186、187 | CAORS-188 | 迟到事件策略依赖 Capture Generation 与 Buffer 边界。 |
 | CAORS-180～196（必需能力） | CAORS-200 | Trace/Metrics 综合验收；Research 197～199 不自动阻塞。 |
-| CAORS-104、CAORS-180～193 的适用观测能力 | CAORS-193 | Jobs Profiling 与 Trace 共享观测设施；共享实施/证据，不重复建框架。 |
+| CAORS-104、CAORS-180～192 的适用观测能力 | CAORS-193 | Jobs Profiling 与 Trace 共享观测设施；共享实施/证据，不重复建框架。 |
 | CAORS-216 | CAORS-217 | Math Record Codec 验收依赖固定的 Math Meta Registration。 |
 | CAORS-210 | CAORS-219 | 公共 Math ABI 消费者验证依赖 Math 类型及 GLM 配置。 |
 | CAORS-213 | CAORS-215 | Frustum 对 Reverse-Z / 无限远投影的分类依赖已确定的投影深度映射；不把 Granit Backend 深度状态引入 Caors。 |
@@ -770,7 +772,7 @@ F02.3 BM01–12 已确认；F02.4 EVD01–12 已确认见 [Platform & Build](../
 | CAORS-184、186 → CAORS-187；CAORS-186、187 → CAORS-188 | Hard Dependency（已有） | Capture Identity 依赖显式上下文和有界 Buffer；迟到事件依赖 Generation 与 Buffer 边界。 |
 | CAORS-150–170（必需能力）→ CAORS-172 | Release/Acceptance Gate（已有） | Logger 综合验收汇总适用结果；CAORS-166/171 Research 不自动阻塞。 |
 | CAORS-180–196（必需能力）→ CAORS-200 | Release/Acceptance Gate（已有） | Trace/Metrics 综合验收汇总适用结果；CAORS-197–199 Research 不自动阻塞。 |
-| CAORS-104、CAORS-180–193（适用能力）→ CAORS-193 | Coordination / Shared Implementation（已有） | Jobs Profiling 复用 Trace/Observer；共享设施与证据，不重复实现。 |
+| CAORS-104、CAORS-180–192（适用能力）→ CAORS-193 | Coordination / Shared Implementation（已有） | Jobs Profiling 复用 Trace/Observer；共享设施与证据，不重复实现。 |
 
 明确保留：CAORS-166 后台分发、CAORS-171/199 Benchmark、CAORS-197 Export/静态 Tracer 入口研究、CAORS-198 外部 Profiler、CTM31 Histogram 需求评估，均不自动成为基础版本 Release Gate。CTM43 的 GPU Clock Domain 实际验收归 Granit GDT。CDL40 的 Gneiss 旧设施退役在 Gneiss 阶段验收，不要求 Caors 反向依赖 Gneiss。
 

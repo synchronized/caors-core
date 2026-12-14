@@ -11,7 +11,7 @@
 
 namespace {
 struct inventory {
-  caors::data::identified_sequence<int> counts;
+  caors::identified_sequence<int> counts;
 };
 } // namespace
 
@@ -20,7 +20,7 @@ int main() {
   constexpr auto inventory_id = guid::literal("5c1b8486-0cb5-44b9-b43e-bb180de32a95");
   constexpr auto item_id = guid::literal("0a84d091-bfeb-46c4-841a-72b2cd489299");
   meta::registry_builder builder;
-  if (builder.type<inventory>(inventory_id).property<&inventory::counts>("counts").commit())
+  if (builder.type<inventory>(inventory_id).property<&inventory::counts>("counts").commit().failed())
     return 1;
   const auto registry = builder.build();
   if (!registry)

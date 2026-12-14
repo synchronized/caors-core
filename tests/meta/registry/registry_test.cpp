@@ -168,9 +168,9 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
   using namespace caors;
   constexpr auto id = guid::literal("a4928679-91a0-4698-9c49-a94f0b29e741");
   meta::registry_builder first;
-  REQUIRE_FALSE(first.type<overlay_reflected_type>(id)
+  REQUIRE(first.type<overlay_reflected_type>(id)
                     .property<&overlay_reflected_type::value>("old_value")
-                    .commit());
+                    .commit().ok());
   const auto old_owner = first.build().value();
   auto active = old_owner;
   const auto old_type = active.resolve<overlay_reflected_type>();
@@ -179,16 +179,16 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
   overlay_reflected_type object{42};
 
   meta::registry_builder invalid;
-  REQUIRE_FALSE(invalid.type<overlay_child_type>(id).base<overlay_base_type>().commit());
+  REQUIRE(invalid.type<overlay_child_type>(id).base<overlay_base_type>().commit().ok());
   const auto failed = invalid.build();
   REQUIRE_FALSE(failed);
   CHECK(failed.error().cause == meta::registration_errc::missing_parent);
   CHECK(active.owns(old_type));
 
   meta::registry_builder next;
-  REQUIRE_FALSE(next.type<overlay_reflected_type>(id)
+  REQUIRE(next.type<overlay_reflected_type>(id)
                     .property<&overlay_reflected_type::value>("new_value")
-                    .commit());
+                    .commit().ok());
   active = next.build().value();
   CHECK_FALSE(active.owns(old_type));
   CHECK(old_owner.owns(old_type));
@@ -207,11 +207,11 @@ TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态"
     }};
     const caors::memory_statistics baseline = tracking.statistics();
 
-    REQUIRE_FALSE(caors::meta::registration::type_<overlay_reflected_type>(
+    REQUIRE(caors::meta::registration::type_<overlay_reflected_type>(
                       registry, "caors.test.meta.memory_domain_baseline")
                       .property("value", &overlay_reflected_type::value)
                       .method("get_value", &overlay_reflected_type::get_value)
-                      .commit());
+                      .commit().ok());
 
     const caors::memory_statistics live = tracking.statistics();
     CHECK(live.allocation_count > baseline.allocation_count);
@@ -232,9 +232,9 @@ TEST_CASE("显式注册表各自拥有登记数据和资源") {
     caors::meta::registry first{{.internal_resource = &first_tracking}};
     caors::meta::registry second{{.internal_resource = &second_tracking}};
 
-    REQUIRE_FALSE(caors::meta::registration::type_<overlay_reflected_type>(
+    REQUIRE(caors::meta::registration::type_<overlay_reflected_type>(
                       first, "caors.test.meta.isolated_registry")
-                      .commit());
+                      .commit().ok());
     CHECK(first.find_type<overlay_reflected_type>());
     CHECK_FALSE(second.find_type<overlay_reflected_type>());
     CHECK_FALSE(test_registry.find_type("caors.test.meta.isolated_registry"));
@@ -261,7 +261,7 @@ TEST_CASE("构建器移交注册代后拒绝迟交，候选不延长主构建器
   auto owner = std::move(source);
   CHECK_FALSE(source.build());
   CHECK(pending.commit() == closed);
-  REQUIRE_FALSE(moved.commit());
+  REQUIRE(moved.commit().ok());
   auto published = owner.build();
   REQUIRE(published);
   CHECK(published->resolve(caors::type_id_of<overlay_reflected_type>()));
@@ -276,7 +276,7 @@ TEST_CASE("已提交的派生类型保留到下一次冻结，可在缺失基类
   meta::registry_builder builder;
   auto child = builder.type<overlay_child_type>({});
   child.base<overlay_base_type>();
-  REQUIRE_FALSE(child.commit());
+  REQUIRE(child.commit().ok());
   CHECK(builder.type<overlay_child_type>({}).base<overlay_base_type>().commit() ==
         meta::registration_errc::duplicate_id);
   const auto failed = builder.build();
@@ -284,7 +284,7 @@ TEST_CASE("已提交的派生类型保留到下一次冻结，可在缺失基类
   CHECK(failed.error().cause == meta::registration_errc::missing_parent);
   CHECK(failed.error().target == type_id_of<overlay_child_type>());
   CHECK(failed.error().related == type_id_of<overlay_base_type>());
-  REQUIRE_FALSE(builder.type<overlay_base_type>({}).commit());
+  REQUIRE(builder.type<overlay_base_type>({}).commit().ok());
   auto registry = builder.build();
   REQUIRE(registry);
   const auto bases = registry->resolve<overlay_child_type>().bases();
@@ -295,28 +295,28 @@ TEST_CASE("已提交的派生类型保留到下一次冻结，可在缺失基类
 TEST_CASE("validate 校验注册表，之后仍可追加类型") {
   caors::meta::registry registry;
 
-  REQUIRE_FALSE(
+  REQUIRE(
       caors::meta::registration::type_<overlay_validate_type>(registry, "caors.test.meta.validate")
-          .commit());
-  REQUIRE_FALSE(registry.validate());
+          .commit().ok());
+  REQUIRE(registry.validate().ok());
 
   CHECK(registry.find_type<overlay_validate_type>());
   CHECK(registry.size() == 1);
   CHECK_FALSE(registry.frozen());
-  CHECK_FALSE(caors::meta::registration::type_<overlay_validate_late_type>(
+  CHECK(caors::meta::registration::type_<overlay_validate_late_type>(
                   registry, "caors.test.meta.validate_late")
-                  .commit());
+                  .commit().ok());
 }
 
 TEST_CASE("meta registry 显式 freeze 拒绝后续写入") {
   caors::meta::registry registry{};
 
-  REQUIRE_FALSE(caors::meta::registration::type_<overlay_explicit_freeze_type>(
+  REQUIRE(caors::meta::registration::type_<overlay_explicit_freeze_type>(
                     registry, "caors.test.meta.explicit_freeze")
-                    .commit());
-  REQUIRE_FALSE(registry.freeze());
+                    .commit().ok());
+  REQUIRE(registry.freeze().ok());
   CHECK(registry.frozen());
-  CHECK_FALSE(registry.freeze());
+  CHECK(registry.freeze().ok());
   CHECK(registry.find_type<overlay_explicit_freeze_type>());
   CHECK(caors::meta::registration::type_<overlay_explicit_freeze_late_type>(
             registry, "caors.test.meta.explicit_freeze_late")

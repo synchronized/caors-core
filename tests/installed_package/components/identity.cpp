@@ -42,7 +42,7 @@ int main() {
   const auto types_before = statistics(type_tag).allocation_count;
   caors::error status;
   const auto interned = caors::string_name::try_intern(name, status);
-  if (status)
+  if (status.failed())
     return 1;
   if (statistics(string_tag).allocation_count <= strings_before ||
       statistics(type_tag).allocation_count != types_before)

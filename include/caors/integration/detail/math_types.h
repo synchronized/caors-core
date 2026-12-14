@@ -135,7 +135,7 @@ CAORS_LOCAL error add_math_type(meta::registry_builder& builder, Annotate annota
 template <typename... Ts, typename Annotate>
 CAORS_LOCAL error add_math_types(meta::registry_builder& builder, Annotate annotate) {
   error status;
-  (void)((status = add_math_type<Ts>(builder, annotate)) || ...);
+  (void)((status = add_math_type<Ts>(builder, annotate)).failed() || ...);
   return status;
 }
 

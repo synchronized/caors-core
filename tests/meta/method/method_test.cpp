@@ -23,9 +23,9 @@ TEST_CASE("方法匹配失败可查询，已调用的游戏方法原样传播异
     void run() { throw game_error{}; }
   };
   meta::registry registry;
-  REQUIRE_FALSE(meta::registration::type_<actor>(registry, "game.actor")
+  REQUIRE(meta::registration::type_<actor>(registry, "game.actor")
                     .method("run", &actor::run)
-                    .commit());
+                    .commit().ok());
   const auto type = registry.find_type<actor>();
   actor object;
   const auto host = meta::make_any_ref(type, object);
@@ -116,9 +116,9 @@ TEST_CASE("方法签名按声明顺序区分值、可写引用、只读引用和
     void update(int, float&, const int&, int&&) {}
   };
   meta::registry registry;
-  REQUIRE_FALSE(caors::meta::registration::type_<sample>(registry, "local.method_signature")
+  REQUIRE(caors::meta::registration::type_<sample>(registry, "local.method_signature")
                     .method("update", &sample::update)
-                    .commit());
+                    .commit().ok());
   const auto method = require_method(registry.find_type("local.method_signature"), "update");
   const auto parameters = method.parameters();
   const std::array expected{
@@ -1057,17 +1057,17 @@ TEST_CASE("实参转换绑定验证来源和转换结果的注册代", "[meta][m
   namespace meta = caors::meta;
   using contract = meta::cap::argument_conversion;
   meta::registry_builder first, second;
-  REQUIRE_FALSE(first.type<custom_argument_value>({})
+  REQUIRE(first.type<custom_argument_value>({})
                     .capability<contract>({custom_argument_value_conversion})
-                    .commit());
+                    .commit().ok());
   const meta::cap::argument_conversion_ops wrong_result{
       &custom_argument_value_can_convert,
       [](const meta::argument&, meta::type) { return meta::make_any<int>(23); }};
-  REQUIRE_FALSE(
-      second.type<custom_argument_value>({}).capability<contract>({wrong_result}).commit());
-  REQUIRE_FALSE(second.type<custom_argument_conversion_actor>({})
+  REQUIRE(
+      second.type<custom_argument_value>({}).capability<contract>({wrong_result}).commit().ok());
+  REQUIRE(second.type<custom_argument_conversion_actor>({})
                     .method<&custom_argument_conversion_actor::take>("take")
-                    .commit());
+                    .commit().ok());
   auto a = first.build().value();
   auto b = second.build().value();
   auto source_a = a.resolve<custom_argument_value>();
@@ -1173,11 +1173,11 @@ TEST_CASE("借用实参保留移动来源且转换临时不能逃逸", "[meta][m
     int take(std::unique_ptr<int> item) { return *item; }
   };
   caors::meta::registry registry;
-  REQUIRE_FALSE(caors::meta::registration::type_<host>(registry, "local.argument_frame")
+  REQUIRE(caors::meta::registration::type_<host>(registry, "local.argument_frame")
                     .method("remember", &host::remember)
                     .method("current", &host::current)
                     .method("take", &host::take)
-                    .commit());
+                    .commit().ok());
   const auto type = registry.find_type<host>();
   host object{};
   auto ref = caors::meta::make_any_ref(type, object);
@@ -1288,7 +1288,7 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
     builder
         .method("reorder", &sample::mutable_left, parameter_name("left"), parameter_name("right"))
         .method("reorder", &sample::readonly_left, parameter_name("right"), parameter_name("left"));
-    REQUIRE_FALSE(builder.commit());
+    REQUIRE(builder.commit().ok());
     const auto type = builder.get();
     sample object;
     const auto host = meta::make_any_ref(type, object);
@@ -1354,7 +1354,7 @@ TEST_CASE("冻结注册代按引用限定保留两个同名原生重载", "[meta
   auto entry = builder.type<host>(caors::guid::literal("512f2ea5-7723-44ef-ac59-72581386051a"));
   entry.method<static_cast<int (host::*)(const int&)>(&host::edit)>("edit");
   entry.method<static_cast<int (host::*)(int&)>(&host::edit)>("edit");
-  REQUIRE_FALSE(entry.commit());
+  REQUIRE(entry.commit().ok());
   auto frozen = builder.build();
   REQUIRE(frozen);
   host object;
@@ -1389,7 +1389,7 @@ TEST_CASE("按名调用使用宿主权限和原生实参类别，在执行前检
       .method<static_cast<int (actor::*)(int&&)>(&actor::edit)>("edit")
       .method<&actor::read>("read")
       .method<&actor::borrow>("borrow");
-  REQUIRE_FALSE(entry.commit());
+  REQUIRE(entry.commit().ok());
   auto frozen = types.build().value();
   auto type = frozen.resolve<actor>();
   actor object;

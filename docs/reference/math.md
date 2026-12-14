@@ -175,6 +175,10 @@ caors::math::vec3 world_direction = caors::math::transform_direction(transform, 
 
 正交相机参数来自编辑器时，可用 `math::try_orthographic(left, right, bottom, top, near_z, far_z)`。交换一对边界可翻转对应轴，适用于 Y 向下的视口或反向深度。任一对边界重合、输入非有限或矩阵系数超出浮点范围时返回空。
 
+需要反向深度时，显式调用 `math::try_reverse_z_perspective(fov_y, aspect, near_z, far_z)`。
+它使用零到一的深度范围，近面映射到 1，远面映射到 0，支持正无穷远面。默认右手系，左手系传入模板参数
+`math::handedness::left`。参数无效或投影系数无法表示时返回空。调用方负责匹配深度清屏值和比较方式。
+
 编辑器可用 `math::try_perspective(fov_y, aspect, near_z, far_z)` 校验透视相机。垂直视场角须在 0 到 π 弧度之间（开区间），宽高比和近面距离须为有限正数，远面距离须大于近面。输入无效或矩阵系数无法表示时返回空，成功时可直接使用返回的矩阵渲染。
 
 透视投影的 `far_z` 可传 `std::numeric_limits<float>::infinity()`（双精度用 `double`），`near_z` 仍须为有限正数。`perspective()` 和 `perspective_view_projection()` 均支持这种用法。深度随距离趋近 1；提取出的远平面法线为零，点、球和包围盒继续按近面及四个侧面裁剪。
@@ -259,7 +263,7 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 
 ```cpp
 caors::meta::registry_builder builder;
-if (auto status = caors::integration::register_math_types(builder))
+if (auto status = caors::integration::register_math_types(builder); status.failed())
   return status;
 // 业务类型也在此阶段登记，最后统一 build()。
 auto registry = builder.build();

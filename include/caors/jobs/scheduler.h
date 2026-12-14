@@ -48,7 +48,7 @@ public:
   /** @brief 仅供原生外部线程阻塞等待。 */
   [[nodiscard]] result<job_status, job_error> wait() const;
   /** @brief 锁外调用一次；若已结束，在登记线程上立即调用。 */
-  void on_complete(core::unique_function<void(job_status) noexcept> callback) const;
+  void on_complete(caors::unique_function<void(job_status) noexcept> callback) const;
 
 private:
   friend class scheduler;

@@ -12,7 +12,7 @@ namespace caors::meta::registration::detail {
 template <typename M> error apply_method_entry(meta::detail::method_data& method, M&& entry) {
   using entry_type = std::remove_cvref_t<M>;
   if constexpr (std::same_as<entry_type, registration::method_parameter_name_entry>) {
-    if (entry.status)
+    if (entry.status.failed())
       return entry.status;
     return method.add_parameter_name(entry.name) ? error{}
                                                  : error{registration_errc::invalid_field};

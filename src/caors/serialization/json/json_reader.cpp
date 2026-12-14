@@ -47,7 +47,7 @@ public:
       if (at_container_depth_limit(depth)) {
         return {errc::recursion_limit};
       }
-      if (const error status = skip_object(depth + 1U); status) {
+      if (const error status = skip_object(depth + 1U); status.failed()) {
         return status;
       }
       break;
@@ -55,13 +55,13 @@ public:
       if (at_container_depth_limit(depth)) {
         return {errc::recursion_limit};
       }
-      if (const error status = skip_array(depth + 1U); status) {
+      if (const error status = skip_array(depth + 1U); status.failed()) {
         return status;
       }
       break;
     case '"': {
       auto ignored = containers::make_string(scratch_);
-      if (const error status = parse_string(ignored); status) {
+      if (const error status = parse_string(ignored); status.failed()) {
         return status;
       }
       break;
@@ -83,7 +83,7 @@ public:
       break;
     default:
       if (peek() == '-' || (peek() >= '0' && peek() <= '9')) {
-        if (const error status = skip_number(); status) {
+        if (const error status = skip_number(); status.failed()) {
           return status;
         }
         if (validate_all_) {
@@ -119,7 +119,7 @@ public:
     while (true) {
       auto name = containers::make_string(scratch);
       error status = parse_string(name);
-      if (status) {
+      if (status.failed()) {
         return status;
       }
 
@@ -130,12 +130,12 @@ public:
 
       parsed_json_span value{};
       status = skip_value(depth, &value);
-      if (status) {
+      if (status.failed()) {
         return status;
       }
 
       status = add_member(std::move(name), value);
-      if (status) {
+      if (status.failed()) {
         return status;
       }
 
@@ -177,7 +177,7 @@ public:
     while (true) {
       parsed_json_span value{};
       error status = skip_value(depth, &value);
-      if (status) {
+      if (status.failed()) {
         return status;
       }
       elements.push_back(value);
@@ -207,7 +207,7 @@ public:
   [[nodiscard]] error read_number(bool& floating, std::string_view& value) {
     skip_space();
     const auto begin = position_;
-    if (auto status = skip_number())
+    if (auto status = skip_number(); status.failed())
       return status;
     value = text_.substr(begin, position_ - begin);
     floating = value.find_first_of(".eE") != std::string_view::npos;
@@ -235,7 +235,7 @@ private:
     while (true) {
       auto name = containers::make_string(scratch_);
       error status = parse_string(name);
-      if (status) {
+      if (status.failed()) {
         return status;
       }
 
@@ -245,7 +245,7 @@ private:
       }
 
       status = skip_value(depth);
-      if (status) {
+      if (status.failed()) {
         return status;
       }
 
@@ -283,7 +283,7 @@ private:
 
     while (true) {
       error status = skip_value(depth);
-      if (status) {
+      if (status.failed()) {
         return status;
       }
 
@@ -327,7 +327,7 @@ field_reader::field_reader(std::string_view text, options options,
 
 error field_reader::validate() const {
   json_span_cursor cursor{text_, options_, 0, text_.size(), scratch_resource_, true};
-  if (auto status = cursor.skip_value(0))
+  if (auto status = cursor.skip_value(0); status.failed())
     return status;
   cursor.skip_space();
   return cursor.eof() ? error{} : invalid_json();
@@ -347,7 +347,7 @@ error field_reader::begin_object(std::size_t field_count_hint) {
   object_context context{scratch_resource_};
   context.members.reserve(field_count_hint);
   const error status = scan_object(*value, context.members, current_container_depth() + 1U);
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
@@ -396,7 +396,7 @@ error field_reader::begin_array(std::size_t& size) {
 
   array_context context{scratch_resource_};
   const error status = scan_array(*value, context.elements, current_container_depth() + 1U);
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
@@ -446,7 +446,7 @@ error field_reader::read_i64(std::int64_t& value) {
   bool floating = false;
   std::string_view number;
   const error status = read_number_span(*span, floating, number);
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   if (floating) {
@@ -466,7 +466,7 @@ error field_reader::read_u64(std::uint64_t& value) {
   bool floating = false;
   std::string_view number;
   const error status = read_number_span(*span, floating, number);
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   if (floating || (!number.empty() && number.front() == '-')) {
@@ -486,7 +486,7 @@ error field_reader::read_f64(double& value) {
   bool floating = false;
   std::string_view number;
   const error status = read_number_span(*span, floating, number);
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
@@ -621,7 +621,7 @@ error field_reader::scan_array(json_span span, caors::containers::vector<json_sp
       memory::allocator<parsed_json_span>{scratch_resource_}};
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   const error status = cursor.scan_array_elements(parsed_elements, depth);
-  if (status) {
+  if (status.failed()) {
     return status;
   }
 
@@ -636,7 +636,7 @@ error field_reader::read_string_span(json_span span, containers::string& value) 
   containers::string decoded;
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   error status = cursor.parse_string(decoded);
-  if (status) {
+  if (status.failed()) {
     return status;
   }
   cursor.skip_space();

@@ -84,25 +84,25 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 ## 对象所有权与擦除存储
 
-`core::make_owned<T>(args...)` 在 Memory 固定堆上直接构造对象，`core::make_owned_as<Base, Derived>(args...)` 返回基类视图。句柄同时保存实际类型的 `type_id` 与完整对象地址，Meta 可据此通过基类视图存取派生对象。移动 `owned_object` 保留完整对象的地址，销毁句柄时调用具体类型的析构函数。借用在销毁或重置时失效。[对象所有权公共头](../../include/caors/core/owned_object.h)
+`caors::make_owned<T>(args...)` 在 Memory 固定堆上直接构造对象，`caors::make_owned_as<Base, Derived>(args...)` 返回基类视图。句柄同时保存实际类型的 `type_id` 与完整对象地址，Meta 可据此通过基类视图存取派生对象。移动 `owned_object` 保留完整对象的地址，销毁句柄时调用具体类型的析构函数。借用在销毁或重置时失效。[对象所有权公共头](../../include/caors/core/owned_object.h)
 
-`core::erased_storage` 持有单个对象，调用方保存类型信息。`emplace<T>(args...)` 成功后替换原值，失败时保留原值。可无异常移动的小对象使用内联存储，其地址在句柄移动时改变；其余对象在借用的资源上构造，移动句柄可保留对象地址。资源与提供析构代码的模块须活过对象。[擦除存储公共头](../../include/caors/core/erased_storage.h)
+`caors::erased_storage` 持有单个对象，调用方保存类型信息。`emplace<T>(args...)` 成功后替换原值，失败时保留原值。可无异常移动的小对象使用内联存储，其地址在句柄移动时改变；其余对象在借用的资源上构造，移动句柄可保留对象地址。资源与提供析构代码的模块须活过对象。[擦除存储公共头](../../include/caors/core/erased_storage.h)
 
 ## 字节缓冲和不可变值
 
-`core::byte_buffer` 独占可增长的写入缓冲，`resize_uninitialized` 扩展出的字节须先写完。使用 Memory 长期堆时，`std::move(bytes).freeze()` 在当前块从未借出可写地址时直接转交分配；若通过非常量的 `data()`、`view()`、下标或迭代器访问过当前块，则复制已写入的字节。只读访问可用 `std::as_const(bytes).view()`。切片继续共享冻结结果。冻结后所有旧可写视图失效。来自外部资源的内容可通过 `shared_byte_buffer::copy(bytes.view())` 复制发布。[字节缓冲公共头](../../include/caors/core/byte_buffer.h)
+`caors::byte_buffer` 独占可增长的写入缓冲，`resize_uninitialized` 扩展出的字节须先写完。使用 Memory 长期堆时，`std::move(bytes).freeze()` 在当前块从未借出可写地址时直接转交分配；若通过非常量的 `data()`、`view()`、下标或迭代器访问过当前块，则复制已写入的字节。只读访问可用 `std::as_const(bytes).view()`。切片继续共享冻结结果。冻结后所有旧可写视图失效。来自外部资源的内容可通过 `shared_byte_buffer::copy(bytes.view())` 复制发布。[字节缓冲公共头](../../include/caors/core/byte_buffer.h)
 
 不可变值、构建器、路径和补丁见 [Data 参考](data.md)。
 
 ## 可调用对象
 
-`core::unique_function<R(Args...)>` 独占调用目标。它支持只移动的捕获、可变函数对象，以及用 `std::in_place_type<T>` 直接构造的不可移动目标。调用会转发实参、返回值和目标异常。对空句柄调用会触发 `CAORS_FATAL`。后备资源和保存目标代码的模块都须活过目标。[可调用对象公共头](../../include/caors/core/unique_function.h)
+`caors::unique_function<R(Args...)>` 独占调用目标。它支持只移动的捕获、可变函数对象，以及用 `std::in_place_type<T>` 直接构造的不可移动目标。调用会转发实参、返回值和目标异常。对空句柄调用会触发 `CAORS_FATAL`。后备资源和保存目标代码的模块都须活过目标。[可调用对象公共头](../../include/caors/core/unique_function.h)
 
 独占一块原始 PMR 存储可使用 `memory::memory_block`。分配、释放和移交所有权的示例见[裸内存句柄](memory.md#memory_block)。
 
 同步临时存储可使用 `memory::arena_resource`，其作用域回滚、容量复用和上游释放规则见 [作用域 Arena](memory.md#作用域-arena)。
 
-Events 的同步订阅可以拥有回调，也可以通过 `core::delegate` 显式借用。嵌套广播、连接失效和迁移示例见[信号参考](events.md#signal)。
+Events 的同步订阅可以拥有回调，也可以通过 `caors::delegate` 显式借用。嵌套广播、连接失效和迁移示例见[信号参考](events.md#signal)。
 
 ## 基础容器
 

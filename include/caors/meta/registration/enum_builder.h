@@ -72,7 +72,7 @@ public:
   template <typename C>
     requires meta::cap::contract<C>
   enum_builder& capability(meta::cap::binding<C> binding) {
-    if (!status_)
+    if (status_.ok())
       status_ = detail::add_binding(pending_, std::move(binding));
     return *this;
   }
@@ -87,7 +87,7 @@ public:
 
   /** @brief 登记枚举类型注解，同类型重复登记时保留第一个错误。 */
   template <typename M> enum_builder& metadata(M&& entry) {
-    if (!status_)
+    if (status_.ok())
       status_ =
           meta::detail::emplace_type_metadata<T, M>(pending_.annotations(), std::forward<M>(entry));
     return *this;
@@ -105,15 +105,15 @@ public:
   /** @brief 提交 pending 枚举类型数据；已注册枚举不会被继续修改。 */
   [[nodiscard]] error commit() {
     status_ = prepare_for_commit();
-    if (status_) {
+    if (status_.failed()) {
       return status_;
     }
 
     status_ = detail::add_binding(pending_, std::move(values_));
-    if (status_)
+    if (status_.failed())
       return status_;
     status_ = registry_->commit_type(std::move(pending_));
-    if (!status_) {
+    if (status_.ok()) {
       committed_type_ = registry_->template find_type<value_type>();
     }
     return status_;
@@ -122,7 +122,7 @@ public:
   /** @brief 校验 pending 枚举类型数据和 registry 冲突，不发布类型记录。 */
   [[nodiscard]] error validate() {
     status_ = prepare_for_commit();
-    if (status_) {
+    if (status_.failed()) {
       return status_;
     }
 
@@ -137,19 +137,19 @@ public:
   }
 
   [[nodiscard]] error result() const noexcept { return status_; }
-  [[nodiscard]] bool succeeded() const noexcept { return !status_; }
+  [[nodiscard]] bool succeeded() const noexcept { return status_.ok(); }
 
 private:
   friend class enum_value_bind<T>;
 
   enum_builder& apply_enum_value_entry(const enum_value_entry<value_type>& entry) {
-    if (!status_)
+    if (status_.ok())
       status_ = entry.status;
     return add_enum_value(entry.name, entry.value);
   }
 
   template <typename M> void apply_enum_value_metadata(std::size_t index, M&& entry) {
-    if (status_)
+    if (status_.failed())
       return;
     if (index >= values_.data.entries.size()) {
       status_ = meta::registration_errc::invalid_argument;
@@ -159,13 +159,13 @@ private:
   }
 
   enum_builder& add_enum_value(string_name name, T value) {
-    if (!status_)
+    if (status_.ok())
       status_ = enum_registration::add(values_, name, value);
     return *this;
   }
 
   [[nodiscard]] error prepare_for_commit() {
-    if (status_) {
+    if (status_.failed()) {
       return status_;
     }
 

@@ -7,7 +7,9 @@
 #include "caors/meta/cap/sequence/std.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/meta/value/value_path.h"
+
 #include "caors/meta/value/value_ref.h"
+#include <type_traits>
 
 #include <catch2/catch_all.hpp>
 #include <span>
@@ -82,7 +84,8 @@ TEST_CASE("位向量按索引读写，扩容后重新定位且不暴露元素地
   auto changed = slot.read().value();
   CHECK(*changed.try_cast<const bool>());
   CHECK_FALSE(*before->try_cast<const bool>());
-  value_path path{index_step{1}};
+  static_assert(!std::is_same_v<caors::value_path, meta::value_path>);
+  meta::value_path path{index_step{1}};
   REQUIRE(modify_path(registry, host, path, [](any_ref value) -> result<void> {
     *value.try_get_mutable<bool>() = false;
     return {};
@@ -113,9 +116,10 @@ TEST_CASE("本代只读代理绑定保留读取能力并拒绝写回", "[meta][c
   auto binding = cap::model<cap::sequence, cap::sequence_traits<bits>>::make();
   binding.ops.write_proxy = nullptr;
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<bits>(guid::literal("024b4651-2244-4934-85eb-f0f3639447ff"))
-                    .capability<cap::sequence>(binding)
-                    .commit());
+  REQUIRE(builder.type<bits>(guid::literal("024b4651-2244-4934-85eb-f0f3639447ff"))
+              .capability<cap::sequence>(binding)
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   bits values{false};
   auto host = meta::make_any_ref(registry.resolve<bits>(), values);

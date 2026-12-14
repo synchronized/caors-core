@@ -43,15 +43,15 @@ template <class Event> struct event_snapshot {
  * 事件副本须拥有所需数据，异步资源及载荷代码须活过返回的共享结果。
  */
 template <std::copy_constructible Event>
-[[nodiscard]] async::task<std::shared_ptr<const Event>>
+[[nodiscard]] caors::task<std::shared_ptr<const Event>>
 await_event(events::sink<void(const Event&)> source) {
-  auto& runtime = co_await async::this_coro::runtime{};
-  auto token = co_await async::this_coro::cancellation_token{};
+  auto& runtime = co_await caors::this_coro::runtime{};
+  auto token = co_await caors::this_coro::cancellation_token{};
   if (token.stop_requested())
-    async::detail::raise(async::operation_cancelled{});
-  auto pair = async::make_completion<detail::event_snapshot<Event>>(runtime);
+    caors::detail::raise(caors::operation_cancelled{});
+  auto pair = caors::make_completion<detail::event_snapshot<Event>>(runtime);
   if (!pair)
-    async::detail::raise(std::runtime_error{"cannot admit event wait"});
+    caors::detail::raise(std::runtime_error{"cannot admit event wait"});
   events::scoped_connection subscription;
   subscription.reset(source.connect(
       [&subscription, token, producer = std::move(pair->first)](const Event& event) noexcept {
