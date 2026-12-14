@@ -37,7 +37,7 @@ template <handedness Hand, clip_depth Depth> void check_perspective_planes() {
 }
 
 TEST_CASE("反向透视保持近面精度并允许无限远面", "[math][reverse-z]") {
-  const double inf = std::numeric_limits<double>::infinity();
+  constexpr double inf = std::numeric_limits<double>::infinity();
   for (double far_z : {8., inf}) {
     const auto right = try_reverse_z_perspective(1., 2., 1., far_z);
     const auto left = try_reverse_z_perspective<handedness::left>(1., 2., 1., far_z);
