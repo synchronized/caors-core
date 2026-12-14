@@ -68,12 +68,6 @@ private:
 
 } // namespace caors
 
-namespace caors::base {
-using caors::errc;
-using caors::error;
-using caors::error_category;
-using caors::make_error_code;
-} // namespace caors::base
 
 namespace std {
 

@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- **破坏性变更**。Base、Platform、Events、Diagnostics 的公共声明统一到 `caors`。
+  CMake 目标和包含路径保持不变。见[升级指南](docs/guides/upgrade-from-v0-12.md)。
+- 新增[编辑器工厂](docs/reference/data.md)和[旋转等价、受检包围盒变换、反向深度视锥](docs/reference/math.md)。
+
 - [有界追踪](docs/reference/diagnostics.md#有界捕获与逻辑区间)支持跨线程逻辑区间、瞬时事件和独立捕获，内存诊断新增拥有型存活记录快照。
 - [作业节点计时](docs/reference/jobs.md#节点观测)区分依赖、排队和执行，job_run_options 布局变化要求宿主与插件共同重编译。
 - 修复 tracking_resource 重置统计时丢失仍在用的字节数。

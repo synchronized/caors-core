@@ -21,10 +21,10 @@
 namespace {
 
 // 只走固定宽度整数的 C 入口，在绑定或调用 C++ 接口前排除配置差异。
-bool verify_build(const caors::platform::shared_library& plugin) {
+bool verify_build(const caors::shared_library& plugin) {
   using probe = std::uint32_t (*)(const std::uint32_t*, std::size_t) noexcept;
   const auto check = plugin.find_function<probe>("caors_test_accepts_build");
-  auto words = caors::platform::abi_configuration;
+  auto words = caors::abi_configuration;
   if (!check || !check(words.data(), words.size()) || check(words.data(), words.size() - 1))
     return false;
   for (auto& value : words) {
@@ -49,8 +49,8 @@ int main(int argc, char** argv) {
     return fail("插件 identity 测试需要 plugin A 和 plugin B 路径");
   }
 
-  auto first_loaded = caors::platform::shared_library::open(argv[reverse_order ? 2 : 1]);
-  auto second_loaded = caors::platform::shared_library::open(argv[reverse_order ? 1 : 2]);
+  auto first_loaded = caors::shared_library::open(argv[reverse_order ? 2 : 1]);
+  auto second_loaded = caors::shared_library::open(argv[reverse_order ? 1 : 2]);
   if (!first_loaded || !second_loaded) {
     return fail("无法加载 identity 测试插件");
   }
@@ -64,18 +64,18 @@ int main(int argc, char** argv) {
   const plugin_keys keys{declare_shared_type<shared_plugin_type>(),
                          declare_shared_type<marker_contract>(),
                          declare_shared_type<late_shared_type>()};
-  auto bind = [&](const caors::platform::shared_library& plugin) {
+  auto bind = [&](const caors::shared_library& plugin) {
     const auto fn = plugin.find_function<bind_fn>("caors_test_bind");
     return fn && fn(keys);
   };
   if (!keys.value || !keys.contract || !keys.late || !bind(plugin_a) || !bind(plugin_b))
     return fail("插件未能在首次查询前绑定宿主键");
-  auto private_id = [](const caors::platform::shared_library& plugin) {
+  auto private_id = [](const caors::shared_library& plugin) {
     const auto fn = plugin.find_function<type_id_fn>("caors_test_private_id");
     return fn ? fn() : std::uint64_t{};
   };
   const auto expected = builtin_ids();
-  const auto check_scalars = [&](const caors::platform::shared_library& plugin) {
+  const auto check_scalars = [&](const caors::shared_library& plugin) {
     const auto fn = plugin.find_function<read_scalars_fn>("caors_test_read_scalars");
     scalar_ids actual{};
     caors::type_id character, byte;
@@ -122,8 +122,8 @@ int main(int argc, char** argv) {
     return fail("host 与插件没有获得统一的 type_id");
   }
 
-  plugin_a = caors::platform::shared_library{};
-  auto reloaded_plugin_a_result = caors::platform::shared_library::open(argv[1]);
+  plugin_a = caors::shared_library{};
+  auto reloaded_plugin_a_result = caors::shared_library::open(argv[1]);
   if (!reloaded_plugin_a_result) {
     return fail("无法重新加载 identity 测试插件");
   }

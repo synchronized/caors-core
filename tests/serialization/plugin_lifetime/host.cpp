@@ -79,7 +79,7 @@ bool schedule_load(caors::thread_pool& pool, decltype(&register_save) setup, loa
 
 bool exercise(const char* path, bool reject) {
   load_trace trace{reject ? 0 : 42};
-  auto library = platform::shared_library::open(path);
+  auto library = caors::shared_library::open(path);
   if (!library)
     return false;
   auto setup = library->find_function<decltype(&register_save)>("register_save");

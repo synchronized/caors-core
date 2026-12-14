@@ -13,7 +13,7 @@
 
 namespace {
 
-static_assert(requires(caors::events::signal<void()>& target) { target.connect([] {}); });
+static_assert(requires(caors::signal<void()>& target) { target.connect([] {}); });
 
 void add_one(int& value) { ++value; }
 
@@ -28,8 +28,8 @@ struct counter {
 #if CAORS_HAS_EXCEPTIONS
 TEST_CASE("events - nested emit compacts disconnected slots after a listener throws", "[events]") {
   caors::tracking_resource tracking;
-  caors::events::signal<void(bool)> signal{&tracking};
-  caors::events::connection current;
+  caors::signal<void(bool)> signal{&tracking};
+  caors::connection current;
   auto listener = [&](bool nested) {
     if (!nested) {
       signal.emit(true);
@@ -51,13 +51,13 @@ TEST_CASE("events - nested emit compacts disconnected slots after a listener thr
 #endif
 
 TEST_CASE("events - signal emits listeners in connection order", "[events]") {
-  caors::events::signal<void(int&)> value_changed;
+  caors::signal<void(int&)> value_changed;
   int value = 0;
 
   auto multiply = [](int& current) { current *= 2; };
 
-  caors::events::connection first = value_changed.connect<&add_one>();
-  caors::events::connection second = value_changed.connect(multiply);
+  caors::connection first = value_changed.connect<&add_one>();
+  caors::connection second = value_changed.connect(multiply);
 
   value_changed.emit(value);
 
@@ -75,10 +75,10 @@ TEST_CASE("events - signal emits listeners in connection order", "[events]") {
 }
 
 TEST_CASE("events - signal can connect member functions", "[events]") {
-  caors::events::signal<void(int)> value_changed;
+  caors::signal<void(int)> value_changed;
   counter target{};
 
-  caors::events::connection current = value_changed.connect<&counter::add>(&target);
+  caors::connection current = value_changed.connect<&counter::add>(&target);
 
   value_changed(3);
   value_changed(4);
@@ -88,12 +88,12 @@ TEST_CASE("events - signal can connect member functions", "[events]") {
 }
 
 TEST_CASE("events - scoped connection disconnects on scope exit", "[events]") {
-  caors::events::signal<void(int)> value_changed;
+  caors::signal<void(int)> value_changed;
   int total = 0;
   auto add = [&](int value) { total += value; };
 
   {
-    caors::events::scoped_connection scoped{value_changed.connect(add)};
+    caors::scoped_connection scoped{value_changed.connect(add)};
     value_changed.emit(5);
   }
 
@@ -104,13 +104,13 @@ TEST_CASE("events - scoped connection disconnects on scope exit", "[events]") {
 }
 
 TEST_CASE("events - scoped connection release keeps listener connected", "[events]") {
-  caors::events::signal<void(int)> value_changed;
+  caors::signal<void(int)> value_changed;
   int total = 0;
   auto add = [&](int value) { total += value; };
-  caors::events::connection released;
+  caors::connection released;
 
   {
-    caors::events::scoped_connection scoped{value_changed.connect(add)};
+    caors::scoped_connection scoped{value_changed.connect(add)};
     released = scoped.release();
   }
 
@@ -123,10 +123,10 @@ TEST_CASE("events - scoped connection release keeps listener connected", "[event
 }
 
 TEST_CASE("events - signal defers disconnect cleanup while emitting", "[events]") {
-  caors::events::signal<void()> changed;
+  caors::signal<void()> changed;
   int first_count = 0;
   int second_count = 0;
-  caors::events::connection first;
+  caors::connection first;
 
   auto disconnect_self = [&]() {
     ++first_count;
@@ -135,7 +135,7 @@ TEST_CASE("events - signal defers disconnect cleanup while emitting", "[events]"
   auto second = [&]() { ++second_count; };
 
   first = changed.connect(disconnect_self);
-  caors::events::connection second_connection = changed.connect(second);
+  caors::connection second_connection = changed.connect(second);
 
   changed.emit();
   changed.emit();
@@ -148,7 +148,7 @@ TEST_CASE("events - signal defers disconnect cleanup while emitting", "[events]"
 }
 
 TEST_CASE("Events 信号在嵌套广播中看到新增订阅并保留正在执行的目标", "[events]") {
-  caors::events::signal<void(bool)> signal;
+  caors::signal<void(bool)> signal;
   int nested_calls = 0;
   int late_calls = 0;
   const void* active_member = nullptr;
@@ -174,12 +174,12 @@ TEST_CASE("Events 信号在嵌套广播中看到新增订阅并保留正在执�
 }
 
 TEST_CASE("信号销毁后连接可晚于信号资源释放", "[events]") {
-  caors::events::connection manual;
-  caors::events::scoped_connection scoped;
+  caors::connection manual;
+  caors::scoped_connection scoped;
   {
     caors::tracking_resource resource;
     {
-      caors::events::signal<void()> signal(&resource);
+      caors::signal<void()> signal(&resource);
       manual = signal.connect([] {});
       scoped.reset(signal.connect([] {}));
       CHECK(manual);
@@ -198,7 +198,7 @@ TEST_CASE("Events 信号复制左值并允许显式借用同一个函数对象",
     int calls = 0;
     void operator()() { ++calls; }
   } source;
-  caors::events::signal<void()> signal;
+  caors::signal<void()> signal;
   auto owned = signal.connect(source);
   caors::delegate<void()> borrowed;
   borrowed.connect(source);
@@ -213,12 +213,12 @@ TEST_CASE("Events 信号复制左值并允许显式借用同一个函数对象",
 }
 
 TEST_CASE("events - sink connects without exposing emit", "[events]") {
-  caors::events::signal<void(int)> changed;
-  caors::events::sink<void(int)> listeners{changed};
+  caors::signal<void(int)> changed;
+  caors::sink<void(int)> listeners{changed};
   int total = 0;
 
   auto add = [&](int value) { total += value; };
-  caors::events::connection current = listeners.connect(add);
+  caors::connection current = listeners.connect(add);
 
   changed.emit(3);
 

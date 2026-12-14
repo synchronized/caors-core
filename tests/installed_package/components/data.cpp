@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/data/builder.h"
 #include "caors/data/identified_sequence.h"
 #include "caors/data/patch.h"
 
@@ -18,7 +19,7 @@ int main() {
     return 1;
   if (value::text("\xc2") || value::record({}, std::array{record_field{"\xff", value{}}}))
     return 1;
-  auto sequence = value::sequence(sequence_mode::identified, {});
+  auto sequence = value_builder{}.sequence(sequence_mode::identified).build();
   if (!sequence)
     return 1;
   auto insert = make_sequence_insert(*sequence, {sequence_anchor_kind::end}, {id, value{7}});

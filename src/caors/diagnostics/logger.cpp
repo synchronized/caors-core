@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace caors::diagnostics {
+namespace caors {
 namespace {
 
 using sink_scope = detail::sink_scope<log_sink>;
@@ -135,4 +135,4 @@ std::size_t log_buffer::drain(log_sink& destination) noexcept {
   return batch;
 }
 
-} // namespace caors::diagnostics
+} // namespace caors

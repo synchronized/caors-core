@@ -9,6 +9,10 @@
 
 使用 `caors::value::text(input)` 从 `std::string_view` 创建文本。它返回 `result<value>`，保留空串和内嵌零字节；非法 UTF-8 返回 `caors::errc::invalid_argument`。字符串映射键复用同一入口。记录创建和 builder 的 `insert`、`set` 同样检查字段名，失败时保留原记录。游戏可根据错误决定提示、重试或按已知编码转码。任意字节使用 `caors::shared_byte_buffer` 创建二进制值。
 
+同一批编辑共用临时资源时，可用 `caors::value_builder builders{&scratch}`。
+用 `builders.record(type)`、`builders.sequence(mode)` 和 `builders.map()` 创建各自的编辑器。
+工厂可以先销毁，借用的资源须活到最后一个编辑器销毁。发布的值独立持有数据。
+
 需要逐项编辑时使用 `record_builder`、`sequence_builder` 或 `map_builder`。记录构建器拥有字段名称，
 插入重复项或修改缺失项时返回错误。序列构建器按位置编辑并校验元素身份。映射严格区分有符号和无符号键。
 `std::move(builder).build()` 在校验后发布独立值并清空构建器；发布后的值可活过暂存资源。[构建器公共头](../../include/caors/data/builder.h)

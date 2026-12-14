@@ -6,7 +6,7 @@
 #include <limits>
 #include <new>
 
-namespace caors::diagnostics {
+namespace caors {
 namespace {
 struct route_slot {
   std::mutex mutex;
@@ -84,4 +84,4 @@ bool log_route::close() noexcept {
   closed_ = true;
   return active_ == 0;
 }
-} // namespace caors::diagnostics
+} // namespace caors

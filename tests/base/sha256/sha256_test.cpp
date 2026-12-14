@@ -9,7 +9,7 @@
 #include <string_view>
 
 namespace {
-std::string hex(const caors::base::sha256_digest& digest) {
+std::string hex(const caors::sha256_digest& digest) {
   constexpr std::string_view digits = "0123456789abcdef";
   std::string text;
   for (auto byte : digest) {
@@ -41,12 +41,12 @@ TEST_CASE("base - SHA-256 matches known byte and padding boundary digests", "[ba
   for (auto [size, expected] : cases) {
     CAPTURE(size);
     const auto bytes = std::span{input}.first(size);
-    const auto one = caors::base::sha256(bytes);
+    const auto one = caors::sha256(bytes);
     REQUIRE(one);
     REQUIRE(hex(*one) == expected);
     for (std::size_t split = 0; split <= size; ++split) {
       CAPTURE(split);
-      caors::base::sha256_hasher start;
+      caors::sha256_hasher start;
       REQUIRE(start.update(bytes.first(split)).ok());
       const auto prefix = start.digest();
       auto continued = start;
@@ -59,7 +59,7 @@ TEST_CASE("base - SHA-256 matches known byte and padding boundary digests", "[ba
 }
 
 TEST_CASE("base - SHA-256 hashes one million a bytes in chunks", "[base]") {
-  caors::base::sha256_hasher hasher;
+  caors::sha256_hasher hasher;
   std::array<std::byte, 1000> chunk;
   chunk.fill(std::byte{'a'});
   for (int i = 0; i < 1000; ++i) {

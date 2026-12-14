@@ -11,7 +11,7 @@
 #include <string_view>
 #include <thread>
 
-namespace caors::diagnostics {
+namespace caors {
 
 /** @brief 同一线程上的完整区间。名称只在回调期间有效，时间来自 steady_clock。 */
 struct trace_event {
@@ -64,4 +64,4 @@ private:
   std::chrono::steady_clock::time_point begin_{};
 };
 
-} // namespace caors::diagnostics
+} // namespace caors

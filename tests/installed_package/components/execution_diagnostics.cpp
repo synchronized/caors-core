@@ -5,10 +5,10 @@
 #include "caors/execution/manual_executor.h"
 
 namespace {
-struct receiver final : caors::diagnostics::trace_sink {
+struct receiver final : caors::trace_sink {
   bool valid = true;
   unsigned count = 0;
-  void write(const caors::diagnostics::trace_event& event) override {
+  void write(const caors::trace_event& event) override {
     valid &= event.name == (count++ == 0 ? "update" : "frame") && event.begin <= event.end;
   }
 };
@@ -19,8 +19,8 @@ int main() {
   caors::integration::execution_trace observer{sink, "frame"};
   caors::manual_executor main{1};
   main.set_work_observer(&observer);
-  if (!main.try_post(caors::work_item{
-          [&]() noexcept { caors::diagnostics::scoped_zone update{&sink, "update"}; }}))
+  if (!main.try_post(
+          caors::work_item{[&]() noexcept { caors::scoped_zone update{&sink, "update"}; }}))
     return 1;
   main.close();
   main.poll();

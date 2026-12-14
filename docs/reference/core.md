@@ -22,10 +22,10 @@
 
 ## 内容摘要
 
-使用 `caors::base::sha256(bytes)` 计算连续字节的摘要。输入按原始字节处理，空输入也有确定的摘要。返回的 `sha256_digest` 含标准顺序的 32 字节。要计算多段数据，可让同一个 `sha256_hasher` 依次接收各段。
+使用 `caors::sha256(bytes)` 计算连续字节的摘要。输入按原始字节处理，空输入也有确定的摘要。返回的 `sha256_digest` 含标准顺序的 32 字节。要计算多段数据，可让同一个 `sha256_hasher` 依次接收各段。
 
 ```cpp
-caors::base::sha256_hasher hash;
+caors::sha256_hasher hash;
 for (std::span<const std::byte> chunk : chunks) {
   if (auto status = hash.update(chunk)) {
     return caors::unexpected{status};
@@ -38,7 +38,7 @@ return hash.digest();
 
 ## 时钟
 
-计算耗时、超时或截止时间使用 `caors::base::steady_clock`。记录日历时间使用 `caors::base::system_clock`，读数可随系统校时变化。两者直接使用对应的 C++20 `std::chrono` 类型，可与已有 duration、time_point 和标准库 API 配合。序列化系统时间点时按 Unix epoch 毫秒保存。[时间序列化](serialization.md)
+计算耗时、超时或截止时间使用 `caors::steady_clock`。记录日历时间使用 `caors::system_clock`，读数可随系统校时变化。两者直接使用对应的 C++20 `std::chrono` 类型，可与已有 duration、time_point 和标准库 API 配合。序列化系统时间点时按 Unix epoch 毫秒保存。[时间序列化](serialization.md)
 
 ## string_name
 

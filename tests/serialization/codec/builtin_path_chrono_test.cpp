@@ -9,9 +9,9 @@
 #include <limits>
 #include <type_traits>
 
-static_assert(std::is_same_v<caors::base::steady_clock, std::chrono::steady_clock>);
-static_assert(caors::base::steady_clock::is_steady);
-static_assert(std::is_same_v<caors::base::system_clock, std::chrono::system_clock>);
+static_assert(std::is_same_v<caors::steady_clock, std::chrono::steady_clock>);
+static_assert(caors::steady_clock::is_steady);
+static_assert(std::is_same_v<caors::system_clock, std::chrono::system_clock>);
 
 using namespace caors;
 namespace ser = caors::serialization;
@@ -30,7 +30,7 @@ standard_records freeze_standard_records() {
   };
   add_codec.operator()<std::chrono::milliseconds>(
       guid::literal("fc270697-1d71-41e8-b6ad-f0a20ec07834"));
-  add_codec.operator()<base::system_clock::time_point>(
+  add_codec.operator()<caors::system_clock::time_point>(
       guid::literal("afd6dd8b-4782-4f74-9ba0-61c589e5d7f0"));
   add_codec.operator()<std::filesystem::path>(
       guid::literal("a0d04c14-666e-4070-bc92-953cac4ba9c6"));
@@ -49,13 +49,13 @@ standard_records freeze_standard_records() {
   auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;
   REQUIRE(plans.add_root<codec_chrono_actor>(operations).ok());
   REQUIRE(plans.add_root<codec_path_actor>(operations).ok());
-  REQUIRE(plans.add_root<base::system_clock::time_point>(operations).ok());
+  REQUIRE(plans.add_root<caors::system_clock::time_point>(operations).ok());
   return {registry, plans.build().value()};
 }
 } // namespace
 
 TEST_CASE("serialization - epoch milliseconds must fit the system clock", "[serialization]") {
-  using clock = caors::base::system_clock;
+  using clock = caors::system_clock;
   using unit = std::chrono::milliseconds;
   clock::time_point value{};
   const auto frozen = freeze_standard_records();

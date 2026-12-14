@@ -14,7 +14,7 @@
 #include <windows.h>
 #endif
 
-using namespace caors::platform;
+using namespace caors;
 
 static_assert(pointer_bits == sizeof(void*) * CHAR_BIT);
 static_assert(native_endian == std::endian::native);

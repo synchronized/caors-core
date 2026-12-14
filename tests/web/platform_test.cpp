@@ -18,9 +18,9 @@
 
 TEST_CASE("Web 显式拒绝后台线程和动态加载", "[web]") {
   REQUIRE_FALSE(caors::config::has_background_threads);
-  auto library = caors::platform::shared_library::open("module.wasm");
+  auto library = caors::shared_library::open("module.wasm");
   REQUIRE_FALSE(library);
-  REQUIRE(library.error() == caors::platform::library_errc::unsupported);
+  REQUIRE(library.error() == caors::library_errc::unsupported);
 }
 TEST_CASE("Web 使用手动执行器排空，创建后台线程池返回不支持", "[web]") {
   using namespace caors;
@@ -135,7 +135,7 @@ TEST_CASE("Web 宿主取熵报错时丢弃部分写入的标识", "[web]") {
     });
   });
   std::array<std::byte, 16> bytes{};
-  auto status = caors::platform::secure_random(bytes);
+  auto status = caors::secure_random(bytes);
   REQUIRE_FALSE(status);
   CHECK(status.error() == std::errc::io_error);
   CHECK(bytes.front() == std::byte{17});

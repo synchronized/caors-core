@@ -12,13 +12,13 @@ namespace caors::integration {
 /** @brief 在资源静止时将分配事件接入 debug 级日志，替换原观察器。传 nullptr 注销。
  * logger 和接收端须活过所有在途通知；多线程分配时接收端须支持并发。 */
 CAORS_API void set_memory_logger(caors::debug_tracking_resource& resource,
-                                 diagnostics::logger* logger) noexcept;
+                                 caors::logger* logger) noexcept;
 
 /** @brief 静止期安装的分配追踪配置，配置与缓冲须活过所有通知，使用期间不可修改。 */
 struct memory_trace {
-  diagnostics::trace_buffer& buffer;
-  diagnostics::capture_id session;
-  diagnostics::trace_context context{};
+  caors::trace_buffer& buffer;
+  caors::capture_id session;
+  caors::trace_context context{};
 };
 
 /** @brief 替换单个调试资源的观察器，按捕获代写入分配和归还瞬时事件，空指针注销。 */

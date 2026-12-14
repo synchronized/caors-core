@@ -37,7 +37,7 @@ extern "C" int __wrap_getentropy(void* output, std::size_t size) {
 }
 
 int main() {
-  using caors::platform::secure_random;
+  using caors::secure_random;
   check(secure_random({}).has_value() && calls == 0, "空区间触发系统调用");
   std::array<std::byte, 513> out{};
   fail_at = 3;

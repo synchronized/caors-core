@@ -26,9 +26,9 @@ namespace caors::integration {
 template <class Event, class Receive, class Rejected>
   requires std::copy_constructible<Event> && std::is_nothrow_invocable_v<Receive&, const Event&> &&
            std::invocable<Rejected&, caors::submit_error, caors::work_item&&>
-[[nodiscard]] events::connection connect_on(events::sink<void(const Event&)> source,
-                                            caors::executor_ref target, Receive receive,
-                                            Rejected rejected) {
+[[nodiscard]] caors::connection connect_on(caors::sink<void(const Event&)> source,
+                                           caors::executor_ref target, Receive receive,
+                                           Rejected rejected) {
   return source.connect([target, receive = std::make_shared<Receive>(std::move(receive)),
                          rejected = std::move(rejected)](const Event& event) mutable {
     caors::work_item work{

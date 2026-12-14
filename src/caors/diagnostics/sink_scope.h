@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <limits>
 
-namespace caors::diagnostics::detail {
+namespace caors::detail {
 // 共享 Runtime 按接收端类型维护线程局部调用链；A → B → A 也能定位到最初的接收端。
 template <typename Sink> struct sink_scope {
   inline static thread_local sink_scope* current = nullptr;
@@ -32,4 +32,4 @@ inline void count_drop(std::atomic<std::size_t>& count) noexcept {
   }
 }
 
-} // namespace caors::diagnostics::detail
+} // namespace caors::detail

@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <utility>
 
-namespace caors::events {
+namespace caors {
 
 template <typename Signature> class sink;
 
@@ -87,4 +87,4 @@ private:
   signal_type* target_ = nullptr;
 };
 
-} // namespace caors::events
+} // namespace caors

@@ -20,9 +20,9 @@
 
 namespace {
 using namespace caors;
-template <class F> struct receiver final : diagnostics::trace_sink {
+template <class F> struct receiver final : caors::trace_sink {
   explicit receiver(F callback) : receive(std::move(callback)) {}
-  void write(const diagnostics::trace_event& event) override { receive(event); }
+  void write(const caors::trace_event& event) override { receive(event); }
   F receive;
 };
 } // namespace
@@ -30,10 +30,10 @@ template <class F> struct receiver final : diagnostics::trace_sink {
 TEST_CASE("串行工作、手动底层与游戏区间按实际嵌套计时", "[diagnostics][trace]") {
   caors::manual_executor main{2};
   caors::serial_executor serial{caors::executor_ref{main}, 1};
-  std::array<diagnostics::trace_event, 3> events{};
+  std::array<caors::trace_event, 3> events{};
   std::size_t count = 0;
   bool in_drain = true;
-  receiver sink{[&](const diagnostics::trace_event& event) {
+  receiver sink{[&](const caors::trace_event& event) {
     // 回调期间查询状态也需要队列锁。
     in_drain &= main.state() == caors::executor_state::draining;
     if (count < events.size())
@@ -49,7 +49,7 @@ TEST_CASE("串行工作、手动底层与游戏区间按实际嵌套计时", "[d
   main.close();
   REQUIRE_FALSE(serial.try_post(caors::work_item{[]() noexcept {}}));
   REQUIRE(permit->try_post(
-      caors::work_item{[&]() noexcept { diagnostics::scoped_zone zone{&sink, "load"}; }}));
+      caors::work_item{[&]() noexcept { caors::scoped_zone zone{&sink, "load"}; }}));
   CHECK(count == 0);
   REQUIRE(main.poll() == 1);
   REQUIRE(count == 3);
@@ -73,10 +73,10 @@ TEST_CASE("串行工作、手动底层与游戏区间按实际嵌套计时", "[d
 TEST_CASE("关闭追踪和接收端递归均保留工作语义", "[diagnostics][trace]") {
   caors::manual_executor main{1};
   int calls = 0, events = 0;
-  diagnostics::trace_sink* recursive = nullptr;
-  receiver sink{[&](const diagnostics::trace_event&) {
+  caors::trace_sink* recursive = nullptr;
+  receiver sink{[&](const caors::trace_event&) {
     ++events;
-    diagnostics::scoped_zone nested{recursive, "recursive"};
+    caors::scoped_zone nested{recursive, "recursive"};
   }};
   recursive = &sink;
   integration::execution_trace observer{sink, "main"};
@@ -85,7 +85,7 @@ TEST_CASE("关闭追踪和接收端递归均保留工作语义", "[diagnostics][
     REQUIRE(main.poll() == 1);
   };
   {
-    diagnostics::scoped_zone disabled{nullptr, "disabled"};
+    caors::scoped_zone disabled{nullptr, "disabled"};
   }
   run();
   main.set_work_observer(&observer);
@@ -101,17 +101,17 @@ TEST_CASE("关闭追踪和接收端递归均保留工作语义", "[diagnostics][
 #if CAORS_HAS_EXCEPTIONS
 TEST_CASE("离开异常作用域仍交付一次区间，接收端异常可以隔离", "[diagnostics][trace]") {
   unsigned visits = 0;
-  receiver sink{[&](const diagnostics::trace_event&) {
+  receiver sink{[&](const caors::trace_event&) {
     if (++visits == 1)
       throw std::runtime_error{"sink"};
   }};
   auto leave = [&] {
-    diagnostics::scoped_zone zone{&sink, "unwind"};
+    caors::scoped_zone zone{&sink, "unwind"};
     throw std::logic_error{"game"};
   };
   REQUIRE_THROWS_AS(leave(), std::logic_error);
   {
-    diagnostics::scoped_zone zone{&sink, "retry"};
+    caors::scoped_zone zone{&sink, "retry"};
   }
   CHECK(visits == 2);
   CHECK(sink.failures() == 1);
@@ -122,7 +122,7 @@ TEST_CASE("离开异常作用域仍交付一次区间，接收端异常可以隔
 TEST_CASE("线程池区间标记实际工作线程，join 后可以注销", "[diagnostics][trace]") {
   std::thread::id worker, producer;
   unsigned delivered = 0;
-  receiver sink{[&](const diagnostics::trace_event& event) {
+  receiver sink{[&](const caors::trace_event& event) {
     ++delivered;
     producer = event.thread;
   }};
@@ -142,7 +142,7 @@ TEST_CASE("两个工作线程可以同时向同一接收端交付区间", "[diag
   std::atomic<unsigned> visits{0};
   std::binary_semaphore second_arrived{0};
   bool overlapped = false;
-  receiver sink{[&](const diagnostics::trace_event& event) {
+  receiver sink{[&](const caors::trace_event& event) {
     const auto index = visits.fetch_add(1);
     if (index < threads.size())
       threads[index] = event.thread;
@@ -165,7 +165,7 @@ TEST_CASE("两个工作线程可以同时向同一接收端交付区间", "[diag
 #endif
 
 TEST_CASE("逻辑区间可跨线程结束，捕获换代拒绝迟到记录", "[diagnostics][trace]") {
-  using namespace caors::diagnostics;
+  using namespace caors;
   trace_buffer buffer{3};
   auto first = buffer.start();
   REQUIRE(first);
@@ -223,7 +223,7 @@ TEST_CASE("逻辑区间可跨线程结束，捕获换代拒绝迟到记录", "[d
 }
 
 TEST_CASE("跨捕获起点的同步区间标记不完整，较早结束的区间丢弃", "[diagnostics][trace]") {
-  using namespace caors::diagnostics;
+  using namespace caors;
   trace_buffer buffer{2};
   auto session = buffer.start();
   auto before = std::chrono::steady_clock::time_point::min();
@@ -269,7 +269,6 @@ caors::task<bool> switch_for_trace(caors::executor_ref target) {
 }
 TEST_CASE("协程切换期间逻辑区间持续，两个执行切片不覆盖暂停点", "[diagnostics][trace]") {
   using namespace caors;
-  using namespace caors::diagnostics;
   trace_buffer buffer{8};
   auto session = buffer.start();
   integration::execution_trace observer{buffer, "resume"};

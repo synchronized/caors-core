@@ -277,10 +277,10 @@ int main() {
   if (allocations.statistics().bytes_in_use != 0) {
     return 1;
   }
-  static_assert(caors::base::steady_clock::is_steady);
-  caors::base::sha256_hasher content;
+  static_assert(caors::steady_clock::is_steady);
+  caors::sha256_hasher content;
   constexpr std::array payload{std::byte{'a'}, std::byte{'b'}, std::byte{'c'}};
-  const auto digest = caors::base::sha256(payload);
+  const auto digest = caors::sha256(payload);
   if (!digest || content.update(payload).failed() || content.digest() != *digest) {
     return 1;
   }
@@ -296,8 +296,8 @@ int main() {
       duplicate == caors::serialization::errc::duplicate_name) {
     return 1;
   }
-  const auto library = caors::platform::shared_library::open({});
-  if (library || std::error_code{library.error()} != caors::platform::library_errc::invalid_path) {
+  const auto library = caors::shared_library::open({});
+  if (library || std::error_code{library.error()} != caors::library_errc::invalid_path) {
     return 1;
   }
   const auto name = caors::string_name::intern("caors.test.installed.name");

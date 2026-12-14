@@ -40,10 +40,10 @@ void fail(const char* reason) {
 
 bool check_virtual_environment() {
   constexpr auto key = "CAORS_WEB_PROBE";
-  auto absent = platform::read_environment(key);
+  auto absent = caors::read_environment(key);
   if (!absent || *absent || setenv(key, "virtual", 1) != 0)
     return false;
-  auto value = platform::read_environment(key);
+  auto value = caors::read_environment(key);
   return unsetenv(key) == 0 && value && *value && **value == "virtual";
 }
 

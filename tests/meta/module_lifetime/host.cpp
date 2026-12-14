@@ -41,7 +41,7 @@ struct host_primary_type {};
   return 1;
 }
 
-bool register_module(caors::platform::shared_library& binary, caors::meta::registry& registry,
+bool register_module(caors::shared_library& binary, caors::meta::registry& registry,
                      module_observation& observation) {
   auto entry = binary.find_function<decltype(&register_fixture_types)>("register_fixture_types");
   return entry && entry(registry, observation);
@@ -58,9 +58,9 @@ int main(int argc, char** argv) {
                                  caors::declare_shared_type<module_capability>(),
                                  caors::declare_shared_type<module_proxy_capability>()};
   // 宿主持有模块，确保所有注册记录、借用视图与对象先于 DLL 销毁。
-  auto first = caors::platform::shared_library::open(argv[1]);
-  auto second = caors::platform::shared_library::open(argv[2]);
-  auto failure = caors::platform::shared_library::open(argv[3]);
+  auto first = caors::shared_library::open(argv[1]);
+  auto second = caors::shared_library::open(argv[2]);
+  auto failure = caors::shared_library::open(argv[3]);
   if (!first || !second || !failure)
     return fail("无法加载跨库反射测试模块");
   caors::meta::registry registry{};

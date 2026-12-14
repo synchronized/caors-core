@@ -5,7 +5,7 @@
 
 #include <chrono>
 
-namespace caors::base {
+namespace caors {
 
 /** @brief 单调时钟，用于计算耗时和截止时间。时间点只在同一时钟域内比较。 */
 using steady_clock = std::chrono::steady_clock;
@@ -13,4 +13,4 @@ using steady_clock = std::chrono::steady_clock;
 /** @brief 系统时钟，用于日历时间与跨进程时间戳。校时可能导致时间回退。 */
 using system_clock = std::chrono::system_clock;
 
-} // namespace caors::base
+} // namespace caors

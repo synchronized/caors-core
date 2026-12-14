@@ -38,7 +38,7 @@ private:
   void do_deallocate(void*, std::size_t, std::size_t) noexcept override {}
   bool do_is_equal(const memory_resource& other) const noexcept override { return this == &other; }
 
-  platform::virtual_region region_;
+  caors::virtual_region region_;
   std::size_t page_{};
   std::size_t used_{};
   std::size_t committed_{};

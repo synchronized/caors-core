@@ -6,7 +6,7 @@
 #include "caors/base/config.h"
 #include "sink_scope.h"
 
-namespace caors::diagnostics {
+namespace caors {
 
 void trace_sink::record(std::string_view name, std::chrono::steady_clock::time_point begin,
                         std::chrono::steady_clock::time_point end) noexcept {
@@ -27,4 +27,4 @@ void trace_sink::record(std::string_view name, std::chrono::steady_clock::time_p
 #endif
 }
 
-} // namespace caors::diagnostics
+} // namespace caors

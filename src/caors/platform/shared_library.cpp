@@ -19,7 +19,7 @@
 #endif
 #endif
 
-namespace caors::platform {
+namespace caors {
 namespace {
 
 class library_error_category final : public std::error_category {
@@ -146,4 +146,4 @@ result<void, library_errc> shared_library::close() noexcept {
   return {};
 }
 
-} // namespace caors::platform
+} // namespace caors

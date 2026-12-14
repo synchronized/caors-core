@@ -6,7 +6,7 @@
 #include "caors/execution/manual_executor.h"
 
 namespace {
-caors::task<int> read_next(caors::events::dispatcher& events) {
+caors::task<int> read_next(caors::dispatcher& events) {
   auto event = co_await caors::integration::await_event(events.sink<int>());
   co_return *event;
 }
@@ -14,7 +14,7 @@ caors::task<int> read_next(caors::events::dispatcher& events) {
 
 int main() {
   using namespace caors;
-  events::dispatcher events;
+  caors::dispatcher events;
   caors::manual_executor game{2};
   caors::async_runtime runtime;
   auto wait = runtime.root_scope().spawn(read_next(events), caors::executor_ref{game});

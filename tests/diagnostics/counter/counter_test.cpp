@@ -12,7 +12,7 @@
 
 TEST_CASE("计数器区分精确上限与溢出", "[diagnostics][counter]") {
   constexpr auto maximum = std::numeric_limits<std::uint64_t>::max();
-  caors::diagnostics::counter drops;
+  caors::counter drops;
   CHECK(drops.snapshot().value == 0);
   drops.add(maximum - 1);
   drops.add();
@@ -24,7 +24,7 @@ TEST_CASE("计数器区分精确上限与溢出", "[diagnostics][counter]") {
   CHECK(drops.snapshot().value == maximum);
   CHECK(drops.snapshot().overflowed);
 
-  caors::diagnostics::counter bursts;
+  caors::counter bursts;
   bursts.add(2);
   bursts.add(maximum);
   CHECK(bursts.snapshot().value == maximum);
@@ -34,7 +34,7 @@ TEST_CASE("计数器区分精确上限与溢出", "[diagnostics][counter]") {
 #if CAORS_HAS_BACKGROUND_THREADS
 TEST_CASE("并发累加保留所有增量并在越界后饱和", "[diagnostics][counter]") {
   constexpr auto maximum = std::numeric_limits<std::uint64_t>::max();
-  caors::diagnostics::counter calls, drops;
+  caors::counter calls, drops;
   drops.add(maximum - 1000);
   auto record = [&] {
     for (unsigned i = 0; i != 1000; ++i) {

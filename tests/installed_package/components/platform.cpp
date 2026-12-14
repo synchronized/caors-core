@@ -9,9 +9,9 @@
 #endif
 
 int main() {
-  auto invalid = caors::platform::read_environment("a=b");
+  auto invalid = caors::read_environment("a=b");
   if (invalid || invalid.error() != std::errc::invalid_argument)
     return 2;
-  const auto size = caors::platform::page_size();
+  const auto size = caors::page_size();
   return size && *size > 0 ? 0 : 1;
 }

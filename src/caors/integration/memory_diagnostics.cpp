@@ -13,7 +13,7 @@ using event_kind = caors::debug_tracking_resource::event_kind;
 void log_event(event_kind kind, std::size_t size, std::size_t alignment, void* context) noexcept {
   char text[sizeof("deallocate bytes= alignment=") +
             2 * (std::numeric_limits<std::size_t>::digits10 + 1)];
-  static_cast<diagnostics::logger*>(context)->write(diagnostics::log_level::debug, "memory", [&] {
+  static_cast<caors::logger*>(context)->write(caors::log_level::debug, "memory", [&] {
     const char* operation = kind == event_kind::allocated ? "allocate" : "deallocate";
     std::snprintf(text, sizeof(text), "%s bytes=%zu alignment=%zu", operation, size, alignment);
     return std::string_view{text};
@@ -40,8 +40,7 @@ void save_text(std::array<char, N>& out, const char* input, bool& truncated) noe
 }
 } // namespace
 
-void set_memory_logger(caors::debug_tracking_resource& resource,
-                       diagnostics::logger* logger) noexcept {
+void set_memory_logger(caors::debug_tracking_resource& resource, caors::logger* logger) noexcept {
   resource.set_event_observer(logger ? log_event : nullptr, logger);
 }
 void set_memory_trace(debug_tracking_resource& resource, memory_trace* target) noexcept {

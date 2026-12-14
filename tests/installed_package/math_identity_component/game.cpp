@@ -22,7 +22,7 @@ static_assert(offsetof(transform, translation) == 0 && offsetof(transform, rotat
               offsetof(transform, scale) == 28 && alignof(transform) == alignof(float));
 
 int main() {
-  const auto& config = platform::abi_configuration;
+  const auto& config = caors::abi_configuration;
   if (!peer_matches(config.data(), config.size(), GLM_VERSION, GLM_CONFIG_CLIP_CONTROL) ||
       peer_matches(config.data(), config.size() - 1, GLM_VERSION, GLM_CONFIG_CLIP_CONTROL) ||
       peer_matches(config.data(), config.size(), GLM_VERSION, GLM_CLIP_CONTROL_LH_ZO))

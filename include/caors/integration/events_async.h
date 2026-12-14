@@ -44,7 +44,7 @@ template <class Event> struct event_snapshot {
  */
 template <std::copy_constructible Event>
 [[nodiscard]] caors::task<std::shared_ptr<const Event>>
-await_event(events::sink<void(const Event&)> source) {
+await_event(caors::sink<void(const Event&)> source) {
   auto& runtime = co_await caors::this_coro::runtime{};
   auto token = co_await caors::this_coro::cancellation_token{};
   if (token.stop_requested())
@@ -52,7 +52,7 @@ await_event(events::sink<void(const Event&)> source) {
   auto pair = caors::make_completion<detail::event_snapshot<Event>>(runtime);
   if (!pair)
     caors::detail::raise(std::runtime_error{"cannot admit event wait"});
-  events::scoped_connection subscription;
+  caors::scoped_connection subscription;
   subscription.reset(source.connect(
       [&subscription, token, producer = std::move(pair->first)](const Event& event) noexcept {
         // 复制事件可能重入发布。先断开，确保一次等待只处理第一条通知。

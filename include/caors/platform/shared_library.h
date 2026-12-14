@@ -13,7 +13,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::platform {
+namespace caors {
 
 /** @brief 平台动态库操作错误，可直接转换为 std::error_code。 */
 enum class library_errc {
@@ -99,8 +99,8 @@ private:
   std::filesystem::path path_{};
 };
 
-} // namespace caors::platform
+} // namespace caors
 
 namespace std {
-template <> struct is_error_code_enum<caors::platform::library_errc> : true_type {};
+template <> struct is_error_code_enum<caors::library_errc> : true_type {};
 } // namespace std

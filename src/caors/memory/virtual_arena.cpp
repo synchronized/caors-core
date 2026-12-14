@@ -13,10 +13,10 @@ namespace caors {
 result<void, std::error_code> virtual_arena::reserve(std::size_t bytes) noexcept {
   if (region_.size())
     return unexpected{std::make_error_code(std::errc::device_or_resource_busy)};
-  auto region = platform::virtual_region::reserve(bytes);
+  auto region = caors::virtual_region::reserve(bytes);
   if (!region)
     return unexpected{region.error()};
-  const auto page = platform::page_size();
+  const auto page = caors::page_size();
   if (!page)
     return unexpected{page.error()};
   page_ = *page;

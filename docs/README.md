@@ -10,6 +10,7 @@
 
 - 初次接入：[构建安装](guides/build.md) → [运行示例](../examples/README.md) →
   [模块参考](reference/README.md) → [稳定性政策](reference/api-stability.md)。
+- 从已发布版本迁移到开发版请参阅[v0.12.0 升级指南](guides/upgrade-from-v0-12.md)。
 - 升级现有游戏或插件可查阅[v0.10.0 至 v0.11 的 Jobs 升级指南](guides/upgrade-v0-11.md)或[v0.9.0 至 v0.10 的迁移对照](guides/upgrade-v0-10.md)。
 - 参与开发：[开发规范](guides/development.md) → [文档规范](../DOCUMENTATION_GUIDE.md) →
   [路线图](roadmap.md) → [相关计划](plans/README.md) → [测试组织](../tests/README.md)。

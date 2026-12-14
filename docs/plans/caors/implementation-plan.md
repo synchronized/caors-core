@@ -115,7 +115,7 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | CAORS-005 | **Verification** | 核验全部活动任务的 Hard Dependency、共享实施/验收关系、消费者门禁及发布 Gate；维护本计划中的唯一任务 DAG，不创建平行任务清单。 |
 | CAORS-006 | **Research** | 复用 JOB-008 与扩展 benchmark；核验原始数据及必要补测 |
 | CAORS-007 | **Verification** | 归档充分验证任务，合并共享批次并保留 ID |
-| CAORS-008 | **Implementation** | 实施中。Core、Data、Async、Memory、Identity、Containers、Execution 已迁入根命名空间，Meta 原生路径保持独立。后续按 CNP 核对其他领域、value_builder 语义、ADL、定制点与 ABI，063/138/241 验收。 |
+| CAORS-008 | **Implementation** | 已按 CNP 迁移公共声明与调用点。[升级指南](../../guides/upgrade-from-v0-12.md)列出定制点、错误与 ABI 要求。value_builder 为借用同一临时资源的编辑器工厂。独立安装及共享库验证与 241、255 共享。 |
 
 ## M1 Platform
 契约：CPB、CMB/DPM/TGT/TST/CI（见 [Platform & Build](../../design/platform-build.md)）。
@@ -364,7 +364,7 @@ CAORS-230–241 在 Caors 阶段以独立消费者及真实公共 API/Target 验
 | CAORS-254 | **Release** | CI08/TST09：无异常编译、合法运行、可恢复错误及预期 fatal 独立进程验收。 |
 | CAORS-255 | **Release** | CI04/TGT06/12：跨 DLL 身份、资源与代码寿命、适用 Sanitizer 及并发压力；共享019证据。 |
 | CAORS-256 | **Release** | 正式公共 API/Target 示例独立编译运行；不以示例通过替代领域契约验收。 |
-| CAORS-257 | **Release** | Migration Guide：实际公共 API、Target、配置、行为及重新编译要求 |
+| CAORS-257 | **Release** | 已编写[从 v0.12.0 升级到开发版](../../guides/upgrade-from-v0-12.md)，涵盖实际公共符号、组件目标、链接选择、行为及重新编译边界。 |
 | CAORS-258 | **Release** | PKG03–06/10–12、EVD：固定源码与配置，核验实际分发许可证原文及 NOTICE、Manifest、文件与外部归档摘要、可重建及适用行为验收；必需门禁通过后才可交接，发布须授权。 |
 
 实际目录共 178 项（以编号计数为准）；任务级 Hard Dependency、共享实施及 Release Gate 见 N9.0-A。

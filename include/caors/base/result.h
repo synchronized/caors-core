@@ -205,10 +205,3 @@ template <typename T = void, typename E = error>
 }
 
 } // namespace caors
-
-namespace caors::base {
-using caors::fail;
-using caors::ok;
-using caors::result;
-using caors::unexpected;
-}

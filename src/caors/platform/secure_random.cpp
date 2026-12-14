@@ -18,7 +18,7 @@
 #include <unistd.h>
 #endif
 
-namespace caors::platform {
+namespace caors {
 
 result<void, std::error_code> secure_random(std::span<std::byte> output) noexcept {
   while (!output.empty()) {
@@ -64,4 +64,4 @@ result<void, std::error_code> secure_random(std::span<std::byte> output) noexcep
   return {};
 }
 
-} // namespace caors::platform
+} // namespace caors

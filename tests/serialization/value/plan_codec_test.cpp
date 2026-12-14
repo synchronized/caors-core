@@ -82,7 +82,7 @@ TEST_CASE("重复 Codec 诊断指向同一注册代的两份扩展", "[serializa
 TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serialization][codec]") {
   using path = std::filesystem::path;
   using duration = std::chrono::seconds;
-  using instant = base::system_clock::time_point;
+  using instant = caors::system_clock::time_point;
   using codec = serialization::cap::codec;
   meta::registry_builder types;
   REQUIRE(types.type<path>(guid::literal("a0d04c14-666e-4070-bc92-953cac4ba9c6"))

@@ -6,7 +6,7 @@
 
 int main() {
   using namespace caors;
-  auto sink = std::make_shared<diagnostics::trace_buffer>(2);
+  auto sink = std::make_shared<caors::trace_buffer>(2);
   const auto session = sink->start();
   auto observer = std::make_shared<integration::job_trace>(sink);
   jobs::job_graph_builder builder;
@@ -23,7 +23,7 @@ int main() {
   auto metrics = observer->snapshot();
   if (metrics.executed.value != 2 || metrics.failed.value)
     return 4;
-  std::array<diagnostics::captured_event, 2> events{};
+  std::array<caors::captured_event, 2> events{};
   if (!sink->stop(session) || sink->snapshot(session, events) != 2)
     return 5;
   return events[0].name() == "jobs.node" && events[0].end <= events[1].begin ? 0 : 6;

@@ -10,7 +10,7 @@ caors::guid peer_guid() noexcept { return caors::declared_type_guid<glm::vec3>()
 
 extern "C" bool peer_matches(const std::uint32_t* words, std::size_t count, int glm_version,
                              int clip_control) noexcept {
-  const auto& own = caors::platform::abi_configuration;
+  const auto& own = caors::abi_configuration;
   if (count != own.size() || glm_version != GLM_VERSION || clip_control != GLM_CONFIG_CLIP_CONTROL)
     return false;
   for (std::size_t i = 0; i < count; ++i)

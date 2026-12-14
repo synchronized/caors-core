@@ -12,7 +12,7 @@ namespace caors::integration {
  * 观察器须活过执行器的在途任务。多个执行器可分别命名。 */
 class execution_trace final : public caors::work_observer {
 public:
-  execution_trace(diagnostics::trace_sink& sink, std::string_view name) noexcept
+  execution_trace(caors::trace_sink& sink, std::string_view name) noexcept
       : sink_(sink), name_(name) {}
   void completed(std::chrono::steady_clock::time_point begin,
                  std::chrono::steady_clock::time_point end) noexcept override {
@@ -20,7 +20,7 @@ public:
   }
 
 private:
-  diagnostics::trace_sink& sink_;
+  caors::trace_sink& sink_;
   std::string_view name_;
 };
 

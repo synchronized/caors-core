@@ -18,7 +18,7 @@ struct local_state {
 
 CAORS_TEST_PLUGIN_EXPORT std::uint32_t caors_test_accepts_build(const std::uint32_t* words,
                                                               std::size_t count) noexcept {
-  const auto& local = caors::platform::abi_configuration;
+  const auto& local = caors::abi_configuration;
   return words && count == local.size() && std::equal(local.begin(), local.end(), words) ? 1u : 0u;
 }
 

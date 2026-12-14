@@ -9,16 +9,16 @@
 #endif
 
 namespace {
-struct receiver final : caors::diagnostics::log_sink {
+struct receiver final : caors::log_sink {
   bool ok = false;
-  void write(const caors::diagnostics::log_record& record) override {
+  void write(const caors::log_record& record) override {
     ok = record.text == "ready" && record.category == "game";
   }
 };
 } // namespace
 
 int main() {
-  using namespace caors::diagnostics;
+  using namespace caors;
   counter frames;
   frames.add();
   const auto frame = frames.snapshot();

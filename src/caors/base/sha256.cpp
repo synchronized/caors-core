@@ -7,7 +7,7 @@
 #include <bit>
 #include <limits>
 
-namespace caors::base {
+namespace caors {
 namespace {
 
 using state = std::array<std::uint32_t, 8>;
@@ -136,4 +136,4 @@ result<sha256_digest> sha256(std::span<const std::byte> bytes) noexcept {
   return hasher.digest();
 }
 
-} // namespace caors::base
+} // namespace caors

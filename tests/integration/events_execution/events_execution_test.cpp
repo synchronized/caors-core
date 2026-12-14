@@ -23,11 +23,11 @@ TEST_CASE("被拒绝的事件可重投，断开或销毁事件源不撤回已有
   std::array<bool, 2> deliveries{};
   std::size_t count = 0;
   {
-    events::signal<void(const std::string&)> source;
+    caors::signal<void(const std::string&)> source;
     auto owner = std::make_shared<int>(0);
     lifetime = owner;
     auto connection = integration::connect_on(
-        events::sink<void(const std::string&)>{source}, caors::executor_ref{game},
+        caors::sink<void(const std::string&)>{source}, caors::executor_ref{game},
         [&, owner = std::move(owner),
          sequence = std::make_unique<unsigned>(0)](const std::string& value) noexcept {
           if (count < deliveries.size())
@@ -66,11 +66,11 @@ TEST_CASE("被拒绝的事件可重投，断开或销毁事件源不撤回已有
 TEST_CASE("关闭的执行器在发布线程归还完整事件工作项") {
   caors::manual_executor game{1};
   game.close();
-  events::signal<void(const int&)> source;
+  caors::signal<void(const int&)> source;
   int delivered = 0;
   caors::work_item pending;
   auto connection = integration::connect_on(
-      events::sink<void(const int&)>{source}, caors::executor_ref{game},
+      caors::sink<void(const int&)>{source}, caors::executor_ref{game},
       [&](int value) noexcept { delivered = value; },
       [&](caors::submit_error&& reason, caors::work_item&& work) {
         REQUIRE(reason == caors::submit_error::closed);
@@ -96,10 +96,10 @@ TEST_CASE("事件复制失败沿发布路径传播并保留订阅") {
     payload(payload&&) noexcept = default;
   };
   caors::manual_executor game{1};
-  events::signal<void(const payload&)> source;
+  caors::signal<void(const payload&)> source;
   int calls = 0, rejections = 0;
   auto connection = integration::connect_on(
-      events::sink<void(const payload&)>{source}, caors::executor_ref{game},
+      caors::sink<void(const payload&)>{source}, caors::executor_ref{game},
       [&](const payload&) noexcept { ++calls; },
       [&](caors::submit_error, caors::work_item&&) { ++rejections; });
   payload event;
@@ -117,11 +117,11 @@ TEST_CASE("事件复制失败沿发布路径传播并保留订阅") {
 TEST_CASE("工作线程发布事件后由主线程调用监听函数") {
   caors::manual_executor game{1};
   caors::thread_pool producer{{.worker_count = 1, .queue_capacity = 1}};
-  events::signal<void(const int&)> source;
+  caors::signal<void(const int&)> source;
   std::thread::id published, received;
   bool rejected = false;
   auto connection = integration::connect_on(
-      events::sink<void(const int&)>{source}, caors::executor_ref{game},
+      caors::sink<void(const int&)>{source}, caors::executor_ref{game},
       [&](int) noexcept { received = std::this_thread::get_id(); },
       [&](caors::submit_error, caors::work_item&&) { rejected = true; });
   REQUIRE(producer.try_post(caors::work_item{[&]() noexcept {

@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace caors::diagnostics {
+namespace caors {
 namespace {
 using clock_type = std::chrono::steady_clock;
 
@@ -107,4 +107,4 @@ std::size_t trace_buffer::snapshot(capture_id session,
     std::copy_n(slots_.begin(), count, output.begin());
   return used_;
 }
-} // namespace caors::diagnostics
+} // namespace caors
