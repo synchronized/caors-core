@@ -252,11 +252,11 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 | CAORS-131 | **Research** | Research：依据 CDI60 / CAI16 评估是否需要独立持久 Hash Sink 或增量编码；先测量现有 Writer/Codec 与 Canonical Profile 的实际需求，不默认新增 API、格式或 Release Gate。 |
 | CAORS-132 | **Implementation** | 已复验[候选、逆序和失败重试](../../../tests/data/value/patch_test.cpp)，新增独立输出操作数上限。结构工作量不计 CPU 时间、分配和载荷字节，见[边界](../../reference/data.md#差异输出预算)。 |
 | CAORS-133 | **Research** | Benchmark |
-| CAORS-134 | **Implementation** | Implement / Extend：审计现有 `type_guid_traits`、`value_record.type`、`schema_record.type`、`record_revision.type` 的 GUID 使用；实现独立强类型 `caors::meta::stable_type_id`（底层 `caors::guid`，不是 alias），显式构造/转换及比较、Hash、持久 Codec/注册映射；身份由显式声明/注册确定，不提供随机生成入口。保留既有已声明 GUID 值；不替代 Native `type_id`、Registry-local Handle、Schema Version 或 Fingerprint；核验重命名保留身份、重复注册拒绝、跨进程/注册代 round-trip、无额外分配及 ABI/消费者影响。 |
-| CAORS-135 | **Implementation** | Extend / Verify：复用现有引用扫描与委托；复合地址使用 Record/Codec 表达 `instance_path` / `object_id`；核验结构化路径、循环/重复/未加载目标、预算及 Unsupported 状态；Unsupported Scan 不得报告为无引用。 |
-| CAORS-136 | **Verification** | Verify：审计显式相邻 Schema Migration Chain、线性组合、缺步失败、回调/析构代码寿命；明确 Schema 文档编码 v1 不等于逻辑 Fingerprint。 |
-| CAORS-137 | **Implementation** | Extend / Verify：实现/补齐声明式及自定义相邻版本迁移、显式重命名/删除/拆分/类型转换规则、未知数据保留边界、Data/Path Migration Status；迁移在候选 Value 上执行，失败不改变输入；缺步明确失败，不做隐式路径搜索或静默丢弃。 |
-| CAORS-138 | **Integration** | Verify：保留跨 DLL/注册代验收；验证 `plan_set_ref` 保活、显式 Schema Root、Schema 导出独立性、Stable Type ID Codec 与消费者发布门槛；Caors 独立消费者验证跨代拒绝、代码寿命及 Detached Schema；真实 Editor / Prefab Override Migration 集成归 Gneiss。 |
+| CAORS-134 | **Implementation** | 已实现[持久类型身份](../../reference/meta.md#持久类型身份)、登记映射和 GUID 标量 Codec。保留声明和历史字段布局。[验证](../../../tests/serialization/value/plan_guid_test.cpp)覆盖显式转换、大小对齐、散列、重命名、冲突和跨代重绑。 |
+| CAORS-135 | **Implementation** | 已补[引用位置](../../reference/serialization.md#引用位置与迁移)和复合地址测试。保留显式委托、预算、环、重复与未加载报告，未声明扫描契约返回 unsupported。 |
+| CAORS-136 | **Verification** | 已审计线性相邻链和回调寿命。快照文档 v1 与[逻辑指纹](../../reference/serialization.md#规范编码-v1)分别维护。 |
+| CAORS-137 | **Implementation** | 已补回调代码保活和非空路径误映射根的拒绝，复验[拆分转换、改名删除、缺步、扩展字段及失败保留输入](../../../tests/serialization/value/record_migration_test.cpp)。 |
+| CAORS-138 | **Integration** | [独立安装消费者](../../../tests/installed_package/consumer/stable_type_id.cpp)已验证跨进程、注册代拒绝、显式根及脱离计划的契约。保留[共享库卸载验证](../../../tests/serialization/plugin_lifetime/host.cpp)。实际 Editor 和 Prefab 集成由 Gneiss 验收。 |
 
 ## M7 Logger
 契约：CDL（阶段级映射）。

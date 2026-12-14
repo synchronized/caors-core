@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "actor_plan_test_support.h"
+#include "caors/serialization/cap/codec/stable_type_id.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/messagepack.h"
@@ -87,4 +88,70 @@ TEST_CASE("类型标识可作为冻结映射的键并保留空 GUID", "[serializ
   mapping target;
   REQUIRE(caors::serialization::json::restore_into(plan, target, *json));
   CHECK(target == source);
+}
+
+namespace {
+struct persistent_actor {};
+struct competing_actor {};
+using persistent_id = caors::meta::stable_type_id;
+constexpr auto actor_guid = caors::guid::literal("78618fa3-3339-46df-a002-93245574c021");
+static_assert(sizeof(persistent_id) == sizeof(caors::guid));
+static_assert(alignof(persistent_id) == alignof(caors::guid));
+static_assert(std::is_trivially_copyable_v<persistent_id>);
+static_assert(!std::is_convertible_v<caors::guid, persistent_id>);
+static_assert(!std::is_convertible_v<persistent_id, caors::guid>);
+}
+template <> struct caors::type_guid_traits<persistent_actor> {
+  static constexpr auto value = actor_guid;
+};
+
+TEST_CASE("持久类型身份沿用声明值，改名后在新注册代重新绑定", "[serialization][stable]") {
+  using namespace caors::meta;
+  constexpr auto id = declared_stable_type_id<const persistent_actor&>();
+  static_assert(id.value() == actor_guid);
+  static_assert(!declared_stable_type_id<competing_actor>());
+  static_assert(id > persistent_id{});
+  CHECK(std::hash<persistent_id>{}(id) == caors::guid_hash{}(actor_guid));
+  registry_builder first, second, conflict;
+  REQUIRE(first.stable_type<persistent_actor>(id, "previous").commit().ok());
+  REQUIRE(second.stable_type<persistent_actor>(id, "current").commit().ok());
+  auto old = first.build().value();
+  auto current = second.build().value();
+  auto original = old.resolve(id);
+  REQUIRE(original);
+  CHECK_FALSE(current.owns(original));
+  CHECK_FALSE(current.resolve(persistent_id{}));
+  auto rebound = current.resolve(original.stable_id());
+  REQUIRE(rebound);
+  CHECK(current.owns(rebound));
+  CHECK(rebound.stable_id() == id);
+  CHECK(rebound.name() != original.name());
+  REQUIRE(conflict.stable_type<persistent_actor>(id).commit().ok());
+  CHECK(conflict.stable_type<competing_actor>(id).commit() == registration_errc::duplicate_guid);
+}
+
+TEST_CASE("持久身份 Codec 使用原 GUID 标量且失败保留目标", "[serialization][stable]") {
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  REQUIRE(
+      types.extend<persistent_id>().capability(ser::cap::codec::of<persistent_id>()).commit().ok());
+  auto [plans, type] = record_plans<persistent_id>(types);
+  const auto plan = plans.find(type).value();
+  for (auto id : {persistent_id{actor_guid}, persistent_id{}}) {
+    auto captured = plan.capture(caors::meta::make_any_ref(type, id));
+    REQUIRE(captured);
+    CHECK(*captured == caors::value{id.value()});
+    auto text = ser::json::encode(plan, id);
+    REQUIRE(text);
+    auto binary = ser::messagepack::encode(plan, id);
+    REQUIRE(binary);
+    persistent_id target;
+    REQUIRE(ser::json::restore_into(plan, target, *text));
+    CHECK(target == id);
+    target = persistent_id{actor_guid};
+    REQUIRE(ser::messagepack::restore_into(plan, target, *binary));
+    CHECK(target == id);
+    CHECK_FALSE(ser::json::restore_into(plan, target, "42"));
+    CHECK(target == id);
+  }
 }

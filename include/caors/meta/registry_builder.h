@@ -299,6 +299,16 @@ public:
   /** @brief 获取或创建本代模块。同名登记合并，冻结后禁止继续写入。 */
   [[nodiscard]] CAORS_API module_builder module(std::string_view name);
 
+  /** @brief 用显式持久身份登记类型，复用既有 GUID 冲突检查。 */
+  template <typename T> [[nodiscard]] type_registration<T> stable_type(stable_type_id id) {
+    return type<T>(id.value());
+  }
+  /** @brief 显示名可随版本变化，持久身份由调用方明确给出。 */
+  template <typename T>
+  [[nodiscard]] type_registration<T> stable_type(stable_type_id id, std::string_view name) {
+    return type<T>(id.value(), name);
+  }
+
   /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
   template <typename T> [[nodiscard]] type_registration<T> type(caors::guid guid) {
     using U = std::remove_cvref_t<T>;

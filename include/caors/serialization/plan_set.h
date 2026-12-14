@@ -26,6 +26,12 @@ constexpr plan_operation operator|(plan_operation a, plan_operation b) noexcept 
   return static_cast<plan_operation>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
 
+/** @brief 拥有型逻辑地址。映射键引用以最后的 key_step 标识键本身，其余路径指向值。 */
+struct reference_location {
+  caors::value_path path;
+  bool map_key = false;
+};
+
 /** @brief 一次非空领域引用。域和声明目标的类型 ID 仅在当前 runtime 内有效。 */
 struct reference_occurrence {
   caors::guid id;
@@ -33,6 +39,8 @@ struct reference_occurrence {
   caors::type_id target_type;
   /** @brief 从存档根到引用的字段名和十进制下标；映射条目另带 key/value。 */
   caors::vector<caors::string> path;
+  /** @brief 使用扫描时的同一输入恢复结构化地址，校验目标 GUID。不能用另一个快照重建旧位置。 */
+  [[nodiscard]] CAORS_API result<reference_location> locate(reader_node root) const;
 };
 
 /** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */

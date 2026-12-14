@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- [持久类型身份](docs/reference/meta.md#持久类型身份)支持显式登记、跨代解析以及复用 GUID 的存档编解码。
+- [引用位置与迁移](docs/reference/serialization.md#引用位置与迁移)支持恢复结构化地址、保活迁移回调代码，拒绝把未映射字段当作根。
+
 - [规范编码 v1](docs/reference/serialization.md#规范编码-v1)提供逻辑值的确定性 MessagePack 字节与根可达契约的 SHA-256 摘要。
 
 - [差异计算](docs/reference/data.md#差异输出预算)可分别限制结构工作量和输出操作数。
