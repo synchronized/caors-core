@@ -319,17 +319,17 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-210 | **Verification** | Verify：核验 GLM 有效配置、公开类型别名、右手/Y-Up/−Z Forward、弧度、Column Vector、RH_ZO 约定及相关测试；补齐实际运行证据。跨模块 ABI 消费者由 219/255 验收，不以 sizeof 检查替代 ABI。 |
-| CAORS-211 | **Verification** | Verify：核验 TRS/Affine、仿射逆、法线逆转置、反射、剪切、极小尺度、受检分解、负号规范化及重组容差；补齐实际运行证据。只验收 Caors 数学契约；Gneiss 层级事务与物理约束由 220 及 Gneiss 阶段验收。 |
-| CAORS-212 | **Implementation** | Extend / Verify：在保留 quaternion 分量比较语义的前提下，提供独立的旋转等价判断；明确受检输入、归一化/容差边界及等价测试，不改变现有 nearly_equal。 |
-| CAORS-213 | **Implementation** | 待验收。已提供显式 Reverse-Z 透视映射，覆盖有限/无限远面、左右手系、零到一深度和退化输入。常规投影默认值不变，215 继续核对视锥，GPU 深度清屏、比较与重建由 Granit 验收。 |
-| CAORS-214 | **Verification** | Verify：核验 AABB 空盒与零体积语义、仿射变换八角点极值、非有限/溢出输入策略及边界分类；现有测试定义不等于运行通过，补齐完整断言和实际运行证据。 |
-| CAORS-215 | **Implementation** | Extend / Verify：保留六平面保守 Frustum Classification，覆盖有限/无限远投影、Reverse-Z、退化平面与边界对象；依赖 213 的投影/深度映射定义。Granit 的 Backend Y 方向、Depth Clear/Compare 与实际 GPU Culling 由 Granit 验收。 |
-| CAORS-216 | **Verification** | Verify：核验 register_math_type/register_math_types 的固定 Stable Type ID、属性及字段语义、Registry Generation 生命周期、重复/冲突注册和安装消费者；不以注册函数存在证明契约通过。 |
-| CAORS-217 | **Verification** | Verify：核验 Math Record Codec 版本 1 的逻辑字段、稳定身份、往返及兼容向量；持久化不得依赖 GLM 原生对象内存布局或 GPU Packing。 |
+| CAORS-210 | **Verification** | 已验证 GLM 配置、公开类型、右手系与列向量约定，详见[配置测试](../../../tests/math/basic/glm_contract_test.cpp)。ABI 由 219 验证。 |
+| CAORS-211 | **Verification** | 已复验 TRS、仿射逆、法线逆转置、反射、剪切、极小尺度与分解重组，见[数学测试](../../../tests/math/basic/math_test.cpp)。 |
+| CAORS-212 | **Implementation** | 已增加 [rotation_equivalent](../../reference/math.md)，归一化后比较最短弦长。保留分量比较，覆盖正负、极值、非有限与容差边界。 |
+| CAORS-213 | **Implementation** | [反向透视测试](../../../tests/math/basic/checked_projection_test.cpp)覆盖有限与无限远、左右手系、零到一深度和非法输入。GPU 状态由 Granit 验收。 |
+| CAORS-214 | **Verification** | 已核对空盒与退化盒、仿射八角点、奇异矩阵。try_transform_aabb 拒绝投影、非有限输入和溢出。 |
+| CAORS-215 | **Implementation** | 已验证六平面保守分类，反向深度入口按几何距离命名近远面。[视锥测试](../../../tests/math/basic/checked_projection_test.cpp)覆盖双手系与无限远零法线。 |
+| CAORS-216 | **Verification** | 已通过[注册测试](../../../tests/math/meta/registration_test.cpp)验证固定稳定身份、跨代隔离、属性和冲突。安装后复验 math_meta。 |
+| CAORS-217 | **Verification** | 已核对[版本 1 记录](../../../tests/serialization/math/math_record_test.cpp)字段与列序以及 JSON、MessagePack 往返。安装后复验 math_serialization。 |
 | CAORS-218 | **Research** | Research：按 CMA19/45–47 评估 Compact Affine、SIMD、批量数学优化及 Double Precision 的实际需求与 Benchmark；不强制 Double Precision World，不默认改变公开类型布局，不自动增加 Release Gate。 |
-| CAORS-219 | **Integration** | Caors 独立消费者验证 GLM 配置、Packed Math Value 的 CPU 布局及跨模块 ABI/Build Info；sizeof 仅为局部证据。GPU Buffer Packing、Shader Layout 和直接 GPU Copy 由 Granit 验收。 |
-| CAORS-220 | **Integration** | Caors 独立消费者验证 Transform、Affine、受检分解/逆及旋转语义；实际 Gneiss Hierarchy、Keep World 事务、Dynamic Body 约束及 World Transform 权威由 Gneiss 验收。 |
+| CAORS-219 | **Integration** | [独立消费者](../../../tests/installed_package/math_identity_component/game.cpp)核对编译配置、GLM 版本与裁剪约定，拒绝长度及手系冲突。按 CPU 布局跨库传递 TRS 并返回矩阵。GPU 布局归 Granit。 |
+| CAORS-220 | **Integration** | 独立安装与迁移后复验变换、逆矩阵、受检分解、剪切拒绝和旋转等价。Gneiss 负责层级、Keep World 与刚体约束。 |
 | CAORS-221 | **Integration** | Caors 独立消费者验证 Rigid Pose/Affine 分离及数学转换基础；JPH 类型转换、Shape Scale、Body Pose 和实际模拟由 Gneiss 验收。Caors 不依赖 Jolt。 |
 
 ## M10 Consumers
