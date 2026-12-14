@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/builder.h"
-#include "../core/utf8.h"
+#include "../base/utf8.h"
 #include "map_key_order.h"
 
 #include <algorithm>

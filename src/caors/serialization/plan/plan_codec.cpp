@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../../core/utf8.h"
+#include "../../base/utf8.h"
 #include "../detail/validate_codec_schema.h"
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"
