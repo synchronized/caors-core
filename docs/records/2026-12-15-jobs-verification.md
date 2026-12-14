@@ -3,7 +3,7 @@
 
 # 作业扩展专项复验
 
-[实施计划](../plans/caors/implementation-plan.md)的 CAORS-100 汇总下列 25 项。
+[实施计划](history/caors-implementation-v0264.md#m5-jobs)的 CAORS-100 汇总下列 25 项。
 JOB-000–009 仍按[原记录](2026-12-12-jobs-platform-acceptance.md)归档。
 
 本地 `75c12881` 的 Windows MSVC 共享 Debug 整库 CTest 145/145，

@@ -3,7 +3,7 @@
 
 # 历史审计证据
 
-以下为早期静态审计记录。任务依赖和当前分类见[全局计划](../../plans/caors/implementation-plan.md)。历史候选门禁不参与调度。
+以下为早期静态审计记录。任务依赖和分类见[全局任务归档](caors-implementation-v0264.md)。历史候选门禁不参与调度。
 
 ## 当时的只读审计记录
 - 默认分支固定 commit `99db6521cfff3004f43a301811e7e816f4dafc9e`，完整路径树已读。发布验收记录 `docs/records/2026-12-13-v0-12-0-acceptance.md` 指向 v0.12.0 alpha 发布 commit `f224bbee63c69f790bf9c2928685843933b4432b`；Linux 6、Windows 4、Web 1、Stress 2 组通过为仓库记录，未独立复跑。
@@ -37,7 +37,7 @@ CA-Audit-02 第二批：固定 99db6521cfff3004f43a301811e7e816f4dafc9e；已读
 CA-Audit-03 第二批：阶段 A 原交付 JOB-000–009 全部归档（本轮新增 000–005、008 七项）；B–F 25 项待逐契约核验。历史证据不等于当前 HEAD 回归，未重跑测试。
 
 ### CA-Audit-03 第四批（v0.206）
-Jobs：A 历史归档 10 项，B–F 25 项 Verify（本轮 D–F 14 项重新分类）；已定位专项测试及扩展性能记录，未执行测试，完整实现及证据映射待补。见 [Jobs Plan](../../plans/caors/jobs-implementation-plan.md)。
+Jobs：A 历史归档 10 项，B–F 25 项 Verify（本轮 D–F 14 项重新分类）；已定位专项测试及扩展性能记录，未执行测试，完整实现及证据映射待补。见 [Jobs Plan](caors-jobs-v0264.md)。
 
 ## CA-Audit-04 第一批（v0.207）
 CA-Audit-04 第一批（固定 HEAD `99db6521cfff3004f43a301811e7e816f4dafc9e`）：已读取 identity/type_id.h、type_guid.h、meta/value/any.h、any_ref.h、value_ref.h、registry.h、registry_builder.h。现有 move-only any、显式 clone、可写/只读借用、拥有型 read、位置权限查询、独立 registry 与 freeze 应保留。type_id 是进程内身份，跨模块普通类型须显式绑定 shared_type_key；type_guid_traits 返回 guid，未证明存在目标独立 strong stable_type_id。CAORS-000/127/134/138 核验范围细化，不新增编号，不关闭任务。未运行测试；registry builder 完整发布、getter/setter 实现、Capability、模块寿命及残留 instance 符号待审计。

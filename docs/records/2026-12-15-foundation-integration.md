@@ -7,7 +7,7 @@
 
 按受测提交查询 GitHub Actions 的 workflow_dispatch 记录，逐次核对结论。
 对每个合并提交执行 `git diff --quiet <merge> <merge>^2`，确认与实际受测分支的完整文件树相同。
-下表 21 次工作流均成功，7 次树比较均返回 0。检查对应各行提交，后续版本仍需按风险重新验证。
+下表 42 次工作流均成功，13 次树比较均返回 0。检查对应各行提交，后续版本仍需按风险重新验证。
 
 | PR | 受测提交 | main 合并 | 范围 | 工作流 |
 |---|---|---|---|---|
@@ -18,6 +18,12 @@
 | [#110](https://github.com/synchronized/caors-core/pull/110) | `b8188eff` | `ac03aba5` | 平台环境、模块配置、Web 宿主 | [Emscripten](https://github.com/synchronized/caors-core/actions/runs/49350071498)、[Linux](https://github.com/synchronized/caors-core/actions/runs/49350078086)、[Windows](https://github.com/synchronized/caors-core/actions/runs/49350070660) |
 | [#111](https://github.com/synchronized/caors-core/pull/111) | `0389b6dc` | `43538bd9` | 构建依赖与安装消费 | [Emscripten](https://github.com/synchronized/caors-core/actions/runs/49354980418)、[Linux](https://github.com/synchronized/caors-core/actions/runs/49354978975)、[Windows](https://github.com/synchronized/caors-core/actions/runs/49354977680) |
 | [#112](https://github.com/synchronized/caors-core/pull/112) | `7afe21db` | `96886854` | 序列锚点、持久路径与规范编码 | [Linux 6/6](https://github.com/synchronized/caors-core/actions/runs/49360011108)、[Windows 4/4](https://github.com/synchronized/caors-core/actions/runs/49360010916)、[Emscripten](https://github.com/synchronized/caors-core/actions/runs/49360010923) |
+| [#113](https://github.com/synchronized/caors-core/pull/113) | `7cd71132` | `18db9313` | 持久类型身份与迁移 | [Linux 6/6](https://github.com/synchronized/caors-core/actions/runs/49365815388)、[Windows 4/4](https://github.com/synchronized/caors-core/actions/runs/49365823244)、[Emscripten](https://github.com/synchronized/caors-core/actions/runs/49365815220) |
+| [#114](https://github.com/synchronized/caors-core/pull/114) | `1b8fc7b6` | `67dabc4f` | 结构化日志与路由 | [Linux 6/6](https://github.com/synchronized/caors-core/actions/runs/49370435466)、[Windows 4/4](https://github.com/synchronized/caors-core/actions/runs/49370448972)、[Emscripten](https://github.com/synchronized/caors-core/actions/runs/49370435945)、[TSan](https://github.com/synchronized/caors-core/actions/runs/49370434871) |
+| [#115](https://github.com/synchronized/caors-core/pull/115) | `19552196` | `5e219475` | 追踪、指标与 Jobs 复验 | [Linux 6/6](https://github.com/synchronized/caors-core/actions/runs/49374321299)、[Windows 4/4](https://github.com/synchronized/caors-core/actions/runs/49374321457)、[Emscripten](https://github.com/synchronized/caors-core/actions/runs/49374321287)、[TSan](https://github.com/synchronized/caors-core/actions/runs/49374321329) |
+| [#116](https://github.com/synchronized/caors-core/pull/116) | `503f1848` | `867e202e` | 数学与独立安装消费者 | [Linux 6/6](https://github.com/synchronized/caors-core/actions/runs/49375075692)、[Windows 4/4](https://github.com/synchronized/caors-core/actions/runs/49375075866)、[Emscripten](https://github.com/synchronized/caors-core/actions/runs/49375086170) |
+| [#117](https://github.com/synchronized/caors-core/pull/117) | `90d1798b` | `dc21b55a` | 公共命名空间与迁移指南 | [Linux 6/6](https://github.com/synchronized/caors-core/actions/runs/49375087833)、[Windows 4/4](https://github.com/synchronized/caors-core/actions/runs/49375077438)、[Emscripten](https://github.com/synchronized/caors-core/actions/runs/49375081881)、[ASan Stress 与 TSan](https://github.com/synchronized/caors-core/actions/runs/49375077538) |
+| [#118](https://github.com/synchronized/caors-core/pull/118) | `cd8845b6` | `52ef6ac3` | 构建契约与离线打包 | [Linux 8/8（含专项）](https://github.com/synchronized/caors-core/actions/runs/49375271408)、[Windows 4/4](https://github.com/synchronized/caors-core/actions/runs/49375267998)、[Emscripten](https://github.com/synchronized/caors-core/actions/runs/49375280103) |
 
 ## 诊断集成
 
@@ -45,4 +51,4 @@
   MSVC Debug 共享构建与 CTest 144/144，安装和迁移消费者各 29/29，
   Emscripten 静态构建 13/13，Chrome 158 通过。入口见[构建指南](../guides/build.md)。
 - 这些结果不代替同一候选提交的[发布清单](../checklists/release-readiness.md)，
-  也不覆盖下游项目或未运行的工具链。任务范围按[实施计划](../plans/caors/implementation-plan.md)维护。
+  也不覆盖下游项目或未运行的工具链。任务范围按[实施计划](history/caors-implementation-v0264.md)维护。

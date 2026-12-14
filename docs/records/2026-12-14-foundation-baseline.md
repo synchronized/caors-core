@@ -14,8 +14,8 @@
 - 按 Git 跟踪文件统计，`include/caors/` 有 302 个 .h 或 .hpp（含 detail），`src/` 有 97 个 .cpp，`tests/` 有 242 个 .cpp（含宿主和插件）。
   [库目标](../../src/CMakeLists.txt)还从模板生成 version.h，消费者使用 `caors::caors` 和 C++20。
   [依赖目录](../../cmake/caors_dependency_catalog.cmake)固定 GLM 1.0.3、Catch2 3.15.0。
-- [全局表](../plans/caors/implementation-plan.md)在任务依赖图之前有 178 个不重复的 CAORS 行，含实施 77、验证 57、集成 20、研究 15、发布 9。
-  [Jobs 专项](../plans/caors/jobs-implementation-plan.md)另有 10 项历史任务与 25 项复验，沿用原编号。
+- [全局表](history/caors-implementation-v0264.md)在任务依赖图之前有 178 个不重复的 CAORS 行，含实施 77、验证 57、集成 20、研究 15、发布 9。
+  [Jobs 专项](history/caors-jobs-v0264.md)另有 10 项历史任务与 25 项复验，沿用原编号。
 
 ```powershell
 git status --short --branch
@@ -79,7 +79,7 @@ LastTest.log 确认五个反向用例分别触发 Catch2 目标缺失或 Catch2�
 修订后按任务对去重得到 571 条候选边，编号全部存在，178 个节点均可拓扑排序。
 该检查按上限展开“适用能力”，不把条件边当成统一门槛，也不判断未编号的消费者条件是否已满足。
 
-按[硬依赖](../plans/caors/implementation-plan.md#n90-a-完整实施任务-dag)，先补齐 000 和 002 的证据，再由 004 确认差距、005 核对依赖。
+按[硬依赖](history/caors-implementation-v0264.md#n90-a-完整实施任务-dag)，先补齐 000 和 002 的证据，再由 004 确认差距、005 核对依赖。
 008 与 050 都影响 063，008 还影响 138 和 241。先以 Data 路径和错误条件表达式为两组消费者样本，分别检查源码兼容与二进制边界。
 本轮未修改生产接口，未按 007 关闭任务。
 
