@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/async/completion.h"
 #include "caors/base/config.h"
 #include "caors/containers/vector.h"
 #include "caors/core/byte_buffer.h"
+#include "caors/execution/manual_executor.h"
 #include "caors/memory.h"
 
 static_assert(!CAORS_HAS_EXCEPTIONS);
+
+namespace {
+caors::task<bool> observe_cancel(caors::unique_operation<void> operation) {
+  auto outcome = co_await std::move(operation).observe();
+  co_return !outcome && outcome.error().code == caors::operation_errc::cancelled;
+}
+}
 
 int main() {
   caors::tracking_resource resource{&caors::default_resource()};
@@ -31,4 +40,19 @@ int main() {
   }
   if (budget.used() || resource.statistics().bytes_in_use)
     return 4;
+
+  caors::async_runtime runtime;
+  caors::manual_executor executor{1, 1};
+  auto pair = caors::make_unique_completion(runtime);
+  if (!pair)
+    return 6;
+  auto work = runtime.root_scope().spawn(observe_cancel(std::move(pair->second)),
+                                         caors::executor_ref{executor});
+  if (!work || executor.poll() != 1 || !work->request_cancel() || executor.poll() != 1)
+    return 7;
+  auto observed = std::move(*work).try_get();
+  runtime.close();
+  if (!observed || !*observed || runtime.drained() || !pair->first.try_set_cancelled() ||
+      !runtime.drained())
+    return 8;
 }

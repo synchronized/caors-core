@@ -19,6 +19,24 @@ class timer_service;
 
 namespace caors {
 
+/** @brief 观察失败原因，业务错误仍保留在成功值中。 */
+enum class operation_errc {
+  invalid,   ///< 句柄已消费或属于其他运行时。
+  pending,   ///< 尚未完成，可稍后再取。
+  cancelled, ///< 生产者确认取消或等待者撤回。
+  no_permit, ///< 执行器无法提供续体许可。
+  exception  ///< 操作失败或登记等待时出现异常。
+};
+
+/** @brief 非抛出观察的错误详情。仅 exception 携带异常。 */
+struct operation_failure {
+  operation_errc code;
+  std::exception_ptr exception{};
+};
+
+/** @brief 操作终态与业务返回值分层保存，不自动展开嵌套 result。 */
+template <class T> using async_outcome = result<T, operation_failure>;
+
 /** @brief 操作已确认取消，读取结果时抛出。 */
 class operation_cancelled : public std::exception {
 public:
@@ -34,7 +52,7 @@ template <class E> [[noreturn]] inline void raise(E error) {
 #endif
 }
 template <class T> struct operation_state;
-template <class T, bool Shared> struct result_awaiter;
+template <class T, bool Shared, bool Withdraw = Shared, bool Observe = false> struct result_awaiter;
 struct waiter {
   caors::continuation_permit permit;
   frame continuation;
@@ -95,8 +113,7 @@ template <class T> class shared_operation;
 template <class T> using completion_pair = std::pair<completion_source<T>, shared_operation<T>>;
 template <class T = void>
 result<completion_pair<T>, caors::submit_error> make_completion(async_runtime&);
-template <class T = void>
-result<completion_pair<T>, caors::submit_error> make_completion(scope&);
+template <class T = void> result<completion_pair<T>, caors::submit_error> make_completion(scope&);
 
 /** @brief 运行时配置。资源须活过所有操作和结果句柄；回调处理无人观察的失败。 */
 struct runtime_options {
@@ -123,8 +140,7 @@ public:
   [[nodiscard]] detail::scope_join join() noexcept { return {*this}; }
   /** @brief 启动一个根任务，接纳失败时保留传入的任务。 */
   template <class T>
-  result<join_handle<T>, caors::submit_error> spawn(task<T>&& input,
-                                                        caors::executor_ref target);
+  result<join_handle<T>, caors::submit_error> spawn(task<T>&& input, caors::executor_ref target);
   /** @brief 关闭新接纳，已接纳任务仍可完成。 */
   void close() noexcept {
     std::lock_guard lock{mutex_};
@@ -145,7 +161,7 @@ private:
   friend struct detail::scope_join;
   friend struct detail::group_wait;
   template <class> friend struct detail::operation_state;
-  template <class, bool> friend struct detail::result_awaiter;
+  template <class, bool, bool, bool> friend struct detail::result_awaiter;
   scope(async_runtime& runtime, runtime_options options, scope* parent = nullptr)
       : runtime_(runtime), options_(options), parent_(parent) {
     if (parent_)
@@ -237,8 +253,8 @@ template <class P> bool scope_join::await_suspend(std::coroutine_handle<P> h) {
 
 template <class T> struct operation_state : completion_state {
   using value_type = std::conditional_t<std::is_void_v<T>, std::monostate, T>;
-  static result<std::shared_ptr<operation_state>, caors::submit_error>
-  create(scope& owner, bool cancellable) {
+  static result<std::shared_ptr<operation_state>, caors::submit_error> create(scope& owner,
+                                                                              bool cancellable) {
     caors::submit_error failure{};
     if (!owner.try_acquire(failure))
       return unexpected{failure};
@@ -271,7 +287,7 @@ template <class T> struct operation_state : completion_state {
   std::pmr::vector<waiter> waiters;
   std::optional<value_type> value;
   std::exception_ptr error;
-  std::atomic<bool> claimed{}, observed{};
+  std::atomic<bool> observed{};
   std::stop_source stop{std::nostopstate};
   std::optional<std::stop_callback<propagate_stop>> parent_stop;
   bool cancelled{};
@@ -339,7 +355,40 @@ template <class T> struct operation_state : completion_state {
       raise(operation_cancelled{});
   }
 };
-template <class T, bool Shared> struct result_awaiter {
+template <class T, bool Shared>
+using observed_value =
+    std::conditional_t<Shared && !std::is_void_v<T>, std::shared_ptr<const T>, T>;
+
+template <class T, bool Shared>
+async_outcome<observed_value<T, Shared>>
+read_outcome(const std::shared_ptr<operation_state<T>>& state) noexcept {
+  if (!state)
+    return unexpected{operation_failure{operation_errc::invalid}};
+  if (!state->ready.load(std::memory_order_acquire))
+    return unexpected{operation_failure{operation_errc::pending}};
+  state->observed = true;
+  if (state->error)
+    return unexpected{operation_failure{operation_errc::exception, state->error}};
+  if (state->cancelled)
+    return unexpected{operation_failure{operation_errc::cancelled}};
+  if constexpr (std::is_void_v<T>)
+    return {};
+  else if constexpr (Shared)
+    return std::shared_ptr<const T>(state, std::addressof(*state->value));
+  else {
+    static_assert(std::is_nothrow_move_constructible_v<T>);
+    return std::move(*state->value);
+  }
+}
+
+template <class T>
+async_outcome<T> take_outcome(std::shared_ptr<operation_state<T>>& state) noexcept {
+  if (state && !state->ready.load(std::memory_order_acquire))
+    return unexpected{operation_failure{operation_errc::pending}};
+  return read_outcome<T, false>(std::exchange(state, {}));
+}
+
+template <class T, bool Shared, bool Withdraw, bool Observe> struct result_awaiter {
   std::shared_ptr<operation_state<T>> state;
   struct unsubscribe {
     result_awaiter* self;
@@ -361,47 +410,96 @@ template <class T, bool Shared> struct result_awaiter {
     }
   };
   bool withdrawn{};
-  std::conditional_t<Shared, std::optional<std::stop_callback<unsubscribe>>, std::monostate>
+  std::conditional_t<Withdraw, std::optional<std::stop_callback<unsubscribe>>, std::monostate>
       registration{};
+  std::conditional_t<Observe, std::optional<operation_failure>, std::monostate> failure{};
   bool await_ready() const noexcept { return false; }
-  template <class P> bool await_suspend(std::coroutine_handle<P> h) {
+  template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept(Observe) {
+#if CAORS_HAS_EXCEPTIONS
+    if constexpr (Observe) {
+      try {
+        return suspend(h);
+      } catch (...) {
+        failure = operation_failure{operation_errc::exception, std::current_exception()};
+        return false;
+      }
+    } else
+#endif
+    {
+      return suspend(h);
+    }
+  }
+  template <class P> bool suspend(std::coroutine_handle<P> h) {
     auto& p = detail::frame_promise(h);
-    if (!state || state->runtime_token != p.runtime->root_scope().stop_.get_token())
-      raise(std::logic_error{"invalid or foreign operation"});
+    if (!state || state->runtime_token != p.runtime->root_scope().stop_.get_token()) {
+      if constexpr (Observe) {
+        failure = operation_failure{operation_errc::invalid};
+        return false;
+      } else {
+        raise(std::logic_error{"invalid or foreign operation"});
+      }
+    }
     if (state->ready.load(std::memory_order_acquire))
       return false;
     auto permit = p.executor->reserve_continuation();
-    if constexpr (Shared)
+    if constexpr (Withdraw)
       registration.emplace(p.token, unsubscribe{this, h});
     std::lock_guard lock{state->mutex};
     if (state->ready.load(std::memory_order_relaxed))
       return false;
-    if constexpr (Shared) {
+    if constexpr (Withdraw) {
       // 注册回调时可能已收到取消。持锁复查，使挂起与移除等待项互斥。
       if (p.token.stop_requested()) {
         withdrawn = true;
         return false;
       }
     }
-    if (!permit)
-      raise(std::runtime_error{"cannot reserve async continuation"});
+    if (!permit) {
+      if constexpr (Observe) {
+        failure = operation_failure{operation_errc::no_permit};
+        return false;
+      } else {
+        raise(std::runtime_error{"cannot reserve async continuation"});
+      }
+    }
     state->waiters.push_back({std::move(*permit), {h, &p}});
     return true;
   }
-  auto await_resume() {
-    if constexpr (Shared) {
+  auto await_resume() noexcept(Observe) {
+    if constexpr (Withdraw)
       registration.reset();
+    if constexpr (Observe) {
+      using output = async_outcome<observed_value<T, Shared>>;
+      if (failure)
+        return output{unexpected{*failure}};
+      if (withdrawn)
+        return output{unexpected{operation_failure{operation_errc::cancelled}}};
+      return read_outcome<T, Shared>(std::exchange(state, {}));
+    } else {
       if (withdrawn)
         raise(operation_cancelled{});
-    }
-    state->check();
-    if constexpr (!std::is_void_v<T>) {
-      if constexpr (Shared)
-        return std::shared_ptr<const T>(state, std::addressof(*state->value));
-      else
-        return T(std::move(*state->value));
+      state->check();
+      if constexpr (!std::is_void_v<T>) {
+        if constexpr (Shared)
+          return std::shared_ptr<const T>(state, std::addressof(*state->value));
+        else
+          return T(std::move(*state->value));
+      }
     }
   }
+};
+
+template <class T, bool Shared, bool Withdraw> class observation {
+public:
+  explicit observation(std::shared_ptr<operation_state<T>> state) noexcept
+      : state_(std::move(state)) {}
+  observation(observation&&) noexcept = default;
+  auto operator co_await() && noexcept {
+    return result_awaiter<T, Shared, Withdraw, true>{std::move(state_)};
+  }
+
+private:
+  std::shared_ptr<operation_state<T>> state_;
 };
 } // namespace detail
 
@@ -424,6 +522,12 @@ public:
   auto operator co_await() && noexcept {
     return detail::result_awaiter<T, false>{std::move(state_)};
   }
+  /** @brief 非抛出读取。pending 保留句柄，其余终态消费一次，值须可无异常移动。 */
+  [[nodiscard]] async_outcome<T> try_get() && noexcept { return detail::take_outcome(state_); }
+  /** @brief 移交观察权，等待任务实际结束。值须可无异常移动。 */
+  [[nodiscard]] auto observe() && noexcept {
+    return detail::observation<T, false, false>{std::move(state_)};
+  }
   /** @brief 消费已就绪的结果，将保存的失败传播给调用方。 */
   T get() && {
     if (!ready())
@@ -437,7 +541,7 @@ private:
 
 template <class T>
 result<join_handle<T>, caors::submit_error> scope::spawn(task<T>&& input,
-                                                             caors::executor_ref target) {
+                                                         caors::executor_ref target) {
   if (!input.frame_)
     return unexpected{caors::submit_error::invalid};
   using state_type = detail::operation_state<T>;

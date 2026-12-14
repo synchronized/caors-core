@@ -45,6 +45,7 @@ struct scope_join;
 struct timer_environment;
 struct timer_wait;
 struct group_wait;
+template <class T, bool Shared, bool Withdraw> class observation;
 struct budget_wait;
 struct frame {
   std::coroutine_handle<> handle{};
@@ -99,6 +100,10 @@ struct promise_base {
   }
   timer_wait&& await_transform(timer_wait&& op) const noexcept { return std::move(op); }
   budget_wait&& await_transform(budget_wait&& op) const noexcept { return std::move(op); }
+  template <class T, bool S, bool W>
+  observation<T, S, W>&& await_transform(observation<T, S, W>&& op) const noexcept {
+    return std::move(op);
+  }
   group_wait&& await_transform(group_wait&& op) const noexcept { return std::move(op); }
   this_coro::cancellation_token&&
   await_transform(this_coro::cancellation_token&& op) const noexcept {
