@@ -12,8 +12,9 @@
 #error "基础组件向调用方传播了 GLM 设置"
 #endif
 
-static_assert(std::is_same_v<caors::string, caors::string>);
-static_assert(std::is_same_v<caors::vector<caors::string>, caors::vector<caors::string>>);
+static_assert(std::is_same_v<caors::string::allocator_type, caors::allocator<char>>);
+static_assert(
+    std::is_same_v<caors::vector<caors::string>::allocator_type, caors::allocator<caors::string>>);
 
 int main() {
   std::pmr::monotonic_buffer_resource scratch;
