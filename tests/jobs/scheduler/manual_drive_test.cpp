@@ -69,6 +69,97 @@ TEST_CASE("Inline 返回失败终态，跳过依赖失败节点的后继", "[job
   CHECK(independent == 1);
 }
 
+TEST_CASE("失败策略只取消当前运行树，默认继续独立节点", "[jobs.policy]") {
+  scheduler jobs{manual_drive};
+  int calls{};
+  job_graph_builder builder;
+  for (int i = 0; i < 4; ++i)
+    builder.add([&](job_context& ctx) noexcept {
+      if (++calls == 1)
+        ctx.fail();
+    });
+  auto graph = std::move(builder).build().value();
+  CHECK(execute_inline(graph).value() == job_status::failed);
+  CHECK(calls == 4);
+  calls = 0;
+  job_run_options options{.failure_policy = job_failure_policy::cancel_remaining};
+  CHECK(execute_inline(graph, options).value() == job_status::failed);
+  CHECK(calls == 1);
+  calls = 0;
+  bool other{};
+  job_graph_builder another;
+  another.add([&](job_context&) noexcept { other = true; });
+  auto first = jobs.submit(graph, options);
+  REQUIRE(first);
+  auto second = jobs.submit(std::move(another).build().value());
+  REQUIRE(second);
+  CHECK(jobs.pump(10) == 2);
+  CHECK(calls == 1);
+  CHECK(other);
+  CHECK(first->status() == job_status::failed);
+  CHECK(second->status() == job_status::succeeded);
+  options.failure_policy = static_cast<job_failure_policy>(99);
+  CHECK(jobs.submit(graph, options).error() == job_error::invalid);
+}
+
+TEST_CASE("子图失败传播到根图并取消未领取的同级工作", "[jobs.policy]") {
+  scheduler jobs{manual_drive};
+  int calls{};
+  job_graph_builder child;
+  for (int i = 0; i < 4; ++i)
+    child.add([&](job_context& ctx) noexcept {
+      if (++calls == 1)
+        ctx.fail();
+    });
+  auto nested = std::move(child).build().value();
+  bool accepted{};
+  job_graph_builder builder;
+  builder.add([&](job_context& ctx) noexcept { accepted = ctx.spawn_joined(nested).has_value(); });
+  auto graph = std::move(builder).build().value();
+  auto job = jobs.submit(
+      graph, {.subgraphs = {4, 4, 1}, .failure_policy = job_failure_policy::cancel_remaining});
+  REQUIRE(job);
+  CHECK(jobs.pump(10) == 2);
+  CHECK(accepted);
+  CHECK(calls == 1);
+  CHECK(job->status() == job_status::failed);
+  CHECK(jobs.drained());
+}
+
+#if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("失败取消等待在途节点，外部取消不覆盖失败", "[jobs.policy]") {
+  scheduler jobs{manual_drive};
+  std::latch entered{1}, release{1};
+  std::atomic<int> calls{};
+  bool stopped{};
+  job_graph_builder builder;
+  for (int i = 0; i < 3; ++i) {
+    builder.add([&](job_context& ctx) noexcept {
+      if (++calls == 1) {
+        entered.count_down();
+        release.wait();
+        stopped = ctx.stop_requested();
+      } else {
+        ctx.fail();
+      }
+    });
+  }
+  auto graph = std::move(builder).build().value();
+  auto run = jobs.submit(graph, {.failure_policy = job_failure_policy::cancel_remaining});
+  REQUIRE(run);
+  std::thread worker([&] { (void)jobs.pump(1); });
+  entered.wait();
+  CHECK(jobs.pump(2) == 1);
+  CHECK_FALSE(run->ready());
+  CHECK_FALSE(run->request_cancel());
+  release.count_down();
+  worker.join();
+  CHECK(stopped);
+  CHECK(calls == 2);
+  CHECK(run->status() == job_status::failed);
+}
+#endif
+
 TEST_CASE("定向推进校验归属，按实际运行节点数扣除预算", "[jobs.targeted]") {
   scheduler jobs{manual_drive}, foreign{manual_drive};
   int other_calls{}, skipped{};

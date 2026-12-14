@@ -303,6 +303,28 @@ struct run_state : std::enable_shared_from_this<run_state> {
     return work->claim(preferred);
   }
 
+  // 总是从根运行发出。清理未开始的子图可能临时解锁，调用者持有根或仍在运行的节点。
+  bool cancel_tree(std::unique_lock<std::mutex>& lock) noexcept {
+    if (terminal(status) || cancel_requested.exchange(true))
+      return false;
+    for (auto& r : owner->runs)
+      if (r->root == this)
+        r->cancel_requested = true;
+    for (;;) {
+      std::shared_ptr<detail::run_state> ready;
+      for (auto& r : owner->runs)
+        if (r->root == this && r->work && !r->held && !r->work->running) {
+          ready = r;
+          break;
+        }
+      if (!ready)
+        break;
+      ready->finish_if_ready(std::move(lock));
+      lock = std::unique_lock{owner->mutex};
+    }
+    return true;
+  }
+
   void execute(job_id id) noexcept {
     bool failed;
     std::shared_ptr<joined_group> children;
@@ -318,6 +340,9 @@ struct run_state : std::enable_shared_from_this<run_state> {
       children = std::move(node.children);
     }
     std::unique_lock lock{owner->mutex};
+    // 以调度锁下观察失败为界，先封住领取，再发布子图或结算当前节点。
+    if (failed && root->options.failure_policy == job_failure_policy::cancel_remaining)
+      root->cancel_tree(lock);
     if (children && children->remaining) {
       children->failed = failed;
       // Scratch 已回收；逐个开放接纳的子图。每个未开放的子图都占用剩余计数。
@@ -851,24 +876,7 @@ bool job_run::ready() const noexcept { return terminal(status()); }
 bool job_run::request_cancel() const noexcept {
   auto run = state_;
   std::unique_lock lock{run->owner->mutex};
-  if (terminal(run->status) || run->cancel_requested.exchange(true))
-    return false;
-  for (auto& r : run->owner->runs)
-    if (r->root == run.get())
-      r->cancel_requested = true;
-  for (;;) {
-    std::shared_ptr<detail::run_state> ready;
-    for (auto& r : run->owner->runs)
-      if (r->root == run.get() && r->work && !r->held && !r->work->running) {
-        ready = r;
-        break;
-      }
-    if (!ready)
-      break;
-    ready->finish_if_ready(std::move(lock));
-    lock = std::unique_lock{run->owner->mutex};
-  }
-  return true;
+  return run->cancel_tree(lock);
 }
 result<job_status, job_error> job_run::wait() const {
   if (!may_block() || state_->multi_domain)
@@ -971,7 +979,8 @@ result<job_run, job_error> scheduler::submit_tracked_bound(const job_graph& grap
   const auto data = graph.data_;
   const auto* original_address = binding.get();
   const std::weak_ptr<const void> original_binding = binding;
-  if (!data)
+  if (!data || (options.failure_policy != job_failure_policy::continue_independent &&
+                options.failure_policy != job_failure_policy::cancel_remaining))
     return unexpected{job_error::invalid};
   {
     std::lock_guard lock{s.mutex};
@@ -1020,6 +1029,7 @@ result<job_run, job_error> scheduler::submit_tracked_bound(const job_graph& grap
         }});
   }
   run->options.subgraphs = options.subgraphs;
+  run->options.failure_policy = options.failure_policy;
   {
     std::unique_lock lock{s.mutex};
     if (s.closed)

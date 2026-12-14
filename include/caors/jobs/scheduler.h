@@ -30,10 +30,13 @@ struct job_domain_binding {
   job_domain_id domain;
   caors::executor_ref target;
 };
+/** @brief 调度器观察节点失败后，继续独立分支或协作取消整棵运行树。 */
+enum class job_failure_policy { continue_independent, cancel_remaining };
 /** @brief 提交时显式设置动态工作预算，默认零预算，spawn_joined 返回 full。 */
 struct job_run_options {
   subgraph_limits subgraphs{};
   std::span<const job_domain_binding> domains{};
+  job_failure_policy failure_policy = job_failure_policy::continue_independent;
 };
 /** @brief 在调用线程同步执行指定图并返回终态。图已被占用时返回 busy，作业内调用返回 forbidden。 */
 [[nodiscard]] CAORS_API result<job_status, job_error> execute_inline(const job_graph& graph);
