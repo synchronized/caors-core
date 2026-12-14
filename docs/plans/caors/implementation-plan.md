@@ -151,12 +151,12 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | CAORS-037 | **Research** | [控制块准备时机](../../design/byte-storage.md#共享控制块的准备时机)研究选择创建时准备，完成时只转移共享所有权。 |
 | CAORS-038 | **Implementation** | 已实现[动态限额](../../reference/memory.md#字节预算)，降额保留已有凭证，统一同步申请、归还和调整。 |
 | CAORS-039 | **Implementation** | 已实现一致快照，保留独立查询。边界与并发验证见[预算测试](../../../tests/memory/budget/memory_budget_test.cpp)。 |
-| CAORS-040 | **Implementation** | Extend/Verify：复用现有固定 continuation_slots 与 executor_ref；预算 FIFO 等待容量独立，先检索现有等价实现 |
-| CAORS-041 | **Implementation** | Extend/Verify：复用 Scope/Permit 与实际唯一交付机制；不阻塞 worker，不以 yield 循环等待；不强制 Unique Operation |
-| CAORS-042 | **Implementation** | Extend/Verify：复用单次完成及锁外投递模式；独立验证预算 grant/cancel/close、未交付额度归还 |
+| CAORS-040 | **Implementation** | 已实现[有界 FIFO](../../reference/tasks.md#异步字节预算)，独立限制挂起数，复用执行器续体许可，分别验证名额耗尽和许可不足。 |
+| CAORS-041 | **Implementation** | 部分覆盖。固定额度申请使用 task 和 Scope/Permit，单次移交凭证，无轮询。通用非抛出观察及外部唯一交付尚缺，待 079、084–087 完成后联合验收，阻塞本项关闭。 |
+| CAORS-042 | **Implementation** | 已实现锁内确定终态、锁外投递。[预算等待测试](../../../tests/async/runtime/budget_test.cpp)覆盖授予、撤回与关闭竞争、执行器排空和未领取额度归还。 |
 | CAORS-043 | **Verification** | [预算测试](../../../tests/memory/budget/memory_budget_test.cpp)组合现有凭证，覆盖逐项拒绝与回滚、零额度和并发反向申请。未增加公共多预算接口。 |
 | CAORS-044 | **Research** | [计费边界研究](../../design/byte-storage.md#预算资源的计费边界)建议保留显式容量计费。需要上游资源域约束时再评估包装器，不阻塞本轮验收。 |
-| CAORS-045 | **Verification** | 部分覆盖。同步部分见 032–034、038–039、043 和[降额与切片测试](../../../tests/core/byte_buffer/byte_buffer_test.cpp)。异步等待尚未实现，待 040–042 具备后验证授予、取消、关闭和未交付额度归还；阻塞本项整体验收，不阻塞同步预算。 |
+| CAORS-045 | **Verification** | 部分覆盖。同步部分见 032–034、038–039、043 和[降额与切片测试](../../../tests/core/byte_buffer/byte_buffer_test.cpp)。042 已覆盖降额后最后一个切片释放并唤醒异步申请。030、031 的适用配置及 041 联合验收尚未完成，待前置项通过后复核，阻塞整体验收。 |
 
 ## M3 Core
 契约：CCE/CAI03–05（阶段级映射）。

@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- 新增 [`caors::budget_queue`](docs/reference/tasks.md#异步字节预算)，支持有界 FIFO 异步申请、
+  取消和关闭。调整限额或归还凭证时自动推进等待队列。
+
 - 新增固定容量的 [`caors::byte_writer`](docs/reference/core.md#固定容量的受控写入)，可绑定字节预算，
   后端完成后直接发布实际写入的前缀。失败或确认取消时丢弃内容。
 

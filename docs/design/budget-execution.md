@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 CAORS contributors -->
 
 # Caors Budget / Execution — v0.264
-状态：已确认 CBE01–42；[同步预算](../reference/memory.md#字节预算)已支持动态限额与快照，异步等待仍待实现与验收。细化 CAI06–07/13。
+状态：已确认 CBE01–42；[同步预算](../reference/memory.md#字节预算)已支持动态限额与快照，[固定额度异步等待](../reference/tasks.md#异步字节预算)已实现，通用单消费者交付仍待联合验收。细化 CAI06–07/13。
 
 | ID | 契约 |
 |---|---|
@@ -50,10 +50,10 @@
 | CBE42 | 动态 Limit 与异步等待分别验收 |
 
 ## 实施摘要
-异步等待队列固定容量，FIFO，超限默认拒绝。降额后队首超限须按明确策略处理。
+异步等待队列固定容量，FIFO，超限默认拒绝。降额时拒绝所有超过新上限的等待，保留其余请求的相对顺序。
 释放或增额触发有界推进，先预留再交付，取消与 grant 唯一仲裁，未交付 reservation 归还，锁外投递。
 单消费者 completion 研究与 CAI23 协调。宿主 manual_executor 采用软时间预算。
 libuv/GPU 回调报告终态，不必实现 executor。第三方 permit 复用 JOB-020/021。
 
 ## 任务
-CAI06-A 状态机；B 取消关闭竞争；C FIFO/容量；D 唯一交付；E IO/Chunk 验收。CAI07-A 动态 limit；B 快照/超额；C 并发测试。CAI13 复用 JOB-020/021。固定额度等待可独立实施。测试包括降额竞争、超限、取消前后、关闭、额度归还、无丢失唤醒、Web 非阻塞。补充验收：Reservation 移动及分配失败归还、多预算第二项失败、Grant/Cancel 竞争、Waiter 满、超额拒绝、耗尽时清理、并发上下溢；具体 API 待验证。
+CAI06-A 状态机；B 取消关闭竞争；C FIFO/容量；D 唯一交付；E IO/Chunk 验收。CAI07-A 动态 limit；B 快照/超额；C 并发测试。CAI13 复用 JOB-020/021。固定额度等待可独立实施。测试包括降额竞争、超限、取消前后、关闭、额度归还、无丢失唤醒、Web 非阻塞。补充验收：Reservation 移动及分配失败归还、多预算第二项失败、Grant/Cancel 竞争、Waiter 满、超额拒绝、耗尽时清理、并发上下溢。
