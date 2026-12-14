@@ -238,12 +238,12 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-120 | **Verification** | Verify：保留不可变 Value、严格种类、NaN/零逻辑相等及进程内 `value::hash`；核验共享载荷、UTF-8、Builder 资源寿命及逻辑相等规则，为 Canonical Profile 提供已核验语义。 |
-| CAORS-121 | **Verification** | Verify：保留 `identified_sequence`；核验元素身份与位置分离、地址稳定、插入回滚及 allocator；为 Anchor 扩展确认现有身份/存储语义。 |
-| CAORS-122 | **Implementation** | Extend：现有下标 API 未提供稳定 Anchor；补 Begin/End/Before/After 解析 |
-| CAORS-123 | **Implementation** | Extend / Verify：复用现有 insert 与最终下标 move；移动先排除源 |
-| CAORS-124 | **Implementation** | Extend：缺失及自引用 Anchor 拒绝，不静默回退 |
-| CAORS-125 | **Implementation** | Verify / Extend：已有结构化 `value_path`；核验持久 Codec、Step 类型、严格键及逻辑字段名 round-trip；不把 Data Path 与 Meta Path 合并。 |
+| CAORS-120 | **Verification** | 复验[逻辑相等与哈希](../../../tests/data/value/value_test.cpp)、[UTF-8 与构建资源寿命](../../../tests/data/value/builder_numeric_test.cpp)和不可变载荷共享。进程内哈希不作为持久摘要。 |
+| CAORS-121 | **Verification** | 已在[序列测试](../../../tests/data/value/patch_test.cpp)验证身份与顺序分离、重排地址、跨资源复制、逐点插入失败回滚及重试。 |
+| CAORS-122 | **Implementation** | 已实现[身份序列锚点](../../reference/data.md#身份序列锚点)，按当前值解析首尾和指定元素前后位置。 |
+| CAORS-123 | **Implementation** | 生成既有 sequence_insert 与 sequence_move 操作。已验证排除源后双向移动、相邻不变及逆补丁恢复。 |
+| CAORS-124 | **Implementation** | 拒绝缺失、自引用、nil 参照、首尾多余身份和位置序列混用，未引入自动回退。 |
+| CAORS-125 | **Implementation** | 已实现[持久逻辑路径](../../reference/data.md#持久逻辑路径)，[自描述格式复验](../../../tests/serialization/value/path_codec_test.cpp)覆盖步骤、逻辑名、严格键、完整标记、未知格式及 wasm32 下标范围。 |
 | CAORS-126 | **Implementation** | Extend / Verify：复用 value_path；核验 Native 路径解析及跨代权限，不把逻辑路径当原生地址 |
 | CAORS-127 | **Verification** | Value Ref（Verify）：保留现有位置模型；值 getter 拥有 any、引用 getter 借用入口；核验 mutable borrow 授权、setter 失败及跨代拒绝，不承诺领域事务 |
 | CAORS-128 | **Verification** | Verify：审计现有 JSON/MessagePack Reader/Writer；区分 Authoring、Runtime、Wire、Canonical 用途；核验输入字节、深度、节点、集合、字符串、二进制及输出限制，记录现有分配/工作量预算缺口；允许直接 Reader/Writer 或领域 Codec，不强制 Value 中间树。 |
