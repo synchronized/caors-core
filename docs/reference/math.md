@@ -103,6 +103,8 @@ float distance = caors::math::length(position);
 caors::math::vec3 direction = caors::math::normalized(position);
 ```
 
+判断旋转等价用 `math::rotation_equivalent(a, b, tolerance)`。它先归一化，再比较单位四元数之和与之差中较短的弦长，默认容差为 1e-5。零四元数、非有限输入或负容差返回 false。`nearly_equal` 仍逐分量比较，能区分 q 与 −q。
+
 对于来自输入设备、资产或工具的浮点向量和四元数，可用 `math::try_normalize(value)`。成功返回单位方向或单位旋转；零输入、NaN 或无穷返回空。若游戏需要把微小输入视为零，调用方按自己的单位设置阈值。
 
 矩阵使用列主序，`m[col][row]` 访问指定元素。旧行主序数组逐元素按 `m[col][row] = old[row * N + col]` 迁移。用 `mat4{0}` 构造零矩阵，`mat4{1}` 构造单位矩阵。
@@ -131,6 +133,8 @@ caors::math::vec3 rotated = caors::math::rotate(rotation, caors::math::vec3{1.0F
 空盒与任何盒或视锥均无交集。按集合包含关系，任何盒都包含空盒。`merge(empty, box)` 返回该盒，`expanded(empty, point)` 得到仅含该点的盒。空盒的 `size()` 和 `center()` 返回零向量，判空使用 `is_empty()`。
 
 用 `math::transform_aabb(world_matrix, local_bounds)` 从局部盒计算世界轴对齐包围盒。传入有限仿射矩阵，可含旋转、镜像、剪切或零缩放。压成平面或点的结果仍是有效包围盒，空盒经过变换仍为空。
+
+外部数据可使用 `math::try_transform_aabb`。矩阵最后一行必须恰为 (0, 0, 0, 1)。非有限矩阵、非有限端点和计算结果溢出均返回空 optional。有效空盒返回包含空盒的 optional。
 
 `math::classify(frustum, box)` 返回 `math::containment`。空盒或完全处在任一裁剪面外侧的盒为 `outside`。六个半空间都包含整个盒时为 `inside`，包括从内侧贴面的盒。其余候选盒为 `intersecting`，包括从外侧刚好接触裁剪面的盒。六面测试用于保守剔除，棱角附近可能保留实际分离的候选盒。`math::intersects(frustum, box)` 对后两类返回真。
 
@@ -174,6 +178,8 @@ caors::math::vec3 world_direction = caors::math::transform_direction(transform, 
 容差默认 `1e-5F`，须有限且非负。它同时约束单位基轴间的点积绝对值，以及重组后每列相对于原列长度的误差。零缩放、退化基轴、透视和超出容差的剪切均返回空。例如，父节点的非均匀缩放叠加子节点旋转后可能产生剪切，此时世界变换应保留为矩阵。
 
 正交相机参数来自编辑器时，可用 `math::try_orthographic(left, right, bottom, top, near_z, far_z)`。交换一对边界可翻转对应轴，适用于 Y 向下的视口或反向深度。任一对边界重合、输入非有限或矩阵系数超出浮点范围时返回空。
+
+反向深度的视锥用 `math::extract_reverse_z_frustum(vp)` 提取，近面和远面按几何距离命名。无限远时远面法线为零，保留侧面和近面的裁剪。常规 `extract_frustum` 的近远面依旧按裁剪深度的下界与上界排列。
 
 需要反向深度时，显式调用 `math::try_reverse_z_perspective(fov_y, aspect, near_z, far_z)`。
 它使用零到一的深度范围，近面映射到 1，远面映射到 0，支持正无穷远面。默认右手系，左手系传入模板参数

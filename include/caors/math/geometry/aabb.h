@@ -6,7 +6,9 @@
 #include "caors/math/functions.h"
 #include "caors/math/matrix.h"
 
+#include <cmath>
 #include <cstdint>
+#include <optional>
 
 namespace caors::math {
 
@@ -136,6 +138,32 @@ template <typename T, typename U>
   const vector offset{matrix[3]};
   return {(lower[0] + lower[1]) + (lower[2] + offset),
           (upper[0] + upper[1]) + (upper[2] + offset)};
+}
+
+/** @brief 拒绝非仿射、非有限输入及溢出的结果。有限空盒返回有效空盒，允许奇异仿射。 */
+template <typename T, typename U>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] inline std::optional<aabb_t<common_scalar_t<T, U>>>
+try_transform_aabb(const mat4_t<T>& matrix, aabb_t<U> bounds) noexcept {
+  for (glm::length_t i = 0; i < 4; ++i) {
+    for (glm::length_t j = 0; j < 4; ++j)
+      if (!std::isfinite(matrix[i][j]))
+        return std::nullopt;
+    if (matrix[i][3] != (i == 3 ? T{1} : T{0}))
+      return std::nullopt;
+  }
+  const auto finite = [](const auto& box) {
+    for (glm::length_t i = 0; i < 3; ++i)
+      if (!std::isfinite(box.min[i]) || !std::isfinite(box.max[i]))
+        return false;
+    return true;
+  };
+  if (!finite(bounds))
+    return std::nullopt;
+  const auto result = transform_aabb(matrix, bounds);
+  if (!finite(result))
+    return std::nullopt;
+  return result;
 }
 
 } // namespace caors::math

@@ -290,6 +290,16 @@ template <clip_depth Depth = clip_depth::zero_to_one, typename T>
   return result;
 }
 
+/** @brief 从零到一的反向深度矩阵提取视锥，按几何距离命名近远面。 */
+template <typename T>
+[[nodiscard]] inline frustum_t<T> extract_reverse_z_frustum(const mat4_t<T>& matrix) {
+  auto result = extract_frustum<clip_depth::zero_to_one>(matrix);
+  const auto near_plane = result.far_plane;
+  result.far_plane = result.near_plane;
+  result.near_plane = near_plane;
+  return result;
+}
+
 namespace detail {
 template <typename T>
 [[nodiscard]] constexpr bool valid_viewport(rect_t<T> viewport, T depth_span, T epsilon) noexcept {
