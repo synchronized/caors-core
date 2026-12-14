@@ -7,7 +7,7 @@
 
 按受测提交查询 GitHub Actions 的 workflow_dispatch 记录，逐次核对结论。
 对每个合并提交执行 `git diff --quiet <merge> <merge>^2`，确认与实际受测分支的完整文件树相同。
-下表 18 次工作流均成功，6 次树比较均返回 0。检查对应各行提交，后续版本仍需按风险重新验证。
+下表 21 次工作流均成功，7 次树比较均返回 0。检查对应各行提交，后续版本仍需按风险重新验证。
 
 | PR | 受测提交 | main 合并 | 范围 | 工作流 |
 |---|---|---|---|---|
@@ -17,6 +17,21 @@
 | [#109](https://github.com/synchronized/caors-core/pull/109) | `c3d3ee01` | `7c241856` | 作用域作业与取消 | [Linux Stress](https://github.com/synchronized/caors-core/actions/runs/49344729095)、[Linux](https://github.com/synchronized/caors-core/actions/runs/49344721801)、[Windows](https://github.com/synchronized/caors-core/actions/runs/49344717214) |
 | [#110](https://github.com/synchronized/caors-core/pull/110) | `b8188eff` | `ac03aba5` | 平台环境、模块配置、Web 宿主 | [Emscripten](https://github.com/synchronized/caors-core/actions/runs/49350071498)、[Linux](https://github.com/synchronized/caors-core/actions/runs/49350078086)、[Windows](https://github.com/synchronized/caors-core/actions/runs/49350070660) |
 | [#111](https://github.com/synchronized/caors-core/pull/111) | `0389b6dc` | `43538bd9` | 构建依赖与安装消费 | [Emscripten](https://github.com/synchronized/caors-core/actions/runs/49354980418)、[Linux](https://github.com/synchronized/caors-core/actions/runs/49354978975)、[Windows](https://github.com/synchronized/caors-core/actions/runs/49354977680) |
+| [#112](https://github.com/synchronized/caors-core/pull/112) | `7afe21db` | `96886854` | 序列锚点、持久路径与规范编码 | [Linux 6/6](https://github.com/synchronized/caors-core/actions/runs/49360011108)、[Windows 4/4](https://github.com/synchronized/caors-core/actions/runs/49360010916)、[Emscripten](https://github.com/synchronized/caors-core/actions/runs/49360010923) |
+
+## 诊断集成
+
+本地 MSVC 共享 Debug、Emscripten 静态 Release 分别执行 CTest，另用 Chrome 158 验证浏览器宿主。
+以下提交是本机测量与验证的源码快照，后续合并以 PR 的最终提交与远端矩阵为准。
+
+| 源码 | Windows | 安装 / 迁移 | Web | 专项 |
+|---|---|---|---|---|
+| `ffe63006` | 144/144 | 31/31、31/31 | 13/13，Chrome 通过 | 日志路由、关闭水位、重入、插件卸载后读取错误信息 |
+| `b586ffaa` | 145/145 | 32/32、32/32 | 13/13，Chrome 通过 | 捕获代、延迟结束、有界事件、协程切片、作业观测、跨重置释放及泄漏快照 |
+
+日志交付完成不保证数据落盘。Jobs 采集区分执行与等待，按运行显式启用。
+内存统计仅覆盖经过所选资源的请求，各字段分别采样。
+外部分析器、后台日志和额外导出格式为可选研究。
 
 ## 证据边界
 

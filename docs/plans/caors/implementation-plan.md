@@ -312,7 +312,7 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 | CAORS-197 | **Research** | 检索现有 Export，并评估 CTM18 轻量静态 Tracer 入口的实际必要性；明确拥有记录、格式及有界输出，确认差距后再分类实施；不冻结公共 API或外部依赖。 |
 | CAORS-198 | **Research** | 检索外部 profiler adapter；明确可选集成及寿命，先验证实际需求，不冻结第三方依赖 |
 | CAORS-199 | **Research** | Benchmark |
-| CAORS-200 | **Verification** | CTM 综合验收：Zone/Span/Instant、捕获代、迟到事件、有界缓冲、Counter/Gauge/Peak、拥有型 Leak Report；共享180–196证据，外部 profiler 保持可选。 |
+| CAORS-200 | **Verification** | 已复验 Zone、Span、Instant、捕获代、迟到事件、有界缓冲、Counter/Gauge/Peak 和拥有型泄漏报告。180–196 共用[本地集成记录](../../records/2026-12-15-foundation-integration.md#诊断集成)，不包含外部分析器。 |
 
 ## M9 Math
 契约：CMA（阶段级映射）。
