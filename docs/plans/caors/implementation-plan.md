@@ -133,7 +133,7 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | CAORS-018 | **Verification** | Verify：caors_glm INTERFACE 传播 GLM_FORCE_DEPTH_ZERO_TO_ONE，math 组件链接该 target；复用 glm_contract_test，验证父 target、安装消费者、冲突宏和跨模块 ABI。 |
 | CAORS-019 | **Verification** | 复用[双插件加载测试](../../../tests/meta/plugin_identity/plugin_identity_test.cpp)与[私有类型绑定](../../../tests/meta/plugin_identity/private_types.cpp)，MSVC 正反加载顺序、首次绑定、迟绑定冲突及重新加载通过。数学类型 GUID 与 GLM 配置另见 018。 |
 | CAORS-020 | **Verification** | 已在[浏览器测试](../../../tests/web/browser_smoke.cpp)验证宿主限次推进、超时预算、关闭后兑现与协程恢复；同步回调开始后须主动返回，预算仅限制继续领取。 |
-| CAORS-021 | **Implementation** | [无异常调用方](../../../tests/no_exceptions/main.cpp)已覆盖实际定时到期、续体不足、睡眠取消和组合撤回。库仍按常规配置构建，整库禁用异常另验。 |
+| CAORS-021 | **Implementation** | [无异常调用方](../../../tests/no_exceptions/main.cpp)已覆盖实际定时到期、续体不足、睡眠取消和组合撤回。已用 Web 整库与调用方同时启用 -fno-exceptions 复测该入口，包含作业分片、容量拒绝及取消。MSVC 此处仅验证禁用异常的调用方。 |
 | CAORS-022 | **Verification** | CPB/CMB/DPM/TGT/TST/CI 综合验收：纯 CMake source/install 消费、重复加载及版本冲突、父工程与第三方隔离、交叉编译不运行目标程序、离线缓存、Sanitizer 最终链接、测试注册；与250–256共享证据，不重复实施。 |
 
 ## M2 Memory
