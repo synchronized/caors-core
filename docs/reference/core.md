@@ -42,10 +42,10 @@ return hash.digest();
 
 ## string_name
 
-通过 `<caors/identity/string_name.h>` 使用 `caors::identity::string_name`。Meta 注册类型或字段时可显式驻留名称；按外部文本查询时使用 `find`，首次查询也无需分配。
+通过 `<caors/identity/string_name.h>` 使用 `caors::string_name`。Meta 注册类型或字段时可显式驻留名称；按外部文本查询时使用 `find`，首次查询也无需分配。
 
 ```cpp
-using caors::identity::string_name;
+using caors::string_name;
 const auto actor = string_name::intern("game.actor");
 const auto existing = string_name::find("game.actor");
 if (existing && *existing == actor) {
@@ -61,11 +61,11 @@ if (existing && *existing == actor) {
 
 `string_name::hash` 对名称读取缓存的内容哈希，对 `std::string_view` 直接计算相同哈希。配合 `std::equal_to<>` 可在哈希容器中按文本查找；`std::hash<string_name>` 继续支持以名称为键。排序按字节字典序，配合 `std::less<>` 的有序容器也能用文本查询。
 
-`name.string()` 返回拥有文本的 `caors::containers::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。其 Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 与应用共享同一 Runtime 的 Identity 驻留池。
+`name.string()` 返回拥有文本的 `caors::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。其 Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 与应用共享同一 Runtime 的 Identity 驻留池。
 
 ## guid
 
-`caors/identity/guid.h` 提供 `caors::identity::guid`。它按标准文本顺序保存 16 字节，默认值为全零，比较按字节字典序进行。
+`caors/identity/guid.h` 提供 `caors::guid`。它按标准文本顺序保存 16 字节，默认值为全零，比较按字节字典序进行。
 
 ```cpp
 constexpr auto dns = caors::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
@@ -98,9 +98,9 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `caors::unique_function<R(Args...)>` 独占调用目标。它支持只移动的捕获、可变函数对象，以及用 `std::in_place_type<T>` 直接构造的不可移动目标。调用会转发实参、返回值和目标异常。对空句柄调用会触发 `CAORS_FATAL`。后备资源和保存目标代码的模块都须活过目标。[可调用对象公共头](../../include/caors/core/unique_function.h)
 
-独占一块原始 PMR 存储可使用 `memory::memory_block`。分配、释放和移交所有权的示例见[裸内存句柄](memory.md#memory_block)。
+独占一块原始 PMR 存储可使用 `caors::memory_block`。分配、释放和移交所有权的示例见[裸内存句柄](memory.md#memory_block)。
 
-同步临时存储可使用 `memory::arena_resource`，其作用域回滚、容量复用和上游释放规则见 [作用域 Arena](memory.md#作用域-arena)。
+同步临时存储可使用 `caors::arena_resource`，其作用域回滚、容量复用和上游释放规则见 [作用域 Arena](memory.md#作用域-arena)。
 
 Events 的同步订阅可以拥有回调，也可以通过 `caors::delegate` 显式借用。嵌套广播、连接失效和迁移示例见[信号参考](events.md#signal)。
 
@@ -109,20 +109,18 @@ Events 的同步订阅可以拥有回调，也可以通过 `caors::delegate` 显
 每个基础容器可以独立包含。例如 `caors/containers/vector.h`、`caors/containers/string.h` 和
 `caors/containers/unordered_map.h` 分别提供对应类型；`caors/containers/containers.h` 是可选聚合头。
 包含字符串和动态数组各自的头文件后，可以直接写 `caors::vector<caors::string>`。这两个短名和 Containers 中的类型完全相同。
-各容器默认使用 Runtime 的固定资源，可以显式传入分配器。字符串也可以用 `containers::make_string` 指定资源。
+各容器默认使用 Runtime 的固定资源，可以显式传入分配器。字符串也可以用 `caors::make_string` 指定资源。
 
 ```cpp
-namespace containers = caors::containers;
-namespace memory = caors::memory;
 std::pmr::monotonic_buffer_resource scratch;
-containers::vector<int> values{memory::allocator<int>{scratch}};
-auto text = containers::make_string(&scratch);
-using names = containers::unordered_map<int, containers::string>;
+caors::vector<int> values{caors::allocator<int>{scratch}};
+auto text = caors::make_string(&scratch);
+using names = caors::unordered_map<int, caors::string>;
 names labels{names::allocator_type{scratch}};
-containers::small_vector<int, 8> recent_values(scratch);
+caors::small_vector<int, 8> recent_values(scratch);
 ```
 
-包含 `caors/containers/small_vector.h` 即可使用 `caors::containers::small_vector<T, N>`。默认构造时可在对象内追加前 `N` 个元素，
+包含 `caors/containers/small_vector.h` 即可使用 `caors::small_vector<T, N>`。默认构造时可在对象内追加前 `N` 个元素，
 溢出时通过绑定的标准 PMR 分配连续缓冲区。扩容、插入、收缩和交换都可能使引用和迭代器失效。
 宿主与动态库须使用匹配的 C++ ABI，资源须活过借用它的容器和元素。复制、移动与交换规则见[容器分配规则](memory.md#容器分配规则)。
 

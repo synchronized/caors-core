@@ -115,7 +115,7 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | CAORS-005 | **Verification** | 核验全部活动任务的 Hard Dependency、共享实施/验收关系、消费者门禁及发布 Gate；维护本计划中的唯一任务 DAG，不创建平行任务清单。 |
 | CAORS-006 | **Research** | 复用 JOB-008 与扩展 benchmark；核验原始数据及必要补测 |
 | CAORS-007 | **Verification** | 归档充分验证任务，合并共享批次并保留 ID |
-| CAORS-008 | **Implementation** | 实施中。Core、Data、Async 已迁入根命名空间，Meta 原生路径保持独立。后续按 CNP 核对其他领域、value_builder 语义、ADL、定制点与 ABI，063/138/241 验收。 |
+| CAORS-008 | **Implementation** | 实施中。Core、Data、Async、Memory、Identity、Containers、Execution 已迁入根命名空间，Meta 原生路径保持独立。后续按 CNP 核对其他领域、value_builder 语义、ADL、定制点与 ABI，063/138/241 验收。 |
 
 ## M1 Platform
 契约：CPB、CMB/DPM/TGT/TST/CI（见 [Platform & Build](../../design/platform-build.md)）。

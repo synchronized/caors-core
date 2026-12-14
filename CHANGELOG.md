@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- **破坏性变更**。Memory、Identity、Containers、Execution 的 C++ 声明移入 `caors`。
+  例如 `caors::memory::allocator<T>` 改为 `caors::allocator<T>`，`caors::execution::executor_ref`
+  改为 `caors::executor_ref`。类型名称和 GUID 的[定制点](docs/reference/traits.md)也移入根命名空间。
+  头文件路径和 CMake 组件目标保持不变。更新调用方和模板特化后，宿主、库与插件须一起重编译。
 - **破坏性变更**。Core、Data、Async 的公共声明移入 `caors`。移除原命名空间限定，
   `data::path_error`、`data::patch_error` 分别改为 `caors::value_path_error`、`caors::value_patch_error`。
   Meta 原生路径继续使用 `caors::meta::value_path`。头文件路径与 CMake 组件名保持不变，库、插件和调用方须一起重编译。

@@ -3,7 +3,7 @@
 
 # Traits
 
-类型名称和稳定 GUID 的定制点位于 `caors::identity`。反射能力的强类型适配位于 `caors::meta::cap`。
+类型名称和稳定 GUID 的定制点位于 `caors`。反射能力的强类型适配位于 `caors::meta::cap`。
 
 ## 头文件边界
 
@@ -22,16 +22,16 @@
 ```cpp
 #include "caors/identity/type_declaration.h"
 
-template <> struct caors::identity::type_name_traits<game::actor> {
+template <> struct caors::type_name_traits<game::actor> {
   static constexpr std::string_view value = "game.actor";
 };
 
-template <> struct caors::identity::type_guid_traits<game::actor> {
+template <> struct caors::type_guid_traits<game::actor> {
   static constexpr auto value = caors::guid::literal("e4902927-4f7a-469d-a177-5fe63ae767dc");
 };
 ```
 
-通过 `identity::declared_type_name<T>()` 和 `identity::declared_type_guid<T>()` 读取声明。查询忽略顶层 cv/ref。未声明 GUID 时返回 nil；用完整名称头查询未声明名称时返回空视图。Meta 可以组合出 `std.vector<int>` 等容器名称，Identity 查询仅返回 trait 的声明值。
+通过 `caors::declared_type_name<T>()` 和 `caors::declared_type_guid<T>()` 读取声明。查询忽略顶层 cv/ref。未声明 GUID 时返回 nil；用完整名称头查询未声明名称时返回空视图。Meta 可以组合出 `std.vector<int>` 等容器名称，Identity 查询仅返回 trait 的声明值。
 
 注册时可以补充缺少的名称或 GUID。注册代对组合名称的处理见[反射类型模型](meta.md)。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
 
@@ -85,7 +85,7 @@ template <>
 struct caors::meta::cap::associative_traits<my_map> {
   static constexpr bool is_associative = true;
   using key_type = int;
-  using mapped_type = caors::containers::string;
+  using mapped_type = caors::string;
   using const_iterator = my_map::const_iterator;
 
   static std::size_t size(const my_map& values) noexcept;

@@ -157,7 +157,7 @@ math benchmark 分成两类：
 - IO 系统：本地文件系统、挂载路径解析、字节流读写和大文件/小文件混合负载。
 - 对象系统：`object_id` 生成、对象注册、handle/ref 查询和对象工厂。
 - 序列化文本后端：JSON 文本读写、调用方提供 buffer、不同 field policy。
-- 内存系统：`memory::resource`、分配器、策略资源和 debug tracking。
+- 内存系统：`caors::resource`、分配器、策略资源和 debug tracking。
 
 资源、IO 和异步任务受外部环境、线程调度、缓存状态影响更大，建议保持独立目标和独立输入数据。
 
