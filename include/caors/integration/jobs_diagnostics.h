@@ -10,13 +10,13 @@
 namespace caors::integration {
 /** @brief 跨节点累计时长，各读数独立，并行节点重叠部分重复计入。 */
 struct job_metrics {
-  diagnostics::counter_snapshot executed, failed, dependency_ns, queue_ns, execution_ns;
+  caors::counter_snapshot executed, failed, dependency_ns, queue_ns, execution_ns;
 };
 
 /** @brief 统计实际节点调用。可选共享接收端只记录节点执行区间，等待时间单独累计。 */
 class job_trace final : public jobs::job_observer {
 public:
-  explicit job_trace(std::shared_ptr<diagnostics::trace_sink> sink = {}) : sink_(std::move(sink)) {}
+  explicit job_trace(std::shared_ptr<caors::trace_sink> sink = {}) : sink_(std::move(sink)) {}
   void completed(const jobs::job_sample& sample) noexcept override {
     auto elapsed = [](auto begin, auto end) {
       return static_cast<std::uint64_t>(
@@ -40,7 +40,7 @@ public:
   }
 
 private:
-  std::shared_ptr<diagnostics::trace_sink> sink_;
-  diagnostics::counter executed_, failed_, dependency_, queue_, execution_;
+  std::shared_ptr<caors::trace_sink> sink_;
+  caors::counter executed_, failed_, dependency_, queue_, execution_;
 };
 } // namespace caors::integration

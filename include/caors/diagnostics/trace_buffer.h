@@ -11,7 +11,7 @@
 #include <mutex>
 #include <span>
 
-namespace caors::diagnostics {
+namespace caors {
 /** @brief 显式逻辑追踪身份。父区间和跨域关联可为零，均由宿主传递。 */
 struct trace_context {
   std::uint64_t trace{}, span{}, parent{}, correlation{};
@@ -78,4 +78,4 @@ private:
   std::chrono::steady_clock::time_point opened_{};
   std::atomic<std::size_t> dropped_{};
 };
-} // namespace caors::diagnostics
+} // namespace caors

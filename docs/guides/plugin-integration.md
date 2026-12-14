@@ -3,14 +3,14 @@
 
 # 动态模块接入与生命周期
 
-Foundation 提供 `platform::shared_library` 打开动态库、查找符号和释放库引用。模块发现、ABI 协商、服务表和生命周期由宿主定义。宿主可通过 `platform::library_errc` 判断失败原因。[动态库错误](../reference/error.md#动态库错误)
+Foundation 提供 `caors::shared_library` 打开动态库、查找符号和释放库引用。模块发现、ABI 协商、服务表和生命周期由宿主定义。宿主可通过 `caors::library_errc` 判断失败原因。[动态库错误](../reference/error.md#动态库错误)
 
 ## 从 v0.8.0 迁移
 
 | 旧入口 | 宿主迁移方式 |
 | --- | --- |
 | `caors/plugins.h`、`plugins/abi.h`、`caors_query_plugin` | 宿主与模块共享自有协议头，约定入口名、调用约定、结构大小与版本，并检查构建兼容性。继续加载旧模块的宿主须自行实现匹配的旧协议和 Runtime 兼容策略。 |
-| `plugin_binary::load`、`plugin_manager` | 使用 `platform::shared_library::open` 和 `find_function`；宿主决定启动、停止、重载及拒绝加载的条件。 |
+| `plugin_binary::load`、`plugin_manager` | 使用 `caors::shared_library::open` 和 `find_function`；宿主决定启动、停止、重载及拒绝加载的条件。 |
 | `plugin_host`、服务和日志扩展 | 宿主持有服务表、日志上下文及已借出服务的所有者。关闭新查询后等待借用者退出。 |
 | 插件清单、依赖排序 | 宿主解释清单、检查版本范围和依赖环，再按依赖顺序加载模块。 |
 | `plugin_library_lease`、`plugin_registration_scope` | 宿主共享库句柄，管理事件连接、已接纳工作、旧视图和擦除值所依赖的资源。 |

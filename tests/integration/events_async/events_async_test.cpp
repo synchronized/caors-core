@@ -19,7 +19,7 @@ using namespace caors;
 TEST_CASE("只观察开始等待后的首个事件，关闭执行器后仍能取回载荷") {
   caors::async_runtime runtime;
   caors::manual_executor game{1};
-  events::dispatcher events;
+  caors::dispatcher events;
   auto source = events.sink<std::string>();
   auto wait =
       runtime.root_scope().spawn(integration::await_event(source), caors::executor_ref{game});
@@ -44,7 +44,7 @@ TEST_CASE("事件与撤回等待按完成顺序结算，并在原执行域收回
   const bool event_first = GENERATE(false, true);
   caors::async_runtime runtime;
   caors::manual_executor game{1};
-  events::dispatcher events;
+  caors::dispatcher events;
   auto source = events.sink<int>();
   auto wait =
       runtime.root_scope().spawn(integration::await_event(source), caors::executor_ref{game});
@@ -83,7 +83,7 @@ TEST_CASE("运行时额度或续体席位不足时不遗留订阅") {
   const bool exhaust_operations = GENERATE(false, true);
   caors::async_runtime runtime{{.max_active_operations = exhaust_operations ? 1u : 2u}};
   caors::manual_executor game{1, 0};
-  events::dispatcher events;
+  caors::dispatcher events;
   auto source = events.sink<int>();
   auto wait =
       runtime.root_scope().spawn(integration::await_event(source), caors::executor_ref{game});
@@ -99,7 +99,7 @@ TEST_CASE("事件源销毁或清除订阅会唤醒等待者") {
   const bool clear_first = GENERATE(false, true);
   caors::async_runtime runtime;
   caors::manual_executor game{1};
-  auto events = std::make_unique<events::dispatcher>();
+  auto events = std::make_unique<caors::dispatcher>();
   auto wait = runtime.root_scope().spawn(integration::await_event(events->sink<int>()),
                                          caors::executor_ref{game});
   REQUIRE(wait);
@@ -124,9 +124,9 @@ TEST_CASE("载荷复制重入、抛错与取消竞争均只唤醒一次") {
   const bool cancel_in_copy = GENERATE(false, true);
   caors::async_runtime runtime;
   caors::manual_executor game{1};
-  events::signal<void(const copy_probe&)> source;
+  caors::signal<void(const copy_probe&)> source;
   auto wait = runtime.root_scope().spawn(
-      integration::await_event(events::sink<void(const copy_probe&)>{source}),
+      integration::await_event(caors::sink<void(const copy_probe&)>{source}),
       caors::executor_ref{game});
   REQUIRE(wait);
   REQUIRE(game.poll() == 1);

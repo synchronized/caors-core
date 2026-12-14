@@ -3,12 +3,12 @@
 
 # Diagnostics 日志与追踪
 
-在 `caors/diagnostics/counter.h` 中，`caors::gauge::set` 覆盖当前无符号读数，`caors::peak::observe` 仅提升峰值。两者用 `snapshot()` 读取，初值为零。可并发采样，读数不用于同步业务数据。累计事件继续使用 `caors::diagnostics::counter`。
+在 `caors/diagnostics/counter.h` 中，`caors::gauge::set` 覆盖当前无符号读数，`caors::peak::observe` 仅提升峰值。两者用 `snapshot()` 读取，初值为零。可并发采样，读数不用于同步业务数据。累计事件继续使用 `caors::counter`。
 
 宿主链接 `caors::diagnostics`，从 `caors/diagnostics/logger.h` 接入同步日志。接收端实现 `log_sink::write(const log_record&)`。记录包含级别、单调时钟时间戳、生产线程 ID，以及仅在回调中有效的类别和正文视图。多个线程可以向同一个 logger 写入，因此同步接收端也须支持并发。配置、注销及销毁由宿主在所有写入退出后执行。
 
 ```cpp
-using namespace caors::diagnostics;
+using namespace caors;
 log_buffer buffer{256, 64 * 1024}; // 256 条，每条类别与正文合计最多 256 字节。
 logger log;
 log.set_sink(&buffer, log_level::info);
@@ -25,7 +25,7 @@ buffer.drain(editor_console); // 由宿主选择时机，editor_console 实现 l
 路由持有共享接收端。入口只在一次调用期间取得强引用，不在内部锁中执行格式化器和接收端。
 
 ```cpp
-using namespace caors::diagnostics;
+using namespace caors;
 static constexpr log_emitter frame{"render.frame"};
 auto records = std::make_shared<log_buffer>(256, 65536, log_overflow::truncate_utf8);
 auto route = std::make_shared<log_route>(
@@ -69,9 +69,9 @@ upload.write_text({log_level::warning, "resource"}, "pending");
 游戏可链接 `caors::memory_diagnostics`，包含 `caors/integration/memory_diagnostics.h`，只观察使用指定调试资源的分配。
 
 ```cpp
-caors::diagnostics::log_buffer buffer{256, 64 * 1024};
-caors::diagnostics::logger log;
-log.set_sink(&buffer, caors::diagnostics::log_level::debug);
+caors::log_buffer buffer{256, 64 * 1024};
+caors::logger log;
+log.set_sink(&buffer, caors::log_level::debug);
 caors::debug_tracking_resource assets;
 caors::integration::set_memory_logger(assets, &log);
 // 将 assets 交给加载器。等所有使用它的线程退出分配和释放操作后注销。
@@ -82,7 +82,7 @@ caors::integration::set_memory_logger(assets, nullptr);
 
 ## 追踪任务和游戏作用域
 
-宿主链接 `caors::execution_diagnostics`，包含 `caors/integration/execution_diagnostics.h`。下面的 `sink` 是宿主实现的 `diagnostics::trace_sink`。只给手动执行器安装观察器，就能看到这条队列实际运行的每个工作项。游戏还可在任务内部标记更细的区间。
+宿主链接 `caors::execution_diagnostics`，包含 `caors/integration/execution_diagnostics.h`。下面的 `sink` 是宿主实现的 `caors::trace_sink`。只给手动执行器安装观察器，就能看到这条队列实际运行的每个工作项。游戏还可在任务内部标记更细的区间。
 
 ```cpp
 using namespace caors;
@@ -90,7 +90,7 @@ integration::execution_trace observer{sink, "game-thread"};
 caors::manual_executor main{4};
 main.set_work_observer(&observer);
 auto accepted = main.try_post(caors::work_item{[&]() noexcept {
-  diagnostics::scoped_zone zone{&sink, "update"};
+  caors::scoped_zone zone{&sink, "update"};
   update_game();
 }});
 main.close();
@@ -139,7 +139,7 @@ complete 为假时应报告缺口。采集期间原始文本仍须可读，结�
 包含 `caors/diagnostics/counter.h` 即可在任务生产端累计丢弃次数，编辑器按需读取。每个计数器初值为零，可由多个工作线程并发累加；宿主决定计数覆盖的生命周期。
 
 ```cpp
-caors::diagnostics::counter dropped_jobs;
+caors::counter dropped_jobs;
 // 每次提交被拒绝时调用；批量丢弃可用 add(count)。
 dropped_jobs.add();
 const auto drops = dropped_jobs.snapshot();

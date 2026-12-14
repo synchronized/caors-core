@@ -14,7 +14,7 @@
 #include <sys/auxv.h>
 #endif
 
-namespace caors::platform {
+namespace caors {
 namespace {
 
 [[maybe_unused]] constexpr support_status support(bool enabled) noexcept {
@@ -88,4 +88,4 @@ support_status query_support(cpu_feature feature) noexcept {
   return index < features.size() ? features[index] : support_status::unknown;
 }
 
-} // namespace caors::platform
+} // namespace caors

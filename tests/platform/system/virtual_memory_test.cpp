@@ -9,14 +9,14 @@
 #include <type_traits>
 #include <utility>
 
-using caors::platform::virtual_region;
+using caors::virtual_region;
 static_assert(std::is_nothrow_move_constructible_v<virtual_region>);
 static_assert(!std::is_copy_constructible_v<virtual_region>);
 
 TEST_CASE("平台虚拟地址按页提交、回收并整段释放", "[platform][vm]") {
-  const auto granularity = caors::platform::allocation_granularity();
+  const auto granularity = caors::allocation_granularity();
 #if CAORS_PLATFORM_WINDOWS || CAORS_PLATFORM_LINUX
-  const auto page = caors::platform::page_size();
+  const auto page = caors::page_size();
   REQUIRE(page);
   REQUIRE(granularity);
   REQUIRE(*granularity % *page == 0);

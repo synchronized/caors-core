@@ -55,7 +55,7 @@ void measure_values() {
 }
 
 void measure_logging() {
-  using namespace caors::diagnostics;
+  using namespace caors;
   struct consumer final : log_sink {
     std::size_t count{};
     void write(const log_record& record) override { count += record.text.size(); }

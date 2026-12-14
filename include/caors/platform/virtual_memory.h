@@ -9,7 +9,7 @@
 #include <cstddef>
 #include <system_error>
 
-namespace caors::platform {
+namespace caors {
 
 /** @brief 查询系统选择预留基址时的对齐粒度（字节）。无 VM 后端时返回 not_supported。 */
 [[nodiscard]] CAORS_API result<std::size_t, std::error_code> allocation_granularity() noexcept;
@@ -60,4 +60,4 @@ private:
   bool release_only_{};
 };
 
-} // namespace caors::platform
+} // namespace caors

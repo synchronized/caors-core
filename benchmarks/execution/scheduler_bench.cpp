@@ -50,9 +50,9 @@ template <typename Operation> void measure(std::string_view name, Operation oper
             << '\n';
 }
 
-struct counting_trace_sink final : caors::diagnostics::trace_sink {
+struct counting_trace_sink final : caors::trace_sink {
   std::size_t records = 0;
-  void write(const caors::diagnostics::trace_event&) override { ++records; }
+  void write(const caors::trace_event&) override { ++records; }
 };
 
 } // namespace

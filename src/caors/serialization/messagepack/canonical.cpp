@@ -60,7 +60,7 @@ result<data_schema> normalize(const data_schema& schema) {
 }
 } // namespace
 
-result<base::sha256_digest> fingerprint(const data_schema& schema) {
+result<caors::sha256_digest> fingerprint(const data_schema& schema) {
   auto graph = normalize(schema);
   if (!graph)
     return unexpected{graph.error()};
@@ -70,7 +70,7 @@ result<base::sha256_digest> fingerprint(const data_schema& schema) {
   auto bytes = canonical_v1::encode(*document);
   if (!bytes)
     return unexpected{bytes.error()};
-  base::sha256_hasher hash;
+  caors::sha256_hasher hash;
   constexpr std::string_view domain = "caors.schema.fingerprint.v1";
   if (auto e = hash.update(std::as_bytes(std::span{domain})); e.failed())
     return unexpected{e};
@@ -79,7 +79,7 @@ result<base::sha256_digest> fingerprint(const data_schema& schema) {
   return hash.digest();
 }
 
-error check_fingerprint(const data_schema& schema, const base::sha256_digest& expected) {
+error check_fingerprint(const data_schema& schema, const caors::sha256_digest& expected) {
   auto actual = fingerprint(schema);
   if (!actual)
     return actual.error();

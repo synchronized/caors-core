@@ -19,7 +19,7 @@ namespace {
 
 // 成员逆序析构，先返回 DLL 完成载荷析构，再在宿主侧释放最后的库句柄。
 struct queued_callback {
-  caors::platform::shared_library library;
+  caors::shared_library library;
   std::unique_ptr<void, void (*)(void*)> payload;
   void (*run)(void*);
 
@@ -36,7 +36,7 @@ bool exercise(const char* path, bool cancel) {
   observed = {};
   caors::manual_executor queue{1, 0};
   caors::async_runtime runtime;
-  auto library = caors::platform::shared_library::open(path);
+  auto library = caors::shared_library::open(path);
   if (!library) {
     return false;
   }
@@ -89,7 +89,7 @@ bool exercise(const char* path, bool cancel) {
     return false;
   }
 #if !defined(CAORS_STATIC_DEFINE)
-  using namespace caors::diagnostics;
+  using namespace caors;
   auto records = std::make_shared<log_buffer>(1, 128);
   auto route = std::make_shared<log_route>(records);
   set_default_log_route(route);

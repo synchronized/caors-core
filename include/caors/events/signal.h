@@ -16,7 +16,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::events {
+namespace caors {
 
 template <typename Signature> class signal;
 
@@ -216,7 +216,7 @@ private:
 };
 
 template <typename Result, typename... Args> class signal<Result(Args...)> {
-  static_assert(std::is_void_v<Result>, "events::signal only supports void return signatures");
+  static_assert(std::is_void_v<Result>, "caors::signal only supports void return signatures");
 };
 
-} // namespace caors::events
+} // namespace caors

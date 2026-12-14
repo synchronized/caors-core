@@ -22,7 +22,7 @@
 #include <utility>
 #include <variant>
 
-namespace caors::events {
+namespace caors {
 
 /** @brief 事件未被接纳的原因，调用方仍持有传入的载荷。 */
 enum class enqueue_error { full, closed };
@@ -161,7 +161,7 @@ public:
   template <typename Event> [[nodiscard]] bool empty() const noexcept { return size<Event>() == 0; }
 
   /** @brief 获取指定事件类型的订阅入口。 */
-  template <typename Event> [[nodiscard]] events::sink<void(const Event&)> sink() {
+  template <typename Event> [[nodiscard]] caors::sink<void(const Event&)> sink() {
     return assure_queue<Event>().sink();
   }
 
@@ -287,8 +287,8 @@ private:
         : pending_(caors::allocator<chunk>{resource}),
           active_(caors::allocator<chunks>{resource}), listeners_(resource) {}
 
-    [[nodiscard]] events::sink<void(const Event&)> sink() noexcept {
-      return events::sink<void(const Event&)>{listeners_};
+    [[nodiscard]] caors::sink<void(const Event&)> sink() noexcept {
+      return caors::sink<void(const Event&)>{listeners_};
     }
 
     template <typename... Args> Event& emplace(Args&&... args) {
@@ -442,4 +442,4 @@ private:
   queue_order queue_order_;
 };
 
-} // namespace caors::events
+} // namespace caors

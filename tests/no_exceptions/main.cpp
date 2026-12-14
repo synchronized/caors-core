@@ -25,7 +25,7 @@ caors::task<bool> observe_cancel(caors::unique_operation<void> operation) {
 
 int main() {
   {
-    using namespace caors::diagnostics;
+    using namespace caors;
     auto buffer = std::make_shared<log_buffer>(1, 32);
     auto route = std::make_shared<log_route>(buffer);
     bound_logger log{"worker", route};

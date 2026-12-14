@@ -9,7 +9,7 @@
 #include <limits>
 #include <utility>
 
-namespace caors::platform {
+namespace caors {
 
 virtual_region::virtual_region(virtual_region&& other) noexcept
     : base_(std::exchange(other.base_, nullptr)), size_(std::exchange(other.size_, 0)),
@@ -97,4 +97,4 @@ result<void, std::error_code> virtual_region::release() noexcept {
   release_only_ = false;
   return {};
 }
-} // namespace caors::platform
+} // namespace caors

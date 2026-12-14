@@ -68,7 +68,7 @@ extern "C" FIXTURE_EXPORT void make_callback(lifetime_observation* observed, mod
           [](void* data) {
             ++static_cast<payload*>(data)->observed.calls;
 #if !defined(CAORS_STATIC_DEFINE)
-            using namespace caors::diagnostics;
+            using namespace caors;
             static constexpr log_emitter events{"module.callback"};
             events.write({log_level::error,
                           "payload",

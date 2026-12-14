@@ -17,7 +17,7 @@
 #endif
 #endif
 
-namespace caors::platform {
+namespace caors {
 namespace {
 
 result<std::size_t, std::error_code> read_page_size() noexcept {
@@ -91,4 +91,4 @@ result<unsigned, std::error_code> available_processor_count() noexcept {
 #endif
 }
 
-} // namespace caors::platform
+} // namespace caors

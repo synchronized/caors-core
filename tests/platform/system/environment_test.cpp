@@ -13,7 +13,7 @@
 #endif
 
 namespace {
-using caors::platform::read_environment;
+using caors::read_environment;
 
 TEST_CASE("环境名称拒绝空名、等号、内嵌零及非法编码", "[platform.environment]") {
   for (auto name : {std::string_view{}, std::string_view{"a=b"}, std::string_view{"a\0b", 3}}) {

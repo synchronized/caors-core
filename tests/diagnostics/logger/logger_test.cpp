@@ -13,7 +13,7 @@
 #include <thread>
 
 namespace {
-using namespace caors::diagnostics;
+using namespace caors;
 
 template <class F> struct receiver final : log_sink {
   explicit receiver(F fn) : fn(std::move(fn)) {}

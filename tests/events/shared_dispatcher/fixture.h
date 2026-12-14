@@ -9,7 +9,7 @@ struct score_event {
   int points;
 };
 
-using dispatcher = caors::events::dispatcher;
+using dispatcher = caors::dispatcher;
 using score_declaration = dispatcher::shared_event<score_event>;
 
 // 两个模块共用此测试协议，各自定义同名的私有事件。

@@ -13,7 +13,7 @@
 #include <string_view>
 #include <thread>
 
-namespace caors::diagnostics {
+namespace caors {
 
 /** @brief 按严重程度递增的日志级别。 */
 enum class log_level { debug, info, warning, error };
@@ -114,4 +114,4 @@ private:
   log_level minimum_ = log_level::debug;
   std::atomic<std::size_t> reentrant_{0}, failures_{0};
 };
-} // namespace caors::diagnostics
+} // namespace caors

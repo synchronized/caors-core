@@ -7,7 +7,7 @@
 #include <memory>
 #include <utility>
 
-namespace caors::events {
+namespace caors {
 
 template <typename Signature> class signal;
 
@@ -111,4 +111,4 @@ private:
   connection current_{};
 };
 
-} // namespace caors::events
+} // namespace caors

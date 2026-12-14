@@ -61,4 +61,25 @@ private:
   caors::vector<map_entry> entries_;
 };
 
+/** @brief 在同一借用资源上创建记录、序列和映射编辑器。
+ * 资源须活到各编辑器销毁。发布的值独立于工厂和临时资源。
+ */
+class value_builder {
+public:
+  explicit value_builder(memory_resource* scratch = nullptr) noexcept : scratch_(scratch) {}
+  /** @brief 创建空记录编辑器，可指定持久类型身份。 */
+  [[nodiscard]] record_builder record(guid type = {}) const {
+    return record_builder{type, scratch_};
+  }
+  /** @brief 创建指定身份模式的空序列编辑器。 */
+  [[nodiscard]] sequence_builder sequence(sequence_mode mode) const {
+    return sequence_builder{mode, scratch_};
+  }
+  /** @brief 创建按严格键匹配的空映射编辑器。 */
+  [[nodiscard]] map_builder map() const { return map_builder{scratch_}; }
+
+private:
+  memory_resource* scratch_;
+};
+
 } // namespace caors

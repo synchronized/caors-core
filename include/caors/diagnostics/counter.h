@@ -42,10 +42,6 @@ private:
   std::atomic<std::uint64_t> value_{0};
 };
 
-} // namespace caors
-
-namespace caors::diagnostics {
-
 /** @brief 单个计数器的读数。overflowed 表示累计值曾超过可表示的最大值。 */
 struct counter_snapshot {
   std::uint64_t value;
@@ -86,4 +82,4 @@ private:
   std::atomic<bool> overflowed_{false};
 };
 
-} // namespace caors::diagnostics
+} // namespace caors

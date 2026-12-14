@@ -10,7 +10,7 @@
 #include <array>
 #include <mutex>
 
-namespace caors::diagnostics {
+namespace caors {
 
 /** @brief 只有正文可截断，结构化字段必须完整保留。 */
 enum class log_overflow { drop, truncate_utf8 };
@@ -71,4 +71,4 @@ private:
   std::atomic<std::uint64_t> accepted_{}, completed_{};
   std::atomic<std::size_t> dropped_{0}, failures_{0};
 };
-} // namespace caors::diagnostics
+} // namespace caors

@@ -44,7 +44,8 @@ TEST_CASE("记录和映射构建器发布长期值，临时资源与输入名称
   {
     caors::tracking_resource scratch;
     {
-      record_builder record{{}, &scratch};
+      const value_builder builders{&scratch};
+      auto record = builders.record();
       std::string name(expected);
       REQUIRE(record.insert(name, value{1}));
       name.front() = '!';
@@ -52,7 +53,7 @@ TEST_CASE("记录和映射构建器发布长期值，临时资源与输入名称
       CHECK_FALSE(record.set("missing", value{3}));
       CHECK_FALSE(record.erase("missing"));
       REQUIRE(record.set(expected, value{2}));
-      map_builder map{&scratch};
+      auto map = builders.map();
       REQUIRE(map.insert(value{1}, value{3}));
       REQUIRE(map.insert(value{1U}, value{4}));
       CHECK_FALSE(map.insert(value{1U}, value{5}));
@@ -78,7 +79,7 @@ TEST_CASE("记录和映射构建器发布长期值，临时资源与输入名称
 
 TEST_CASE("序列构建器检查身份且发布后保留空模式", "[core]") {
   constexpr auto id = caors::guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40309");
-  sequence_builder seq{sequence_mode::identified};
+  auto seq = value_builder{}.sequence(sequence_mode::identified);
   CHECK_FALSE(seq.append({{}, value{7}}));
   REQUIRE(seq.append({id, value{7}}));
   CHECK_FALSE(seq.append({id, value{8}}));

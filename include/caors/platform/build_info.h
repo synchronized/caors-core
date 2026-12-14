@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <version>
 
-namespace caors::platform {
+namespace caors {
 
 /** @brief 当前二进制面向的系统，交叉编译时描述目标。 */
 enum class operating_system { unknown, web, windows, android, linux_os, ios, macos };
@@ -68,4 +68,4 @@ inline constexpr auto native_endian = std::endian::native;
 /** @brief 目标指针宽度，单位为位。 */
 inline constexpr std::size_t pointer_bits = sizeof(void*) * CHAR_BIT;
 
-} // namespace caors::platform
+} // namespace caors

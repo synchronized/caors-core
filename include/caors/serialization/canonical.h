@@ -12,9 +12,9 @@ namespace caors::serialization::canonical_v1 {
                                                           value_format_limits limits = {});
 
 /** @brief 对根可达契约的规范文档计算带域前缀的 SHA-256。只描述快照中可见的契约。 */
-[[nodiscard]] CAORS_API result<base::sha256_digest> fingerprint(const data_schema& schema);
+[[nodiscard]] CAORS_API result<caors::sha256_digest> fingerprint(const data_schema& schema);
 
 /** @brief 即使版本相同也核对契约摘要。不符返回 schema_mismatch，计算失败保留原错误。 */
 [[nodiscard]] CAORS_API error check_fingerprint(const data_schema& schema,
-                                                const base::sha256_digest& expected);
+                                                const caors::sha256_digest& expected);
 } // namespace caors::serialization::canonical_v1

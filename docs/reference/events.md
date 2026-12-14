@@ -11,11 +11,11 @@ Events 提供同步订阅、广播和按类型排队的派发器。宿主通过
 当前已覆盖：
 
 - `caors::delegate<R(Args...)>`：非拥有函数委托，支持自由函数、成员函数和函数对象左值。
-- `events::signal<void(Args...)>`：按连接顺序同步广播多个监听者。
-- `events::sink<void(Args...)>`：signal 的连接视图，只允许连接、断开和查询，不暴露 `emit()`。
-- `events::connection`：手动断开一次 signal 订阅。
-- `events::scoped_connection`：析构时自动断开订阅。
-- `events::dispatcher`：按事件类型入队，在显式 `update()` 时同步批量派发。
+- `caors::signal<void(Args...)>`：按连接顺序同步广播多个监听者。
+- `caors::sink<void(Args...)>`：signal 的连接视图，只允许连接、断开和查询，不暴露 `emit()`。
+- `caors::connection`：手动断开一次 signal 订阅。
+- `caors::scoped_connection`：析构时自动断开订阅。
+- `caors::dispatcher`：按事件类型入队，在显式 `update()` 时同步批量派发。
 - signal 内部监听者列表使用 CAORS allocator，构造 signal 时可传入 `memory_resource`。
 - dispatcher 的事件队列、监听者列表和类型索引使用 CAORS allocator，构造 dispatcher 时可传入
   `memory_resource`。
@@ -33,10 +33,10 @@ Events 提供同步订阅、广播和按类型排队的派发器。宿主通过
 | 类型 | 公共头文件 |
 | --- | --- |
 | `caors::delegate` | `caors/core/delegate.h` |
-| `caors::events::signal` | `caors/events/signal.h` |
-| `caors::events::sink` | `caors/events/sink.h` |
-| `caors::events::connection`、`caors::events::scoped_connection` | `caors/events/connection.h` |
-| `caors::events::dispatcher` | `caors/events/dispatcher.h` 或 `caors/events.h` |
+| `caors::signal` | `caors/events/signal.h` |
+| `caors::sink` | `caors/events/sink.h` |
+| `caors::connection`、`caors::scoped_connection` | `caors/events/connection.h` |
+| `caors::dispatcher` | `caors/events/dispatcher.h` 或 `caors/events.h` |
 
 ## delegate
 
@@ -90,13 +90,13 @@ callback(3);
 `signal<void(Args...)>` 是同步广播信号。第一版只支持 `void` 返回值，因为多个监听者的返回值没有统一语义。
 
 ```cpp
-caors::events::signal<void(int)> changed;
+caors::signal<void(int)> changed;
 
 auto listener = [](int value) {
   // 同步处理事件。
 };
 
-caors::events::connection current = changed.connect(listener);
+caors::connection current = changed.connect(listener);
 changed.emit(10);
 current.disconnect();
 ```
@@ -105,7 +105,7 @@ current.disconnect();
 
 ```cpp
 listener target;
-caors::events::connection current =
+caors::connection current =
     changed.connect<&listener::on_value>(&target);
 ```
 
@@ -113,7 +113,7 @@ caors::events::connection current =
 
 ```cpp
 {
-  caors::events::scoped_connection scoped{changed.connect(listener)};
+  caors::scoped_connection scoped{changed.connect(listener)};
   changed.emit(10);
 }
 
@@ -137,8 +137,8 @@ changed.emit(20); // listener 已断开。
 触发事件：
 
 ```cpp
-caors::events::signal<void(int)> changed;
-caors::events::sink<void(int)> listeners{changed};
+caors::signal<void(int)> changed;
+caors::sink<void(int)> listeners{changed};
 
 auto current = listeners.connect(listener);
 changed.emit(10);
@@ -159,7 +159,7 @@ struct resource_reloaded {
   caors::guid guid;
 };
 
-caors::events::dispatcher events;
+caors::dispatcher events;
 
 auto connection = events.sink<resource_reloaded>().connect(on_resource_reloaded);
 events.enqueue(resource_reloaded{texture_id});
@@ -180,7 +180,7 @@ events.update<resource_reloaded>(); // 派发这一类事件。
 游戏可以在场景创建时设置容量。下面的容量是所有事件类型共享的 128 条；拒绝时，宿主仍可保存 `event` 稍后处理。
 
 ```cpp
-caors::events::dispatcher scene_events{nullptr, 128};
+caors::dispatcher scene_events{nullptr, 128};
 resource_reloaded event{texture_id};
 auto accepted = scene_events.try_enqueue(std::move(event));
 // accepted.error() 可在失败分支区分 full 和 closed。
@@ -223,7 +223,7 @@ auto connection = caors::integration::connect_on(
 游戏脚本可链接 `caors::events_async`，包含 `caors/integration/events_async.h`，在事件源所属的主线程或串行执行器上等待。例如，场景要在下一次资源重载时刷新一次：
 
 ```cpp
-caors::task<void> refresh_once(caors::events::dispatcher& events, scene& current) {
+caors::task<void> refresh_once(caors::dispatcher& events, scene& current) {
   auto event = co_await caors::integration::await_event(events.sink<resource_reloaded>());
   current.refresh(event->guid);
 }
@@ -248,7 +248,7 @@ auto binding = events.bind_event(damage);
 if (!binding)
   return false;
 binding_.emplace(std::move(*binding)); // std::optional<dispatcher::event_binding>
-listener_.reset(events.sink<damage_event>().connect(on_damage)); // events::scoped_connection
+listener_.reset(events.sink<damage_event>().connect(on_damage)); // caors::scoped_connection
 ```
 
 绑定成功后，插件照常用 `events.try_enqueue(damage_event{...})` 投递，宿主用 `events.update()` 派发。所有参与者共用宿主的队列容量、关闭状态和批次。将声明用于另一派发器会得到 `wrong_dispatcher`；插件若已在宿主派发器中创建自己的同类型队列，绑定返回 `type_already_used`，两个队列及其中载荷都保留。这时仅清空载荷仍会留下由插件创建的队列；须在卸载该插件前销毁误用的派发器。插件应先完成绑定，再开放投递和订阅。私有事件使用插件自己的派发器。

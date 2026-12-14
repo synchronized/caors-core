@@ -12,7 +12,7 @@ Base 的 `caors::error` 透传一个整数值及其标准错误分类。默认�
 | 基础设施和现有任务接口 | `caors::errc` | `pending`、`cancelled`、`out_of_memory` |
 | 类型、枚举、注册表及成员校验 | `caors::meta::registration_errc` | `duplicate_name`、`duplicate_guid`、`inconsistent_type_model` |
 | 读写、codec 和注册时的 schema 校验 | `caors::serialization::errc` | `invalid_field`、`not_found`、`recursion_limit` |
-| 动态库加载与关闭 | `caors::platform::library_errc` | `invalid_path`、`load_failed` |
+| 动态库加载与关闭 | `caors::library_errc` | `invalid_path`、`load_failed` |
 
 Base 状态入口是 `caors/base/error.h`。Meta 与序列化分别提供 `caors/meta/error.h` 和 `caors/serialization/error.h`。跨模块 API 可直接返回收到的 `caors::error`，应用定义的标准错误分类也可通过 `std::error_code` 传入。旧版的 `error_domain` 和 `rethrow_as` 已移除。需要转换含义时，比较来源枚举后显式返回目标枚举。
 
@@ -95,12 +95,12 @@ if (!status) {
 
 ## 动态库错误
 
-`platform::shared_library::open` 返回 `result<shared_library, platform::library_errc>`。空路径和含零字符的路径返回 `invalid_path`。原生加载失败时，若确认指定文件不存在，返回 `not_found`；其余加载失败返回 `load_failed`。禁用动态加载的目标对有效路径返回 `unsupported`。
+`caors::shared_library::open` 返回 `result<shared_library, caors::library_errc>`。空路径和含零字符的路径返回 `invalid_path`。原生加载失败时，若确认指定文件不存在，返回 `not_found`；其余加载失败返回 `load_failed`。禁用动态加载的目标对有效路径返回 `unsupported`。
 
-`close()` 返回 `result<void, platform::library_errc>`。成功或已关闭时结果为真，卸载失败时错误为 `close_failed`，库对象保留句柄和路径。原来用 `if (status)` 检查旧 `error` 失败的代码应改为 `if (!status)`。宿主可直接比较枚举，也可用标准错误码统一报告不同模块的失败。
+`close()` 返回 `result<void, caors::library_errc>`。成功或已关闭时结果为真，卸载失败时错误为 `close_failed`，库对象保留句柄和路径。原来用 `if (status)` 检查旧 `error` 失败的代码应改为 `if (!status)`。宿主可直接比较枚举，也可用标准错误码统一报告不同模块的失败。
 
 ```cpp
-auto loaded = caors::platform::shared_library::open(path);
+auto loaded = caors::shared_library::open(path);
 if (!loaded) {
   std::error_code code = loaded.error();
   report(code);

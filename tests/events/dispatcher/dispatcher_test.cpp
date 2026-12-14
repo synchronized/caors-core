@@ -27,11 +27,11 @@ struct other_event {
 } // namespace
 
 TEST_CASE("events - dispatcher enqueues events until update", "[events]") {
-  caors::events::dispatcher dispatcher;
+  caors::dispatcher dispatcher;
   int total = 0;
 
   auto add = [&](const value_event& event) { total += event.value; };
-  caors::events::connection current = dispatcher.sink<value_event>().connect(add);
+  caors::connection current = dispatcher.sink<value_event>().connect(add);
 
   dispatcher.enqueue(value_event{3});
 
@@ -49,15 +49,15 @@ TEST_CASE("events - dispatcher enqueues events until update", "[events]") {
 }
 
 TEST_CASE("events - dispatcher update by type only dispatches that type", "[events]") {
-  caors::events::dispatcher dispatcher;
+  caors::dispatcher dispatcher;
   int first_total = 0;
   int second_total = 0;
 
   auto add_first = [&](const value_event& event) { first_total += event.value; };
   auto add_second = [&](const other_event& event) { second_total += event.value; };
 
-  caors::events::connection first = dispatcher.sink<value_event>().connect(add_first);
-  caors::events::connection second = dispatcher.sink<other_event>().connect(add_second);
+  caors::connection first = dispatcher.sink<value_event>().connect(add_first);
+  caors::connection second = dispatcher.sink<other_event>().connect(add_second);
 
   dispatcher.enqueue(value_event{2});
   dispatcher.enqueue(other_event{5});
@@ -78,11 +78,11 @@ TEST_CASE("events - dispatcher update by type only dispatches that type", "[even
 }
 
 TEST_CASE("events - dispatcher keeps queued event order for one type", "[events]") {
-  caors::events::dispatcher dispatcher;
+  caors::dispatcher dispatcher;
   caors::vector<int> observed;
 
   auto record = [&](const value_event& event) { observed.push_back(event.value); };
-  caors::events::connection current = dispatcher.sink<value_event>().connect(record);
+  caors::connection current = dispatcher.sink<value_event>().connect(record);
 
   dispatcher.enqueue(value_event{1});
   dispatcher.enqueue(value_event{2});
@@ -99,7 +99,7 @@ TEST_CASE("events - dispatcher keeps queued event order for one type", "[events]
 
 TEST_CASE("全量派发在第一个回调前固定全部类型的批次", "[events]") {
   for (bool reverse : {false, true}) {
-    caors::events::dispatcher dispatcher;
+    caors::dispatcher dispatcher;
     caors::vector<int> seen;
     if (reverse)
       (void)dispatcher.sink<other_event>();
@@ -131,7 +131,7 @@ TEST_CASE("全量派发在第一个回调前固定全部类型的批次", "[even
 }
 
 TEST_CASE("嵌套派发单独取得新事件，外层继续原批次", "[events]") {
-  caors::events::dispatcher dispatcher;
+  caors::dispatcher dispatcher;
   caors::vector<int> seen;
   auto current = dispatcher.sink<int>().connect([&](const int& n) {
     seen.push_back(n);
@@ -150,7 +150,7 @@ TEST_CASE("嵌套派发单独取得新事件，外层继续原批次", "[events]
 }
 
 TEST_CASE("满载与关闭拒绝前保留载荷，已接纳的事件仍可排空", "[events]") {
-  using namespace caors::events;
+  using namespace caors;
   dispatcher events{nullptr, 2};
   auto first = std::make_unique<int>(12);
   REQUIRE(events.try_enqueue(std::move(first)));
@@ -188,7 +188,7 @@ TEST_CASE("满载与关闭拒绝前保留载荷，已接纳的事件仍可排空
 }
 
 TEST_CASE("关闭后清空所有待发事件，当前回调继续借用载荷", "[events]") {
-  caors::events::dispatcher events;
+  caors::dispatcher events;
   auto held = std::make_shared<int>(9);
   std::weak_ptr<int> weak = held;
   int calls = 0;
@@ -215,7 +215,7 @@ TEST_CASE("首次入队分配失败后可重试同一类型并正常参与全量
   for (std::size_t fail = 0; fail <= requests; ++fail) {
     caors::tests::failing_resource resource;
     {
-      caors::events::dispatcher events{&resource, 1};
+      caors::dispatcher events{&resource, 1};
       auto item = std::make_unique<int>(17);
       const auto before = resource.allocations;
       if (fail == 0) {
@@ -244,7 +244,7 @@ TEST_CASE("冻结批次时分配失败不开始派发，恢复后可完整重试
   for (std::size_t fail = 0; fail <= requests; ++fail) {
     caors::tests::failing_resource resource;
     {
-      caors::events::dispatcher events{&resource};
+      caors::dispatcher events{&resource};
       caors::vector<int> seen;
       auto a = events.sink<int>().connect([&](const int& n) { seen.push_back(n); });
       auto b = events.sink<other_event>().connect([&](const auto& e) { seen.push_back(e.value); });
@@ -270,7 +270,7 @@ TEST_CASE("冻结批次时分配失败不开始派发，恢复后可完整重试
 }
 
 TEST_CASE("回调抛出后保留原批次余项并排在新事件之前", "[events]") {
-  caors::events::dispatcher events;
+  caors::dispatcher events;
   caors::vector<int> seen;
   auto first = events.sink<int>().connect([&](const int& n) {
     seen.push_back(n);
@@ -295,11 +295,11 @@ TEST_CASE("回调抛出后保留原批次余项并排在新事件之前", "[even
 #endif
 
 TEST_CASE("events - dispatcher clears queued events without dispatching", "[events]") {
-  caors::events::dispatcher dispatcher;
+  caors::dispatcher dispatcher;
   int total = 0;
 
   auto add = [&](const value_event& event) { total += event.value; };
-  caors::events::connection current = dispatcher.sink<value_event>().connect(add);
+  caors::connection current = dispatcher.sink<value_event>().connect(add);
 
   dispatcher.enqueue(value_event{3});
   dispatcher.clear<value_event>();
@@ -319,11 +319,11 @@ TEST_CASE("events - dispatcher clears queued events without dispatching", "[even
 }
 
 TEST_CASE("events - dispatcher trigger emits immediately", "[events]") {
-  caors::events::dispatcher dispatcher;
+  caors::dispatcher dispatcher;
   int total = 0;
 
   auto add = [&](const value_event& event) { total += event.value; };
-  caors::events::connection current = dispatcher.sink<value_event>().connect(add);
+  caors::connection current = dispatcher.sink<value_event>().connect(add);
 
   dispatcher.trigger(value_event{7});
 
@@ -337,11 +337,11 @@ TEST_CASE("events - dispatcher uses configured memory resource", "[events]") {
   caors::tracking_resource tracking{&caors::default_resource()};
 
   {
-    caors::events::dispatcher dispatcher{&tracking};
+    caors::dispatcher dispatcher{&tracking};
     CHECK(dispatcher.resource() == &tracking);
 
     auto ignore = [](const value_event&) {};
-    caors::events::connection current = dispatcher.sink<value_event>().connect(ignore);
+    caors::connection current = dispatcher.sink<value_event>().connect(ignore);
     dispatcher.enqueue(value_event{1});
     dispatcher.update();
     CHECK(current.disconnect());
@@ -351,14 +351,14 @@ TEST_CASE("events - dispatcher uses configured memory resource", "[events]") {
 }
 
 TEST_CASE("events - shared declarations belong to their dispatcher", "[events]") {
-  using caors::events::dispatcher;
+  using caors::dispatcher;
   dispatcher host{nullptr, 1};
   dispatcher other;
   auto shared = host.declare_event<value_event>();
   auto repeated = host.declare_event<value_event>();
   auto foreign = other.bind_event(shared);
   REQUIRE_FALSE(foreign);
-  CHECK(foreign.error() == caors::events::event_bind_error::wrong_dispatcher);
+  CHECK(foreign.error() == caors::event_bind_error::wrong_dispatcher);
   auto first = host.bind_event(shared);
   auto second = host.bind_event(repeated);
   REQUIRE(first);
@@ -371,7 +371,7 @@ TEST_CASE("events - shared declarations belong to their dispatcher", "[events]")
   REQUIRE(host.try_enqueue(value_event{7}));
   auto full = host.try_enqueue(value_event{9});
   REQUIRE_FALSE(full);
-  CHECK(full.error() == caors::events::enqueue_error::full);
+  CHECK(full.error() == caors::enqueue_error::full);
   CHECK(other.empty());
   host.update();
   CHECK(sum == 7);

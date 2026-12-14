@@ -4,11 +4,11 @@
 #include "caors/events.h"
 
 int main() {
-  caors::events::dispatcher dispatcher;
-  caors::events::sink<void(const int&)> listeners = dispatcher.sink<int>();
+  caors::dispatcher dispatcher;
+  caors::sink<void(const int&)> listeners = dispatcher.sink<int>();
   int total = 0;
   {
-    caors::events::scoped_connection subscription{
+    caors::scoped_connection subscription{
         listeners.connect([&](const int& value) { total += value; })};
     dispatcher.enqueue(3);
     dispatcher.update<int>();

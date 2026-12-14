@@ -101,7 +101,7 @@ static_assert(name_uuid(guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), "
 
 result<guid> guid::v4() noexcept {
   byte_array bytes{};
-  auto status = platform::secure_random(std::as_writable_bytes(std::span{bytes}));
+  auto status = caors::secure_random(std::as_writable_bytes(std::span{bytes}));
   if (!status)
     return unexpected<error>{status.error()};
   return with_version(bytes, 4);

@@ -33,8 +33,8 @@ private:
   dispatcher& host_;
   dispatcher::event_binding binding_;
   dispatcher local_;
-  caors::events::scoped_connection public_listener_;
-  caors::events::scoped_connection private_listener_;
+  caors::scoped_connection public_listener_;
+  caors::scoped_connection private_listener_;
 };
 } // namespace
 
@@ -54,7 +54,7 @@ plugin_events* start_events(dispatcher& host, score_declaration shared, int& pub
 bool check_prior_use(dispatcher& host, score_declaration shared) {
   host.enqueue(score_event{1});
   auto attempt = host.bind_event(shared);
-  return !attempt && attempt.error() == caors::events::event_bind_error::type_already_used &&
+  return !attempt && attempt.error() == caors::event_bind_error::type_already_used &&
          host.size<score_event>() == 1;
 }
 

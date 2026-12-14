@@ -7,7 +7,7 @@
 
 int main() {
   using namespace caors;
-  events::dispatcher events;
+  caors::dispatcher events;
   caors::manual_executor game{1};
   caors::work_item retry;
   int total = 0;

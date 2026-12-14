@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <string>
 
-namespace caors::platform {
+namespace caors {
 
 /** @brief 当前翻译单元的受控构建配置，供宿主和插件在交换 C++ 对象前逐项比较。
  * 通过双方约定的 C 入口传递字数及数据，长度或内容不同即拒绝。相等不能证明任意
@@ -102,4 +102,4 @@ constexpr auto abi_configuration = std::to_array<std::uint32_t>({
     0,
 #endif
 });
-} // namespace caors::platform
+} // namespace caors

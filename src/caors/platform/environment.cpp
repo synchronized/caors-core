@@ -14,7 +14,7 @@
 #include <windows.h>
 #endif
 
-namespace caors::platform {
+namespace caors {
 namespace {
 using value_type = std::optional<std::string>;
 using read_result = result<value_type, std::error_code>;
@@ -96,4 +96,4 @@ read_result read_environment(std::string_view name) {
   }
 #endif
 }
-} // namespace caors::platform
+} // namespace caors

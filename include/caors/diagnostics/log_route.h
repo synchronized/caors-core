@@ -12,7 +12,7 @@
 #include <mutex>
 #include <utility>
 
-namespace caors::diagnostics {
+namespace caors {
 /** @brief 匹配完整频道或以点分隔的子频道，最长前缀优先，等长时后者优先。 */
 struct channel_filter {
   caors::string prefix;
@@ -112,4 +112,4 @@ private:
   caors::string channel_;
   std::weak_ptr<log_route> route_;
 };
-} // namespace caors::diagnostics
+} // namespace caors

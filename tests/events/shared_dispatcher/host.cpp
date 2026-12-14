@@ -10,7 +10,7 @@
 
 namespace {
 bool exercise(const char* first_path, const char* second_path) {
-  using caors::platform::shared_library;
+  using caors::shared_library;
   dispatcher host;
   const auto shared = host.declare_event<score_event>();
   int host_sum = 0, a_sum = 0, b_sum = 0, fresh_sum = 0, a_private = 0, b_private = 0;

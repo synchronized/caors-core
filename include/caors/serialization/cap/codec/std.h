@@ -30,8 +30,8 @@ template <typename T> struct chrono_count {
   }
 };
 
-template <> struct chrono_count<base::system_clock::time_point> {
-  using clock = base::system_clock;
+template <> struct chrono_count<caors::system_clock::time_point> {
+  using clock = caors::system_clock;
   using unit = std::chrono::milliseconds;
   static std::int64_t encode(clock::time_point value) {
     return std::chrono::duration_cast<unit>(value.time_since_epoch()).count();
@@ -51,7 +51,7 @@ template <typename T>
            std::same_as<T, std::chrono::microseconds> ||
            std::same_as<T, std::chrono::milliseconds> || std::same_as<T, std::chrono::seconds> ||
            std::same_as<T, std::chrono::minutes> || std::same_as<T, std::chrono::hours> ||
-           std::same_as<T, base::system_clock::time_point>)
+           std::same_as<T, caors::system_clock::time_point>)
 struct standard_codec<T> {
   static constexpr bool nullable = false;
   static codec::reference_fields references() { return {}; }

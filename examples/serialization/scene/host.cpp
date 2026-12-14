@@ -121,7 +121,7 @@ int main(int argc, char** argv) {
 #if defined(CAORS_SCENE_DYNAMIC)
   if (argc != 2)
     return 1;
-  auto module = caors::platform::shared_library::open(argv[1]);
+  auto module = caors::shared_library::open(argv[1]);
   if (!module)
     return 2;
   auto setup = module->find_function<decltype(&register_scene)>("register_scene");

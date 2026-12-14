@@ -20,7 +20,7 @@ void check(bool condition) {
 }
 } // namespace
 
-namespace caors::platform::detail {
+namespace caors::detail {
 result<std::size_t, std::error_code> vm_page_size() noexcept { return std::size_t{64}; }
 result<std::byte*, std::error_code> vm_reserve(std::size_t size) noexcept {
   check(size == storage.size());
@@ -40,10 +40,10 @@ std::error_code vm_release(std::byte* base, std::size_t size) noexcept {
   return deny_release ? std::make_error_code(std::errc::device_or_resource_busy)
                       : std::error_code{};
 }
-} // namespace caors::platform::detail
+} // namespace caors::detail
 
 int main() {
-  using caors::platform::virtual_region;
+  using caors::virtual_region;
   for (bool fail_commit : {true, false}) {
     auto region = virtual_region::reserve(128);
     check(region.has_value());

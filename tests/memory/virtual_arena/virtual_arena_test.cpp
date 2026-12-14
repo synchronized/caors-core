@@ -20,7 +20,7 @@ TEST_CASE("任务内的 PMR 容器共享虚拟 arena 并在释放前析构", "[m
   REQUIRE_FALSE(arena.can_allocate());
   REQUIRE(arena.release());
 #if CAORS_PLATFORM_WINDOWS || CAORS_PLATFORM_LINUX
-  const auto page = *caors::platform::page_size();
+  const auto page = *caors::page_size();
   REQUIRE(arena.reserve(5 * page));
   CHECK_FALSE(arena.reserve(page));
   {
@@ -56,7 +56,7 @@ TEST_CASE("任务内的 PMR 容器共享虚拟 arena 并在释放前析构", "[m
 #if CAORS_PLATFORM_LINUX
 TEST_CASE("系统提交失败后虚拟 arena 保留已有容器并停止分配", "[memory][vm]") {
   caors::virtual_arena arena;
-  const auto page = *caors::platform::page_size();
+  const auto page = *caors::page_size();
   REQUIRE(arena.reserve(4 * page));
   {
     std::pmr::vector<std::byte> live(&arena);

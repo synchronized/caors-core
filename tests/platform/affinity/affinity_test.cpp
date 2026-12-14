@@ -28,11 +28,11 @@ extern "C" int sched_getaffinity(pid_t pid, std::size_t bytes, cpu_set_t* mask) 
 }
 
 int main() {
-  const auto expanded = caors::platform::available_processor_count();
+  const auto expanded = caors::available_processor_count();
   if (!expanded || *expanded != 2) {
     return 1;
   }
   deny_access = true;
-  const auto denied = caors::platform::available_processor_count();
+  const auto denied = caors::available_processor_count();
   return !denied && denied.error() == std::errc::operation_not_permitted ? 0 : 2;
 }

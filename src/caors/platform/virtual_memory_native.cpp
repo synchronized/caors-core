@@ -17,7 +17,7 @@
 #include <sys/mman.h>
 #endif
 
-namespace caors::platform {
+namespace caors {
 result<std::size_t, std::error_code> allocation_granularity() noexcept {
 #if CAORS_PLATFORM_WINDOWS
   SYSTEM_INFO info{};
@@ -96,4 +96,4 @@ std::error_code vm_release([[maybe_unused]] std::byte* base,
   return {};
 }
 } // namespace detail
-} // namespace caors::platform
+} // namespace caors

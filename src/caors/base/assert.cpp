@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <exception>
 
-namespace caors::base {
+namespace caors {
 namespace {
 void report(const char* kind, const char* message, std::source_location where) noexcept {
   std::fprintf(stderr, "%s:%" PRIuLEAST32 ": %s: %s\n", where.file_name(), where.line(), kind,
@@ -26,4 +26,4 @@ bool detail::verify_failed(const char* expression, std::source_location where) n
   return false;
 }
 
-} // namespace caors::base
+} // namespace caors
