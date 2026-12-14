@@ -2,8 +2,9 @@
 <!-- Copyright (c) 2026 CAORS contributors -->
 
 # Caors Byte Storage — v0.264
-已确认 CBS01–36，细化 CAI01–02 与上游审计 CI04–11。预算缓冲的现行行为见
-[Core 参考](../reference/core.md#按容量限制字节缓冲)。受控写入和异步交付仍是目标设计。
+已确认 CBS01–36，细化 CAI01–02 与上游审计 CI04–11。现行行为见
+[预算缓冲](../reference/core.md#按容量限制字节缓冲)与[受控写入](../reference/core.md#固定容量的受控写入)。
+真实 IO 与传输后端仍须分别验证终态和借用寿命。
 
 - CBS01：保留 memory_block 基础所有权
 - CBS02：保留 byte_buffer 通用可变构建
@@ -43,11 +44,22 @@
 - CBS36：CAI01–02 分别验收，零拷贝非正确性门禁
 
 ## 实施
-保留 byte_buffer 的 writable_alias_ 保守复制。固定容量 move-only writer 应由实际 IO operation 持有，
-terminal 后验证初始化长度并 finish，不保证裸指针不逃逸。后续研究预先准备共享控制块时，
-仍须保证分配失败不提前释放原块，并验证 allocator 和无异常构建行为。
+保留 byte_buffer 的 writable_alias_ 保守复制。受控写入器由实际 IO 操作独占，等待者通过
+共享完成句柄取得结果。后端必须在结束访问后报告实际完成长度。裸指针仍可能逃逸，
+无法满足这一约束的后端应在安全时点复制。等待者撤回和后端确认取消的区别见
+[取消测试](../../tests/async/runtime/write_completion_test.cpp)。
 
 CAI01-A 现有 Freeze/alias/allocator 测试；B writer；C backing 转移；D 异步取消。CAI02-A reservation 组合；B slice；C 峰值失败；D budgeted resource 研究；E IO/transfer 消费者验收。复制可先满足正确性。
+
+## 共享控制块的准备时机
+
+CAORS-037 选择在写入器创建时准备控制块。若在完成时才创建，后端成功后还可能因分配失败而无法发布。
+固定容量允许在交出地址前用长期堆分配载荷与控制块，随后通过共享指针的别名构造交付。
+[写入器测试](../../tests/core/byte_buffer/byte_writer_test.cpp)检查地址与完成前后的长期堆分配计数。
+
+提前准备意味着未发布、已放弃或零长度完成的操作也要承担控制块开销。清零整块的成本取决于容量，
+即使实际完成的前缀很短也会发生。预算只覆盖载荷容量。控制块创建失败时由局部所有者清理载荷和凭证，
+无异常构建不能保证从底层堆耗尽中恢复。普通可增长缓冲继续在冻结时创建控制块。
 
 ## 预算资源的计费边界
 

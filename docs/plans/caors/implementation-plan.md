@@ -146,9 +146,9 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | CAORS-032 | **Implementation** | 已实现[可选预算缓冲](../../reference/core.md#按容量限制字节缓冲)，析构与移动赋值先释放底层块再归还额度，普通 memory_block 不变。 |
 | CAORS-033 | **Implementation** | 复用共享所有权，补充非空嵌套切片单次计费、最后释放及空切片不保活的[回归测试](../../../tests/core/byte_buffer/byte_buffer_test.cpp)。 |
 | CAORS-034 | **Implementation** | 已实现扩容和冻结复制峰值检查、拒绝与分配失败回滚，支持 try_reserve 后重试。 |
-| CAORS-035 | **Implementation** | Extend：现有 resize_uninitialized 不是受控固定 Writer；按 CBS06–12 补独占 Writer，先核验其他模块是否已有等价设施 |
-| CAORS-036 | **Implementation** | Extend/Verify：现有 resize_uninitialized 由调用者负责初始化；受控 Writer 验证实际完成长度及 backend terminal，不发布未初始化字节 |
-| CAORS-037 | **Research** | 控制块预分配研究 |
+| CAORS-035 | **Implementation** | 已实现[固定容量写入器](../../reference/core.md#固定容量的受控写入)，独占写入、可选预算与共享交付独立于普通缓冲的可写别名机制。 |
+| CAORS-036 | **Implementation** | 已覆盖完成长度、未完成、失败与取消。[模拟后端测试](../../../tests/async/runtime/write_completion_test.cpp)区分撤回等待和后端终态。真实 IO 后端接入时仍须验证指针寿命，阻塞对应后端验收。 |
+| CAORS-037 | **Research** | [控制块准备时机](../../design/byte-storage.md#共享控制块的准备时机)研究选择创建时准备，完成时只转移共享所有权。 |
 | CAORS-038 | **Implementation** | 已实现[动态限额](../../reference/memory.md#字节预算)，降额保留已有凭证，统一同步申请、归还和调整。 |
 | CAORS-039 | **Implementation** | 已实现一致快照，保留独立查询。边界与并发验证见[预算测试](../../../tests/memory/budget/memory_budget_test.cpp)。 |
 | CAORS-040 | **Implementation** | Extend/Verify：复用现有固定 continuation_slots 与 executor_ref；预算 FIFO 等待容量独立，先检索现有等价实现 |

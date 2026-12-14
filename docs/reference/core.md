@@ -119,6 +119,47 @@ if (bytes.try_reserve(64)) {
   冻结空缓冲会释放预留容量。
 - 非空切片和它的副本共同保留整块额度，最后一个所有者释放时归还。空切片不保留额度。
 
+### 固定容量的受控写入
+
+已知最大写入长度且能确定后端何时停止访问内存时，可使用
+[`caors::byte_writer`](../../include/caors/core/byte_writer.h)。写入器只允许移动。
+创建时在长期堆上清零整块存储，并准备共享控制块。可选预算仅在创建时借用，
+非空结果及其切片持有整块容量对应的凭证。
+
+```cpp
+#include "caors/core/byte_writer.h"
+
+caors::result<caors::shared_byte_buffer> make_header(caors::memory_budget& budget) {
+  auto writer = caors::byte_writer::create(64, &budget);
+  if (!writer)
+    return caors::unexpected{writer.error()};
+  auto output = writer->writable();
+  output[0] = std::byte{0x43};
+  output[1] = std::byte{0x41};
+  return std::move(*writer).finish(2);
+}
+```
+
+示例只发布前两个字节，最后一个非空所有者释放前占用 64 字节额度。控制块开销另计。
+长度超过可表示范围时创建返回 `invalid_argument`，预算不足或可恢复的分配失败返回
+`out_of_memory`。无异常构建仍受底层堆不可恢复的分配失败限制。
+
+异步操作应自行持有写入器，等待者只持有完成句柄。移交到另一线程时由调用方同步。
+后端停止访问写入区后，把实际完成结果交给 `std::move(writer).finish(completed)`。
+调用方负责如实报告完成长度，并保证所有借出的指针和视图在发布后都不再被使用。
+如果无法约束可写别名的寿命，使用普通缓冲的复制冻结路径。
+
+| 完成结果 | 写入器行为 |
+| --- | --- |
+| `pending` | 返回该错误，保留写入区与预算，可在后端实际结束时再次调用 |
+| 长度在容量内 | 发布对应前缀，不复制载荷。长度为零时释放整块并返回空缓冲 |
+| 超过容量 | 丢弃写入内容，归还额度并返回 `invalid_argument` |
+| 后端失败或确认取消 | 丢弃写入内容，归还额度并传递错误 |
+
+终态只能提交一次。已移走或已消费的写入器返回空写入区，再次提交返回 `invalid_argument`。
+取消一次等待不代表后端已取消。即使最后一名等待者退出，也须保留操作和写入器直到后端确认结束。
+参见[模拟后端与异步等待的集成测试](../../tests/async/runtime/write_completion_test.cpp)。
+
 不可变值、构建器、路径和补丁见 [Data 参考](data.md)。
 
 ## 可调用对象

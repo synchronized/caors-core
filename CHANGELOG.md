@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- 新增固定容量的 [`caors::byte_writer`](docs/reference/core.md#固定容量的受控写入)，可绑定字节预算，
+  后端完成后直接发布实际写入的前缀。失败或确认取消时丢弃内容。
+
 - [字节预算](docs/reference/memory.md#字节预算)新增 `set_limit()` 和 `snapshot()`。
   降额保留已有凭证，超额时拒绝新的正额度申请。
 
