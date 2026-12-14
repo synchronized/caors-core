@@ -41,15 +41,20 @@ class task_timer {
 public:
   task_timer(promise_base& p, timer_clock::time_point deadline, std::stop_source* child = nullptr)
       : service_(p.runtime->timers()), child_(child) {
-    if (!service_)
-      raise(std::logic_error{"async runtime has no timer service"});
+    if (!service_) {
+      rejection_ = submit_error::invalid;
+      return;
+    }
     auto handle = service_->schedule_at(
         deadline, *p.executor, work_item{[this]() noexcept { deliver(timer_outcome::expired); }},
         work_item{[this]() noexcept { deliver(timer_outcome::cancelled); }});
     if (!handle)
-      raise(std::runtime_error{"cannot schedule async timer"});
-    handle_ = *handle;
+      rejection_ = handle.error();
+    else
+      handle_ = *handle;
   }
+
+  std::optional<submit_error> rejection() const noexcept { return rejection_; }
 
   void cancel() noexcept {
     decide(timer_outcome::cancelled);
@@ -95,6 +100,7 @@ private:
   caors::timer_service* service_;
   std::stop_source* child_;
   caors::timer_handle handle_;
+  std::optional<submit_error> rejection_;
   std::atomic<timer_outcome> outcome_{timer_outcome::pending};
   std::mutex mutex_;
   bool delivered_{};
@@ -111,43 +117,75 @@ struct cancel_timer {
   task_timer& timer;
   void operator()() const noexcept { timer.cancel(); }
 };
-} // namespace detail
-
-/** @brief 等到单调时钟的截止时间。请求取消或定时服务关闭时报告 operation_cancelled。 */
-inline task<void> sleep_until(caors::timer_service::clock::time_point deadline) {
-  auto& p = co_await detail::timer_environment{};
-  if (p.token.stop_requested())
-    detail::raise(operation_cancelled{});
-  if (deadline <= detail::timer_clock::now())
-    co_return;
-  detail::task_timer timer{p, deadline};
-  std::stop_callback cancel{p.token, detail::cancel_timer{timer}};
-  co_await detail::timer_wait{{}, timer};
-  if (timer.outcome() == detail::timer_outcome::cancelled)
-    detail::raise(operation_cancelled{});
+[[noreturn]] inline void raise_timer_rejection(submit_error reason) {
+  if (reason == submit_error::invalid)
+    raise(std::logic_error{"async runtime has no timer service"});
+  raise(std::runtime_error{"cannot schedule async timer"});
 }
 
-/** @brief 从协程开始执行时计算相对时长，非正时长可立即完成。 */
-inline task<void> sleep_for(caors::timer_service::clock::duration delay) {
-  co_await sleep_until(detail::deadline_after(delay));
+template <bool Observe, class T>
+using timed_result = std::conditional_t<Observe, async_outcome<T>, T>;
+
+template <bool Observe>
+task<timed_result<Observe, void>> wait_until(timer_clock::time_point deadline) {
+  auto& p = co_await timer_environment{};
+  if (p.token.stop_requested()) {
+    if constexpr (Observe)
+      co_return unexpected{operation_failure{operation_errc::cancelled}};
+    else
+      raise(operation_cancelled{});
+  }
+  if (deadline > timer_clock::now()) {
+    task_timer timer{p, deadline};
+    if (auto reason = timer.rejection()) {
+      if constexpr (Observe)
+        co_return unexpected{operation_failure{operation_errc::timer_rejected, {}, reason}};
+      else
+        raise_timer_rejection(*reason);
+    }
+    std::stop_callback cancel{p.token, cancel_timer{timer}};
+    co_await timer_wait{{}, timer};
+    if (timer.outcome() == timer_outcome::cancelled) {
+      if constexpr (Observe)
+        co_return unexpected{operation_failure{operation_errc::cancelled}};
+      else
+        raise(operation_cancelled{});
+    }
+  }
+  if constexpr (Observe)
+    co_return async_outcome<void>{};
 }
 
-/** @brief 限制子任务的执行时长，超时请求协作取消，等子任务及定时回调清理后报告超时。 */
-template <class T>
-task<T> with_timeout(task<T> input, caors::timer_service::clock::duration delay) {
-  auto& p = co_await detail::timer_environment{};
-  if (p.token.stop_requested())
-    detail::raise(operation_cancelled{});
-  if (delay <= detail::timer_clock::duration::zero())
-    detail::raise(operation_timed_out{});
-  const auto deadline = detail::deadline_after(delay);
+template <bool Observe, class T>
+task<timed_result<Observe, T>> run_timed(task<T> input, timer_clock::duration delay) {
+  auto& p = co_await timer_environment{};
+  if (p.token.stop_requested()) {
+    if constexpr (Observe)
+      co_return unexpected{operation_failure{operation_errc::cancelled}};
+    else
+      raise(operation_cancelled{});
+  }
+  if (delay <= timer_clock::duration::zero()) {
+    if constexpr (Observe)
+      co_return unexpected{operation_failure{operation_errc::timed_out}};
+    else
+      raise(operation_timed_out{});
+  }
+  const auto deadline = deadline_after(delay);
   std::stop_source child;
-  detail::task_timer timer{p, deadline, &child};
+  task_timer timer{p, deadline, &child};
+  if (auto reason = timer.rejection()) {
+    if constexpr (Observe)
+      co_return unexpected{operation_failure{operation_errc::timer_rejected, {}, reason}};
+    else
+      raise_timer_rejection(*reason);
+  }
   std::stop_callback cancel{p.token, detail::cancel_timer{timer}};
   // 只替换本层包装协程的令牌，子任务自然继承；调用方和同级任务仍使用原令牌。
   p.token = child.get_token();
   std::optional<std::conditional_t<std::is_void_v<T>, std::monostate, T>> value;
   std::exception_ptr error;
+  [[maybe_unused]] bool child_cancelled = false;
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
@@ -158,19 +196,73 @@ task<T> with_timeout(task<T> input, caors::timer_service::clock::duration delay)
         value.emplace(co_await std::move(input));
     }
 #if CAORS_HAS_EXCEPTIONS
+  } catch (const operation_cancelled&) {
+    error = std::current_exception();
+    child_cancelled = true;
   } catch (...) {
     error = std::current_exception();
   }
 #endif
   timer.finish(deadline);
   co_await detail::timer_wait{{}, timer};
-  if (timer.outcome() == detail::timer_outcome::expired)
-    detail::raise(operation_timed_out{});
-  if (timer.outcome() == detail::timer_outcome::cancelled)
-    detail::raise(operation_cancelled{});
-  if (error)
-    std::rethrow_exception(error);
+  if (timer.outcome() == timer_outcome::expired) {
+    if constexpr (Observe)
+      co_return unexpected{operation_failure{operation_errc::timed_out}};
+    else
+      raise(operation_timed_out{});
+  }
+  if (timer.outcome() == timer_outcome::cancelled) {
+    if constexpr (Observe)
+      co_return unexpected{operation_failure{operation_errc::cancelled}};
+    else
+      raise(operation_cancelled{});
+  }
+  if (error) {
+    if constexpr (Observe) {
+      if (child_cancelled)
+        co_return unexpected{operation_failure{operation_errc::cancelled}};
+      co_return unexpected{operation_failure{operation_errc::exception, error}};
+    } else
+      std::rethrow_exception(error);
+  }
   if constexpr (!std::is_void_v<T>)
     co_return std::move(*value);
+  else if constexpr (Observe)
+    co_return async_outcome<void>{};
+}
+} // namespace detail
+
+/** @brief 等到单调时钟的截止时间。请求取消或定时服务关闭时报告 operation_cancelled。 */
+inline task<void> sleep_until(timer_service::clock::time_point deadline) {
+  return detail::wait_until<false>(deadline);
+}
+
+/** @brief 从协程开始执行时计算相对时长，非正时长可立即完成。 */
+inline task<void> sleep_for(timer_service::clock::duration delay) {
+  co_await sleep_until(detail::deadline_after(delay));
+}
+
+/** @brief 限制子任务的执行时长，超时请求协作取消，等子任务及定时回调清理后报告超时。 */
+template <class T> task<T> with_timeout(task<T> input, timer_service::clock::duration delay) {
+  return detail::run_timed<false>(std::move(input), delay);
+}
+
+/** @brief 等待截止时间，以结果返回正常取消或定时接纳失败。 */
+[[nodiscard]] inline task<async_outcome<void>>
+try_sleep_until(timer_service::clock::time_point deadline) {
+  return detail::wait_until<true>(deadline);
+}
+
+/** @brief 从首次执行计算相对时长，以结果返回等待终态。 */
+[[nodiscard]] inline task<async_outcome<void>> try_sleep_for(timer_service::clock::duration delay) {
+  co_return co_await try_sleep_until(detail::deadline_after(delay));
+}
+
+/** @brief 子任务实际结束后返回终态。业务结果不展开，值须可无异常移动。 */
+template <class T>
+[[nodiscard]] task<async_outcome<T>> try_with_timeout(task<T> input,
+                                                      timer_service::clock::duration delay) {
+  static_assert(std::is_void_v<T> || std::is_nothrow_move_constructible_v<T>);
+  return detail::run_timed<true>(std::move(input), delay);
 }
 } // namespace caors

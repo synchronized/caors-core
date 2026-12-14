@@ -21,17 +21,21 @@ namespace caors {
 
 /** @brief 观察失败原因，业务错误仍保留在成功值中。 */
 enum class operation_errc {
-  invalid,   ///< 句柄已消费或属于其他运行时。
-  pending,   ///< 尚未完成，可稍后再取。
-  cancelled, ///< 生产者确认取消或等待者撤回。
-  no_permit, ///< 执行器无法提供续体许可。
-  exception  ///< 操作失败或登记等待时出现异常。
+  invalid,           ///< 句柄已消费或属于其他运行时。
+  pending,           ///< 尚未完成，可稍后再取。
+  cancelled,         ///< 生产者确认取消或等待者撤回。
+  no_permit,         ///< 执行器无法提供续体许可。
+  exception,         ///< 操作失败或登记等待时出现异常。
+  timed_out,         ///< 截止时间已过，受控子任务已结束。
+  timer_rejected,    ///< 定时服务未配置或无法接纳定时任务。
+  admission_rejected ///< 无法在作用域登记外部完成。
 };
 
 /** @brief 非抛出观察的错误详情。仅 exception 携带异常。 */
 struct operation_failure {
   operation_errc code;
   std::exception_ptr exception{};
+  std::optional<submit_error> submission{}; ///< 预留续体、定时任务或外部完成失败时的接纳原因。
 };
 
 /** @brief 操作终态与业务返回值分层保存，不自动展开嵌套 result。 */
@@ -472,7 +476,7 @@ template <class T, bool Shared, bool Withdraw, bool Observe> struct result_await
     }
     if (!permit) {
       if constexpr (Observe) {
-        failure = operation_failure{operation_errc::no_permit};
+        failure = operation_failure{operation_errc::no_permit, {}, permit.error()};
         return false;
       } else {
         raise(std::runtime_error{"cannot reserve async continuation"});

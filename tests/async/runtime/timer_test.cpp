@@ -168,3 +168,77 @@ TEST_CASE("限时子任务跨 worker 返回只移动结果，清理与父任务�
 }
 #endif
 } // namespace
+
+namespace {
+TEST_CASE("非抛出超时保留业务结果并等待子任务实际清理", "[async][timed]") {
+  timer_service timers{1};
+  manual_executor executor{2, 2};
+  async_runtime runtime{{.timers = &timers}};
+  auto group = runtime.root_scope().make_child();
+  auto gate = make_completion(group).value();
+  bool stopped{}, cleaned{};
+  auto target = executor_ref{executor};
+  auto h = runtime.root_scope()
+               .spawn(try_with_timeout(finish_after(group, stopped, cleaned), 10ms), target)
+               .value();
+  REQUIRE(executor.poll() == 1);
+  REQUIRE(pump_until(timers, executor, [&] { return stopped; }));
+  CHECK_FALSE(h.ready());
+  CHECK_FALSE(cleaned);
+  REQUIRE(gate.first.try_set_value());
+  REQUIRE(pump_until(timers, executor, [&] { return h.ready(); }));
+  CHECK(cleaned);
+  auto outcome = std::move(h).get();
+  REQUIRE_FALSE(outcome);
+  CHECK(outcome.error().code == operation_errc::timed_out);
+  CHECK(runtime.drained());
+}
+
+TEST_CASE("定时任务接纳失败与等待期间取消分开报告", "[async][timed]") {
+  timer_service timers{1};
+  manual_executor executor{3, 2};
+  async_runtime runtime{{.timers = &timers}}, bare;
+  auto target = executor_ref{executor};
+  auto missing = bare.root_scope().spawn(try_sleep_for(1h), target).value();
+  auto held = runtime.root_scope().spawn(try_sleep_for(1h), target).value();
+  auto rejected = runtime.root_scope().spawn(try_sleep_for(1h), target).value();
+  REQUIRE(executor.poll() == 3);
+  CHECK(std::move(missing).get().error().submission == submit_error::invalid);
+  auto failure = std::move(rejected).get();
+  REQUIRE_FALSE(failure);
+  CHECK(failure.error().code == operation_errc::timer_rejected);
+  CHECK(failure.error().submission == submit_error::full);
+  REQUIRE(held.request_cancel());
+  REQUIRE(pump_until(timers, executor, [&] { return held.ready(); }));
+  CHECK(std::move(held).get().error().code == operation_errc::cancelled);
+  auto zero = runtime.root_scope().spawn(try_sleep_for(0ms), target).value();
+  REQUIRE(executor.poll() == 1);
+  CHECK(std::move(zero).get());
+}
+} // namespace
+
+namespace {
+task<void> finish_void() { co_return; }
+
+TEST_CASE("限时等待处理 void 成功和子任务已确认取消", "[async][timed]") {
+  timer_service timers{1};
+  manual_executor executor{1, 2};
+  async_runtime runtime{{.timers = &timers}};
+  auto& root = runtime.root_scope();
+  auto target = executor_ref{executor};
+  auto success = root.spawn(try_with_timeout(finish_void(), 1h), target).value();
+  REQUIRE(pump_until(timers, executor, [&] { return success.ready(); }));
+  CHECK(std::move(success).get());
+#if CAORS_HAS_EXCEPTIONS
+  auto source = make_completion(runtime).value();
+  REQUIRE(source.first.try_set_cancelled());
+  auto wait = [](shared_operation<void> input) -> task<void> { co_await input; };
+  auto cancelled = root.spawn(try_with_timeout(wait(source.second), 1h), target).value();
+  REQUIRE(pump_until(timers, executor, [&] { return cancelled.ready(); }));
+  auto outcome = std::move(cancelled).get();
+  REQUIRE_FALSE(outcome);
+  CHECK(outcome.error().code == operation_errc::cancelled);
+#endif
+  CHECK(runtime.drained());
+}
+} // namespace

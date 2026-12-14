@@ -249,6 +249,48 @@ TEST_CASE("手动模式空图立即完成，失败分支只计实际运行的节
   CHECK(jobs.drained());
 }
 
+TEST_CASE("观察作业的接纳与撤回不取消已提交的图", "[jobs.manual]") {
+  scheduler jobs{manual_drive};
+  manual_executor host{1, 1};
+  job_graph_builder builder;
+  builder.add([](job_context&) noexcept {});
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = jobs.submit(*graph);
+  REQUIRE(run);
+  SECTION("根作用域容量不足") {
+    caors::async_runtime runtime{{.max_active_operations = 1}};
+    auto observer =
+        runtime.root_scope().spawn(caors::integration::try_await_job(*run), executor_ref{host});
+    REQUIRE(observer);
+    REQUIRE(host.poll() == 1);
+    auto result = std::move(*observer).get();
+    REQUIRE_FALSE(result);
+    CHECK(result.error().code == caors::operation_errc::admission_rejected);
+    CHECK(result.error().submission == caors::submit_error::full);
+    CHECK(runtime.drained());
+    CHECK_FALSE(run->ready());
+    CHECK(jobs.pump(1) == 1);
+  }
+  SECTION("撤回后外部操作跟踪到图终态") {
+    caors::async_runtime runtime;
+    auto observer =
+        runtime.root_scope().spawn(caors::integration::try_await_job(*run), executor_ref{host});
+    REQUIRE(observer);
+    REQUIRE(host.poll() == 1);
+    REQUIRE(observer->request_cancel());
+    REQUIRE(host.poll() == 1);
+    auto result = std::move(*observer).get();
+    REQUIRE_FALSE(result);
+    CHECK(result.error().code == caors::operation_errc::cancelled);
+    CHECK_FALSE(runtime.drained());
+    CHECK_FALSE(run->ready());
+    CHECK(jobs.pump(1) == 1);
+    CHECK(runtime.drained());
+  }
+  CHECK(run->status() == job_status::succeeded);
+}
+
 TEST_CASE("手动图完成后等待协程回到自己的执行器", "[jobs.manual]") {
   scheduler jobs{manual_drive};
   manual_executor host{1, 1};
