@@ -12,6 +12,7 @@ function(_caors_check_build_origin)
   set_property(GLOBAL PROPERTY CAORS_BUILD_MODULE_ORIGIN "${source}@${CAORS_PROJECT_VERSION}")
 endfunction()
 _caors_check_build_origin()
+include("${CMAKE_CURRENT_LIST_DIR}/caors_dependency_cache.cmake")
 
 # 输出目标与宿主平台，保留苹果多架构列表。
 function(caors_detect_platform)

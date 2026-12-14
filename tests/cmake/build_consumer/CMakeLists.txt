@@ -13,11 +13,30 @@ else()
   find_package(CaorsBuild CONFIG REQUIRED)
   include("${CaorsBuild_DIR}/caors_testing.cmake")
 endif()
+if(NOT COMMAND caors_cache_source OR DEFINED CAORS_DEPENDENCY_SOURCE_CACHE_DIR
+   OR DEFINED CAORS_DEPENDENCY_LOCK_TIMEOUT OR DEFINED CAORS_DEPENDENCY_OFFLINE)
+  message(FATAL_ERROR "加载缓存函数不应写入宿主选项")
+endif()
 if(NOT COMMAND caors_configure_test OR DEFINED BUILD_TESTING)
   message(FATAL_ERROR "测试模块仅应提供测试配置函数")
 endif()
 if(TARGET caors::caors OR CMAKE_CXX_COMPILER_LOADED OR DEFINED CAORS_PROJECT_VERSION)
   message(FATAL_ERROR "构建模块不应加载 Runtime、编译器或工程版本变量")
+endif()
+
+# 独立宿主只通过参数选择缓存，在离线模式复用本地归档。
+set(root "${CMAKE_CURRENT_BINARY_DIR}/source-fixture")
+file(MAKE_DIRECTORY "${root}/input/pkg" "${root}/archives")
+file(WRITE "${root}/input/pkg/fixture.txt" "fixed payload")
+execute_process(COMMAND "${CMAKE_COMMAND}" -E tar cfz "${root}/local.tar.gz" --format=gnutar pkg
+                WORKING_DIRECTORY "${root}/input" COMMAND_ERROR_IS_FATAL ANY)
+file(SHA256 "${root}/local.tar.gz" sha)
+file(COPY_FILE "${root}/local.tar.gz" "${root}/archives/demo-${sha}.tar.gz")
+caors_cache_source(source NAME demo URL "invalid://offline" SHA256 "${sha}"
+                   MARKER fixture.txt ROOT "${root}" OFFLINE ON TIMEOUT 5)
+file(READ "${source}/fixture.txt" payload)
+if(NOT payload STREQUAL "fixed payload")
+  message(FATAL_ERROR "独立宿主没有取得指定归档")
 endif()
 
 function(check_linkage system request expected)
@@ -35,6 +54,7 @@ endfunction()
 
 unset(BUILD_SHARED_LIBS)
 check_linkage(Windows AUTO SHARED)
+check_linkage(Android AUTO SHARED)
 check_linkage(Linux AUTO SHARED)
 check_linkage(Emscripten AUTO STATIC)
 check_linkage(Other STATIC STATIC)

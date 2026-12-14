@@ -129,12 +129,12 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 | CAORS-014 | **Research** | 已在 [Chrome 宿主测试](../../../tests/web/browser_smoke.cpp)验证虚拟进程环境，URL 和本地存储同名值不进入读取结果。 |
 | CAORS-015 | **Implementation** | 已复用 build_info 提供[受控构建配置](../../reference/platform.md#跨模块构建配置)，在真实插件入口逐字段注入差异并核验长度。配置相同仍须验证运行时身份及领域依赖。 |
 | CAORS-016 | **Implementation** | 待验收。已按 CPB50/CMB10 提取 caors_resolve_linkage，区分宿主未设置与显式 OFF。继续验证实际桌面、Android 与 Web 工具链及宿主覆盖。 |
-| CAORS-017 | **Implementation** | Extend / Verify：保留现有精确版本 Target 复用及缓存锁、校验、staging；按 DPM06/08 解耦项目根及全局 CACHE 配置，公共机制与项目 Adapter 分离；验收显式来源、离线、冲突、父工程及安装消费者。不重写已满足契约的缓存算法。；DPM01–12：显式 PACKAGE/SOURCE 策略、兼容 Parent Target、Host/Target 分离、固定归档与 Bootstrap；TGT03/08–10 最终链接及导出依赖。 |
-| CAORS-018 | **Verification** | Verify：caors_glm INTERFACE 传播 GLM_FORCE_DEPTH_ZERO_TO_ONE，math 组件链接该 target；复用 glm_contract_test，验证父 target、安装消费者、冲突宏和跨模块 ABI。 |
+| CAORS-017 | **Implementation** | 已将[公共缓存函数](../../../cmake/caors_dependency_cache.cmake)与项目选项分开，保留锁、摘要及 staging。已有目标优先核验，缺失时显式选择 PACKAGE 或 SOURCE。已验证源码和独立安装宿主、离线与冲突，见[第三方依赖](../../guides/third-party-dependencies.md)。宿主工具与目标库的交叉编译门禁另见 022。 |
+| CAORS-018 | **Verification** | 复用 caors_glm 和 math/config.h。源码和安装配置共享[外部 GLM 检查](../../../cmake/caors_glm.cmake)。已验证父目标优先、包缺失目标及显式左手坐标系拒绝，跨模块布局还须结合数学验收。 |
 | CAORS-019 | **Verification** | 复用[双插件加载测试](../../../tests/meta/plugin_identity/plugin_identity_test.cpp)与[私有类型绑定](../../../tests/meta/plugin_identity/private_types.cpp)，MSVC 正反加载顺序、首次绑定、迟绑定冲突及重新加载通过。数学类型 GUID 与 GLM 配置另见 018。 |
 | CAORS-020 | **Verification** | 已在[浏览器测试](../../../tests/web/browser_smoke.cpp)验证宿主限次推进、超时预算、关闭后兑现与协程恢复；同步回调开始后须主动返回，预算仅限制继续领取。 |
 | CAORS-021 | **Implementation** | [无异常调用方](../../../tests/no_exceptions/main.cpp)已覆盖实际定时到期、续体不足、睡眠取消和组合撤回。已用 Web 整库与调用方同时启用 -fno-exceptions 复测该入口，包含作业分片、容量拒绝及取消。MSVC 此处仅验证禁用异常的调用方。 |
-| CAORS-022 | **Verification** | CPB/CMB/DPM/TGT/TST/CI 综合验收：纯 CMake source/install 消费、重复加载及版本冲突、父工程与第三方隔离、交叉编译不运行目标程序、离线缓存、Sanitizer 最终链接、测试注册；与250–256共享证据，不重复实施。 |
+| CAORS-022 | **Verification** | 已完成本机 CMake 专项，覆盖纯 CMake 源码与独立安装消费、重复加载、混用来源拒绝、父目标、包模式和离线缓存。交叉编译、Sanitizer 最终链接和固定 SHA 矩阵与 250–256 共享证据，分项验收。 |
 
 ## M2 Memory
 契约：CBS/CBE/CAI01–02/06–07（阶段级映射）。

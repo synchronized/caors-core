@@ -13,19 +13,44 @@
 ## 范围与目标复用
 
 GLM 是 Math 的公共头文件依赖。链接 `caors::caors` 会取得 GLM 头文件和统一的投影配置。
-默认从锁定归档准备头文件，随 CAORS 安装头文件和上游许可证。离线首次构建需要预填 GLM 缓存。
-父工程也可提供同版本的 `glm::glm-header-only` 目标和 `glm_VERSION`，此时安装包在请求聚合入口时通过
-`find_dependency(glm ... EXACT CONFIG)` 复用外部包。仅请求[基础组件](build.md#安装)时无需查找 GLM。两种方式均使用纯头文件实现。
+没有父工程目标时，默认从锁定归档准备头文件，随 CAORS 安装头文件和上游许可证。离线首次构建需要预填 GLM 缓存。
+父工程也可提供同版本的 `glm::glm-header-only` 目标和 `glm_VERSION`，此时安装包在请求数学组件或聚合入口时优先核对已有目标，缺少目标时调用
+`find_package(glm ... EXACT CONFIG)`。显式冲突的坐标系、默认对齐或四元数宏会被拒绝，实际布局仍由数学头文件校验。仅请求[基础组件](build.md#安装)时无需查找 GLM。两种方式均使用纯头文件实现。
 
 Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安装包的传递依赖。
 父项目已提供对应目标时优先复用；Catch2 必须同时有 Catch2::Catch2 与 Catch2::Catch2WithMain，
-并提供匹配的 Catch2_VERSION 或可验证包元数据；ctrack 必须提供 ctrack::ctrack 与匹配的 ctrack_VERSION。
+并提供该目标对应的 Catch2_VERSION；ctrack 必须提供 ctrack::ctrack 与匹配的 ctrack_VERSION。
 不完整、未知或不匹配的版本会失败，不以下载另一份同名目标掩盖冲突。
 关闭测试（含 BUILD_TESTING）或基准后会跳过对应的开发依赖。
 
 缓存 Catch2 使用上游聚合源，并在当前 build/vendor/catch2-compat 生成 catch2/catch_all.hpp
 适配头；不复制或改写共享源码。ctrack 继续使用单头目标与 CTRACK_DISABLE_EXECUTION_POLICY，
 不运行其上游 CMake 项目，不引入可选 TBB、示例或测试。第三方目标不套用 CAORS 的警告即错误策略。
+
+## 依赖来源
+
+`CAORS_GLM_PROVIDER`、`CAORS_CATCH2_PROVIDER` 和 `CAORS_CTRACK_PROVIDER` 分别选择
+`SOURCE`（默认，使用固定归档）或 `PACKAGE`（查找精确版本的 Config 包）。示例命令
+`cmake -S . -B build/local -DCAORS_GLM_PROVIDER=PACKAGE` 使用宿主提供的 GLM 包。
+
+已有父目标时先核验该目标，禁用的开发依赖不解析。包缺失、版本不明或没有提供所需目标时停止配置，
+不会回退到源码下载。配置日志记录各依赖实际选择的来源。交叉编译时，包搜索遵循工具链的
+`CMAKE_FIND_ROOT_PATH` 设置。这里解析的是目标库，宿主工具由构建环境独立提供。
+
+## 独立构建模块
+
+宿主可通过源码入口 `cmake/CaorsBuild.cmake` 或 `find_package(CaorsBuild CONFIG REQUIRED)`
+加载 `caors_cache_source`。加载时不会启用编译器，也不会设置下表中的工程选项。
+调用时明确传入绝对缓存根、离线策略和非负整数锁超时。输出变量接收只读源码目录。
+
+```cmake
+caors_cache_source(dependency_source
+  NAME "${name}" URL "${url}" SHA256 "${sha256}" MARKER "${entry}"
+  ROOT "${cache_root}" OFFLINE ON TIMEOUT 30)
+```
+
+缓存命中时核对完成标记和入口文件。严格验收如需重新解包，应另选干净缓存根并提供已校验的归档。
+可参考[独立消费测试](../../tests/cmake/build_consumer/CMakeLists.txt)。
 
 ## 配置与布局
 
