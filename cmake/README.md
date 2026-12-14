@@ -12,6 +12,8 @@
 | [caors_platform.cmake](caors_platform.cmake) | 检查 Emscripten 静态单线程平台约束 |
 | [caors_dependency_catalog.cmake](caors_dependency_catalog.cmake) | 唯一维护 C++ 开发依赖版本、固定提交、下载地址、摘要及许可证 |
 | [caors_dependency_cache.cmake](caors_dependency_cache.cmake) | 共享只读源码、离线、摘要校验与按项并发锁 |
+| [CaorsBuild.cmake](CaorsBuild.cmake) | 独立的宿主与目标探测、链接类型、警告和消毒器函数，安装组件 CaorsBuild |
+| [caors_testing.cmake](caors_testing.cmake) | 可选的 CTest 标签、超时及工作目录设置 |
 | [caors_warnings.cmake](caors_warnings.cmake) | 警告选项与 `caors_target_compile_warnings()`，选项只作用于目标自身 |
 | [caors_verify_installed_package.cmake](caors_verify_installed_package.cmake) | 检查安装包及迁移后的独立 consumer |
 | [caorsConfig.cmake.in](caorsConfig.cmake.in) | `find_package(caors)` 包配置模板，遵循 CMake 包命名约定 |

@@ -20,18 +20,8 @@ option(CAORS_ENABLE_ASAN "启用 AddressSanitizer" OFF)
 # 显式链接类型只影响 CAORS，AUTO 跟随父工程。
 set(CAORS_LIBRARY_TYPE "AUTO" CACHE STRING "CAORS 链接类型：AUTO、STATIC 或 SHARED")
 set_property(CACHE CAORS_LIBRARY_TYPE PROPERTY STRINGS AUTO STATIC SHARED)
-if(NOT CAORS_LIBRARY_TYPE MATCHES "^(AUTO|STATIC|SHARED)$")
-  message(FATAL_ERROR "CAORS_LIBRARY_TYPE 必须为 AUTO、STATIC 或 SHARED")
-endif()
-if(CAORS_LIBRARY_TYPE STREQUAL "AUTO")
-  if(BUILD_SHARED_LIBS)
-    set(CAORS_EFFECTIVE_LIBRARY_TYPE SHARED)
-  else()
-    set(CAORS_EFFECTIVE_LIBRARY_TYPE STATIC)
-  endif()
-else()
-  set(CAORS_EFFECTIVE_LIBRARY_TYPE "${CAORS_LIBRARY_TYPE}")
-endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CaorsBuild.cmake")
+caors_resolve_linkage(OUT_VAR CAORS_EFFECTIVE_LIBRARY_TYPE REQUEST "${CAORS_LIBRARY_TYPE}")
 set(CAORS_BUILD_SHARED OFF CACHE INTERNAL "CAORS 实际链接模式" FORCE)
 if(CAORS_EFFECTIVE_LIBRARY_TYPE STREQUAL "SHARED")
   set(CAORS_BUILD_SHARED ON CACHE INTERNAL "CAORS 实际链接模式" FORCE)
@@ -91,6 +81,20 @@ endif()
 if(CAORS_BUILD_BENCHMARKS)
   add_subdirectory(benchmarks)
 endif()
+
+write_basic_package_version_file(
+  "${CMAKE_CURRENT_BINARY_DIR}/CaorsBuildConfigVersion.cmake"
+  VERSION "${PROJECT_VERSION}"
+  COMPATIBILITY SameMinorVersion
+  ARCH_INDEPENDENT
+)
+install(
+  FILES cmake/CaorsBuildConfig.cmake cmake/CaorsBuild.cmake cmake/caors_version.cmake
+        cmake/caors_testing.cmake
+        "${CMAKE_CURRENT_BINARY_DIR}/CaorsBuildConfigVersion.cmake"
+  DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/CaorsBuild"
+  COMPONENT CaorsBuild
+)
 
 configure_package_config_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/cmake/caorsConfig.cmake.in"

@@ -150,7 +150,7 @@ ctest --preset linux-gcc-static-debug
 | 选项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `CAORS_LIBRARY_TYPE` | `AUTO` | CAORS 独立链接类型：AUTO、STATIC、SHARED |
-| `BUILD_SHARED_LIBS` | 未设置时等效 `OFF` | 宿主全局选项，仅在 CAORS 链接类型为 AUTO 时跟随 |
+| `BUILD_SHARED_LIBS` | 未设置时按目标平台选择 | 宿主全局选项，仅在 CAORS 链接类型为 AUTO 时跟随 |
 | `CAORS_BUILD_TESTING` | 顶层 `ON`，子项目 `OFF` | 是否构建测试目标；还需 BUILD_TESTING 启用 |
 | `CAORS_BUILD_EXAMPLES` | 顶层项目为 `ON` | 是否构建示例目标 |
 | `CAORS_BUILD_EXAMPLE_TESTING` | `ON` | 测试启用时是否同时构建示例 |
@@ -279,6 +279,29 @@ consumer 覆盖基础 API 与序列化、Execution、Async 协程、共享宿主
 不要把 CAORS DLL/SO 随意复制回源码树，也不要永久修改开发机器的全局搜索路径。host、plugin 和
 其他跨边界模块仍需遵守相同编译器、标准库、架构和运行时兼容性要求。
 
+### 单独使用 CaorsBuild
+
+只需构建辅助函数时，在工程配置后执行
+`cmake --install build/windows-msvc-debug --component CaorsBuild --prefix build/tools`。
+以安装前缀配置消费者的 `CMAKE_PREFIX_PATH`，再加载模块。源码树也可以直接
+`include("${CAORS_SOURCE_DIR}/cmake/CaorsBuild.cmake")`。同一次配置应使用同一来源和版本。
+
+```cmake
+find_package(CaorsBuild CONFIG REQUIRED)
+caors_detect_platform(PREFIX target)
+caors_resolve_linkage(OUT_VAR mode REQUEST AUTO)
+```
+
+`target_SYSTEM` 和 `target_ARCH` 表示目标，`target_HOST_SYSTEM` 与 `target_HOST_ARCH` 表示宿主。
+加载本身不启用语言、不下载依赖。启用 CXX 后可调用 `caors_detect_compiler(PREFIX tool LANGUAGE CXX)`，
+分别读取 `tool_ID`、`tool_VERSION` 和 `tool_FRONTEND_VARIANT`。
+对已创建的自有目标使用 `caors_target_warnings(app LEVEL STRICT WARNINGS_AS_ERRORS ON)`。
+GCC 或 GNU 前端的 Clang 可用 `caors_target_sanitizers(app SANITIZERS address undefined)`，
+需工具链提供相应运行库。静态库将链接选项传给最终链接目标。
+
+需要设置测试属性时可选用 `include("${CaorsBuild_DIR}/caors_testing.cmake")`。宿主自行启用 CTest，
+用原生 `add_test` 注册后，在同一目录调用 `caors_configure_test(my_test TIMEOUT 90 LABELS integration)`。
+
 ### 安装验证脚本
 
 维护者可以在 producer 已配置并构建后运行完整验证：
@@ -309,7 +332,8 @@ cmake \
 ## 嵌入宿主与依赖复用
 
 `CAORS_LIBRARY_TYPE` 为 `AUTO`（默认）、`STATIC` 或 `SHARED`，AUTO 跟随 `BUILD_SHARED_LIBS`，
-显式模式不改变宿主全局选项。导出宏与测试使用 CAORS 实际模式；子项目默认关闭自身测试。
+包括明确设置的 OFF。未设置时 Windows、Linux、Darwin、FreeBSD 和 Android 默认共享库，Emscripten 默认静态库，
+其他系统需要显式指定。Emscripten 拒绝共享库。显式模式不改变宿主全局选项。导出宏与测试使用 CAORS 实际模式；子项目默认关闭自身测试。
 测试启用还需 `BUILD_TESTING`；关闭测试不创建 Catch2，关闭 benchmark 不创建 ctrack。
 外部 Catch2 需要同时提供 `Catch2::Catch2` 和 `Catch2::Catch2WithMain`，已验证版本为 3.15.0；
 通过包元数据或 `Catch2_VERSION` 声明实际版本。外部 ctrack 使用 `ctrack_VERSION=1.1.0`。

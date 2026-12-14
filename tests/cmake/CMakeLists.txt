@@ -44,4 +44,20 @@ add_test(NAME caors.cmake.dependency_cache
     "-DCAORS_SOURCE_DIR=${CAORS_ROOT_DIR}"
     "-DCAORS_TEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/dependency-cache-contract"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/dependency_cache_test.cmake")
-set_tests_properties(caors.cmake.dependency_cache PROPERTIES TIMEOUT 90)
+include("${CAORS_ROOT_DIR}/cmake/caors_testing.cmake")
+caors_configure_test(caors.cmake.dependency_cache TIMEOUT 90 LABELS cmake)
+
+add_test(NAME caors.cmake.build_consumer
+  COMMAND ${CMAKE_COMMAND} -S "${CMAKE_CURRENT_SOURCE_DIR}/build_consumer"
+    -B "${CMAKE_CURRENT_BINARY_DIR}/build_consumer"
+    "-DCAORS_BUILD_SOURCE=${CAORS_ROOT_DIR}")
+caors_configure_test(caors.cmake.build_consumer TIMEOUT 90 LABELS cmake)
+
+foreach(case IN ITEMS web_shared unknown_target mixed_sources)
+  add_test(NAME caors.cmake.reject_${case}
+    COMMAND "${CMAKE_COMMAND}"
+      "-DCAORS_BUILD_SOURCE=${CAORS_ROOT_DIR}"
+      "-DCASE=${case}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/check_build_rejection.cmake")
+  caors_configure_test(caors.cmake.reject_${case} TIMEOUT 90 LABELS cmake)
+endforeach()
