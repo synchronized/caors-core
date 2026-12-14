@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 新增[拥有型诊断报告](docs/reference/error.md#跨模块诊断报告)，支持有界原因链、UTF-8 截断及插件卸载后的诊断读取。
+
 - 新增[非抛出结果观察](docs/reference/tasks.md#非抛出观察)和
   [单消费者外部完成](docs/reference/tasks.md#外部完成通知)，支持独占值交付。
   `completion_source` 布局改变，完成后不再保活结果。使用这些类型的库、宿主和插件须一起重编译。

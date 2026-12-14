@@ -163,20 +163,20 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-050 | **Implementation** | 待验收。按 CCE45–49 迁移 error/result 查询，保留存储及自由函数 ok/fail。继续核对真实下游调用、分类寿命与 060、063 回归。 |
-| CAORS-051 | **Verification** | Verify：复用 erased_storage_test.cpp：布局拒绝、inline relocation、heap 地址保持、异常候选回滚及内存平衡已有断言；剩余分配故障、模块寿命及实际运行。 |
-| CAORS-052 | **Verification** | Verify：复用 storage_test.cpp：128 对齐、不可移动、多继承调整、非虚析构、移动赋值及构造异常回收已有断言；剩余模块寿命及实际运行。 |
-| CAORS-053 | **Verification** | Verify：复用 erased_storage_test.cpp：空函数指针、引用返回、拒绝临时引用、move-only 参数已有断言；剩余 noexcept、空调用契约及实际运行。 |
-| CAORS-054 | **Verification** | Verify：Callable 并发由目标同步，核验实际调用约束 |
-| CAORS-055 | **Implementation** | Extend / Verify：CCE19–24；现有 error 为轻量借用分类，检索等价报告后补齐拥有型有界 Report；不引入平行 Result。 |
-| CAORS-056 | **Implementation** | Extend / Verify：采集时复制分类显示名、数值及消息；分类名称不是稳定身份，不保存卸载后可调用的 category 指针。 |
-| CAORS-057 | **Implementation** | Extend / Verify：有界 Cause Chain、截断及部分缺失状态；不强制逐层包装，核验预算及 UTF-8 边界。 |
-| CAORS-058 | **Implementation** | Extend / Verify：报告构造分配失败不得覆盖原始错误；故障注入覆盖文本、原因和容量耗尽，不承诺无条件完整报告。 |
-| CAORS-059 | **Verification** | Verify：error/category 借用提供者寿命；验证宿主保活或卸载前拥有型采集，覆盖 DLL 卸载后的报告读取；依赖 055–058 的实际报告能力。 |
-| CAORS-060 | **Verification** | Verify：category_test.cpp 已有同值异类、code 往返、第三方标准分类、零成功及 pending 断言；仅补跨 DLL 寿命与 050 迁移回归及实际运行证据。 |
-| CAORS-061 | **Verification** | Verify：共享 030/051/052 的 allocator/block/storage 测试；剩余资源寿命、跨模块释放及实际运行。 |
-| CAORS-062 | **Research** | Lifetime Attachment 研究 |
-| CAORS-063 | **Integration** | Caors 独立消费者验证 CCE45–49、跨模块分类及报告寿命；实际下游调用点迁移由对应项目实施验收。 |
+| CAORS-050 | **Implementation** | 仓内迁移已完成。[状态测试](../../../tests/error/status_test.cpp)验证零值、非零值和禁用 bool。Meta 构建器的同名查询为独立接口。真实下游调用由对应项目验收。 |
+| CAORS-051 | **Verification** | 已验证[擦除存储](../../../tests/core/foundation_storage/erased_storage_test.cpp)的布局拒绝、搬迁、堆地址保持、构造异常及分配失败保留原值。模块寿命见 061。 |
+| CAORS-052 | **Verification** | 已验证[独占对象](../../../tests/core/foundation_storage/storage_test.cpp)的对齐、不可移动对象、多继承、非虚析构、赋值与异常回收。模块寿命见 061。 |
+| CAORS-053 | **Verification** | 已验证普通及 noexcept 回调的构造约束、引用与只移动参数，复用[空调用子进程](../../../tests/config/check-fatal.cmake)检查终止诊断。 |
+| CAORS-054 | **Verification** | 已验证稳定句柄并发调用，目标用原子计数同步，所有调用返回后再释放。不承诺任意可变目标并发安全。 |
+| CAORS-055 | **Implementation** | 已实现[拥有型诊断报告](../../reference/error.md#跨模块诊断报告)，固定条目与文本预算，复用 result 的自定义错误分支。 |
+| CAORS-056 | **Implementation** | 采集分类显示名、数值和消息。重名分类仍按原身份区分，报告不持有分类指针。 |
+| CAORS-057 | **Implementation** | 已实现只引用已有条目的父索引、完整 UTF-8 码点截断及信息缺失标志。 |
+| CAORS-058 | **Implementation** | 已覆盖[格式化分配失败、原因链与容量耗尽](../../../tests/error/diagnostic_report_test.cpp)，报告本身使用内联存储，保留原错误。 |
+| CAORS-059 | **Verification** | 已验证[插件卸载后读取快照](../../../tests/platform/callback_lifetime/host.cpp)，借用分类仅在加载期间使用。 |
+| CAORS-060 | **Verification** | 复用[分类测试](../../../tests/error/category_test.cpp)，另在加载模块中验证外部分类往返和 ok/failed 查询。 |
+| CAORS-061 | **Verification** | 共享运行时下由插件构造擦除对象和独占对象，宿主释放并核对资源余额及析构次数，随后排空回调再卸载。 |
+| CAORS-062 | **Research** | 已完成[代码寿命附件边界研究](../../design/core-error-lifetime.md#代码寿命附件的适用边界)，保留宿主显式持有，不引入通用令牌。 |
+| CAORS-063 | **Integration** | 由[独立安装消费者](../../../tests/installed_package/components/core.cpp)验证错误查询及自定义报告，结合 059–061 验证跨模块寿命。下游 Shader 和 Asset 语义在对应项目接入时验证，不阻塞本库独立消费。 |
 
 ## M4 Async
 契约：CAE/CAI20–24（阶段级映射）。

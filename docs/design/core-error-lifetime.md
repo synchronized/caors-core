@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 CAORS contributors -->
 
 # Caors Core / Error / Code Lifetime — v0.264
-CCE01–49 已确认；CAI03–05 实施验收待完成。
+CCE01–49 已确认。当前实现与验收进度见[实施计划](../plans/caors/implementation-plan.md#m3-core)。
 
 - CCE01: 保留 erased_storage 作为非反射擦除存储
 - CCE02: 不新增重复通用 Any
@@ -52,13 +52,21 @@ CCE01–49 已确认；CAI03–05 实施验收待完成。
 ## 实施摘要
 正常领域失败以显式 Error/Result 为主，允许受控 Exception；Result 与 noexcept 独立，try_ 表示预期失败有显式路径而非非抛出保证。Adapter、执行设施、C ABI、模块 ABI 与析构/删除器须明确异常边界，不允许异常逃逸禁止传播的边界。无异常构建须具备独立正常失败路径，不假设标准容器分配失败可恢复。区分领域失败、外部输入错误、契约违规及内部不变量失败；Assert 不替代 Release 必要验证，内部不变量失败按领域隔离、停止或 Fatal（B05-D04/D06）。
 类型化构建入口生成 storage_ops 与领域操作表；32 字节 SBO 不保证地址稳定，非移动对象使用堆；借用 allocator 和操作代码必须保活至实际清理完成；Payload 存储与共享控制块寿命分别覆盖，存在弱引用时控制块 allocator 必须持续至最后控制块释放。最后共享引用不保证在创建线程释放；领域亲和清理必须可靠接纳并 Drain，不依赖普通业务 post 成功。unique_function 可变调用不保证并发；每次 Graph Execution 独立状态。owned_object 保留完整对象地址及调整后视图。
-Error 保持轻量；有界拥有型 report 支持条目、文本预算、parent index、截断/部分缺失；失败不覆盖原错误。Result 自定义 E 签名待验证。长期报告捕获 domain/value/description，不将名称作为类别身份。
+Error 保持轻量；有界拥有型 report 支持条目、文本预算、parent index、截断/部分缺失；失败不覆盖原错误。报告可作为 [result 自定义错误类型](../reference/error.md#跨模块诊断报告)。长期报告捕获 domain/value/description，不将名称作为类别身份。
 宿主关闭接纳、解除注册、排空调用及异步工作、销毁依赖对象、释放 allocator/操作表等，最后在宿主合法执行域卸载。可选 attachment 需验证 move assignment 与活动调用；不强制 token。插件静态字符串在接纳时复制或保活。
 ## 任务
 CAI03-A 存储/Callable 测试；B Granit Feature；C Gneiss Builder；D Graph 并发。CAI04-A Error/Result 审计；B 有界报告；C Shader/Asset 验收。CAI05-A 动态库寿命；B Generation 卸载；C Error/Logger；D 可选 attachment 研究。
 
 ## v0.118 — Error API 修订（已确认）
-CCE17 保留轻量 error，新增 CCE45–48：CCE45 成员 ok() const noexcept / failed() const noexcept；CCE46 删除 error 的 operator bool 和 succeeded()；CCE47 删除冲突的静态 error::ok()，成功用 error{} 或 errc::success，默认零成功、非零失败及 category 保持；CCE48 审计全部调用点、模板约束、静态工厂和跨模块消费者，result 的 bool 成功语义不变。此为目标契约，固定源码尚未实现。
+CCE17 保留轻量 error，新增 CCE45–48：CCE45 成员 ok() const noexcept / failed() const noexcept；CCE46 删除 error 的 operator bool 和 succeeded()；CCE47 删除冲突的静态 error::ok()，成功用 error{} 或 errc::success，默认零成功、非零失败及 category 保持；CCE48 审计全部调用点、模板约束、静态工厂和跨模块消费者，result 的 bool 成功语义不变。当前行为见[错误参考](../reference/error.md)。
 
 ## v0.119 — Result API（已确认）
-CCE49：result<T,E> 提供成员 ok()/failed()，保留 has_value() 和显式 bool（真为成功），移除 succeeded()；保留 caors::ok()/fail() 自由函数。Error 继续遵守 CCE45–48，无 bool。CAORS-050 实施，CAORS-063 消费者验收；固定源码尚未实现。
+CCE49：result<T,E> 提供成员 ok()/failed()，保留 has_value() 和显式 bool（真为成功），移除 succeeded()；保留 caors::ok()/fail() 自由函数。Error 继续遵守 CCE45–48，无 bool。CAORS-050 实施，CAORS-063 消费者验收；当前行为见[result 参考](../reference/error.md#result)。
+
+## 代码寿命附件的适用边界
+
+CAORS-062 本轮保留宿主显式持有库句柄的方式。[动态库回归](../../tests/platform/callback_lifetime/host.cpp)
+中，宿主在模块仍加载时释放擦除对象和独占对象，排队回调则把库句柄与载荷一起移入任务。
+正常调用和启动前取消均先执行模块析构，再在宿主线程卸载。普通回调和擦除对象无需额外引用计数。
+若下游模块代际需要跨执行域延迟卸载，需先确定停止接纳、活动调用排空、移动赋值时旧对象清理
+和最终卸载所在的执行域，再评估可选附件。本批不增加通用插件管理器。
