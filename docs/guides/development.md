@@ -112,6 +112,29 @@ clang-tidy src/caors/version.cpp -p build
 
 `include/caors/version.h.in` 包含 CMake 占位符，不直接使用 `clang-format` 格式化；需要检查时以生成后的 `version.h` 为准。
 
+## 维护 Agent 规范
+
+根 `AGENTS.md` 和共享 Skill 由 `synchronized/engineering-agent-spec` 生成。项目输入见
+[manifest](../../.agent-spec/manifest.json)、[项目上下文](../../.agent-spec/project-profile.md)、
+[工程约束](../../.agent-spec/project-workflow.md) 和 [开发流程适配](../../.agent-spec/adapters/dev-flow/project-adaptation.md)。
+修改项目规则时编辑这些输入，按影响调整对应版本，保留独立的项目 Skill。
+
+从 CAORS 根目录使用共享仓库的 CLI。下列 PowerShell 示例中，`$cli` 指向共享仓库的
+`tools/agent_spec.py`，`$bundle` 指向固定 ZIP，`$sha` 是经可信渠道核对的 SHA-256。
+复用当前版本时按 [lock.json](../../.agent-spec/lock.json) 匹配原始 ZIP 和摘要。相同版本号的重打包文件可能有不同摘要。
+先审查预览，确认写入范围后再执行更新。
+
+```powershell
+python $cli diff --project . --bundle $bundle --sha256 $sha
+python $cli update --project . --bundle $bundle --sha256 $sha --apply
+python $cli check --project .
+python $cli verify --project .
+python $cli diff --project . --bundle $bundle --sha256 $sha
+```
+
+使用原版 rc.9 CLI 时，将预览命令的 `diff` 换为不带 `--apply` 的 `update`。
+确认每步成功、最后预览无差异，再将输入、生成文件与锁文件一起提交。
+
 ## 工作树
 
 从主检出根目录创建附加工作树，统一放在 `.worktrees/<主题>`。同一任务复用已有工作树。从附加工作树内开始新任务时，先回到主检出根目录，避免嵌套。以下命令以一个新功能为例：
@@ -165,7 +188,7 @@ git worktree list
 
 ### 核对 PR 去向
 
-Agent 可以使用仓库的 [`caors-dev-flow` Skill](../../.agents/skills/caors-dev-flow/SKILL.md)。也可以从仓库目录用 Python 3 和已登录的 GitHub CLI 直接查询，例如：
+Agent 可以使用仓库的 [共享 dev-flow](../../.agents/skills/dev-flow/SKILL.md) 和 [CAORS 适配说明](../../.agents/skills/dev-flow/references/project-adaptation.md)。也可以从仓库目录用 Python 3 和已登录的 GitHub CLI 直接查询，例如：
 
 ```sh
 python scripts/pr_flow.py --base main --integration feature/v0.10-foundation

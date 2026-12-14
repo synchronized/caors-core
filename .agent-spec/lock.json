@@ -1,0 +1,39 @@
+{
+  "agent_spec": {
+    "bundle_sha256": "c833da7f91f2ba02fc57624cd04386c9c4ad62cb6e6f91a4306adea0a9dc8dab",
+    "commit": "7e2d6752d51c2d08ef581cdcc00009a05c42a853",
+    "files_sha256": "16d43037b49ac25612640c6885169dfaa308379d14388323a51deec87bf68183",
+    "release": "1.0.0-rc.9",
+    "source": "synchronized/engineering-agent-spec"
+  },
+  "files": {
+    ".agents/skills/architecture-design/SKILL.md": "f52ab90d5543897de2afa5b46ade09273c552ea969354f61f37c3bf0c7f4ae20",
+    ".agents/skills/delivery-verification/SKILL.md": "45ff0e628e53167c70d376691e5670f53a4b4c877c202d1ca457c7045997064d",
+    ".agents/skills/design-evaluation/SKILL.md": "4b2811c2b4d84ba401fa073aed9c42289b7006a44ba1004ba362e8a0e03a0c76",
+    ".agents/skills/dev-flow/SKILL.md": "50524a774877f2a6ca25b99dfa314bea10d20557947f2f73fd2d1ccc2437d05c",
+    ".agents/skills/dev-flow/references/project-adaptation.md": "f7a0b4a27d60d551a17dad9c8101b7c947d51cb190e874cd0a3c8fc8d6129bed",
+    ".agents/skills/documentation-maintenance/SKILL.md": "63fbbc452a7e688ea11d41426290776680288aeb3fc71c425aab0a62e1be37c4",
+    ".agents/skills/engineering-review/SKILL.md": "26b042e35140f36d18b40747e39e061da3592edf5e7daf26d8c7d3b3944ab3aa",
+    ".agents/skills/engineering-task/SKILL.md": "ebba704961644d3fdf025153dfac33b41463ca8ad918c60fd8435e1793a79851",
+    ".agents/skills/experimental-validation/SKILL.md": "394593b04238740f38a4d9c6ac43113d03e3206cb139499a8ed184c705d034f6",
+    ".agents/skills/problem-framing/SKILL.md": "0cef29c5af286a24d5547de98504e8e95501ef7bfbce103435f88b2c78064292",
+    ".agents/skills/source-investigation/SKILL.md": "1e42cddad67f489943c8af6479affd410e04c038f5c74531a2eb2688e0836103",
+    ".agents/skills/technical-investigation/SKILL.md": "5b45fc2cc40c07a06dc8c3a63bc467ee8002cf49cac7347204ae25ab3b00cf33",
+    "AGENTS.md": "f5db6c40b3ef92b706f961708e014b5b705fc331f089942fd250479d6e3c8025"
+  },
+  "inputs": {
+    ".agent-spec/adapters/dev-flow/project-adaptation.md": "f7a0b4a27d60d551a17dad9c8101b7c947d51cb190e874cd0a3c8fc8d6129bed",
+    ".agent-spec/manifest.json": "fcb83743228b822616b953a74f572b3efa7fff929fda45c1798848a826d238f5",
+    ".agent-spec/project-profile.md": "d5b7daad0b200257bd4e912d12b8e0ff3a520ac9b555e6d3f9b1341e739c8031",
+    ".agent-spec/project-workflow.md": "958d444fff4f51c5ca69f5cca6be380cc0f4d0c766c419820184b199daa90bbe"
+  },
+  "project": {
+    "adapters": [
+      "dev-flow"
+    ],
+    "id": "caors",
+    "profile_version": "1.0.0",
+    "workflow_version": "1.0.0"
+  },
+  "schema_version": 1
+}
