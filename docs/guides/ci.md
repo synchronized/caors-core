@@ -47,18 +47,32 @@ Debug、Windows 的 clang++ 驱动和 Visual Studio generator presets 可在本�
 
 ## 手动运行与记录
 
-先推送需要验证的同一分支，再运行实际存在的 workflow：
+先核对目标提交和已有运行。等效检查已排队或正在运行时，跟踪该次结果。
+本机无法覆盖某项风险时，可在授权范围内针对已推送的分支选择单项。Linux 和 Windows
+使用 `preset` 指定[常规矩阵](#常规矩阵)中的完整预设名，Linux Stress 使用 `suite` 选择 `asan` 或 `tsan`。
+以下命令按需选用，`<branch>` 替换为实际分支。
+
+```sh
+gh run list --workflow linux.yml --branch <branch>
+gh workflow run linux.yml --ref <branch> -f preset=linux-clang-ubsan
+gh workflow run windows.yml --ref <branch> -f preset=windows-msvc-static-release
+gh workflow run linux-stress.yml --ref <branch> -f suite=tsan
+```
+
+省略选择参数或选择 `full` 运行该工作流的全部任务。每周定时运行保留全部常规组合。
+Web 仍只有一个任务。单项复验不能替代项目要求的完整验收。
 
 ```sh
 gh workflow run linux.yml --ref <branch>
 gh workflow run windows.yml --ref <branch>
 gh workflow run linux-stress.yml --ref <branch>
 gh workflow run emscripten.yml --ref <branch>
-gh run list --workflow linux.yml --branch <branch>
 ```
 
-命令中的 `<branch>` 需替换为实际分支。记录运行 URL、head SHA、环境、通过/失败和未验证范围。
-同一 workflow/ref 的新运行会取消未完成的旧运行；旧运行的取消或部分通过不代表新提交通过。
+记录运行 URL、head SHA、环境、通过/失败和未验证范围。
+Linux、Windows 和 Linux Stress 按工作流、分支或标签、触发方式和选择范围分组。
+同组新运行会取消未完成的旧运行，单项与全量互不取消。Web 仍按工作流和引用分组。
+旧运行的取消或部分通过不代表新提交通过。
 需要等待时使用已确认的 run ID 查看结果，不通过空提交反复触发观察 CI。
 
 版本开发期间，目录或命名空间迁移、调用方调整、测试修正，默认在本机运行受影响的构建、测试和必要的安装消费验证。提交、推送、子 PR 合入临时集成分支，以及修正后 SHA 变化，本身都不触发手动 Actions。

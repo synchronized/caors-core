@@ -2,9 +2,18 @@ name: Linux Stress
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: 选择专项，full 运行全部专项
+        type: choice
+        default: full
+        options:
+          - full
+          - asan
+          - tsan
 
 concurrency:
-  group: linux-stress-${{ github.ref }}
+  group: linux-stress-${{ github.ref }}-${{ github.event_name }}-${{ inputs.suite || 'full' }}
   cancel-in-progress: true
 
 permissions:
@@ -17,6 +26,7 @@ env:
 
 jobs:
   linux-stress:
+    if: inputs.suite == 'full' || inputs.suite == 'asan'
     name: Shared · Clang ASan Stress
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -77,6 +87,7 @@ jobs:
           if-no-files-found: warn
 
   linux-tsan:
+    if: inputs.suite == 'full' || inputs.suite == 'tsan'
     name: Shared · Clang TSan 并发契约
     runs-on: ubuntu-24.04
     timeout-minutes: 45
