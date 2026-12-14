@@ -1,9 +1,9 @@
 {
   "agent_spec": {
-    "bundle_sha256": "1651d1ffc5f0e2cd65fa2de2267e2dfd8cea815e6981f3fe6bc5f666ed72aaf5",
-    "commit": "51118169ad4b47b35da0e8879903135fe22dfe8e",
+    "bundle_sha256": "da725a8133e29b95f05f19acd969e79cfb99bc651c6ac846a1c89a7c8d18f9f9",
+    "commit": "a3efb5e385525522c2503a2c8013ad192a199df8",
     "files_sha256": "1ec67f2179f544edafa0bca7bcc9978d31e70c32bc629826abc3f7ef7ebb9db4",
-    "release": "1.0.0-rc.9",
+    "release": "1.0.0-rc.10",
     "source": "synchronized/engineering-agent-spec"
   },
   "files": {
