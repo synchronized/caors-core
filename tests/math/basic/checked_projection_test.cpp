@@ -58,13 +58,19 @@ TEST_CASE("反向透视保持近面精度并允许无限远面", "[math][reverse
         CHECK(std::abs(depth(far_z)) < 1e-15);
     }
   }
-  CHECK_FALSE(try_reverse_z_perspective(1., 1., 1., 1.));
-  CHECK_FALSE(try_reverse_z_perspective(1., 0., 1., inf));
-  CHECK_FALSE(try_reverse_z_perspective(0., 1., 1., inf));
-  CHECK_FALSE(try_reverse_z_perspective(1., 1., -1., inf));
-  CHECK_FALSE(try_reverse_z_perspective(1., 1., 1., std::numeric_limits<double>::quiet_NaN()));
-  CHECK_FALSE(try_reverse_z_perspective(1., 1., std::numeric_limits<double>::min(),
-                                        std::numeric_limits<double>::max()));
+  // 逐组传入，避免 MSVC 在优化无效常量参数时对校验后的除法误报 C4723。
+  constexpr double invalid[][4] = {
+      {1., 1., 1., 1.},
+      {1., 0., 1., inf},
+      {0., 1., 1., inf},
+      {1., 1., -1., inf},
+      {1., 1., 1., std::numeric_limits<double>::quiet_NaN()},
+      {1., 1., std::numeric_limits<double>::min(), std::numeric_limits<double>::max()},
+  };
+  for (const auto& [fov, aspect, near_z, far_z] : invalid) {
+    CAPTURE(fov, aspect, near_z, far_z);
+    CHECK_FALSE(try_reverse_z_perspective(fov, aspect, near_z, far_z));
+  }
 }
 
 TEST_CASE("受检透视投影保留四种坐标约定下的有限与无限远面", "[math]") {
