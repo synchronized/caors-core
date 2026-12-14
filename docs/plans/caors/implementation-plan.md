@@ -238,19 +238,19 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-120 | **Verification** | Verify：保留不可变 Value、严格种类、NaN/零逻辑相等及进程内 `value::hash`；核验共享载荷、UTF-8、Builder 资源寿命及逻辑相等规则，为 Canonical Profile 提供已核验语义。 |
-| CAORS-121 | **Verification** | Verify：保留 `identified_sequence`；核验元素身份与位置分离、地址稳定、插入回滚及 allocator；为 Anchor 扩展确认现有身份/存储语义。 |
-| CAORS-122 | **Implementation** | Extend：现有下标 API 未提供稳定 Anchor；补 Begin/End/Before/After 解析 |
-| CAORS-123 | **Implementation** | Extend / Verify：复用现有 insert 与最终下标 move；移动先排除源 |
-| CAORS-124 | **Implementation** | Extend：缺失及自引用 Anchor 拒绝，不静默回退 |
-| CAORS-125 | **Implementation** | Verify / Extend：已有结构化 `value_path`；核验持久 Codec、Step 类型、严格键及逻辑字段名 round-trip；不把 Data Path 与 Meta Path 合并。 |
-| CAORS-126 | **Implementation** | Extend / Verify：复用 value_path；核验 Native 路径解析及跨代权限，不把逻辑路径当原生地址 |
-| CAORS-127 | **Verification** | Value Ref（Verify）：保留现有位置模型；值 getter 拥有 any、引用 getter 借用入口；核验 mutable borrow 授权、setter 失败及跨代拒绝，不承诺领域事务 |
-| CAORS-128 | **Verification** | Verify：审计现有 JSON/MessagePack Reader/Writer；区分 Authoring、Runtime、Wire、Canonical 用途；核验输入字节、深度、节点、集合、字符串、二进制及输出限制，记录现有分配/工作量预算缺口；允许直接 Reader/Writer 或领域 Codec，不强制 Value 中间树。 |
-| CAORS-129 | **Implementation** | Extend / Verify：建立版本化 Canonical Profile；基于 CDI55–59 核验 NaN/零、逻辑种类、严格键、身份模式、Tag 及 Schema Fingerprint 输入边界；Fingerprint 基于逻辑 Schema，不依赖节点顺序或 C++ ABI；不默认新增格式。 |
-| CAORS-130 | **Implementation** | Verify / Extend：复用现有格式测试，补跨平台 Canonical Golden Vectors；覆盖逻辑等价 Schema 的节点重编号、递归及不可达节点规则，并验证同版本不同 Fingerprint 诊断；具体字节规则在审计后冻结。 |
+| CAORS-120 | **Verification** | 复验[逻辑相等与哈希](../../../tests/data/value/value_test.cpp)、[UTF-8 与构建资源寿命](../../../tests/data/value/builder_numeric_test.cpp)和不可变载荷共享。进程内哈希不作为持久摘要。 |
+| CAORS-121 | **Verification** | 已在[序列测试](../../../tests/data/value/patch_test.cpp)验证身份与顺序分离、重排地址、跨资源复制、逐点插入失败回滚及重试。 |
+| CAORS-122 | **Implementation** | 已实现[身份序列锚点](../../reference/data.md#身份序列锚点)，按当前值解析首尾和指定元素前后位置。 |
+| CAORS-123 | **Implementation** | 生成既有 sequence_insert 与 sequence_move 操作。已验证排除源后双向移动、相邻不变及逆补丁恢复。 |
+| CAORS-124 | **Implementation** | 拒绝缺失、自引用、nil 参照、首尾多余身份和位置序列混用，未引入自动回退。 |
+| CAORS-125 | **Implementation** | 已实现[持久逻辑路径](../../reference/data.md#持久逻辑路径)，[自描述格式复验](../../../tests/serialization/value/path_codec_test.cpp)覆盖步骤、逻辑名、严格键、完整标记、未知格式及 wasm32 下标范围。 |
+| CAORS-126 | **Implementation** | 已复验[原生路径](../../../tests/meta/value/value_path_test.cpp)。逻辑字段往返后按当前注册代解析，拒绝旧代读、写与可写定位。 |
+| CAORS-127 | **Verification** | 已复验临时 getter 保活、借用授予、只读限制和 setter 拒绝。原生位置不保证领域事务。 |
+| CAORS-128 | **Verification** | 已审计[格式用途和预算](../../reference/serialization.md#格式用途和预算)，[双向用例](../../../tests/serialization/value/format_limits_test.cpp)覆盖自描述输入与输出字节、深度、节点、集合、字符串和二进制。未提供总分配或 CPU 硬上限。 |
+| CAORS-129 | **Implementation** | 已实现[规范编码 v1](../../reference/serialization.md#规范编码-v1)，复用自描述 MessagePack。固定浮点、严格键、身份与 Tag 语义，按逻辑图计算带域的 SHA-256。 |
+| CAORS-130 | **Implementation** | 已补[固定向量](../../../tests/serialization/value/canonical_test.cpp)，覆盖递归、重编号、不可达、同版本摘要变化及约束。Windows 和 Web 复用同一测试源。 |
 | CAORS-131 | **Research** | Research：依据 CDI60 / CAI16 评估是否需要独立持久 Hash Sink 或增量编码；先测量现有 Writer/Codec 与 Canonical Profile 的实际需求，不默认新增 API、格式或 Release Gate。 |
-| CAORS-132 | **Implementation** | Verify / Extend：保留不可变 Patch Candidate、逆序 Inverse；核验 Diff 工作量与 CPU 时间分离，以及输入字节、分配、输出限制；Patch Batch 不默认承诺原子强保证。 |
+| CAORS-132 | **Implementation** | 已复验[候选、逆序和失败重试](../../../tests/data/value/patch_test.cpp)，新增独立输出操作数上限。结构工作量不计 CPU 时间、分配和载荷字节，见[边界](../../reference/data.md#差异输出预算)。 |
 | CAORS-133 | **Research** | Benchmark |
 | CAORS-134 | **Implementation** | Implement / Extend：审计现有 `type_guid_traits`、`value_record.type`、`schema_record.type`、`record_revision.type` 的 GUID 使用；实现独立强类型 `caors::meta::stable_type_id`（底层 `caors::guid`，不是 alias），显式构造/转换及比较、Hash、持久 Codec/注册映射；身份由显式声明/注册确定，不提供随机生成入口。保留既有已声明 GUID 值；不替代 Native `type_id`、Registry-local Handle、Schema Version 或 Fingerprint；核验重命名保留身份、重复注册拒绝、跨进程/注册代 round-trip、无额外分配及 ABI/消费者影响。 |
 | CAORS-135 | **Implementation** | Extend / Verify：复用现有引用扫描与委托；复合地址使用 Record/Codec 表达 `instance_path` / `object_id`；核验结构化路径、循环/重复/未加载目标、预算及 Unsupported 状态；Unsupported Scan 不得报告为无引用。 |

@@ -42,6 +42,9 @@ add_executable(caors_web_protocol_test
   ../jobs/scheduler/manual_drive_test.cpp
   ../jobs/scheduler/scheduler_test.cpp
   ../serialization/messagepack/map_key_test.cpp
+  ../serialization/value/path_codec_test.cpp
+  ../serialization/value/format_limits_test.cpp
+  ../serialization/value/canonical_test.cpp
   ../serialization/value_depth/record_depth_test.cpp
   ../platform/system/environment_test.cpp
   ../platform/system/system_test.cpp

@@ -404,6 +404,42 @@ auto field = property.metadata().find<caors::serialization::field>();
 
 对已注册的独占多态对象调用 `json::restore_into(plan, owner, text)`。冻结计划根据类型 GUID 选择当前注册代允许的派生类型，验证并构造载荷后替换目标。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
 
+### 格式用途和预算
+
+Authoring 可用具名字段的普通 JSON，Runtime 可按冻结契约读取普通 MessagePack。
+Wire 需要双方约定契约或使用自描述信封。直接 Reader、Writer 或领域 Codec 可独立使用，
+无需先构造整棵 Value。普通传输字节不保证适合作为 Canonical 输入。
+
+自描述 JSON 和 MessagePack 的 `value_format_limits` 限制单次输入或输出字节、
+逻辑节点、深度、单个集合项数、单个字符串和二进制长度。根深度为 1，深度选项最大 256。
+普通契约读取跳过未知字段时仍检查物理结构。直接接口各有选项，例如 JSON 的解析深度，
+MessagePack 的解析深度、字符串和集合大小，不能假设所有入口共享上述限额。
+
+编码器可能在写出部分内容后才拒绝超限，JSON 解析还有分词和临时存储成本。
+这些限制无法约束累计分配、峰值内存或 CPU 时间。处理不可信数据时，宿主仍须限制输入、
+资源与执行时间。验证见[读写预算测试](../../tests/serialization/value/format_limits_test.cpp)。
+
+### 规范编码 v1
+
+`caors/serialization/canonical.h` 中的 `serialization::canonical_v1::encode` 复用
+`caors.value` 自描述 MessagePack v1。浮点零取正零，NaN 按宽度取大端
+`7fc00000` 或 `7ff8000000000000`，保留无穷的符号。整数符号、浮点宽度、
+严格键种类、序列模式与元素身份、Tag 域及分支均参与编码。沿用 Value 的字段字节序和
+严格键排序，合法 UTF-8 不做 Unicode 归一化。普通 MessagePack 写出仍保留浮点位。
+
+`canonical_v1::fingerprint` 从契约根按广度优先首次发现顺序编号，仅含可达节点。
+字段按名称、映射按键再值、分支按全局 GUID 或域和局部编号访问，保留共享与递归边。
+枚举名称及别名使用冻结契约的排序。对 ASCII 字节 `caors.schema.fingerprint.v1`
+（无尾零）和重编号后 `encode_schema` 文档的规范字节依次计算 SHA-256。
+文档 v1 自身可保留任意节点编号，不能直接当作摘要。
+
+摘要覆盖快照内的类型、版本、必需性、长度、身份和可空性等约束。
+快照未表达的领域默认值、引用解析规则和 opaque 回调行为由宿主另行版本化；
+不能单靠摘要判定这些行为兼容。Native 地址、ABI 与 UI 元数据不参与计算。
+`check_fingerprint` 在版本相同而摘要不同时也返回 `schema_mismatch`。
+摘要计算会构造规范图和文档，编码阶段沿用默认格式预算。
+见[跨平台固定向量](../../tests/serialization/value/canonical_test.cpp)。
+
 ### JSON
 
 JSON 字符串和字段名必须是有效 UTF-8。直接读取和 DOM 解析都检查原始字节与转义字符。

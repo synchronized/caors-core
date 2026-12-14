@@ -35,6 +35,28 @@ struct sequence_move {
   sequence_selector source;
   std::size_t destination;
 };
+/** @brief 身份序列的相对位置。首尾不引用元素，前后位置以稳定 GUID 定位。 */
+enum class sequence_anchor_kind { begin, end, before, after };
+/** @brief 保存位置意图。首尾的 relative_to 必须为 nil，其余位置必须指定非空身份。 */
+struct sequence_anchor {
+  sequence_anchor_kind kind;
+  guid relative_to{};
+};
+
+/** @brief 按当前身份序列解析插入位置，返回可直接用于补丁的具体操作。
+ * 锚点缺失返回 missing，非法身份返回 invalid_key，重复元素返回 duplicate。
+ * 序列变化后须重新解析，位置序列仍使用下标。
+ */
+[[nodiscard]] CAORS_API result<sequence_insert, path_errc>
+make_sequence_insert(const value& sequence, sequence_anchor anchor,
+                     const sequence_element& element);
+
+/** @brief 排除源元素后解析最终下标。缺失源或锚点返回 missing，自引用返回 invalid_key。
+ * 只读取当前身份序列，返回的操作不跟踪之后发生的重排。
+ */
+[[nodiscard]] CAORS_API result<sequence_move, path_errc>
+make_sequence_move(const value& sequence, guid source, sequence_anchor anchor);
+
 /** @brief 插入新键或移除已有键。键种类参与匹配。 */
 struct map_insert {
   map_entry entry;
@@ -48,8 +70,9 @@ struct test_value {
   value expected;
 };
 
-using patch_action = std::variant<replace_value, record_insert, record_remove, sequence_insert,
-                                  sequence_remove, sequence_move, map_insert, map_remove, test_value>;
+using patch_action =
+    std::variant<replace_value, record_insert, record_remove, sequence_insert, sequence_remove,
+                 sequence_move, map_insert, map_remove, test_value>;
 /** @brief 替换与校验的路径指向目标值，其余操作的路径指向容器。 */
 struct patch_operation {
   value_path path;
@@ -81,8 +104,12 @@ struct diff_limits {
   std::size_t max_work;
 };
 
-/** @brief 结构工作额度耗尽，未交付部分补丁。 */
-enum class diff_errc { work_limit };
+/** @brief 结构工作或输出额度耗尽，未交付部分补丁。 */
+enum class diff_errc { work_limit, output_limit };
+
+/** @brief 独立限制输出操作数，超限返回 output_limit 且不交付部分结果。字节预算由格式层执行。 */
+[[nodiscard]] CAORS_API result<value_patch, diff_errc>
+diff(const value& before, const value& after, diff_limits limits, std::size_t max_operations);
 
 /** @brief 在指定工作额度内生成补丁。超限时由调用方决定是否改用快照。 */
 [[nodiscard]] CAORS_API result<value_patch, diff_errc> diff(const value& before, const value& after,

@@ -20,15 +20,62 @@
 `caors::read_path` 返回拥有的子值，`caors::replace_path` 返回新根。字段、序列位置、元素身份、映射键与分支标记均严格匹配；失败结果记录具体步序和原因。空路径指向整棵树。[路径公共头](../../include/caors/data/path.h)
 
 `caors::diff(before, after)` 生成确定性的补丁，`apply_patch(before, patch)` 返回修改后的新根。
+### 差异输出预算
+
 带预算的 `diff(before, after, {.max_work = n})` 对值比较、容器扫描、路径复制和身份序列槽位移动计费。超限返回 `diff_errc::work_limit`，调用方可以提高额度重试或自行选择存快照。额度衡量结构工作量，字节比较和分配耗时需另行评估。
+
+四参数 `diff(before, after, limits, max_operations)` 在加入每项前另查输出操作数。
+超过上限返回 `diff_errc::output_limit`，不交付部分补丁。上限为零仍允许空差异。
+身份序列在为索引申请空间前先扣扫描额度，索引、路径和候选补丁仍会分配内存，
+操作数也不衡量单项引用的载荷大小。输入输出字节应由[格式层](serialization.md#格式用途和预算)
+分别限制。Diff 没有总分配硬上限或实时保证。逆序补丁只针对成功产生的不可变候选，
+不承诺外部对象或一批领域操作的原子提交。
 需要撤销时使用 `apply_patch_with_inverse`，将返回的 `inverse` 应用于同次返回的 `output`。
 批中任一步失败，错误包含从零开始的操作序号和路径步序，原树保持有效。
 可用 `test_value{expected}` 在修改前检查当前值。例如先校验生命值仍为 10，再替换为 8。校验观察同批之前的修改，按值种类和逻辑内容比较。值不符返回 `path_errc::value_mismatch`，定位路径失败则保留原路径错误。校验成功无需撤销。
 
-八种操作覆盖整值替换、记录字段和映射键的插入与移除，以及序列元素的插入、移除和移动。
+写入操作覆盖整值替换、记录字段和映射键的插入与移除，以及序列元素的插入、移除和移动。
 容器操作的路径指向容器；替换的路径指向被替换值。源元素在位置序列中按下标、在身份序列中按 GUID 定位。
 每步均使用先前步骤生效后的顺序。插入允许使用末尾下标，移动的目的下标表示元素在移动完成后的位置。
 例如，长度为 3 的序列从 0 移到 2，会把首项放在末尾。[补丁公共头](../../include/caors/data/patch.h)
 
+## 身份序列锚点
+
+对带 GUID 的序列，使用 `sequence_anchor` 保存位置。首尾位置不指定 GUID，
+`before` 和 `after` 要求提供当前仍存在的元素身份。位置序列继续使用下标。
+
+```cpp
+using namespace caors;
+const sequence_anchor anchor{sequence_anchor_kind::after, neighbor};
+auto op = make_sequence_move(current, source, anchor);
+if (op) {
+  auto result = apply_patch(current, value_patch{{{}, *op}});
+  // 根据 result 决定是否发布新根。
+}
+```
+
+`make_sequence_insert(current, anchor, element)` 使用当前顺序的插入位置。
+`make_sequence_move` 先排除源，再计算移动的最终下标。例如将 A 移到 C 之前，
+序列从 A、B、C 变为 B、A、C，目的下标为 1。两个函数都只生成已有补丁操作。
+前序编辑改变顺序后，应对新值重新解析锚点。身份缺失返回 `missing`，
+自引用或非法 GUID 返回 `invalid_key`，插入重复身份返回 `duplicate`。
+调用方决定如何处理冲突。
 
 `caors::identified_sequence<T>` 由调用方给每个元素指定唯一、非空的 GUID。重排只移动 GUID 的顺序，已有元素的地址保持稳定。例如技能列表调序后，仍可按技能 GUID 修改原来的条目。只需要按位置访问时可直接使用 `caors::vector<T>`。[身份序列公共头](../../include/caors/data/identified_sequence.h)
+
+## 持久逻辑路径
+
+`encode_value_path` 将路径写为仅含 `caors.path.v1` 字段的无类型记录，字段内容是位置序列。
+每一步使用单字段无类型记录。选择自描述 JSON 或 MessagePack 保存这个值，
+读取后调用 `decode_value_path`。读取外部文档时先设置格式解析的大小与深度预算。
+
+| 字段 | 逻辑值 |
+| --- | --- |
+| `property` | UTF-8 逻辑名称，保留点号、斜杠和内嵌零 |
+| `index` | 无符号 64 位下标，解码时必须能装入本机 `size_t` |
+| `identity` | 非空 GUID |
+| `key` | 原始键，区分有符号整数、无符号整数、字符串和 GUID |
+| `tagged` | 完整全局或域内标记，内容限定为 null |
+
+未知版本、字段形状或步骤种类会被拒绝。失败返回零起始步序，文档根错误记为零。
+原生类型句柄和借用地址不进入路径。使用 Meta 时须基于当前注册代和访问权限重新定位。

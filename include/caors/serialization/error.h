@@ -20,6 +20,7 @@ enum class errc {
   duplicate_field = 11,
   recursion_limit = 20,
   unsupported = 21,
+  schema_mismatch = 22,
 };
 
 /** @brief 返回由同一 Runtime 维护的序列化读写与 schema错误分类。 */

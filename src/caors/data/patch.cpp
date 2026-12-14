@@ -27,6 +27,32 @@ result<std::size_t, path_errc> resolve(const value_sequence& seq, const sequence
   return static_cast<std::size_t>(it - seq.elements.begin());
 }
 
+result<std::size_t, path_errc> anchor_index(const value_sequence& seq, sequence_anchor anchor,
+                                            std::optional<std::size_t> excluded = {}) {
+  using kind = sequence_anchor_kind;
+  switch (anchor.kind) {
+  case kind::begin:
+  case kind::end:
+    if (anchor.relative_to)
+      return unexpected{path_errc::invalid_key};
+    return anchor.kind == kind::begin ? std::size_t{0} : seq.elements.size() - excluded.has_value();
+  case kind::before:
+  case kind::after: {
+    auto at = resolve(seq, identity_step{anchor.relative_to});
+    if (!at)
+      return unexpected{at.error()};
+    if (excluded == *at)
+      return unexpected{path_errc::invalid_key};
+    // 源位于参照元素左侧时，移出源后参照元素的下标减一。
+    if (excluded && *excluded < *at)
+      --*at;
+    return *at + (anchor.kind == kind::after);
+  }
+  default:
+    return unexpected{path_errc::invalid_key};
+  }
+}
+
 sequence_selector selector(std::size_t index, const sequence_element& item) {
   if (item.identity)
     return identity_step{item.identity};
@@ -185,6 +211,37 @@ result<value, value_patch_error> apply(const value& root, std::span<const patch_
 }
 
 } // namespace
+
+result<sequence_insert, path_errc> make_sequence_insert(const value& sequence,
+                                                        sequence_anchor anchor,
+                                                        const sequence_element& element) {
+  const auto* seq = sequence.as_sequence();
+  if (!seq || seq->mode != sequence_mode::identified)
+    return unexpected{path_errc::wrong_kind};
+  if (!element.identity)
+    return unexpected{path_errc::invalid_key};
+  if (std::ranges::find(seq->elements, element.identity, &sequence_element::identity) !=
+      seq->elements.end())
+    return unexpected{path_errc::duplicate};
+  const auto index = anchor_index(*seq, anchor);
+  if (!index)
+    return unexpected{index.error()};
+  return sequence_insert{*index, element};
+}
+
+result<sequence_move, path_errc> make_sequence_move(const value& sequence, guid source,
+                                                    sequence_anchor anchor) {
+  const auto* seq = sequence.as_sequence();
+  if (!seq)
+    return unexpected{path_errc::wrong_kind};
+  const auto from = resolve(*seq, identity_step{source});
+  if (!from)
+    return unexpected{from.error()};
+  const auto destination = anchor_index(*seq, anchor, *from);
+  if (!destination)
+    return unexpected{destination.error()};
+  return sequence_move{identity_step{source}, *destination};
+}
 
 result<value, value_patch_error> apply_patch(const value& root, std::span<const patch_operation> patch) {
   return apply(root, patch, nullptr);
