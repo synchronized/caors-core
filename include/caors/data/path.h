@@ -38,6 +38,17 @@ struct value_path_error {
   path_errc reason;
 };
 
+/** @brief 编码逻辑路径为自描述值，持有字段名及严格类型的键，不保存原生地址。
+ * 无效 UTF-8、nil 身份、非法键或标记返回 invalid_key 和步序。
+ */
+[[nodiscard]] CAORS_API result<value, value_path_error>
+encode_value_path(std::span<const value_step> path);
+/** @brief 严格解码 v1 路径。拒绝未知版本、未知步骤及超出本机下标范围的值。
+ * 结果独立于输入文档，根结构错误的步序为零。调用方应在读取文档时限制集合大小。
+ */
+[[nodiscard]] CAORS_API result<value_path, value_path_error>
+decode_value_path(const value& document);
+
 /** @brief 读取并持有路径所指的值，空路径返回根。 */
 [[nodiscard]] CAORS_API result<value, value_path_error> read_path(const value& root,
                                                             std::span<const value_step> path);
