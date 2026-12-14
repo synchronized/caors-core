@@ -135,6 +135,8 @@
 
 ## 历史审计与验证
 
+- 基础库规划 v0.264 的[仓库基线](history/caors-design-baseline.md)与[早期静态审计](history/caors-design-audit.md)供追溯，当前任务见[实施计划](../plans/caors/README.md)。
+
 - [2026-08-04 内存域调用点审计](2026-08-04-memory-domain-audit.md)：重构前归属与风险基线。
 - [2026-07-30 至 2026-08-05 Linux 验收历史](history/2026-08-05-linux-validation-history.md)。
 - [路线图及专题规划整理前基线](history/2026-10-19-roadmap-baseline.md)：保留原完成清单和未来措辞。

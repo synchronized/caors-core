@@ -9,6 +9,10 @@
 单项任务的范围与状态由[计划索引](plans/README.md)指向的 Plan 维护，当前能力见
 [文档中心](README.md)，稳定性边界见[API 政策](reference/api-stability.md)。
 
+后续基础库工作从 [CAORS-000 只读审计](plans/caors/implementation-plan.md#m0-baseline)开始。
+对照[目标设计](design/README.md)和已有验收证据，按[实施计划](plans/caors/README.md)的依赖安排补测或开发。
+目标设计中的候选接口与任务顺序不代表版本排期。
+
 最新版本为 [v0.12.0 Jobs 扩展](versions/v0.12.0.md)，阶段 B–F 已完成源码发布与集中验收。
 
 上一版 [v0.11.0 Jobs 基础驱动](versions/v0.11.0.md)，
@@ -27,7 +31,7 @@ CAORS 独立 Web 平台已交付；Gneiss 联调继续由关联计划跟踪，�
 
 M00–M08 已随 [v0.9.0](versions/v0.9.0.md) 发布，包含 Platform MVP。M09 由 Gneiss 在实际接入时验证场景读入、异步资源、Jobs 更新和世界销毁。任务边界与前置条件见[开发计划](plans/foundation-redesign.md)。
 
-原有 Math 快路径、对象图、分配器等候选方向需要在 M00 逐项对照，不能直接沿用为并行架构承诺。
+原有 Math 快路径、对象图、分配器等候选方向的历史核对见 [M00 审计](records/foundation-m00-api.md)。
 已有计划和测试保留历史证据，是否复用、替代或延期由活动计划审计决定。
 
 ## 6. 应用策略边界
@@ -39,7 +43,8 @@ M00–M08 已随 [v0.9.0](versions/v0.9.0.md) 发布，包含 Platform MVP。M09
 
 统一 context、轻量 executor 和协程请求等待已有迁移验收；内置后端已[移除 Asio](plans/standard-thread-backends.md)，延期扩展验证见
 [Tasks 计划](plans/asio-task-redesign.md)。当前 API 见[tasks](reference/tasks.md)。
-[v0.11.0 Jobs 基础驱动](versions/v0.11.0.md)已发布。沿用 [Foundation 计划](plans/foundation-redesign.md)的模块边界，Jobs 的任务、依赖及验收顺序见[实施计划](plans/jobs/caors-jobs-implementation-plan-v0.41.md)。
+Jobs 的[原版计划](plans/jobs/caors-jobs-implementation-plan-v0.41.md)保留阶段划分。
+后续按[作业图目标设计](design/jobs.md)和[专项复验计划](plans/caors/jobs-implementation-plan.md)核对已发布实现，缺少证据的部分单独验证。
 
 ## 8. 事件与委托
 

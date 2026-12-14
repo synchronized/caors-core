@@ -13,9 +13,46 @@
 
 ## 状态索引
 
-### Jobs v0.41 设计与实施
+### 基础库演进（待核对基线）
 
-- [设计契约](jobs/caors-jobs-design-v0.41.md)与[实施计划](jobs/caors-jobs-implementation-plan-v0.41.md)定义任务边界；阶段 A 的源码交付与剩余发布门槛见 [JOB-009 候选记录](../records/2026-12-12-jobs-source-candidate.md)。
+[全局实施计划](caors/README.md)跟踪任务依赖与验收，先做 CAORS-000 只读审计。
+[Jobs 专项复验](caors/jobs-implementation-plan.md)按[目标设计](../design/README.md)核对已发布行为，复用已有证据。
+Foundation 的 M09 仍待下游接入，见[原计划](foundation-redesign.md)。
+
+### 待实施
+
+- [release-automation.md](release-automation.md)：人工发布流程的工具化范围，尚未排期或实现脚本/Release workflow。
+
+### 进行中
+
+- [size-class-pool.md](size-class-pool.md)：分级中小块池、确定性尺寸路由、上游回退、统计与
+  性能验证计划；核心实现、Windows 全矩阵、Linux Clang/GCC/ASan 和代表性基准已完成，等待固定
+  Linux 环境的 UBSan、正式性能复验与真实业务 workload。
+
+### 延期复验
+
+资源协程与来源快照的后续复验已因模块删除取消；以下仅保留仍存续基础模块的验证边界。
+
+- [asio-task-redesign.md](asio-task-redesign.md)：迁移、Windows 八组验证、Linux 完整
+  CI、ASan/UBSan、安装包及 Windows 调度/等待基准已完成；固定 Linux 环境正式性能复验、
+  真实业务负载和完整无异常运行矩阵保留为后续扩展验证。
+
+- [memory-domain-redesign.md](memory-domain-redesign.md)：四类内存域实现、正式文档及 Windows、
+  Linux Clang/GCC/ASan 集成验证已完成；固定 Linux 环境 UBSan 延期执行。
+- [meta-wrapper-performance-validation.md](meta-wrapper-performance-validation.md)：Windows 评估与
+  阶段性结论已完成；Linux 正式性能复验等待固定环境。
+- [meta-erased-wrapper-redesign.md](meta-erased-wrapper-redesign.md)：核心迁移与 Windows 性能复验
+  已完成；固定 Linux 环境部署后补充跨平台性能数据。
+- [small-vector.md](small-vector.md)：核心容器、meta/serialization 适配、代表性基准和 Windows、
+  Linux Clang/GCC/ASan 验证已完成；固定 Linux 环境性能复验延期。
+
+## 历次版本与已收尾计划
+
+已发布、已取代或已取消的范围按原路径保留。后续任务从上方状态索引进入。
+
+### Jobs v0.41 设计与实施（原版计划）
+
+- [设计契约](jobs/caors-jobs-design-v0.41.md)与[实施计划](jobs/caors-jobs-implementation-plan-v0.41.md)保留原始任务划分。A 和 B–F 的交付范围分别见 [v0.11.0](../versions/v0.11.0.md) 和 [v0.12.0](../versions/v0.12.0.md)。阶段 A 的早期候选证据见 [JOB-009 候选记录](../records/2026-12-12-jobs-source-candidate.md)。
 
 ### v0.10.0 完整架构调整（已发布）
 
@@ -70,33 +107,6 @@
 - [资源显式刷新](resource-refresh.md)：C51-08，已完成本机及跨平台集成验收。
 - [分块读取与逐块消费](chunked-file-reading.md)：C51-09，已完成本机及跨平台集成验收。
 - [来源快照成本评估](provider-snapshot-cost.md)：C51-10，Windows 对比与同次捕获优化已完成，固定 Linux 性能复验已获准延期。
-
-### 待实施
-
-- [release-automation.md](release-automation.md)：人工发布流程的工具化范围，尚未排期或实现脚本/Release workflow。
-
-### 进行中
-
-- [size-class-pool.md](size-class-pool.md)：分级中小块池、确定性尺寸路由、上游回退、统计与
-  性能验证计划；核心实现、Windows 全矩阵、Linux Clang/GCC/ASan 和代表性基准已完成，等待固定
-  Linux 环境的 UBSan、正式性能复验与真实业务 workload。
-
-### 延期复验
-
-资源协程与来源快照的后续复验已因模块删除取消；以下仅保留仍存续基础模块的验证边界。
-
-- [asio-task-redesign.md](asio-task-redesign.md)：迁移、Windows 八组验证、Linux 完整
-  CI、ASan/UBSan、安装包及 Windows 调度/等待基准已完成；固定 Linux 环境正式性能复验、
-  真实业务负载和完整无异常运行矩阵保留为后续扩展验证。
-
-- [memory-domain-redesign.md](memory-domain-redesign.md)：四类内存域实现、正式文档及 Windows、
-  Linux Clang/GCC/ASan 集成验证已完成；固定 Linux 环境 UBSan 延期执行。
-- [meta-wrapper-performance-validation.md](meta-wrapper-performance-validation.md)：Windows 评估与
-  阶段性结论已完成；Linux 正式性能复验等待固定环境。
-- [meta-erased-wrapper-redesign.md](meta-erased-wrapper-redesign.md)：核心迁移与 Windows 性能复验
-  已完成；固定 Linux 环境部署后补充跨平台性能数据。
-- [small-vector.md](small-vector.md)：核心容器、meta/serialization 适配、代表性基准和 Windows、
-  Linux Clang/GCC/ASan 验证已完成；固定 Linux 环境性能复验延期。
 
 ### 已完成
 
