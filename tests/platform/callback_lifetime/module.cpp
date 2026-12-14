@@ -4,6 +4,7 @@
 #include "fixture.h"
 
 #include <new>
+#include <string>
 
 namespace {
 
@@ -19,6 +20,22 @@ struct module_lifetime {
 
 module_lifetime lifetime;
 
+struct fixture_category final : std::error_category {
+  const char* name() const noexcept override { return "fixture"; }
+  std::string message(int value) const override {
+    return "module failure " + std::to_string(value);
+  }
+};
+
+fixture_category category;
+
+struct module_object : object_view {
+  explicit module_object(int& count) : object_view{42}, destroyed(count) {}
+  module_object(module_object&&) = delete;
+  ~module_object() { ++destroyed; }
+  int& destroyed;
+};
+
 struct payload {
   lifetime_observation& observed;
   ~payload() { ++observed.destructions; }
@@ -31,6 +48,17 @@ struct payload {
 #else
 #define FIXTURE_EXPORT __attribute__((visibility("default")))
 #endif
+
+#if !defined(CAORS_STATIC_DEFINE)
+extern "C" FIXTURE_EXPORT void populate(caors::erased_storage* storage,
+                                        caors::owned_object<object_view>* owner, int* count) {
+  storage->emplace<module_object>(*count);
+  *owner = caors::make_owned_as<object_view, module_object>(*count);
+}
+
+#endif
+
+extern "C" FIXTURE_EXPORT const std::error_category* get_category() { return &category; }
 
 extern "C" FIXTURE_EXPORT void make_callback(lifetime_observation* observed, module_callback* out) {
   lifetime.observed = observed;

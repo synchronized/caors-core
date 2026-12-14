@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/config.h"
 #include "caors/core/erased_storage.h"
 #include "caors/core/unique_function.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
 
+#include <atomic>
 #include <stdexcept>
+#if CAORS_HAS_BACKGROUND_THREADS
+#include <thread>
+#endif
 #include <utility>
 
 namespace {
@@ -128,3 +133,34 @@ TEST_CASE("Core 回调转发引用和只移动参数，空函数指针创建空�
   auto moved = transfer(std::move(owned));
   CHECK(moved.get() == address);
 }
+
+TEST_CASE("拒绝擦除堆分配时保留内联旧值", "[core]") {
+  caors::erased_storage storage{*std::pmr::null_memory_resource()};
+  int destroyed = 0;
+  const auto* original = &storage.emplace<int>(42);
+  REQUIRE_THROWS_AS(storage.emplace<heap_only>(destroyed), std::bad_alloc);
+  CHECK(storage.data() == original);
+  CHECK(*original == 42);
+  CHECK(destroyed == 0);
+}
+
+static_assert(!std::is_constructible_v<caors::unique_function<void() noexcept>, void (*)()>);
+static_assert(noexcept(std::declval<caors::unique_function<void() noexcept>&>()()));
+
+#if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("稳定回调的并发调用由目标同步，所有调用退出后才释放", "[core]") {
+  std::atomic<int> count{};
+  caors::unique_function<void() noexcept> callback{[&]() noexcept { ++count; }};
+  auto run = [&] {
+    for (int i = 0; i < 1000; ++i)
+      callback();
+  };
+  {
+    std::jthread worker{run};
+    run();
+  }
+  callback.reset();
+  CHECK(count.load() == 2000);
+  CHECK_FALSE(callback);
+}
+#endif

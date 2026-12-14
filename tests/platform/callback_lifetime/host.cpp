@@ -4,7 +4,9 @@
 #include "fixture.h"
 
 #include "caors/async/runtime.h"
+#include "caors/core/diagnostic_report.h"
 #include "caors/execution/manual_executor.h"
+#include "caors/memory/tracking.h"
 #include "caors/platform/shared_library.h"
 
 #include <iostream>
@@ -40,6 +42,35 @@ bool exercise(const char* path, bool cancel) {
   if (!make) {
     return false;
   }
+#if !defined(CAORS_STATIC_DEFINE)
+  // 跨库移交依赖统一运行时的对象只在宿主与模块共用动态库时验证。
+  auto populate = library->find_function<populate_fn>("populate");
+  if (!populate)
+    return false;
+  int destroyed = 0;
+  caors::tracking_resource resource;
+  {
+    caors::erased_storage storage{resource};
+    caors::owned_object<object_view> owner;
+    populate(&storage, &owner, &destroyed);
+    if (!owner || owner->value != 42 || !storage.data() || resource.statistics().bytes_in_use == 0)
+      return false;
+    auto moved = std::move(storage);
+    moved.reset();
+  }
+  if (destroyed != 2 || resource.statistics().bytes_in_use != 0)
+    return false;
+#endif
+  auto category = library->find_function<category_fn>("get_category");
+  if (!category)
+    return false;
+  caors::diagnostic_report report;
+  {
+    const caors::error borrowed{std::error_code{7, *category()}};
+    if (!borrowed.failed() || borrowed.ok() || borrowed.code().category() != *category() ||
+        !report.append(borrowed))
+      return false;
+  }
   module_callback callback{};
   make(&observed, &callback);
   if (callback.data == nullptr) {
@@ -62,8 +93,12 @@ bool exercise(const char* path, bool cancel) {
     return false;
   if (!cancel)
     std::move(*request).get();
+  if (observed.unloads != 1)
+    return false;
+  const auto saved = report.at(0);
   return observed.calls == (cancel ? 0 : 1) && observed.destructions == 1 &&
-         observed.destructions_at_unload == 1 && observed.unloads == 1;
+         observed.destructions_at_unload == 1 && saved && saved->value == 7 &&
+         saved->category == "fixture" && saved->message == "module failure 7";
 }
 
 } // namespace

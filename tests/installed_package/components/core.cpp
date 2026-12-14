@@ -3,6 +3,7 @@
 
 #include "caors/core/byte_buffer.h"
 #include "caors/core/byte_writer.h"
+#include "caors/core/diagnostic_report.h"
 #include "caors/core/owned_object.h"
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
@@ -24,6 +25,13 @@ struct object : first, view {
 } // namespace
 
 int main() {
+  caors::diagnostic_report report;
+  const caors::error failure{caors::errc::invalid_argument};
+  if (failure.ok() || !failure.failed() || !report.append_message(failure, "invalid"))
+    return 9;
+  caors::result<void, caors::diagnostic_report> checked{caors::unexpected{report}};
+  if (checked || checked.ok() || !checked.failed() || checked.error().at(0)->message != "invalid")
+    return 10;
   caors::memory_budget budget{8};
   caors::shared_byte_buffer slice;
   {

@@ -29,6 +29,33 @@ if (status == caors::meta::registration_errc::duplicate_name) {
 
 Base 枚举构造仍支持常量求值。模块枚举转换为状态时取得对应 Runtime 的分类。保留的错误原因沿用原来的数值，错误分类和 `caors::error` 布局已变动，宿主、插件及使用这些类型的消费者须一起重编译。持久数据或外部协议应定义自己的错误编码。
 
+### 跨模块诊断报告
+
+在提供错误分类的模块仍加载时，用 [caors/core/diagnostic_report.h](../../include/caors/core/diagnostic_report.h)
+中的 `caors::diagnostic_report` 保存数值、分类显示名和消息。报告复制后拥有自己的文本。
+分类名只用于展示，重名不表示分类相同。跨卸载保存诊断时，原 `error` 和 `std::error_code`
+仍须在卸载前用完。
+
+```cpp
+caors::diagnostic_report report;
+auto root = report.append_message(status, "读取资源失败");
+if (root)
+  (void)report.append(native_error, root);
+```
+
+`append` 返回从零开始的条目下标。父下标只能指向已有条目。报告内联保存最多 8 条记录，
+分类名和消息共用 1024 字节。达到文本预算时按完整 UTF-8 码点截断，后续条目仍可保存数值。
+达到条目上限后返回空。上述两种情况都设置 `truncated()` 和 `incomplete()`。
+父下标非法时拒绝追加，字段编码非法时省略该字段，两者都会设置 `incomplete()`。
+`at(index)` 返回借用当前报告文本的只读视图，越界返回空。
+
+容量只限制报告自身。分类的 `message()` 可能临时分配或抛出异常。
+格式化失败时保留已有信息和原错误，报告标为不完整。库自身禁用异常时跳过自动格式化。
+已持有消息或需要避免调用分类格式化函数时使用 `append_message`。
+
+是否失败由操作契约决定。可按需将报告放入 `result<T, diagnostic_report>` 的错误分支，
+也可以在成功值里附带警告。报告不参与错误判等，采集失败不改变业务返回结果。
+
 ### result
 
 通过 `<caors/base/result.h>` 使用 `caors::result<T, E>`。结果只构造成功值或错误中的一个。默认错误类型为 `caors::error`，也可以直接使用模块自己的枚举或对象。错误值无需可转换为 bool；分支由构造方式决定。
