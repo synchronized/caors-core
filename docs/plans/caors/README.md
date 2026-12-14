@@ -8,6 +8,8 @@
 
 先读[仓库基线](../../records/history/caors-design-baseline.md)与[执行权限](governance.md)。
 
+[M0 基线审计](../../records/2026-12-14-foundation-baseline.md)记录首批证据。继续审计时先比对当前 HEAD，再核对未覆盖的调用点和测试配置。
+
 ## 按领域查任务
 
 | 工作范围 | 全局任务表 |

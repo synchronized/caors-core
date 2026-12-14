@@ -467,7 +467,7 @@ flowchart TD
 | CAORS-184、186 | CAORS-187 | Trace Capture Identity 依赖显式上下文及有界 Trace Buffer。 |
 | CAORS-186、187 | CAORS-188 | 迟到事件策略依赖 Capture Generation 与 Buffer 边界。 |
 | CAORS-180～196（必需能力） | CAORS-200 | Trace/Metrics 综合验收；Research 197～199 不自动阻塞。 |
-| CAORS-104、CAORS-180～193 的适用观测能力 | CAORS-193 | Jobs Profiling 与 Trace 共享观测设施；共享实施/证据，不重复建框架。 |
+| CAORS-104、CAORS-180～192 的适用观测能力 | CAORS-193 | Jobs Profiling 与 Trace 共享观测设施；共享实施/证据，不重复建框架。 |
 | CAORS-216 | CAORS-217 | Math Record Codec 验收依赖固定的 Math Meta Registration。 |
 | CAORS-210 | CAORS-219 | 公共 Math ABI 消费者验证依赖 Math 类型及 GLM 配置。 |
 | CAORS-213 | CAORS-215 | Frustum 对 Reverse-Z / 无限远投影的分类依赖已确定的投影深度映射；不把 Granit Backend 深度状态引入 Caors。 |
@@ -770,7 +770,7 @@ F02.3 BM01–12 已确认；F02.4 EVD01–12 已确认见 [Platform & Build](../
 | CAORS-184、186 → CAORS-187；CAORS-186、187 → CAORS-188 | Hard Dependency（已有） | Capture Identity 依赖显式上下文和有界 Buffer；迟到事件依赖 Generation 与 Buffer 边界。 |
 | CAORS-150–170（必需能力）→ CAORS-172 | Release/Acceptance Gate（已有） | Logger 综合验收汇总适用结果；CAORS-166/171 Research 不自动阻塞。 |
 | CAORS-180–196（必需能力）→ CAORS-200 | Release/Acceptance Gate（已有） | Trace/Metrics 综合验收汇总适用结果；CAORS-197–199 Research 不自动阻塞。 |
-| CAORS-104、CAORS-180–193（适用能力）→ CAORS-193 | Coordination / Shared Implementation（已有） | Jobs Profiling 复用 Trace/Observer；共享设施与证据，不重复实现。 |
+| CAORS-104、CAORS-180–192（适用能力）→ CAORS-193 | Coordination / Shared Implementation（已有） | Jobs Profiling 复用 Trace/Observer；共享设施与证据，不重复实现。 |
 
 明确保留：CAORS-166 后台分发、CAORS-171/199 Benchmark、CAORS-197 Export/静态 Tracer 入口研究、CAORS-198 外部 Profiler、CTM31 Histogram 需求评估，均不自动成为基础版本 Release Gate。CTM43 的 GPU Clock Domain 实际验收归 Granit GDT。CDL40 的 Gneiss 旧设施退役在 Gneiss 阶段验收，不要求 Caors 反向依赖 Gneiss。
 
