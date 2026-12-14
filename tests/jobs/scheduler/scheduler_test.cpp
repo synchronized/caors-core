@@ -14,7 +14,9 @@
 #if CAORS_HAS_BACKGROUND_THREADS
 #include "caors/execution/thread_pool.h"
 #include <barrier>
+#include <chrono>
 #include <latch>
+#include <semaphore>
 #endif
 
 namespace {
@@ -517,6 +519,47 @@ TEST_CASE("图提交遇到续体扩容失败时归还已预约的席位，允许
   CHECK(run->status() == job_status::succeeded);
   CHECK(calls == 2);
   CHECK(s.drained());
+}
+#endif
+#if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("持续驱动共享两个席位且每次运行最多占用一个", "[jobs.driver]") {
+  std::atomic<unsigned> first{}, second{};
+  std::counting_semaphore<8> started{0};
+  std::latch release{1};
+  auto make = [&](std::atomic<unsigned>& count) {
+    job_graph_builder builder;
+    for (int i = 0; i < 4; ++i) {
+      builder.add([&](job_context&) noexcept {
+        ++count;
+        started.release();
+        release.wait();
+      });
+    }
+    return std::move(builder).build().value();
+  };
+  auto a = make(first), b = make(second);
+  thread_pool pool{{.worker_count = 3}};
+  auto owner = scheduler::with_drivers(driver_executor_ref{pool}, {1, 2, 1});
+  REQUIRE(owner);
+  auto left = (*owner)->submit(a);
+  auto right = (*owner)->submit(b);
+  (*owner)->close();
+  pool.close();
+  const bool both = started.try_acquire_for(std::chrono::seconds{10}) &&
+                    started.try_acquire_for(std::chrono::seconds{10});
+  const auto first_active = first.load(), second_active = second.load();
+  release.count_down();
+  REQUIRE(pool.join());
+  REQUIRE(left);
+  REQUIRE(right);
+  CHECK(both);
+  CHECK(first_active == 1);
+  CHECK(second_active == 1);
+  CHECK(first == 4);
+  CHECK(second == 4);
+  CHECK(left->status() == job_status::succeeded);
+  CHECK(right->status() == job_status::succeeded);
+  CHECK((*owner)->drained());
 }
 #endif
 } // namespace
