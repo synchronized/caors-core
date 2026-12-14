@@ -9,6 +9,7 @@
 #include "caors/identity/string_name.h"
 #include "caors/base/error.h"
 #include "caors/identity/type_id.h"
+#include "caors/platform/abi_config.h"
 #include "caors/platform/shared_library.h"
 
 #include <cstdint>
@@ -18,6 +19,22 @@
 #include <utility>
 
 namespace {
+
+// 只走固定宽度整数的 C 入口，在绑定或调用 C++ 接口前排除配置差异。
+bool verify_build(const caors::platform::shared_library& plugin) {
+  using probe = std::uint32_t (*)(const std::uint32_t*, std::size_t) noexcept;
+  const auto check = plugin.find_function<probe>("caors_test_accepts_build");
+  auto words = caors::platform::abi_configuration;
+  if (!check || !check(words.data(), words.size()) || check(words.data(), words.size() - 1))
+    return false;
+  for (auto& value : words) {
+    value ^= 1u;
+    if (check(words.data(), words.size()))
+      return false;
+    value ^= 1u;
+  }
+  return true;
+}
 
 [[nodiscard]] int fail(const char* message) {
   std::cerr << message << '\n';
@@ -42,6 +59,8 @@ int main(int argc, char** argv) {
 
   using namespace caors::tests::plugin_identity;
   using namespace caors;
+  if (!verify_build(plugin_a) || !verify_build(plugin_b))
+    return fail("插件构建配置检查失败");
   const plugin_keys keys{declare_shared_type<shared_plugin_type>(),
                          declare_shared_type<marker_contract>(),
                          declare_shared_type<late_shared_type>()};
@@ -109,6 +128,8 @@ int main(int argc, char** argv) {
     return fail("无法重新加载 identity 测试插件");
   }
   auto reloaded_plugin_a = std::move(*reloaded_plugin_a_result);
+  if (!verify_build(reloaded_plugin_a))
+    return fail("重新加载的插件构建配置检查失败");
   const auto current = private_id(reloaded_plugin_a);
   if (!bind(reloaded_plugin_a) || !check_scalars(reloaded_plugin_a) || !current || current == previous || current == other ||
       private_id(plugin_b) != other)

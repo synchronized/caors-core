@@ -3,7 +3,7 @@
 
 #include "caors/serialization/cap/codec/std.h"
 
-#include "../core/utf8.h"
+#include "../base/utf8.h"
 #include "caors/base/config.h"
 
 namespace caors::serialization::cap::detail {

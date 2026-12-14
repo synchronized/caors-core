@@ -15,7 +15,7 @@
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"
 #include "../io/write_value.h"
-#include "../../core/utf8.h"
+#include "../../base/utf8.h"
 
 #include <algorithm>
 #include <array>

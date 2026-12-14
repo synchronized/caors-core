@@ -2,9 +2,14 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/execution/manual_executor.h"
+#include "caors/execution/timer_service.h"
 #include "caors/integration/await_job.h"
 #include "caors/memory/tracking.h"
 
+#include "caors/platform/environment.h"
+
+#include <chrono>
+#include <cstdlib>
 #include <emscripten.h>
 #include <optional>
 
@@ -31,6 +36,41 @@ void fail(const char* reason) {
         document.body.dataset.caorsStatus = "failed";
       },
       reason);
+}
+
+bool check_virtual_environment() {
+  constexpr auto key = "CAORS_WEB_PROBE";
+  auto absent = platform::read_environment(key);
+  if (!absent || *absent || setenv(key, "virtual", 1) != 0)
+    return false;
+  auto value = platform::read_environment(key);
+  return unsetenv(key) == 0 && value && *value && **value == "virtual";
+}
+
+bool check_timer_progress() {
+  using namespace std::chrono_literals;
+  unsigned calls{};
+  manual_executor target{0, 2};
+  timer_service timers{2};
+  const auto now = timer_service::clock::now();
+  for (int i = 0; i < 2; ++i) {
+    if (!timers.schedule_at(now, executor_ref{target}, work_item{[&]() noexcept {
+                              ++calls;
+                              // 模拟超过单轮预算的同步节点。已经开始的回调仍须运行到返回。
+                              const auto end = timer_service::clock::now() + 4ms;
+                              while (timer_service::clock::now() < end) {
+                              }
+                            }}))
+      return false;
+  }
+  target.close();
+  if (timers.poll(1) != 1 || timers.poll() != 1 || calls || target.poll_for(0ms))
+    return false;
+  // 浏览器可能在第一次检查预算前挂起页面，允许空轮次，仍须保证有限推进。
+  auto count = target.poll_for(2ms);
+  if (count > 1 || calls != count)
+    return false;
+  return target.poll() == 2 - count && calls == 2 && target.state() == executor_state::stopped;
 }
 
 void check_release(void*) {
@@ -86,6 +126,10 @@ void start_observer(void*) {
 } // namespace
 
 int main() {
+  if (!check_virtual_environment() || !check_timer_progress()) {
+    fail("虚拟环境隔离或定时任务推进失败");
+    return 1;
+  }
   host.emplace();
   jobs::job_graph_builder builder;
   const auto first = builder.add([](jobs::job_context&) noexcept { host->value = 21; });

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #pragma once
-#include "../../core/utf8.h"
+#include "../../base/utf8.h"
 #include "caors/core/byte_buffer.h"
 #include "caors/serialization/error.h"
 #include <limits>

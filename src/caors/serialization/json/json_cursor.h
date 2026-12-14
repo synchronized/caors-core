@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "../../core/utf8.h"
+#include "../../base/utf8.h"
 #include "caors/containers/string.h"
 #include "caors/serialization/error.h"
 

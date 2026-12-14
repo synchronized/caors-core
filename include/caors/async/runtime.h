@@ -267,8 +267,9 @@ template <class T> struct operation_state : completion_state {
   static result<std::shared_ptr<operation_state>, caors::submit_error> create(scope& owner,
                                                                               bool cancellable) {
     caors::submit_error failure{};
-    if (!owner.try_acquire(failure))
+    if (!owner.try_acquire(failure)) {
       return unexpected{failure};
+    }
 #if CAORS_HAS_EXCEPTIONS
     try {
 #endif

@@ -5,6 +5,9 @@
 #include "shared_capability_adapter.h"
 
 #include "caors/meta/registry_builder.h"
+#include "caors/platform/abi_config.h"
+
+#include <algorithm>
 
 namespace {
 // 两个 DLL 编译同一文件。类型拼写相同，每次实际加载都应取得独立编号。
@@ -12,6 +15,12 @@ struct local_state {
   int value{};
 };
 } // namespace
+
+CAORS_TEST_PLUGIN_EXPORT std::uint32_t caors_test_accepts_build(const std::uint32_t* words,
+                                                              std::size_t count) noexcept {
+  const auto& local = caors::platform::abi_configuration;
+  return words && count == local.size() && std::equal(local.begin(), local.end(), words) ? 1u : 0u;
+}
 
 CAORS_TEST_PLUGIN_EXPORT bool
 caors_test_bind(const caors::tests::plugin_identity::plugin_keys& keys) {

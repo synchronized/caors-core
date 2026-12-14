@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- [跨模块构建配置](docs/reference/platform.md#跨模块构建配置)新增 `abi_configuration`，供宿主与插件在绑定类型前核对构建差异。
+- [Platform](docs/reference/platform.md#进程环境) 新增 `read_environment`，返回拥有型 UTF-8 值，区分变量缺失、空值及读取失败。
+
 - [作业调度](docs/reference/jobs.md#作用域持有的作业)新增作用域提交、清理通知与可选的失败取消策略。
   `job_run_options` 布局改变，使用作业接口的库、插件与调用方须一起重编译。
 

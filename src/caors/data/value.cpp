@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/value.h"
-#include "../core/utf8.h"
+#include "../base/utf8.h"
 #include "caors/containers/set.h"
 #include "map_key_order.h"
 

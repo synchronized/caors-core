@@ -4,7 +4,7 @@
 #include "caors/serialization/data_schema.h"
 #include "caors/containers/set.h"
 
-#include "../../core/utf8.h"
+#include "../../base/utf8.h"
 #include "../detail/validate_codec_schema.h"
 #include "caors/serialization/error.h"
 
