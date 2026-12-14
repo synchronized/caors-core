@@ -6,11 +6,13 @@
 #include "caors/containers/deque.h"
 #include "caors/containers/set.h"
 #include "caors/data/numeric.h"
+#include "caors/serialization/canonical.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/messagepack/value.h"
 #include "messagepack_cursor.h"
 #include "messagepack_output.h"
 #include <cmath>
+#include <limits>
 
 namespace caors::serialization {
 namespace {
@@ -29,7 +31,8 @@ error large() { return std::make_error_code(std::errc::value_too_large); }
 
 class encoder {
 public:
-  explicit encoder(value_format_limits limits) : limits_(limits) {}
+  explicit encoder(value_format_limits limits, bool canonical = false)
+      : canonical_(canonical), limits_(limits) {}
   result<caors::shared_byte_buffer> run(const value& v, const data_schema* schema = nullptr) {
     if (limits_.max_depth > 256)
       return unexpected{error{errc::invalid_argument}};
@@ -53,6 +56,18 @@ public:
   }
 
 private:
+  // 仅规范编码折叠零和 NaN，普通传输保留原始位，包括 NaN 载荷。
+  template <typename U> void floating(U bits, U exponent, U quiet_nan) {
+    if (canonical_) {
+      const auto magnitude = bits & (std::numeric_limits<U>::max() >> 1);
+      if (magnitude == 0)
+        bits = 0;
+      else if (magnitude > exponent)
+        bits = quiet_nan;
+    }
+    mp::append_big_endian(out_, bits);
+  }
+  bool canonical_;
   void byte(std::uint8_t b) { mp::append_byte(out_, b); }
   void guid(caors::guid id) {
     byte(0xd8);
@@ -162,10 +177,11 @@ private:
       mp::append_unsigned(out_, *unsigned_value);
     else if (auto* single = v.get_if<float>()) {
       byte(0xca);
-      mp::append_big_endian(out_, std::bit_cast<std::uint32_t>(*single));
+      floating<std::uint32_t>(std::bit_cast<std::uint32_t>(*single), 0x7f800000U, 0x7fc00000U);
     } else if (auto* wide = v.get_if<double>()) {
       byte(0xcb);
-      mp::append_big_endian(out_, std::bit_cast<std::uint64_t>(*wide));
+      floating<std::uint64_t>(std::bit_cast<std::uint64_t>(*wide), 0x7ff0000000000000ULL,
+                              0x7ff8000000000000ULL);
     } else if (auto* id = v.get_if<caors::guid>())
       guid(*id);
     else if (auto* str = v.as_string())
@@ -704,6 +720,9 @@ private:
   value_format_error failure_{errc::invalid_argument, 0};
 };
 } // namespace
+result<shared_byte_buffer> canonical_v1::encode(const value& input, value_format_limits limits) {
+  return encoder{limits, true}.run(input);
+}
 result<caors::shared_byte_buffer> messagepack::encode(const value& v, value_format_limits limits) {
   return encoder{limits}.run(v);
 }

@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- [规范编码 v1](docs/reference/serialization.md#规范编码-v1)提供逻辑值的确定性 MessagePack 字节与根可达契约的 SHA-256 摘要。
+
 - [Data](docs/reference/data.md#身份序列锚点)支持按 GUID 锚点生成序列插入与移动操作，并支持[持久逻辑路径](docs/reference/data.md#持久逻辑路径)编解码。
 
 - [构建依赖](docs/guides/third-party-dependencies.md)支持显式选择源码或安装包，独立的 CaorsBuild 提供离线源码缓存函数。

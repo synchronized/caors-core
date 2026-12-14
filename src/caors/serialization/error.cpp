@@ -31,6 +31,8 @@ public:
       return "duplicate field";
     case errc::recursion_limit:
       return "recursion limit";
+    case errc::schema_mismatch:
+      return "schema fingerprint mismatch";
     case errc::unsupported:
       return "unsupported";
     }

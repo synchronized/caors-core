@@ -247,8 +247,8 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 | CAORS-126 | **Implementation** | 已复验[原生路径](../../../tests/meta/value/value_path_test.cpp)。逻辑字段往返后按当前注册代解析，拒绝旧代读、写与可写定位。 |
 | CAORS-127 | **Verification** | 已复验临时 getter 保活、借用授予、只读限制和 setter 拒绝。原生位置不保证领域事务。 |
 | CAORS-128 | **Verification** | 已审计[格式用途和预算](../../reference/serialization.md#格式用途和预算)，[双向用例](../../../tests/serialization/value/format_limits_test.cpp)覆盖自描述输入与输出字节、深度、节点、集合、字符串和二进制。未提供总分配或 CPU 硬上限。 |
-| CAORS-129 | **Implementation** | Extend / Verify：建立版本化 Canonical Profile；基于 CDI55–59 核验 NaN/零、逻辑种类、严格键、身份模式、Tag 及 Schema Fingerprint 输入边界；Fingerprint 基于逻辑 Schema，不依赖节点顺序或 C++ ABI；不默认新增格式。 |
-| CAORS-130 | **Implementation** | Verify / Extend：复用现有格式测试，补跨平台 Canonical Golden Vectors；覆盖逻辑等价 Schema 的节点重编号、递归及不可达节点规则，并验证同版本不同 Fingerprint 诊断；具体字节规则在审计后冻结。 |
+| CAORS-129 | **Implementation** | 已实现[规范编码 v1](../../reference/serialization.md#规范编码-v1)，复用自描述 MessagePack。固定浮点、严格键、身份与 Tag 语义，按逻辑图计算带域的 SHA-256。 |
+| CAORS-130 | **Implementation** | 已补[固定向量](../../../tests/serialization/value/canonical_test.cpp)，覆盖递归、重编号、不可达、同版本摘要变化及约束。Windows 和 Web 复用同一测试源。 |
 | CAORS-131 | **Research** | Research：依据 CDI60 / CAI16 评估是否需要独立持久 Hash Sink 或增量编码；先测量现有 Writer/Codec 与 Canonical Profile 的实际需求，不默认新增 API、格式或 Release Gate。 |
 | CAORS-132 | **Implementation** | Verify / Extend：保留不可变 Patch Candidate、逆序 Inverse；核验 Diff 工作量与 CPU 时间分离，以及输入字节、分配、输出限制；Patch Batch 不默认承诺原子强保证。 |
 | CAORS-133 | **Research** | Benchmark |
