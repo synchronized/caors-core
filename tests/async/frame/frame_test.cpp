@@ -26,6 +26,41 @@ task chain(std::size_t depth, std::size_t& completed) {
   ++completed;
 }
 
+// 单独推进子帧，观察最终挂起和外层恢复循环之间的投递边界。
+struct child_probe {
+  struct promise_type : caors::detail::promise_base {
+    child_probe get_return_object() noexcept {
+      return child_probe{caors::detail::handle_from_promise(*this)};
+    }
+    void return_void() const noexcept {}
+  };
+  explicit child_probe(std::coroutine_handle<promise_type> h) noexcept : handle(h) {}
+  child_probe(const child_probe&) = delete;
+  child_probe& operator=(const child_probe&) = delete;
+  ~child_probe() { handle.destroy(); }
+  std::coroutine_handle<promise_type> handle;
+};
+
+child_probe finish_child() { co_return; }
+
+TEST_CASE("跨域子帧最终挂起时将父帧投递留给外层恢复循环") {
+  struct slot {
+    work_item queued;
+    void post(work_item&& item) noexcept { queued = std::move(item); }
+    void release() noexcept {}
+  } home;
+  caors::detail::resume_batch batch;
+  auto child = finish_child();
+  auto& promise = caors::detail::frame_promise(child.handle);
+  promise.batch = &batch;
+  promise.parent.handle = std::noop_coroutine();
+  promise.switched = true;
+  promise.return_permit = continuation_permit::adopt(home);
+  child.handle.resume();
+  CHECK_FALSE(home.queued);
+  CHECK(batch.finished.handle == child.handle);
+}
+
 TEST_CASE("未启动的惰性帧由移走后的唯一句柄释放") {
   manual_executor target{1, 0};
   int destroyed{}, phase{};

@@ -134,7 +134,7 @@ inline std::coroutine_handle<> resume_batch::transfer(frame target) noexcept {
   return std::noop_coroutine();
 }
 inline void resume(frame current) noexcept {
-  // 分段对称转移限制 Web Debug 调用栈，并让根帧在最后一次 resume 返回后释放。
+  // 分段对称转移限制 Web Debug 调用栈。
   resume_batch batch{current};
   while (batch.next.handle) {
     current = std::exchange(batch.next, {});
@@ -142,23 +142,26 @@ inline void resume(frame current) noexcept {
     batch.remaining = 32;
     current.handle.resume();
   }
-  if (batch.finished.handle)
-    batch.finished.promise->finish_root(batch.finished, false);
+  if (!batch.finished.handle)
+    return;
+  auto& p = *batch.finished.promise;
+  const auto caller = p.parent;
+  if (!caller.handle) {
+    p.finish_root(batch.finished, false);
+    return;
+  }
+  // 父帧一旦恢复即可销毁子帧。等子帧的 resume 返回后再投递，避免与最终挂起竞争。
+  auto permit = std::move(p.return_permit);
+  if (!permit.try_post(work_item{[caller]() noexcept { resume(caller); }}))
+    CAORS_FATAL("invalid return permit");
 }
 template <class P>
 std::coroutine_handle<>
 promise_base::final_awaiter::await_suspend(std::coroutine_handle<P> h) const noexcept {
   auto& p = detail::frame_promise(h);
-  const auto caller = p.parent;
-  if (!caller.handle) {
-    p.batch->finished = {h, &p};
-    return std::noop_coroutine();
-  }
-  if (!p.switched)
-    return p.batch->transfer(caller);
-  auto permit = std::move(p.return_permit);
-  if (!permit.try_post(work_item{[caller]() noexcept { resume(caller); }}))
-    CAORS_FATAL("invalid return permit");
+  if (p.parent.handle && !p.switched)
+    return p.batch->transfer(p.parent);
+  p.batch->finished = {h, &p};
   return std::noop_coroutine();
 }
 template <class T> struct task_result {
