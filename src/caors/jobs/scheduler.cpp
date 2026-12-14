@@ -184,11 +184,27 @@ struct run_state : std::enable_shared_from_this<run_state> {
     std::unique_ptr<domain_routes> routes;
     std::size_t next_node{}, ready_count{}, remaining{}, running{};
     bool any_failed{};
+    using clock = std::chrono::steady_clock;
+    std::shared_ptr<job_observer> observer;
+    std::unique_ptr<clock::time_point[]> ready_times;
+    clock::time_point admitted{};
+
+    void prepare_samples(const std::shared_ptr<job_observer>& target, bool waits) {
+      observer = target;
+      if (observer && waits && remaining)
+        ready_times = std::make_unique<clock::time_point[]>(remaining);
+    }
+    void open_samples() noexcept {
+      if (ready_times)
+        admitted = clock::now();
+    }
 
     const execution_route& route(job_id id) const noexcept {
       return routes->domains[graph->domains.empty() ? 0 : graph->domains[id].index];
     }
     void make_ready(job_id id) noexcept {
+      if (ready_times)
+        ready_times[id] = clock::now();
       if (routes && !route(id).required)
         ++routes->assist_ready;
       resolved_nodes.push_back(id);
@@ -335,8 +351,18 @@ struct run_state : std::enable_shared_from_this<run_state> {
       node.id = id;
       node.binding = work->binding.get();
       job_context ctx{cancel_requested, node};
+      using clock = run_workspace::clock;
+      const auto begin = work->observer ? clock::now() : clock::time_point{};
       work->graph->jobs[id](ctx);
       failed = node.failed;
+      if (work->observer) {
+        const auto end = clock::now();
+        const bool waits = bool(work->ready_times);
+        const auto admitted = waits ? work->admitted : begin;
+        // 无前驱节点在工作区开放时即就绪，子图准备期不计作依赖等待。
+        const auto ready = waits && work->graph->indegrees[id] ? work->ready_times[id] : admitted;
+        work->observer->completed({id, depth, admitted, ready, begin, end, failed, waits});
+      }
       children = std::move(node.children);
     }
     std::unique_lock lock{owner->mutex};
@@ -349,6 +375,7 @@ struct run_state : std::enable_shared_from_this<run_state> {
       auto child = std::move(children->first);
       while (child) {
         auto next = std::move(child->sibling);
+        child->work->open_samples();
         child->held = false;
         if (failed || cancel_requested)
           child->cancel_requested = true;
@@ -702,6 +729,7 @@ job_context::spawn_joined(const job_graph& graph,
     if (!prepared)
       return unexpected{prepared.error()};
     auto child = std::move(*prepared);
+    child->work->prepare_samples(parent.work->observer, bool(parent.work->ready_times));
     if (!node_.children) {
       auto group = std::make_shared<detail::joined_group>();
       group->parent = parent.shared_from_this();
@@ -1028,6 +1056,7 @@ result<job_run, job_error> scheduler::submit_tracked_bound(const job_graph& grap
             job_run{std::move(live)}.request_cancel();
         }});
   }
+  run->work->prepare_samples(options.observer, options.measure_waits);
   run->options.subgraphs = options.subgraphs;
   run->options.failure_policy = options.failure_policy;
   {
@@ -1043,6 +1072,7 @@ result<job_run, job_error> scheduler::submit_tracked_bound(const job_graph& grap
       s.runs.pop_back();
       return unexpected{job_error::busy};
     }
+    run->work->open_samples();
     run->work->binding = std::move(binding);
     s.changed.notify_all();
     run->finish_if_ready(std::move(lock));

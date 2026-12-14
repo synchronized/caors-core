@@ -5,6 +5,8 @@
 #include "caors/jobs/parallel.h"
 #include "caors/jobs/scheduler.h"
 #include <catch2/catch_all.hpp>
+#include <memory_resource>
+#include <vector>
 
 namespace {
 using namespace caors::jobs;
@@ -56,6 +58,16 @@ TEST_CASE("同图多次执行可更换参数，拒绝接纳保留只移动参数
   CHECK_FALSE(first);
   REQUIRE(execute_inline(*graph, std::move(next)).error() == job_error::busy);
   CHECK(next);
+  caors::manual_executor host{1, 4};
+  scheduler automatic{caors::executor_ref{host}, 1};
+  auto persistent = scheduler::with_drivers(caors::driver_executor_ref{host}, {1, 1, 1});
+  REQUIRE(persistent);
+  for (auto* owner : {&s, &automatic, persistent->get()}) {
+    REQUIRE(owner->submit(*graph, std::move(next)).error() == job_error::busy);
+    REQUIRE(next);
+  }
+  (*persistent)->close();
+  host.poll();
   REQUIRE(s.pump(1) == 1);
   CHECK(seen == 4);
   REQUIRE(execute_inline(*graph, std::move(next)).value() == job_status::succeeded);
@@ -159,4 +171,25 @@ TEST_CASE("前缀扫描原位输出及区间重叠检查", "[jobs.algorithms]") 
     result += 4 * v;
   CHECK(out == result);
 }
+TEST_CASE("分块内取消可见且不再执行后续块", "[jobs.algorithms]") {
+  scheduler s{manual_drive};
+  job_run* running{};
+  unsigned blocks{};
+  bool stopped{};
+  auto run = parallel_for_blocks(s, 7, 3, [&](job_context& ctx, index_range range) noexcept {
+    ++blocks;
+    std::pmr::vector<unsigned> scratch{&ctx.scratch_resource()};
+    scratch.resize(range.last - range.first);
+    running->request_cancel();
+    stopped = ctx.stop_requested() && !scratch.empty();
+  });
+  REQUIRE(run);
+  running = &*run;
+  s.pump(10);
+  CHECK(blocks == 1);
+  CHECK(stopped);
+  CHECK(run->status() == job_status::cancelled);
+  CHECK(s.drained());
+}
+
 } // namespace

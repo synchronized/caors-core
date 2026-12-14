@@ -29,8 +29,9 @@ void tracking_resource::reset_statistics() noexcept {
   deallocation_count_.store(0, std::memory_order_relaxed);
   bytes_allocated_.store(0, std::memory_order_relaxed);
   bytes_deallocated_.store(0, std::memory_order_relaxed);
-  bytes_in_use_.store(0, std::memory_order_relaxed);
-  peak_bytes_in_use_.store(0, std::memory_order_relaxed);
+  // 跨统计周期仍存活的分配会在将来归还，不能丢失已占用的基线。
+  peak_bytes_in_use_.store(bytes_in_use_.load(std::memory_order_relaxed),
+                           std::memory_order_relaxed);
 }
 
 void* tracking_resource::do_allocate(std::size_t size, std::size_t alignment) {

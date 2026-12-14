@@ -381,3 +381,34 @@ TEST_CASE("终态发布后允许同步晚登记，在途完成交付仍计入排
 }
 #endif
 } // namespace
+
+TEST_CASE("节点观测分离依赖就绪、排队和执行，运行退役后释放观察器", "[jobs.baseline]") {
+  using namespace caors::jobs;
+  struct observer final : job_observer {
+    job_sample records[2]{};
+    void completed(const job_sample& sample) noexcept override { records[sample.node] = sample; }
+  };
+  job_graph_builder builder;
+  auto a = builder.add([](job_context&) noexcept {});
+  auto b = builder.add([](job_context&) noexcept {});
+  REQUIRE(builder.precede(a, b));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto target = std::make_shared<observer>();
+  auto status = execute_inline(*graph, {.observer = target, .measure_waits = true});
+  REQUIRE(status);
+  REQUIRE(target.use_count() == 1);
+  const auto& first = target->records[a];
+  const auto& next = target->records[b];
+  CHECK(first.has_wait_times);
+  CHECK(first.ready == first.admitted);
+  CHECK(first.ready <= first.begin);
+  CHECK(first.end >= first.begin);
+  CHECK(next.admitted == first.admitted);
+  CHECK(next.ready >= first.end);
+  CHECK(next.begin >= next.ready);
+  REQUIRE(execute_inline(*graph, {.observer = target}));
+  CHECK_FALSE(next.has_wait_times);
+  CHECK(next.admitted == next.begin);
+  CHECK(next.ready == next.begin);
+}

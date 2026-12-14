@@ -3,6 +3,8 @@
 
 #include "caors/execution/manual_executor.h"
 #include "caors/jobs/parallel.h"
+#include <algorithm>
+#include <array>
 #include <catch2/catch_all.hpp>
 
 namespace {
@@ -150,4 +152,78 @@ TEST_CASE("自动子图取消等待未消费的执行轮次排空", "[jobs.joine
     REQUIRE(q.poll() > 0);
   CHECK(called == 0);
 }
+
+TEST_CASE("给定深度外的孙图拒绝，父回调退出后才运行子图并向后继发布", "[jobs.joined]") {
+  int stage = 0;
+  bool rejected = false;
+  job_graph_builder gb;
+  gb.add([&](job_context&) noexcept { stage = -1; });
+  auto grand = std::move(gb).build().value();
+  job_graph_builder cb;
+  cb.add([&](job_context& ctx) noexcept {
+    auto attempt = ctx.spawn_joined(grand);
+    rejected = !attempt && attempt.error() == job_error::full;
+    stage = stage == 1 ? 2 : -1;
+  });
+  auto child = std::move(cb).build().value();
+  job_graph_builder pb;
+  auto parent = pb.add([&](job_context& ctx) noexcept {
+    auto accepted = ctx.spawn_joined(child);
+    if (accepted)
+      stage = 1;
+  });
+  auto next = pb.add([&](job_context&) noexcept { stage = stage == 2 ? 3 : -1; });
+  REQUIRE(pb.precede(parent, next));
+  auto graph = std::move(pb).build().value();
+  scheduler s{manual_drive};
+  auto run = s.submit(graph, job_run_options{{4, 4, 1}});
+  REQUIRE(run);
+  s.close();
+  CHECK(s.pump(3) == 3);
+  CHECK(stage == 3);
+  CHECK(rejected);
+  CHECK(s.drained());
+  REQUIRE(execute_inline(grand));
+  CHECK(stage == -1);
+}
+
+TEST_CASE("三种调度驱动下分块子图只处理一次尾块，父后继可见所有结果", "[jobs.joined]") {
+  for (int backend = 0; backend < 3; ++backend) {
+    caors::manual_executor queue{0, 32};
+    scheduler manual{manual_drive}, automatic{caors::executor_ref{queue}, 1};
+    auto persistent = scheduler::with_drivers(caors::driver_executor_ref{queue}, {1, 1, 1});
+    REQUIRE(persistent);
+    auto& owner = backend == 0 ? manual : backend == 1 ? automatic : **persistent;
+    std::array<unsigned, 7> values{};
+    bool submitted = false, complete = false;
+    job_graph_builder builder;
+    auto parent = builder.add([&](job_context& ctx) noexcept {
+      submitted = bool(
+          parallel_for_joined(ctx, values.size(), 3, [&](job_context&, index_range block) noexcept {
+            for (auto i = block.first; i < block.last; ++i)
+              ++values[i];
+          }));
+    });
+    auto after = builder.add([&](job_context&) noexcept {
+      complete = std::ranges::all_of(values, [](unsigned v) { return v == 1; });
+    });
+    REQUIRE(builder.precede(parent, after));
+    auto graph = std::move(builder).build().value();
+    auto run = owner.submit(graph, job_run_options{{16, 16, 1}});
+    REQUIRE(run);
+    for (int i = 0; i < 32 && !run->ready(); ++i) {
+      if (backend == 0)
+        owner.pump(1);
+      else
+        queue.poll_n(1);
+    }
+    REQUIRE(run->ready());
+    CHECK(submitted);
+    CHECK(complete);
+    CHECK(run->status() == job_status::succeeded);
+    (*persistent)->close();
+    queue.poll();
+  }
+}
+
 } // namespace

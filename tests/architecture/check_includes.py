@@ -37,6 +37,7 @@ ADAPTERS = {
     "events_execution": {"events", "execution"},
     "events_async": {"events", "async"},
     "execution_diagnostics": {"execution", "diagnostics"},
+    "jobs_diagnostics": {"jobs", "diagnostics"},
     "memory_diagnostics": {"memory", "diagnostics"},
     "memory_containers": {"memory", "containers"},
 }

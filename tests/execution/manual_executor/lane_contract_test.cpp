@@ -115,4 +115,28 @@ TEST_CASE("第三方执行器兑现其关闭前已预留的席位", "[execution.
   CHECK(count == 1);
   CHECK(adapter.queue.state() == executor_state::stopped);
 }
+
+TEST_CASE("Lane 创建拒绝非法参数，扩展后已有地址及独立容量仍有效", "[execution.lane]") {
+  manual_executor host{1, 0};
+  CHECK_FALSE(host.create_lane({1, 0, 0, 1}));
+  CHECK_FALSE(host.create_lane({1, 0, 1, 0}));
+  auto original = host.create_lane({1, 0, 1, 1});
+  REQUIRE(original);
+  for (int i = 0; i < 32; ++i)
+    REQUIRE(host.create_lane({1, 0, 1, 1}));
+  int calls = 0;
+  auto inc = [&]() noexcept { ++calls; };
+  REQUIRE((*original)->try_post(work_item{inc}));
+  work_item retained{inc};
+  CHECK_FALSE((*original)->try_post(std::move(retained)));
+  REQUIRE(host.try_post(std::move(retained)));
+  REQUIRE(host.poll_n(1) == 1);
+  CHECK(calls == 1);
+  (*original)->close();
+  host.close();
+  REQUIRE(host.poll_n(1) == 1);
+  CHECK(calls == 2);
+  CHECK((*original)->state() == executor_state::stopped);
+}
+
 } // namespace

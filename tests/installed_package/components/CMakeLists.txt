@@ -36,6 +36,7 @@ caors_check_component(async_jobs async_jobs_test)
 caors_check_component(events_async events_async_test)
 caors_check_component(events_execution events_execution_test)
 caors_check_component(execution_diagnostics execution_diagnostics_test)
+caors_check_component(jobs_diagnostics jobs_diagnostics_test)
 
 # 替换函数仅编入这个宿主，避免影响同一次构建中的其他消费程序。
 add_executable(host_heap_test host_heap.cpp)

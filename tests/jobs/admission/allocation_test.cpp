@@ -35,7 +35,23 @@ namespace {
 using namespace caors::jobs;
 using namespace caors;
 
-bool sweep(bool automatic) {
+bool sweep(bool automatic, bool observe = false, bool waits = false) {
+  struct sample_counter final : job_observer {
+    bool expect_waits{};
+    int calls{};
+    void completed(const job_sample& sample) noexcept override {
+      if (sample.has_wait_times == expect_waits && sample.admitted <= sample.ready &&
+          sample.ready <= sample.begin && sample.begin <= sample.end)
+        ++calls;
+    }
+  };
+  auto counter = std::make_shared<sample_counter>();
+  job_run_options options;
+  if (observe) {
+    options.observer = counter;
+    counter->expect_waits = waits;
+    options.measure_waits = waits;
+  }
   int calls{};
   job_graph_builder builder;
   auto count = [&](job_context&) noexcept { ++calls; };
@@ -50,23 +66,25 @@ bool sweep(bool automatic) {
     manual_executor queue{0, 2};
     scheduler manual{manual_drive}, driven{executor_ref{queue}, 1};
     auto& jobs = automatic ? driven : manual;
+    counter->calls = 0;
     calls = 0;
     const auto before = live_blocks;
     attempts = 0;
     fail_at = n;
     try {
-      auto run = jobs.submit(*graph);
+      auto run = jobs.submit(*graph, options);
       fail_at = 0;
       if (!run || attempts >= n || !attempts)
         return false;
       jobs.pump(2);
       queue.poll();
       std::printf("%s: %zu\n", automatic ? "automatic" : "manual", attempts);
-      return calls == 2 && run->status() == job_status::succeeded && jobs.drained();
+      return counter->calls == (observe ? 2 : 0) && calls == 2 &&
+             run->status() == job_status::succeeded && jobs.drained();
     } catch (const std::bad_alloc&) {
       fail_at = 0;
     }
-    if (live_blocks != before || !jobs.drained() || queue.poll() || calls)
+    if (counter->calls || live_blocks != before || !jobs.drained() || queue.poll() || calls)
       return false;
     // 同图同调度器重试，两批次刚好占满两个席位，可检测遗留 Busy 和许可。
     auto retry = jobs.submit(*graph);
@@ -197,8 +215,11 @@ int main() {
     std::fprintf(stderr, "terminate at allocation %zu/%zu\n", attempts, fail_at);
     std::abort();
   });
-  return sweep(false) && sweep(true) && sweep_fragment() && sweep_scoped() && sweep_joined() ? 0
-                                                                                             : 1;
+  return sweep(false) && sweep(true) && sweep(false, true) && sweep(true, true) &&
+                 sweep(false, true, true) && sweep(true, true, true) && sweep_fragment() &&
+                 sweep_scoped() && sweep_joined()
+             ? 0
+             : 1;
 #else
   return 77;
 #endif

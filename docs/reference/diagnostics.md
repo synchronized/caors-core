@@ -104,6 +104,36 @@ main.set_work_observer(nullptr);
 
 单独使用 `scoped_zone` 可链接 `caors::diagnostics` 并包含 `caors/diagnostics/trace.h`。区间必须在同一线程创建和结束，支持提前返回和异常展开；不要让它跨越可能换线程的协程挂起点。
 
+## 有界捕获与逻辑区间
+
+`caors/diagnostics/trace_buffer.h` 的 trace_buffer 按条数预分配。
+start 返回本次捕获的身份，活动期间再次启动返回空。用 begin_span 取得跨线程结束凭据，
+在任务结束时调用 end_span。instant 只记录一个时间点。trace_context 提供显式的
+trace、span、parent 和可选 correlation，跨异步边界由宿主传递，不从日志或 TLS 推断。
+
+生产者尝试加锁，争用、满载、名称超过 96 字节或凭据失效时计入 dropped。
+同一 Runtime 中不同捕获的凭据不能混用。stop 封存当前批，未完成区间的结束时间取封存时刻，
+incomplete 为真。普通同步区间按结束时间归属当前捕获，早于捕获起点已结束的区间丢弃，
+跨起点的区间裁剪并标记不完整。逻辑区间使用显式身份，跨代结束直接拒绝。
+
+snapshot 复制到调用方的 span，返回所需条数。输出不足时只复制前缀。
+下一次 start 清空内部记录，已复制的名称独立存活。缓冲须活过所有调用，宿主在停止生产后析构。
+协程挂起时不要保留 scoped_zone。通过工作项观察器记录每次执行，把跨挂起耗时放入逻辑区间。
+见[切换执行器和捕获边界测试](../../tests/diagnostics/trace/trace_test.cpp)。
+
+## 内存观测
+
+`integration::set_memory_trace` 在静止期替换调试资源的单个观察器，显式选择
+瞬时事件或分配日志。分配大小和对齐写入自有事件名，不改变资源统计。
+默认不安装观察器。用 gauge 采样 bytes_in_use，用 peak 观察 peak_bytes_in_use。
+每个采样字段独立，资源只统计经过自身的请求。
+
+`integration::capture_leaks` 在调试资源锁内复制到预先准备的独立数组。
+结果保留地址数值、大小、对齐、源码位置和文本副本。标签最多 95 字节，
+文件及函数名各 255 字节，超出部分按字节截断。total 是存活项总数，
+written 是已写条数，truncated 是已写记录中发生截断的条数。
+complete 为假时应报告缺口。采集期间原始文本仍须可读，结果不再借用插件内存。
+
 ## 累计事件次数
 
 包含 `caors/diagnostics/counter.h` 即可在任务生产端累计丢弃次数，编辑器按需读取。每个计数器初值为零，可由多个工作线程并发累加；宿主决定计数覆盖的生命周期。

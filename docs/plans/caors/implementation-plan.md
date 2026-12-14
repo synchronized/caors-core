@@ -211,11 +211,11 @@ CAI 编号只用于追踪，右栏指向已有任务。数字为 CAORS 后缀，
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-100 | **Integration** | JOB-000–009 见[历史验收](../../records/2026-12-12-jobs-platform-acceptance.md)。B–F 共 25 项按下方专项映射与[复验计划](jobs-implementation-plan.md)逐项核验，历史记录不作为本轮通过证据。 |
+| CAORS-100 | **Integration** | JOB-000–009 见[历史验收](../../records/2026-12-12-jobs-platform-acceptance.md)。B–F 共 25 项已按[逐项复验记录](../../records/2026-12-15-jobs-verification.md)完成本地验证。固定发布版本另按 250–258 验收。 |
 | CAORS-101 | **Implementation** | 已实现可选 cancel_remaining，默认继续独立分支。已验证调度器观察失败后停止领取、子图失败传播、在途协作取消和不同运行隔离，见[调度测试](../../../tests/jobs/scheduler/manual_drive_test.cpp)。 |
 | CAORS-102 | **Implementation** | 已增加 [try_await_job](../../reference/jobs.md)，作用域接纳失败及撤回不取消已提交图。[手动调度回归](../../../tests/jobs/scheduler/manual_drive_test.cpp)与无异常调用方验证 full 及实际终态。 |
-| CAORS-103 | **Implementation** | 已在静态宿主运行[逐点分配失败测试](../../../tests/jobs/admission/allocation_test.cpp)，覆盖分片追加、手动、自动、作用域提交和动态子图的失败回收。禁异常时跳过该注入，仍需分别核验运行容量和临时内存契约。 |
-| CAORS-104 | **Implementation** | Extend / Verify：CJI45–48；复用 JOB-008 历史基准及 Trace/Counter，和193共享观测实施；区分依赖等待与执行时间，核验可选粒度及禁用开销 |
+| CAORS-103 | **Implementation** | 已核验[节点临时空间](../../../tests/jobs/scheduler/scheduler_test.cpp)的嵌套回滚及多 worker 隔离、[子图容量](../../../tests/jobs/scheduler/joined_test.cpp)与[接纳回收](../../../tests/jobs/admission/allocation_test.cpp)，禁异常不注入 bad_alloc。 |
+| CAORS-104 | **Implementation** | 新增[节点级观测](../../reference/jobs.md#节点观测)，可选执行或附加依赖和排队计时，默认关闭。与 193 共用基准和验收。 |
 | CAORS-105 | **Implementation** | 已与 090 一同实现。Jobs 只接收取消令牌和清理通知，Integration 负责作用域。已验证拒绝回滚、立即完成、参数与回调释放、未消费投递独立排空。 |
 | CAORS-106 | **Integration** | 已在[组件消费者](../../../tests/installed_package/components/async_jobs.cpp)验证独立 ECS 型两帧绑定、尾部分片、必需执行域及作用域。真实 ECS 验收留给 Gneiss。 |
 | CAORS-107 | **Integration** | 已在[组件消费者](../../../tests/installed_package/components/async_jobs.cpp)验证 CPU 录制图、只移动回调、失败不发布及复用成功。真实录制验收留给 Granit。 |
@@ -292,27 +292,27 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 
 | Task | 工作类型 | 范围 |
 |---|---|---|
-| CAORS-180 | **Verification** | Verify：已有 trace_sink 同线程完整区间 |
-| CAORS-181 | **Verification** | Verify：已有 scoped_zone，禁用不读钟 |
-| CAORS-182 | **Implementation** | Extend：跨线程逻辑 Span |
-| CAORS-183 | **Implementation** | Extend：Instant Event |
-| CAORS-184 | **Implementation** | Extend：显式 Trace/Span identity context |
-| CAORS-185 | **Implementation** | Extend：可选跨领域 correlation |
-| CAORS-186 | **Implementation** | Extend：独立有界 trace buffer |
-| CAORS-187 | **Implementation** | Extend：捕获 session identity |
-| CAORS-188 | **Implementation** | Extend：迟到及跨捕获边界策略 |
-| CAORS-189 | **Verification** | Verify：已有饱和 counter 与 overflowed；非全局一致快照 |
-| CAORS-190 | **Implementation** | 实施中。已有独立的无符号 gauge、peak 读数及并发采样测试。继续核对与 memory_statistics 的集成和其他指标需求。 |
-| CAORS-191 | **Verification** | Verify：已有 execution_trace/work_observer 适配 |
-| CAORS-192 | **Implementation** | Extend / Verify：同线程 Zone 不跨挂起；复用 Trace，核验 coroutine resume 区间及逻辑 Span |
-| CAORS-193 | **Implementation** | Extend / Verify：与 104 共享 Jobs 观测；Work Observer 不等于 Node 计时 |
-| CAORS-194 | **Verification** | Verify：复用 tracking_resource 当前/峰值/累计统计；核验 reset、并发快照及覆盖范围 |
-| CAORS-195 | **Implementation** | Verify / Extend：已有 set_memory_logger，逐分配日志非默认，核验独立 trace |
-| CAORS-196 | **Implementation** | Extend / Verify：debug_tracking.h 已有 has_leaks、copy_live_allocations；报告需拥有文本、明确容量和采集失败，不保留插件借用。 |
+| CAORS-180 | **Verification** | 已复验同线程完整区间和接收端重入。 |
+| CAORS-181 | **Verification** | 已核对空接收端跳过读钟及异常展开。 |
+| CAORS-182 | **Implementation** | 已增加跨线程逻辑区间，区分执行时间，见[捕获约定](../../reference/diagnostics.md#有界捕获与逻辑区间)。 |
+| CAORS-183 | **Implementation** | 已实现零持续时间的 instant 事件。 |
+| CAORS-184 | **Implementation** | 已提供 trace_context，显式传递 trace、span、parent。 |
+| CAORS-185 | **Implementation** | 独立可选 correlation，不要求所有日志属于 Trace。 |
+| CAORS-186 | **Implementation** | 已预分配独立 trace_buffer，满载、名称过长和竞争拒绝计数。 |
+| CAORS-187 | **Implementation** | 同一 Runtime 的捕获身份不复用。旧凭据无法结束新会话。 |
+| CAORS-188 | **Implementation** | 已验证跨起点裁剪、结束时不完整标记和迟到拒绝。 |
+| CAORS-189 | **Verification** | 复验[单调计数、饱和与并发采样](../../../tests/diagnostics/counter/counter_test.cpp)，无全局快照承诺。 |
+| CAORS-190 | **Implementation** | 已把 memory_statistics 采样到独立 gauge、peak，核验下降和峰值保留。未引入全局注册表。 |
+| CAORS-191 | **Verification** | 沿用工作项观察器和 execution_trace，复验嵌套及执行器切换。 |
+| CAORS-192 | **Implementation** | [协程测试](../../../tests/diagnostics/trace/trace_test.cpp)验证挂起点前后两个执行切片，逻辑区间单独覆盖挂起。 |
+| CAORS-193 | **Implementation** | 与 104 共用 job_observer、job_trace 和[组件消费者](../../../tests/installed_package/components/jobs_diagnostics.cpp)。工作项与节点分别计时。 |
+| CAORS-194 | **Verification** | 修复跨重置存活基线丢失。各字段独立采样，仅覆盖经本资源的请求，详见[内存参考](../../reference/memory.md)。 |
+| CAORS-195 | **Implementation** | 新增[显式分配事件追踪](../../reference/diagnostics.md#内存观测)，与日志共用单一可选观察器，默认关闭。 |
+| CAORS-196 | **Implementation** | 新增调用方定容的存活记录快照，锁内复制文本，报告容量不足及截断。 |
 | CAORS-197 | **Research** | 检索现有 Export，并评估 CTM18 轻量静态 Tracer 入口的实际必要性；明确拥有记录、格式及有界输出，确认差距后再分类实施；不冻结公共 API或外部依赖。 |
 | CAORS-198 | **Research** | 检索外部 profiler adapter；明确可选集成及寿命，先验证实际需求，不冻结第三方依赖 |
 | CAORS-199 | **Research** | Benchmark |
-| CAORS-200 | **Verification** | CTM 综合验收：Zone/Span/Instant、捕获代、迟到事件、有界缓冲、Counter/Gauge/Peak、拥有型 Leak Report；共享180–196证据，外部 profiler 保持可选。 |
+| CAORS-200 | **Verification** | 已复验 Zone、Span、Instant、捕获代、迟到事件、有界缓冲、Counter/Gauge/Peak 和拥有型泄漏报告。180–196 共用[本地集成记录](../../records/2026-12-15-foundation-integration.md#诊断集成)，不包含外部分析器。 |
 
 ## M9 Math
 契约：CMA（阶段级映射）。

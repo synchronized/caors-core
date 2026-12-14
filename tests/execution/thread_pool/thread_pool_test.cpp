@@ -293,4 +293,25 @@ TEST_CASE("多个生产者并发扩充线程池的续体，每个许可可在关
   REQUIRE(pool.join());
   CHECK(ran.load() == 160);
 }
+TEST_CASE("池关闭等待非默认 Lane 的空闲驱动与已预留续体", "[pool.driver]") {
+  thread_pool pool{{.worker_count = 2, .queue_capacity = 0}};
+  auto lane = pool.create_lane({0, 1, 1, 1});
+  REQUIRE(lane);
+  auto slot =
+      (*lane)->reserve_driver(driver_callback{[]() noexcept { return driver_action::stop; }});
+  REQUIRE(slot);
+  auto permit = (*lane)->reserve_continuation();
+  REQUIRE(permit);
+  pool.close();
+  CHECK(pool.state() == executor_state::draining);
+  CHECK((*lane)->state() == executor_state::draining);
+  std::atomic<int> calls{};
+  REQUIRE(permit->try_post(work_item{[&]() noexcept { ++calls; }}));
+  CHECK(pool.state() == executor_state::draining);
+  slot->stop();
+  REQUIRE(pool.join());
+  CHECK(calls == 1);
+  CHECK((*lane)->state() == executor_state::stopped);
+}
+
 } // namespace

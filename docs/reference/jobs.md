@@ -91,3 +91,20 @@ auto frame = scheduler.submit(graph, options);
 `scheduler::with_drivers(driver_executor_ref{executor}, options)` 在创建时预留整个调度器共享的持续席位，选项分别控制每轮节点数、全局席位数及单 Run 自动并发度。使用后先关闭调度器并推进至排空，再释放执行器。手动执行器和线程池可以创建稳定的 `executor_lane`；普通容量、续体容量、并发上限和轮转权重各自配置。权重决定调度机会，任务开始后自行运行到返回。宿主主动 pump 的节点由宿主管理并发。
 
 使用 `builder.add_domain(job_affinity::required)` 或 `preferred` 取得局部编号，登记节点时传入该编号。在 `job_run_options::domains` 中为每个显式域提供一个宿主执行入口；绑定表仅在提交期间借用，执行器本身须活到投递排空。Required 节点只经绑定入口执行。Preferred 允许宿主协助。同步执行可运行全 Preferred 图，遇到 Required 域返回 forbidden。多域 Run 的 `wait` 和 `help_until` 返回 forbidden，宿主可用完成回调或 Async 等待。子图默认域继承父节点的执行域，子图的显式域要映射到父图已绑定的域。
+
+## 节点观测
+
+`job_run_options::observer` 接受共享持有的 job_observer，子图继承，工作区退役时释放。
+未设置时不额外读钟或预留时间数组。默认只记录节点回调的开始和返回。
+`measure_waits` 另在接纳时为每个节点预留一个时间点。工作区开放至依赖满足为依赖等待，
+依赖满足至实际开始为排队。根节点在开放时就绪，子图开放前的父回调时间不计入子图等待。
+
+回调在调度锁外同步执行，可并发，不能等待本图或抛出。未开始的节点无样本。
+节点号只在对应图中有意义，depth 标示子图层次。时间包括用户回调中的等待，
+不等同于 CPU 用时。观测开销可能推迟后继就绪，跨节点相加会重复计算重叠时间。
+宿主负责在模块卸载前释放观察器及外部副本。
+
+链接 `caors::jobs_diagnostics`，使用 `caors/integration/jobs_diagnostics.h` 中的
+`integration::job_trace` 可分别累计执行次数、失败次数和三个阶段的纳秒数。
+可选 Trace Sink 只记录实际执行切片，执行器工作项可能一次驱动多个节点。
+见[独立消费者](../../tests/installed_package/components/jobs_diagnostics.cpp)。
