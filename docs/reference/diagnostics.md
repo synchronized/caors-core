@@ -3,6 +3,8 @@
 
 # Diagnostics 日志与追踪
 
+在 `caors/diagnostics/counter.h` 中，`caors::gauge::set` 覆盖当前无符号读数，`caors::peak::observe` 仅提升峰值。两者用 `snapshot()` 读取，初值为零。可并发采样，读数不用于同步业务数据。累计事件继续使用 `caors::diagnostics::counter`。
+
 宿主链接 `caors::diagnostics`，从 `caors/diagnostics/logger.h` 接入同步日志。接收端实现 `log_sink::write(const log_record&)`。记录包含级别、单调时钟时间戳、生产线程 ID，以及仅在回调中有效的类别和正文视图。多个线程可以向同一个 logger 写入，因此同步接收端也须支持并发。配置、注销及销毁由宿主在所有写入退出后执行。
 
 ```cpp

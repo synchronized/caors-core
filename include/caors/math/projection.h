@@ -118,6 +118,14 @@ template <handedness Handedness = handedness::right, clip_depth Depth = clip_dep
   return result;
 }
 
+namespace detail {
+template <typename T>
+[[nodiscard]] inline bool valid_perspective(T fov_y, T aspect, T near_z, T far_z) noexcept {
+  return fov_y > T{} && fov_y < pi_v<T> && fov_y * T{0.5} != T{} && std::isfinite(aspect) &&
+         aspect > T{} && std::isfinite(near_z) && near_z > T{} && far_z > near_z;
+}
+} // namespace detail
+
 /** @brief 校验相机参数并创建透视投影。垂直视场角以弧度计，须在 (0, π) 内。
  * 宽高比与近面距离须为有限正数。远面须大于近面，可取正无穷表示无限远。
  * 输入无效或投影系数超出浮点范围、下溢为零时返回空。
@@ -127,14 +135,44 @@ template <handedness Handedness = handedness::right, clip_depth Depth = clip_dep
   requires std::is_floating_point_v<T>
 [[nodiscard]] inline std::optional<mat4_t<T>> try_perspective(T fov_y, T aspect, T near_z,
                                                               T far_z) noexcept {
-  if (!(fov_y > T{} && fov_y < pi_v<T>) || fov_y * T{0.5} == T{} || !std::isfinite(aspect) ||
-      !(aspect > T{}) || !std::isfinite(near_z) || !(near_z > T{}) || !(far_z > near_z))
+  if (!detail::valid_perspective(fov_y, aspect, near_z, far_z))
     return std::nullopt;
 
   const auto result = perspective<Handedness, Depth>(fov_y, aspect, near_z, far_z);
   if (!std::isfinite(result[0][0]) || result[0][0] == T{} || !std::isfinite(result[1][1]) ||
       result[1][1] == T{} || !std::isfinite(result[2][2]) || !std::isfinite(result[3][2]) ||
       result[3][2] == T{})
+    return std::nullopt;
+  return result;
+}
+
+/** @brief 构造零到一深度的反向透视投影，近面映射到 1，远面映射到 0。
+ * 垂直视场角以弧度计，参数约束同 try_perspective。允许正无穷远面。
+ * 参数无效或有限远面系数溢出、下溢为零时返回空。深度比较与清屏由调用方配置。
+ */
+template <handedness Handedness = handedness::right, typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] inline std::optional<mat4_t<T>>
+try_reverse_z_perspective(T fov_y, T aspect, T near_z, T far_z) noexcept {
+  if (!detail::valid_perspective(fov_y, aspect, near_z, far_z))
+    return std::nullopt;
+
+  // 直接计算反向系数，避免通过 1 减去接近 1 的常规系数而丢失远面精度。
+  const T focal = T{1} / std::tan(fov_y * T{0.5});
+  constexpr T sign = Handedness == handedness::right ? -T{1} : T{1};
+  mat4_t<T> result{0};
+  result[0][0] = focal / aspect;
+  result[1][1] = focal;
+  result[2][3] = sign;
+  result[3][2] = near_z;
+  if (!std::isinf(far_z)) {
+    const T span = far_z - near_z;
+    result[2][2] = -sign * (near_z / span);
+    result[3][2] = near_z * (far_z / span);
+    if (result[2][2] == T{} || !std::isfinite(result[3][2]))
+      return std::nullopt;
+  }
+  if (!std::isfinite(result[0][0]) || result[0][0] == T{} || !std::isfinite(focal) || focal == T{})
     return std::nullopt;
   return result;
 }

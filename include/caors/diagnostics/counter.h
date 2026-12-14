@@ -7,6 +7,43 @@
 #include <cstdint>
 #include <limits>
 
+namespace caors {
+
+/** @brief 保存最近一次写入的无符号读数。线程安全，独立采样，不同步业务数据。 */
+class gauge final {
+public:
+  /** @brief 替换当前读数，允许下降。 */
+  void set(std::uint64_t value) noexcept { value_.store(value, std::memory_order_relaxed); }
+  /** @brief 读取当前值，未写入时为零。 */
+  [[nodiscard]] std::uint64_t snapshot() const noexcept {
+    return value_.load(std::memory_order_relaxed);
+  }
+
+private:
+  std::atomic<std::uint64_t> value_{0};
+};
+
+/** @brief 记录对象存活期间的最大无符号样本。允许并发采样，不同步业务数据。 */
+class peak final {
+public:
+  /** @brief 仅当新样本更大时提升峰值。 */
+  void observe(std::uint64_t sample) noexcept {
+    auto previous = snapshot();
+    while (sample > previous &&
+           !value_.compare_exchange_weak(previous, sample, std::memory_order_relaxed)) {
+    }
+  }
+  /** @brief 读取峰值，未采样时为零。 */
+  [[nodiscard]] std::uint64_t snapshot() const noexcept {
+    return value_.load(std::memory_order_relaxed);
+  }
+
+private:
+  std::atomic<std::uint64_t> value_{0};
+};
+
+} // namespace caors
+
 namespace caors::diagnostics {
 
 /** @brief 单个计数器的读数。overflowed 表示累计值曾超过可表示的最大值。 */

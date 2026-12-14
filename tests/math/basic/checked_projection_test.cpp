@@ -36,6 +36,37 @@ template <handedness Hand, clip_depth Depth> void check_perspective_planes() {
   }
 }
 
+TEST_CASE("反向透视保持近面精度并允许无限远面", "[math][reverse-z]") {
+  const double inf = std::numeric_limits<double>::infinity();
+  for (double far_z : {8., inf}) {
+    const auto right = try_reverse_z_perspective(1., 2., 1., far_z);
+    const auto left = try_reverse_z_perspective<handedness::left>(1., 2., 1., far_z);
+    REQUIRE(right);
+    REQUIRE(left);
+    for (double sign : {-1., 1.}) {
+      const auto& matrix = sign < 0 ? *right : *left;
+      const auto depth = [&](double d) {
+        const auto clip = matrix * dvec4{0., 0., sign * d, 1.};
+        return clip.z / clip.w;
+      };
+      CHECK(depth(1.) == Catch::Approx(1.));
+      CHECK(depth(2.) < depth(1.));
+      CHECK(depth(2.) > depth(8.));
+      if (far_z == inf)
+        CHECK(depth(1e20) == Catch::Approx(1e-20));
+      else
+        CHECK(std::abs(depth(far_z)) < 1e-15);
+    }
+  }
+  CHECK_FALSE(try_reverse_z_perspective(1., 1., 1., 1.));
+  CHECK_FALSE(try_reverse_z_perspective(1., 0., 1., inf));
+  CHECK_FALSE(try_reverse_z_perspective(0., 1., 1., inf));
+  CHECK_FALSE(try_reverse_z_perspective(1., 1., -1., inf));
+  CHECK_FALSE(try_reverse_z_perspective(1., 1., 1., std::numeric_limits<double>::quiet_NaN()));
+  CHECK_FALSE(try_reverse_z_perspective(1., 1., std::numeric_limits<double>::min(),
+                                        std::numeric_limits<double>::max()));
+}
+
 TEST_CASE("受检透视投影保留四种坐标约定下的有限与无限远面", "[math]") {
   check_perspective_planes<handedness::right, clip_depth::zero_to_one>();
   check_perspective_planes<handedness::left, clip_depth::zero_to_one>();
