@@ -15,8 +15,8 @@
 
 ### 基础库演进（待核对基线）
 
-[全局实施计划](caors/README.md)跟踪任务依赖与验收，先做 CAORS-000 只读审计。
-[Jobs 专项复验](caors/jobs-implementation-plan.md)按[目标设计](../design/README.md)核对已发布行为，复用已有证据。
+[基础库计划](caors/README.md)跟踪剩余条件，按领域链接原任务和验收证据。
+[Jobs 专项复验](../records/2026-12-15-jobs-verification.md)记录 25 项核验结果。
 Foundation 的 M09 仍待下游接入，见[原计划](foundation-redesign.md)。
 
 ### 待实施

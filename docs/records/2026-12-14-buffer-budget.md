@@ -4,7 +4,7 @@
 # 缓冲、预算与外部交付本地验收
 
 2026-12-14 在 `feature/buffer-budget` 上，以 `59327aba` 为代码基线。
-覆盖[实施计划](../plans/caors/implementation-plan.md)的 CAORS-030、031、041、045、079、084–087。
+覆盖[实施计划](history/caors-implementation-v0264.md)的 CAORS-030、031、041、045、079、084–087。
 范围为基础库现有消费者和模拟后端。接口契约见[字节预算](../reference/memory.md#字节预算)
 及[结果观察](../reference/tasks.md#非抛出观察)。
 

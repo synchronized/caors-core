@@ -5,7 +5,7 @@
 
 2026-12-14，Windows x64、MSVC 19.41、Debug。基于 [M0 审计](2026-12-14-foundation-baseline.md)，
 在 `feature/foundation-contracts` 验证工作区，代码与构建改动收录于 `8e32e419`、`1feae5c1`、`c4f96a61`。
-本记录只覆盖以下场景，完整范围由[全局计划](../plans/caors/implementation-plan.md)维护。
+本记录只覆盖以下场景，完整范围由[全局计划](history/caors-implementation-v0264.md)维护。
 
 ## 变更和证据
 

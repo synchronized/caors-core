@@ -10,9 +10,11 @@ updated: 2026-12-14
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 
-# CAORS Jobs 专项复验计划 · v0.264
+# CAORS Jobs 专项复验计划归档 · v0.264
 
-实施状态与验收证据按 [DAP / B06](governance.md) 分离记录；任务规划不证明源码状态，候选接口按 L1–L3 授权及实际依赖核验细化。
+以下保留专项复验前的原始计划和历史状态。25 项实际结果见[作业扩展复验](../2026-12-15-jobs-verification.md)。
+
+实施状态与验收证据按 [DAP / B06](../../plans/caors/governance.md) 分离记录；任务规划不证明源码状态，候选接口按 L1–L3 授权及实际依赖核验细化。
 
 ## 1. Codex 使用方式与权威来源
 

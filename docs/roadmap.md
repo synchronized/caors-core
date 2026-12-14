@@ -9,8 +9,8 @@
 单项任务的范围与状态由[计划索引](plans/README.md)指向的 Plan 维护，当前能力见
 [文档中心](README.md)，稳定性边界见[API 政策](reference/api-stability.md)。
 
-后续基础库工作从 [CAORS-000 只读审计](plans/caors/implementation-plan.md#m0-baseline)开始。
-对照[目标设计](design/README.md)和已有验收证据，按[实施计划](plans/caors/README.md)的依赖安排补测或开发。
+基础库已完成本轮[实现与验收](records/2026-12-15-foundation-acceptance.md)。后续按[活动计划](plans/caors/implementation-plan.md)核对交接及发布条件。
+[目标设计](design/README.md)记录契约，新增需求沿用[交接规则](plans/caors/delivery.md)。
 目标设计中的候选接口与任务顺序不代表版本排期。
 
 最新版本为 [v0.12.0 Jobs 扩展](versions/v0.12.0.md)，阶段 B–F 已完成源码发布与集中验收。
@@ -44,7 +44,7 @@ M00–M08 已随 [v0.9.0](versions/v0.9.0.md) 发布，包含 Platform MVP。M09
 统一 context、轻量 executor 和协程请求等待已有迁移验收；内置后端已[移除 Asio](plans/standard-thread-backends.md)，延期扩展验证见
 [Tasks 计划](plans/asio-task-redesign.md)。当前 API 见[tasks](reference/tasks.md)。
 Jobs 的[原版计划](plans/jobs/caors-jobs-implementation-plan-v0.41.md)保留阶段划分。
-后续按[作业图目标设计](design/jobs.md)和[专项复验计划](plans/caors/jobs-implementation-plan.md)核对已发布实现，缺少证据的部分单独验证。
+[作业图目标设计](design/jobs.md)对应的阶段 B–F 结果见[专项复验](records/2026-12-15-jobs-verification.md)。
 
 ## 8. 事件与委托
 

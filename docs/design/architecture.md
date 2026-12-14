@@ -45,7 +45,7 @@ CI01–03、15–16 对应 CCE 与 CAI03/05。CI04–11、17–18 对应 CBS 与
 | 原条款 | 独立包应保留的内容 |
 |---|---|
 | CAC01–05 | 通用基础库定位，复用前核查固定源码、测试与消费者；现有能力按差距处置。 |
-| CAC06–08 | CAI 只追踪来源；[Caors Implementation Plan](../plans/caors/implementation-plan.md) 管理全局任务和 DAG，JOB 专项沿用原编号。 |
+| CAC06–08 | CAI 只追踪来源；[实施计划](../plans/caors/implementation-plan.md)管理后续工作，[任务归档](../records/history/caors-implementation-v0264.md#n90-a-完整实施任务-dag)保留全局依赖图，JOB 专项沿用原编号。 |
 | CAC09–10 | Integration 负责适配。逻辑执行域、物理线程、访问授权相互独立。 |
 | CAC11–13 | GPU Adapter、设备完成和退休归 Granit；CPU backing 独立计费。 |
 | CAC14–16 | 不把 SDL3 Host、窗口或消费者策略引入基础库。Math 以通用 API 和独立消费者验收。 |
