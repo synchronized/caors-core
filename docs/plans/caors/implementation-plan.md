@@ -330,7 +330,7 @@ CAI14–19 的来源映射见本文「上游审计主题索引」。
 | CAORS-218 | **Research** | Research：按 CMA19/45–47 评估 Compact Affine、SIMD、批量数学优化及 Double Precision 的实际需求与 Benchmark；不强制 Double Precision World，不默认改变公开类型布局，不自动增加 Release Gate。 |
 | CAORS-219 | **Integration** | [独立消费者](../../../tests/installed_package/math_identity_component/game.cpp)核对编译配置、GLM 版本与裁剪约定，拒绝长度及手系冲突。按 CPU 布局跨库传递 TRS 并返回矩阵。GPU 布局归 Granit。 |
 | CAORS-220 | **Integration** | 独立安装与迁移后复验变换、逆矩阵、受检分解、剪切拒绝和旋转等价。Gneiss 负责层级、Keep World 与刚体约束。 |
-| CAORS-221 | **Integration** | Caors 独立消费者验证 Rigid Pose/Affine 分离及数学转换基础；JPH 类型转换、Shape Scale、Body Pose 和实际模拟由 Gneiss 验收。Caors 不依赖 Jolt。 |
+| CAORS-221 | **Integration** | [独立姿态消费者](../../../tests/installed_package/math_component/math.cpp)按受检分解和单位缩放区分刚体位姿，拒绝可逆的剪切、镜像与非单位缩放。JPH 转换、形状和模拟由 Gneiss 验收。 |
 
 ## M10 Consumers
 契约：CAC/CIP（阶段级映射）。
