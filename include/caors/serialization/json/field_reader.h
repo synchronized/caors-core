@@ -30,7 +30,7 @@ public:
   [[nodiscard]] error read_i64(std::int64_t& value) override;
   [[nodiscard]] error read_u64(std::uint64_t& value) override;
   [[nodiscard]] error read_f64(double& value) override;
-  [[nodiscard]] error read_string(containers::string& value) override;
+  [[nodiscard]] error read_string(caors::string& value) override;
   [[nodiscard]] bool is_null() const noexcept override;
   [[nodiscard]] error end_element() override;
   [[nodiscard]] error end_array() override;
@@ -45,7 +45,7 @@ private:
   };
 
   struct object_member {
-    containers::string name;
+    caors::string name;
     json_span value{};
   };
 
@@ -53,7 +53,7 @@ private:
     explicit object_context(caors::memory_resource* resource)
         : members(caors::allocator<object_member>{resource}) {}
 
-    caors::containers::vector<object_member> members;
+    caors::vector<object_member> members;
     const object_member* current = nullptr;
     std::size_t next_member = 0;
   };
@@ -62,16 +62,16 @@ private:
     explicit array_context(caors::memory_resource* resource)
         : elements(caors::allocator<json_span>{resource}) {}
 
-    caors::containers::vector<json_span> elements;
+    caors::vector<json_span> elements;
     const json_span* current = nullptr;
   };
 
   [[nodiscard]] const json_span* current_span() const noexcept;
-  [[nodiscard]] error scan_object(json_span span, caors::containers::vector<object_member>& members,
+  [[nodiscard]] error scan_object(json_span span, caors::vector<object_member>& members,
                                   std::size_t depth) const;
-  [[nodiscard]] error scan_array(json_span span, caors::containers::vector<json_span>& elements,
+  [[nodiscard]] error scan_array(json_span span, caors::vector<json_span>& elements,
                                  std::size_t depth) const;
-  [[nodiscard]] error read_string_span(json_span span, containers::string& value) const;
+  [[nodiscard]] error read_string_span(json_span span, caors::string& value) const;
   [[nodiscard]] error read_number_span(json_span span, bool& floating,
                                        std::string_view& value) const;
   [[nodiscard]] std::size_t current_container_depth() const noexcept;
@@ -80,8 +80,8 @@ private:
   options options_{};
   caors::memory_resource* scratch_resource_ = nullptr;
   json_span root_{};
-  caors::containers::vector<object_context> object_stack_;
-  caors::containers::vector<array_context> array_stack_;
+  caors::vector<object_context> object_stack_;
+  caors::vector<array_context> array_stack_;
 };
 
 } // namespace caors::serialization::json

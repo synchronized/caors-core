@@ -142,9 +142,9 @@ public:
 
     failure_ = {};
     status_ = {};
-    containers::vector<type_id> seen_ids{containers::vector<type_id>::allocator_type{resource_}};
-    containers::vector<caors::string_name> seen_names{
-        containers::vector<caors::string_name>::allocator_type{resource_}};
+    caors::vector<type_id> seen_ids{caors::vector<type_id>::allocator_type{resource_}};
+    caors::vector<caors::string_name> seen_names{
+        caors::vector<caors::string_name>::allocator_type{resource_}};
 
     for (std::size_t index = 0; index < items_.size(); ++index) {
       item_base& item = *items_[index];
@@ -184,12 +184,12 @@ public:
   [[nodiscard]] caors::string_name failed_name() const noexcept { return failure_.name; }
 
   /** @brief 返回首个失败项的可读诊断文本；没有失败时返回空字符串。 */
-  [[nodiscard]] containers::string diagnostic_message() const {
+  [[nodiscard]] caors::string diagnostic_message() const {
     if (!has_diagnostic()) {
-      return containers::make_string(resource_);
+      return caors::make_string(resource_);
     }
 
-    containers::string message = containers::make_string(resource_);
+    caors::string message = caors::make_string(resource_);
     message += "registration batch failed at item ";
     message += std::to_string(failure_.index).c_str();
     message += ": ";
@@ -249,8 +249,8 @@ private:
   }
 
   [[nodiscard]] static error
-  validate_unique_batch_identity(const item_base& item, const containers::vector<type_id>& seen_ids,
-                                 const containers::vector<caors::string_name>& seen_names) {
+  validate_unique_batch_identity(const item_base& item, const caors::vector<type_id>& seen_ids,
+                                 const caors::vector<caors::string_name>& seen_names) {
     for (type_id seen_id : seen_ids) {
       if (seen_id == item.id()) {
         return {meta::registration_errc::duplicate_id};
@@ -269,7 +269,7 @@ private:
   }
 
   using erased_item_ptr = caors::unique_ptr<item_base>;
-  using item_list = containers::vector<erased_item_ptr>;
+  using item_list = caors::vector<erased_item_ptr>;
 
   meta::registry* registry_ = nullptr;
   caors::memory_resource* resource_ = &caors::default_resource();

@@ -23,12 +23,12 @@ field_writer::field_writer(options options, caors::memory_resource* scratch_reso
     : options_(options), text_(&owned_text_),
       contexts_(caors::allocator<context>{scratch_resource}) {}
 
-field_writer::field_writer(containers::string& output) : field_writer(output, options{}) {}
+field_writer::field_writer(caors::string& output) : field_writer(output, options{}) {}
 
-field_writer::field_writer(containers::string& output, options options)
+field_writer::field_writer(caors::string& output, options options)
     : field_writer(output, options, nullptr) {}
 
-field_writer::field_writer(containers::string& output, options options,
+field_writer::field_writer(caors::string& output, options options,
                            caors::memory_resource* scratch_resource)
     : options_(options), text_(&output), contexts_(caors::allocator<context>{scratch_resource}) {
   reset();

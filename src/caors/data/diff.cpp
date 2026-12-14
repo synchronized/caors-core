@@ -139,10 +139,10 @@ private:
     if (!spend(after.elements.size()) || !spend(before.elements.size()) ||
         !spend(after.elements.size()))
       return;
-    containers::set<caors::guid> wanted;
+    caors::set<caors::guid> wanted;
     for (const auto& item : after.elements)
       wanted.insert(item.identity);
-    containers::vector<const sequence_element*> order;
+    caors::vector<const sequence_element*> order;
     order.reserve(after.elements.size());
     for (const auto& item : before.elements) {
       if (exhausted_)
@@ -223,7 +223,7 @@ private:
   std::optional<diff_limits> limits_;
   bool exhausted_ = false;
   // 小记录及单叶变更通常只有很少的待比较子项；宽节点仍可增长。
-  containers::small_vector<comparison, 4> pending_;
+  caors::small_vector<comparison, 4> pending_;
   value_patch patch_;
 };
 } // namespace

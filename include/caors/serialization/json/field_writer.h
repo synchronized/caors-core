@@ -16,9 +16,9 @@ public:
   field_writer() noexcept;
   explicit field_writer(options options) noexcept;
   field_writer(options options, caors::memory_resource* scratch_resource) noexcept;
-  explicit field_writer(containers::string& output);
-  field_writer(containers::string& output, options options);
-  field_writer(containers::string& output, options options,
+  explicit field_writer(caors::string& output);
+  field_writer(caors::string& output, options options);
+  field_writer(caors::string& output, options options,
                caors::memory_resource* scratch_resource);
 
   [[nodiscard]] format_features features() const noexcept override;
@@ -40,7 +40,7 @@ public:
   [[nodiscard]] error end_field() override;
   [[nodiscard]] error end_object() override;
 
-  [[nodiscard]] const containers::string& text() const noexcept { return *text_; }
+  [[nodiscard]] const caors::string& text() const noexcept { return *text_; }
   void reset();
 
 private:
@@ -56,16 +56,16 @@ private:
 
   [[nodiscard]] error prepare_value();
   void mark_value_written() noexcept;
-  [[nodiscard]] containers::string& output() noexcept { return *text_; }
+  [[nodiscard]] caors::string& output() noexcept { return *text_; }
   [[nodiscard]] error write_char(char value);
   [[nodiscard]] error write_text(std::string_view value);
   [[nodiscard]] error write_json_string(std::string_view value);
   [[nodiscard]] error write_newline_and_indent(std::size_t depth);
 
   options options_{};
-  containers::string owned_text_{};
-  containers::string* text_ = nullptr;
-  caors::containers::vector<context> contexts_;
+  caors::string owned_text_{};
+  caors::string* text_ = nullptr;
+  caors::vector<context> contexts_;
   bool expecting_value_ = false;
   bool root_written_ = false;
 };

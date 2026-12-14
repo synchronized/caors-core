@@ -11,7 +11,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::containers {
+namespace caors {
 namespace detail {
 [[nodiscard]] CAORS_API std::uint64_t next_slot_map_domain();
 [[noreturn]] CAORS_API void slot_map_index_exhausted();
@@ -141,7 +141,7 @@ public:
 private:
   std::uint64_t domain_;
   index free_ = none;
-  containers::vector<slot> slots_;
-  containers::vector<entry> dense_;
+  caors::vector<slot> slots_;
+  caors::vector<entry> dense_;
 };
-} // namespace caors::containers
+} // namespace caors

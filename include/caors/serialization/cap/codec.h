@@ -82,7 +82,7 @@ struct codec_ops {
 
 /** @brief Codec 记录中可能包含引用的逻辑字段及其子计划类型。 */
 struct codec_reference_field {
-  containers::string name;
+  caors::string name;
   type_id child;
 };
 
@@ -93,9 +93,9 @@ struct codec_data {
   /** @brief 可选的独立逻辑契约。省略时只验证通用结构和空值约束。 */
   std::optional<data_schema> schema{};
   using related_type = meta::type (*)(const meta::type&) noexcept;
-  containers::vector<related_type> dependencies{};
+  caors::vector<related_type> dependencies{};
   /** @brief 未声明时扫描返回 unsupported，空集合显式声明无引用。 */
-  std::optional<containers::vector<codec_reference_field>> references{};
+  std::optional<caors::vector<codec_reference_field>> references{};
 };
 
 namespace detail {
@@ -108,10 +108,10 @@ class codec_facade;
 template <meta::cap::access A> class codec_view;
 /** @brief 由 Serialization 定义、通过 Meta Registry 安装的逻辑读写协议。 */
 struct codec {
-  using reference_fields = containers::vector<codec_reference_field>;
+  using reference_fields = caors::vector<codec_reference_field>;
   /** @brief 按存档字段名委托扫描，Child 须列在 of 的子类型中。 */
   template <typename Child> static codec_reference_field field(std::string_view name) {
-    return {containers::string{name}, type_id_of<Child>()};
+    return {caors::string{name}, type_id_of<Child>()};
   }
   using ops_type = codec_ops;
   using data_type = codec_data;

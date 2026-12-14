@@ -32,7 +32,7 @@ private:
 };
 /** @brief 冻结后按声明顺序保存名称和别名。 */
 struct enumeration_data {
-  containers::vector<enumeration_entry> entries;
+  caors::vector<enumeration_entry> entries;
   /** @brief 在宿主注册代中查询整数底层类型。 */
   meta::type (*underlying_type)(const meta::type&) noexcept = nullptr;
   bool is_signed = false;

@@ -68,7 +68,7 @@ public:
   /** @brief 借用不可变字节，视图在共享 Runtime 存活期间有效。 */
   [[nodiscard]] std::string_view view() const noexcept;
   /** @brief 将文本复制到给定 PMR；资源须活过返回字符串。 */
-  [[nodiscard]] containers::string
+  [[nodiscard]] caors::string
   string(caors::memory_resource& resource = caors::default_resource()) const;
   [[nodiscard]] std::string to_string() const;
 

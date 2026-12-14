@@ -7,10 +7,10 @@
 
 #include <list>
 
-namespace caors::containers {
+namespace caors {
 
 /** @brief 双向链表。 */
 template <typename T, typename Alloc = caors::allocator<T>>
 using list = std::list<T, Alloc>;
 
-} // namespace caors::containers
+} // namespace caors

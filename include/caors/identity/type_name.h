@@ -82,7 +82,7 @@ template <> struct type_name_traits<std::string> {
   static constexpr std::string_view value = "std.string";
 };
 
-template <> struct type_name_traits<containers::string> {
+template <> struct type_name_traits<caors::string> {
   static constexpr std::string_view value = "caors.string";
 };
 

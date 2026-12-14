@@ -45,10 +45,10 @@ CAORS_PMR_PROBE_API caors::unique_function<int()>
 make_callback(std::pmr::memory_resource& resource, int& destructions);
 using caors::allocator;
 
-using text = caors::containers::string;
+using text = caors::string;
 using entry = std::pair<text, text>;
-using allocated_rows = caors::containers::vector<entry>;
-using inline_rows = caors::containers::small_vector<entry, 1>;
+using allocated_rows = caors::vector<entry>;
+using inline_rows = caors::small_vector<entry, 1>;
 CAORS_PMR_PROBE_API inline_rows make_inline_rows(std::pmr::memory_resource& resource);
 CAORS_PMR_PROBE_API allocated_rows make_allocated_rows(allocator<entry> storage);
 CAORS_PMR_PROBE_API allocated_rows make_default_rows();

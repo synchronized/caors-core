@@ -31,7 +31,7 @@ struct owned_candidate {
 struct owned_candidate_declarations {
   explicit owned_candidate_declarations(caors::memory_resource* resource)
       : entries(caors::allocator<owned_candidate>{resource}) {}
-  containers::vector<owned_candidate> entries;
+  caors::vector<owned_candidate> entries;
   [[nodiscard]] const owned_candidate* find(type_id key) const noexcept {
     for (const auto& entry : entries)
       if (entry.owner_key == key)

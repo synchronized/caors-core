@@ -37,7 +37,7 @@ template <typename Container, typename T, std::size_t N> struct fixed_sequence_e
 };
 } // namespace detail
 
-/** @brief `std::vector` / `caors::containers::vector` 的顺序容器反射适配。 */
+/** @brief `std::vector` / `caors::vector` 的顺序容器反射适配。 */
 template <typename T, typename Allocator>
 struct sequence_traits<std::vector<T, Allocator>>
     : detail::indexed_edit<std::vector<T, Allocator>> {
@@ -229,7 +229,7 @@ struct sequence_traits<std::deque<T, Allocator>> : detail::indexed_edit<std::deq
   }
 };
 
-/** @brief `std::list` / `caors::containers::list` 的顺序容器反射适配。 */
+/** @brief `std::list` / `caors::list` 的顺序容器反射适配。 */
 template <typename T, typename Allocator> struct sequence_traits<std::list<T, Allocator>> {
   using value_type = std::list<T, Allocator>;
   using bulk_adapter = detail::linked_sequence<value_type>;

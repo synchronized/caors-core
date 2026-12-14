@@ -154,7 +154,7 @@ private:
     bool connected = true;
   };
 
-  using slot_list = containers::list<slot>;
+  using slot_list = caors::list<slot>;
 
   [[nodiscard]] connection add(caors::unique_function<signature_type>&& callback) {
     if (!callback)

@@ -9,7 +9,7 @@
 #include <stdexcept>
 
 namespace {
-using int_map = caors::containers::slot_map<int>;
+using int_map = caors::slot_map<int>;
 struct alignas(128) value {
   explicit value(int i) : id(i) {
     if (i < 0)
@@ -24,7 +24,7 @@ struct throwing_move {
   throwing_move& operator=(throwing_move&&) noexcept(false);
 };
 template <class T>
-concept accepted = requires { typename caors::containers::slot_map<T>; };
+concept accepted = requires { typename caors::slot_map<T>; };
 static_assert(!accepted<throwing_move>);
 static_assert(!std::is_copy_constructible_v<int_map>);
 static_assert(sizeof(int_map::handle) == 16);
@@ -77,8 +77,8 @@ TEST_CASE("同槽位的跨表、同址重建和旧代句柄均失效", "[slot_ma
   scene->emplace(8);
   CHECK_FALSE(scene->get(old));
   auto generation = (std::numeric_limits<std::uint32_t>::max)() - 1;
-  CHECK(caors::containers::detail::advance_slot_generation(generation));
-  CHECK_FALSE(caors::containers::detail::advance_slot_generation(generation));
+  CHECK(caors::detail::advance_slot_generation(generation));
+  CHECK_FALSE(caors::detail::advance_slot_generation(generation));
   CHECK(generation == (std::numeric_limits<std::uint32_t>::max)());
 }
 
@@ -86,7 +86,7 @@ TEST_CASE("插入失败保持已有元素并允许复用空闲槽", "[slot_map]"
   for (int allocation : {1, 2}) {
     failing_resource resource;
     {
-      caors::containers::slot_map<value> map(&resource);
+      caors::slot_map<value> map(&resource);
       resource.fail_at = resource.calls + allocation;
       REQUIRE_THROWS_AS(map.emplace(1), std::bad_alloc);
       REQUIRE(map.size() == 0);
@@ -113,7 +113,7 @@ TEST_CASE("槽位元素构造使用调用方资源", "[slot_map]") {
     int value;
   };
   failing_resource resource;
-  caors::containers::slot_map<tracked_value> map(&resource);
+  caors::slot_map<tracked_value> map(&resource);
   auto handle = map.emplace(42);
   CHECK(map.get(handle)->source == &resource);
   CHECK(map.get(handle)->value == 42);

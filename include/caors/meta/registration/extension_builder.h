@@ -22,11 +22,11 @@ struct extension_entry {
 struct extension_batch {
   const type_descriptor& native;
   string_name name;
-  containers::vector<extension_entry> entries;
+  caors::vector<extension_entry> entries;
 };
 
 struct extension_queue {
-  containers::vector<caors::unique_ptr<extension_batch>> batches;
+  caors::vector<caors::unique_ptr<extension_batch>> batches;
 };
 } // namespace caors::meta::detail
 
@@ -109,7 +109,7 @@ private:
       : queue_(queue), resource_(&resource),
         batch_(caors::make_unique<detail::extension_batch>(
             &resource, native, name.value_or(string_name{}),
-            containers::vector<detail::extension_entry>(
+            caors::vector<detail::extension_entry>(
                 0, caors::allocator<detail::extension_entry>{resource}))),
         status_(name ? error{} : name.error()) {}
 

@@ -29,13 +29,13 @@ struct type_details {
         nested_types(0, caors::allocator<nested_type_data>{resource}),
         capabilities(0, caors::allocator<cap::detail::capability_data>{resource}) {}
 
-  caors::containers::vector<parent_cast_ops> bases;
+  caors::vector<parent_cast_ops> bases;
   metadata_set annotations;
-  caors::containers::vector<property_data> properties{};
-  caors::containers::vector<overload_set_data> methods{};
-  caors::containers::vector<construction_data> construction_records;
-  caors::containers::vector<nested_type_data> nested_types{};
-  caors::containers::vector<cap::detail::capability_data> capabilities{};
+  caors::vector<property_data> properties{};
+  caors::vector<overload_set_data> methods{};
+  caors::vector<construction_data> construction_records;
+  caors::vector<nested_type_data> nested_types{};
+  caors::vector<cap::detail::capability_data> capabilities{};
 };
 
 type_data::type_data(type_id type_key, string_name type_name, caors::memory_resource* resource)

@@ -31,7 +31,7 @@ bool value::is_map_key() const noexcept { return is_map_key_kind(kind()); }
 result<value> value::text(std::string_view input) {
   if (!caors::detail::is_valid_utf8(input))
     return unexpected{error{errc::invalid_argument}};
-  return value{publish<containers::string>(input)};
+  return value{publish<caors::string>(input)};
 }
 
 const record_field* value::find_field(std::string_view name) const noexcept {
@@ -56,7 +56,7 @@ result<value> value::record(caors::guid type, std::span<const record_field> fiel
 result<value> value::sequence(sequence_mode mode, std::span<const sequence_element> elements) {
   if (mode != sequence_mode::positional && mode != sequence_mode::identified)
     return unexpected{error{errc::invalid_argument}};
-  containers::set<caors::guid> ids;
+  caors::set<caors::guid> ids;
   for (const auto& item : elements) {
     if ((mode == sequence_mode::identified) != static_cast<bool>(item.identity) ||
         (item.identity && !ids.insert(item.identity).second))

@@ -13,11 +13,11 @@
 TEST_CASE("core containers - hash containers use the selected allocator", "[core]") {
   caors::tracking_resource tracking(&caors::default_resource());
 
-  using table = caors::containers::unordered_map<int, caors::containers::string>;
+  using table = caors::unordered_map<int, caors::string>;
   table names{table::allocator_type{tracking}};
-  names.emplace(1, caors::containers::string{"one", caors::allocator<char>{&tracking}});
+  names.emplace(1, caors::string{"one", caors::allocator<char>{&tracking}});
 
-  caors::containers::unordered_set<int> ids{caors::allocator<int>{tracking}};
+  caors::unordered_set<int> ids{caors::allocator<int>{tracking}};
   ids.insert(1);
 
   REQUIRE(names.find(1) != names.end());

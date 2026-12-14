@@ -51,8 +51,8 @@ struct method_signature {
 struct method_ops {
   method_signature signature;
   argument_match_rank (*rank)(std::span<const argument>, argument_resolution_options);
-  caors::containers::vector<argument> (*prepare)(std::span<const argument>,
-                                                 caors::containers::vector<any>&,
+  caors::vector<argument> (*prepare)(std::span<const argument>,
+                                                 caors::vector<any>&,
                                                  argument_resolution_options);
   invoke_result (*invoke)(const void*, const registry*, const void*, std::span<const argument>);
 };

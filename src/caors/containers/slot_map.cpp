@@ -9,7 +9,7 @@
 #include <atomic>
 #include <stdexcept>
 
-namespace caors::containers::detail {
+namespace caors::detail {
 std::uint64_t next_slot_map_domain() {
   static std::atomic<std::uint64_t> last{0};
   auto value = last.load(std::memory_order_relaxed);
@@ -26,4 +26,4 @@ void slot_map_index_exhausted() {
   CAORS_FATAL("slot_map 槽索引耗尽");
 #endif
 }
-} // namespace caors::containers::detail
+} // namespace caors::detail

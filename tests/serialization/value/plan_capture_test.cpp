@@ -110,7 +110,7 @@ TEST_CASE("可达字段没有持久化策略时构建失败并返回字段位置
   REQUIRE(builder.add_root<actor>().ok());
   auto plans = builder.build();
   REQUIRE_FALSE(plans);
-  CHECK(plans.error().path == containers::vector<containers::string>{"location"});
+  CHECK(plans.error().path == caors::vector<caors::string>{"location"});
 }
 } // namespace
 

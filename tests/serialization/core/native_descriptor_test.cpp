@@ -19,7 +19,7 @@ struct static_enum_actor {
 
 TEST_CASE("标准容器内的拥有型字符串使用 Plan 的结果资源", "[serialization][memory]") {
   struct names_record {
-    std::vector<caors::containers::string> names;
+    std::vector<caors::string> names;
   };
   auto [plans, type] = single_field_plans<names_record, &names_record::names>(
       caors::guid::literal("88f49535-562b-4bff-99dd-4f073036bf19"), "names");
@@ -119,7 +119,7 @@ TEST_CASE("枚举序列按名称往返，拒绝未知名称并定位未登记的
   const auto capture = plan.capture(meta::make_any_ref(type, actor));
   REQUIRE_FALSE(capture);
   CHECK(capture.error().cause == ser::errc::not_found);
-  CHECK(capture.error().path == caors::containers::vector<caors::containers::string>{"colors", "1"});
+  CHECK(capture.error().path == caors::vector<caors::string>{"colors", "1"});
 }
 
 TEST_CASE("同一记录可分别保存枚举名称和显式的无符号整数表示", "[serialization]") {

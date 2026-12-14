@@ -30,8 +30,8 @@ public:
   }
 
 private:
-  containers::vector<caors::memory_debug_record> records_;
-  containers::vector<char> text_;
+  caors::vector<caors::memory_debug_record> records_;
+  caors::vector<char> text_;
 };
 
 } // namespace caors::integration

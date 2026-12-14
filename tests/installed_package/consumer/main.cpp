@@ -170,8 +170,8 @@ template <typename R>
 concept replaceable_default_resource = requires(R* resource) { set_default_memory_resource(resource); };
 static_assert(!replaceable_default_resource<caors::callback_memory_resource>);
 static_assert(
-    std::is_same_v<caors::containers::vector<int, std::allocator<int>>, std::vector<int>>);
-static_assert(caors::type_name_traits<caors::containers::string>::value == "caors.string");
+    std::is_same_v<caors::vector<int, std::allocator<int>>, std::vector<int>>);
+static_assert(caors::type_name_traits<caors::string>::value == "caors.string");
 static_assert(caors::declared_type_guid<const int&>().is_nil());
 static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);
 
@@ -195,8 +195,8 @@ using namespace caors::serialization;
 template <class... Args> concept makes_text = requires(Args&... args) { to_text(args...); };
 template <class... Args> concept fills_text = requires(Args&... args) { write_text_to(args...); };
 static_assert(!makes_text<consumer_record> && !makes_text<execution_options, consumer_record>);
-static_assert(!fills_text<consumer_record, caors::containers::string> &&
-              !fills_text<execution_options, consumer_record, caors::containers::string>);
+static_assert(!fills_text<consumer_record, caors::string> &&
+              !fills_text<execution_options, consumer_record, caors::string>);
 } // namespace text_api
 namespace value_api {
 using namespace caors::serialization;
@@ -301,7 +301,7 @@ int main() {
     return 1;
   }
   const auto name = caors::string_name::intern("caors.test.installed.name");
-  caors::containers::unordered_set<caors::string_name, caors::string_name::hash,
+  caors::unordered_set<caors::string_name, caors::string_name::hash,
                                    std::equal_to<>>
       names{name};
   if (!names.contains(name.view()) || caors::string_name::find(name.view()) != name) {
@@ -318,7 +318,7 @@ int main() {
   auto* owned = caors::heap_create<consumer_record>(tag, 42, 7);
   caors::heap_destroy(owned);
   {
-    caors::containers::small_vector<caors::containers::string, 1> words(
+    caors::small_vector<caors::string, 1> words(
         caors::resource(tag));
     words.emplace_back("inline");
     words.emplace_back(256, 's');
@@ -326,7 +326,7 @@ int main() {
       return 1;
     }
     using alloc = caors::allocator<int>;
-    caors::containers::vector<int> values{{1, 2}, alloc{caors::resource(tag)}};
+    caors::vector<int> values{{1, 2}, alloc{caors::resource(tag)}};
     if (*values.get_allocator().resource() != caors::default_resource() ||
         values.back() != 2) {
       return 1;

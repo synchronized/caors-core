@@ -109,7 +109,7 @@ TEST_CASE("memory - CAORS caller routes caors containers through pmr", "[memory]
   recording_pmr_resource resource;
 
   {
-    caors::containers::vector<int> values{caors::allocator<int>{&resource}};
+    caors::vector<int> values{caors::allocator<int>{&resource}};
     values.push_back(7);
     values.push_back(9);
 

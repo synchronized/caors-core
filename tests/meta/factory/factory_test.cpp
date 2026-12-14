@@ -115,7 +115,7 @@ TEST_CASE("meta type - factory registers resource-aware custom construction", "[
 using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - resource default construction propagates allocator", "[meta]") {
   caors::meta::registry test_registry;
-  using value_type = caors::containers::vector<int>;
+  using value_type = caors::vector<int>;
 
   const caors::meta::type static_type = caors::meta::resolve<value_type>();
   REQUIRE(static_type);

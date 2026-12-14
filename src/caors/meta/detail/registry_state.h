@@ -52,13 +52,13 @@ public:
   explicit registry_state(caors::memory_resource* internal_resource = nullptr)
       : resource(internal_resource != nullptr ? internal_resource : &caors::default_resource()),
         types(
-            containers::unordered_map<std::uint64_t, caors::unique_ptr<type_data>>::allocator_type{
+            caors::unordered_map<std::uint64_t, caors::unique_ptr<type_data>>::allocator_type{
                 resource}),
         modules(decltype(modules)::allocator_type{resource}),
-        names(containers::unordered_map<caors::string_name, type_data*>::allocator_type{resource}),
-        guids(containers::unordered_map<caors::guid, type_data*, caors::guid_hash>::allocator_type{
+        names(caors::unordered_map<caors::string_name, type_data*>::allocator_type{resource}),
+        guids(caors::unordered_map<caors::guid, type_data*, caors::guid_hash>::allocator_type{
             resource}),
-        owned_candidates(containers::vector<indexed_owned_candidate>::allocator_type{resource}) {}
+        owned_candidates(caors::vector<indexed_owned_candidate>::allocator_type{resource}) {}
 
   mutable std::mutex mutex;
   caors::memory_resource* resource = nullptr;
@@ -82,16 +82,16 @@ public:
     }
     return address;
   }
-  containers::unordered_map<std::uint64_t, caors::unique_ptr<type_data>> types;
-  containers::unordered_map<caors::string_name, module_data> modules;
-  containers::unordered_map<caors::string_name, type_data*> names;
-  containers::unordered_map<caors::guid, type_data*, caors::guid_hash> guids;
-  containers::vector<indexed_owned_candidate> owned_candidates;
-  containers::vector<indexed_property> inherited_properties{
+  caors::unordered_map<std::uint64_t, caors::unique_ptr<type_data>> types;
+  caors::unordered_map<caors::string_name, module_data> modules;
+  caors::unordered_map<caors::string_name, type_data*> names;
+  caors::unordered_map<caors::guid, type_data*, caors::guid_hash> guids;
+  caors::vector<indexed_owned_candidate> owned_candidates;
+  caors::vector<indexed_property> inherited_properties{
       caors::allocator<indexed_property>{resource}};
-  containers::vector<indexed_method> inherited_methods{caors::allocator<indexed_method>{resource}};
-  containers::vector<indexed_base> base_paths{caors::allocator<indexed_base>{resource}};
-  containers::vector<parent_cast_ops> member_casts{caors::allocator<parent_cast_ops>{resource}};
+  caors::vector<indexed_method> inherited_methods{caors::allocator<indexed_method>{resource}};
+  caors::vector<indexed_base> base_paths{caors::allocator<indexed_base>{resource}};
+  caors::vector<parent_cast_ops> member_casts{caors::allocator<parent_cast_ops>{resource}};
 };
 
 [[nodiscard]] type_data* find_type_data(registry_state& state, type_id id);

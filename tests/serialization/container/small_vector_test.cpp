@@ -13,7 +13,7 @@ struct small_vector_actor {
   small_vector_actor() = default;
   explicit small_vector_actor(std::pmr::memory_resource& resource) : values(resource) {}
 
-  caors::containers::small_vector<caors::containers::string, 1> values{};
+  caors::small_vector<caors::string, 1> values{};
 };
 
 } // namespace

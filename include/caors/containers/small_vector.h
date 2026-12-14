@@ -20,7 +20,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::containers {
+namespace caors {
 
 namespace detail {
 
@@ -429,7 +429,7 @@ public:
     const size_type last_index = position_index(last);
     if (last_index < first_index) {
 #if CAORS_HAS_EXCEPTIONS
-      throw std::out_of_range{"caors::containers::small_vector 擦除区间无效"};
+      throw std::out_of_range{"caors::small_vector 擦除区间无效"};
 #else
       std::abort();
 #endif
@@ -487,7 +487,7 @@ private:
       return;
     }
 #if CAORS_HAS_EXCEPTIONS
-    throw std::out_of_range{"caors::containers::small_vector 索引越界"};
+    throw std::out_of_range{"caors::small_vector 索引越界"};
 #else
     std::abort();
 #endif
@@ -498,7 +498,7 @@ private:
       return;
     }
 #if CAORS_HAS_EXCEPTIONS
-    throw std::length_error{"caors::containers::small_vector 容量超过上限"};
+    throw std::length_error{"caors::small_vector 容量超过上限"};
 #else
     std::abort();
 #endif
@@ -746,4 +746,4 @@ private:
   alignas(value_type) std::byte inline_storage_[inline_storage_size]{};
 };
 
-} // namespace caors::containers
+} // namespace caors

@@ -40,7 +40,7 @@ template <typename C> struct standard_set_access {
   static bool insert_unique(C& c, const key& k) { return c.emplace(k).second; }
 };
 } // namespace detail
-/** @brief `std::unordered_set` / `caors::containers::unordered_set` 的集合容器反射适配。 */
+/** @brief `std::unordered_set` / `caors::unordered_set` 的集合容器反射适配。 */
 template <typename T, typename Hash, typename Equal, typename Allocator>
 struct set_traits<std::unordered_set<T, Hash, Equal, Allocator>>
     : detail::standard_set_access<std::unordered_set<T, Hash, Equal, Allocator>> {

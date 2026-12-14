@@ -8,7 +8,7 @@
 
 TEST_CASE("core containers - string uses caors allocator", "[core]") {
   caors::tracking_resource tracking(&caors::default_resource());
-  caors::containers::string text{caors::allocator<char>{&tracking}};
+  caors::string text{caors::allocator<char>{&tracking}};
 
   text.assign(64, 'x');
 

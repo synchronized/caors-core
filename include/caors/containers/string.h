@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-namespace caors::containers {
+namespace caors {
 
 /** @brief 连续字符容器，默认分配器使用固定 Runtime 资源。 */
 template <typename Char, typename Traits = std::char_traits<Char>,
@@ -25,18 +25,11 @@ using string_view = std::string_view;
   return string{caors::allocator<char>{resource}};
 }
 
-} // namespace caors::containers
-
-namespace caors {
-
-/** @brief UTF-8 字节串的简写。 */
-using containers::string;
-
 } // namespace caors
 
 /** @brief 按字符内容散列，忽略分配资源。 */
-template <> struct std::hash<caors::containers::string> {
-  std::size_t operator()(const caors::containers::string& text) const noexcept {
+template <> struct std::hash<caors::string> {
+  std::size_t operator()(const caors::string& text) const noexcept {
     return std::hash<std::string_view>{}(text);
   }
 };

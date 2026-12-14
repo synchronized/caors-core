@@ -49,7 +49,7 @@ public:
   error read_i64(std::int64_t& v) override { return scalar(v); }
   error read_u64(std::uint64_t& v) override { return scalar(v); }
   error read_f64(double& v) override { return scalar(v); }
-  error read_string(containers::string& v) override {
+  error read_string(caors::string& v) override {
     if (auto* text = std::get_if<std::string_view>(&current_)) {
       v.assign(*text);
       return {};
@@ -184,7 +184,7 @@ private:
   mutable std::optional<std::size_t> error_offset_;
   std::size_t depth_limit_;
   mutable std::size_t remaining_;
-  mutable caors::containers::vector<frame> stack_;
+  mutable caors::vector<frame> stack_;
   token current_;
 };
 

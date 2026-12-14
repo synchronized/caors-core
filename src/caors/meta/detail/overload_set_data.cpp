@@ -89,7 +89,7 @@ method_resolution overload_set_data::select(std::span<const Arg> args,
 
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
-  containers::small_vector<const method_data*, 4> candidates{*scratch.resource()};
+  caors::small_vector<const method_data*, 4> candidates{*scratch.resource()};
   auto best = argument_match_rank::none;
   auto failure = invoke_failure_reason::argument_mismatch;
   for (const auto& method : overloads_) {

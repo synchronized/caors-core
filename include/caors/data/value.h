@@ -107,8 +107,8 @@ public:
     return std::get_if<T>(&data_);
   }
   /** @brief 获取只读共享载荷，种类不符时返回空指针；引用在持有载荷期间有效。 */
-  [[nodiscard]] const containers::string* as_string() const noexcept {
-    return payload<containers::string>();
+  [[nodiscard]] const caors::string* as_string() const noexcept {
+    return payload<caors::string>();
   }
   [[nodiscard]] const value_record* as_record() const noexcept { return payload<value_record>(); }
   [[nodiscard]] const value_sequence* as_sequence() const noexcept {
@@ -130,7 +130,7 @@ private:
     return ptr ? ptr->get() : nullptr;
   }
   std::variant<std::monostate, bool, std::int64_t, std::uint64_t, float, double, caors::guid,
-               std::shared_ptr<const containers::string>, caors::shared_byte_buffer,
+               std::shared_ptr<const caors::string>, caors::shared_byte_buffer,
                std::shared_ptr<const value_record>, std::shared_ptr<const value_sequence>,
                std::shared_ptr<const value_map>, std::shared_ptr<const tagged_value>>
       data_;
@@ -138,7 +138,7 @@ private:
 
 /** @brief 拥有字段名称与值。 */
 struct record_field {
-  containers::string name;
+  caors::string name;
   value content;
   bool operator==(const record_field&) const = default;
 };
@@ -157,18 +157,18 @@ struct map_entry {
 /** @brief 记录只读视图，字段按名称排序。 */
 struct value_record {
   caors::guid type;
-  containers::vector<record_field> fields;
+  caors::vector<record_field> fields;
   bool operator==(const value_record&) const = default;
 };
 /** @brief 序列只读视图，保留原始顺序与模式。 */
 struct value_sequence {
   sequence_mode mode;
-  containers::vector<sequence_element> elements;
+  caors::vector<sequence_element> elements;
   bool operator==(const value_sequence&) const = default;
 };
 /** @brief 映射只读视图，键按种类与内容排序。 */
 struct value_map {
-  containers::vector<map_entry> entries;
+  caors::vector<map_entry> entries;
   bool operator==(const value_map&) const = default;
 };
 /** @brief 标记分支及其不可变内容。 */

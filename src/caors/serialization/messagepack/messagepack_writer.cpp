@@ -140,7 +140,7 @@ public:
       : scratch_resource_(scratch_resource != nullptr ? scratch_resource
                                                       : &caors::thread_scratch()),
         output_(&owned_output_),
-        frames_(caors::containers::vector<frame>::allocator_type{scratch_resource_}) {
+        frames_(caors::vector<frame>::allocator_type{scratch_resource_}) {
     begin_scratch_scope();
   }
 
@@ -148,7 +148,7 @@ public:
       : scratch_resource_(scratch_resource != nullptr ? scratch_resource
                                                       : &caors::thread_scratch()),
         output_(&output), pending_(output.resource()),
-        frames_(caors::containers::vector<frame>::allocator_type{scratch_resource_}) {
+        frames_(caors::vector<frame>::allocator_type{scratch_resource_}) {
     begin_scratch_scope();
     output_->clear();
   }
@@ -251,7 +251,7 @@ public:
   byte_buffer owned_output_{};
   byte_buffer* output_ = nullptr;
   byte_buffer pending_{};
-  caors::containers::vector<frame> frames_;
+  caors::vector<frame> frames_;
   bool root_written_ = false;
 };
 

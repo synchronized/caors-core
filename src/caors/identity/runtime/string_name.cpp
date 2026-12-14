@@ -23,7 +23,7 @@ struct string_name::entry {
       : text(value, storage), cached_hash(string_name::hash{}(value)) {}
 
   operator std::string_view() const noexcept { return text; }
-  const containers::string text;
+  const caors::string text;
   const std::size_t cached_hash;
 };
 
@@ -97,7 +97,7 @@ private:
   std::size_t bytes_ = 0;
   // 节点拥有文本，rehash 保留其地址。查找已有名称时直接使用借用的文本。
   using entry_allocator = caors::allocator<entry>;
-  containers::unordered_set<entry, entry_hash, entry_equal> entries_{
+  caors::unordered_set<entry, entry_hash, entry_equal> entries_{
       entry_allocator{caors::resource(caors::register_memory_tag("caors.string_name"))}};
 };
 
@@ -171,8 +171,8 @@ std::string_view string_name::view() const noexcept {
   return entry_ != nullptr ? std::string_view{entry_->text} : std::string_view{};
 }
 
-containers::string string_name::string(caors::memory_resource& resource) const {
-  return containers::string{view(), caors::allocator<char>{resource}};
+caors::string string_name::string(caors::memory_resource& resource) const {
+  return caors::string{view(), caors::allocator<char>{resource}};
 }
 
 std::string string_name::to_string() const { return std::string{view()}; }

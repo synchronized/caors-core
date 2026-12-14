@@ -143,7 +143,7 @@ private:
     }
     other.clear();
   }
-  containers::vector<caors::guid> order_;
-  containers::map<caors::guid, T> values_;
+  caors::vector<caors::guid> order_;
+  caors::map<caors::guid, T> values_;
 };
 } // namespace caors

@@ -12,8 +12,8 @@ struct call_frame {
   explicit call_frame(caors::memory_resource* resource)
       : owners(0, caors::allocator<any>{resource}),
         arguments(0, caors::allocator<argument>{resource}) {}
-  caors::containers::vector<any> owners;
-  caors::containers::vector<argument> arguments;
+  caors::vector<any> owners;
+  caors::vector<argument> arguments;
 };
 
 } // namespace
@@ -82,7 +82,7 @@ argument_match_rank rank_bound_arguments(const method_data& method, std::span<co
                                          argument_resolution_options options) {
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
-  containers::vector<argument> storage(0, caors::allocator<argument>{scratch.resource()});
+  caors::vector<argument> storage(0, caors::allocator<argument>{scratch.resource()});
   const auto ordered = method.parameters.bind(method.signature(), arguments, storage, options);
   return ordered ? method.ops->rank(*ordered, options) : argument_match_rank::none;
 }

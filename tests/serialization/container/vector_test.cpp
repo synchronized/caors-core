@@ -12,7 +12,7 @@ using namespace caors::tests::serialization;
 namespace {
 
 struct sequence_view_vector_actor {
-  caors::containers::vector<int> scores{};
+  caors::vector<int> scores{};
 };
 
 } // namespace
@@ -22,11 +22,11 @@ TEST_CASE("serialization - deserializes vector fields from arrays", "[serializat
       caors::guid::literal("019e21ae-9c10-4cdf-b161-2838ea715cd3"), "scores");
   const auto plan = plans.find(type).value();
 
-  caors::containers::vector<caors::sequence_element> scores;
+  caors::vector<caors::sequence_element> scores;
   scores.push_back({{}, caors::value(std::int64_t{5})});
   scores.push_back({{}, caors::value(std::int64_t{6})});
 
-  caors::containers::vector<caors::record_field> members;
+  caors::vector<caors::record_field> members;
   members.push_back(caors::record_field{
       "scores",
       caors::value::sequence(caors::sequence_mode::positional, scores).value(),
@@ -125,8 +125,8 @@ TEST_CASE("serialization - recursively serializes nested vector values", "[seria
   const auto plan = plans.find(type).value();
 
   nested_vector_values_actor actor{};
-  actor.groups.push_back(caors::containers::vector<int>{1, 2});
-  actor.groups.push_back(caors::containers::vector<int>{3});
+  actor.groups.push_back(caors::vector<int>{1, 2});
+  actor.groups.push_back(caors::vector<int>{3});
 
   const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text.ok());
@@ -192,7 +192,7 @@ TEST_CASE("serialization - recursively serializes vector struct elements", "[ser
   REQUIRE(text);
   CHECK(*text == R"({"stats":[{"level":1,"score":2.5},{"level":3,"score":4.5}]})");
 
-  caors::containers::vector<caors::record_field> first_stats;
+  caors::vector<caors::record_field> first_stats;
   first_stats.push_back(caors::record_field{
       "level",
       caors::value(std::int64_t{7}),
@@ -202,10 +202,10 @@ TEST_CASE("serialization - recursively serializes vector struct elements", "[ser
       caors::value(8.5F),
   });
 
-  caors::containers::vector<caors::sequence_element> stats_array;
+  caors::vector<caors::sequence_element> stats_array;
   stats_array.push_back({{}, caors::value::record(stats_id, first_stats).value()});
 
-  caors::containers::vector<caors::record_field> members;
+  caors::vector<caors::record_field> members;
   members.push_back(caors::record_field{
       "stats",
       caors::value::sequence(caors::sequence_mode::positional, stats_array).value(),

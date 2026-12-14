@@ -64,7 +64,7 @@ private:
   }
   std::uint64_t last_{};
   std::mutex mutex_;
-  containers::map<containers::string, std::uint64_t, std::less<>> entries_;
+  caors::map<caors::string, std::uint64_t, std::less<>> entries_;
 };
 
 } // namespace caors::detail

@@ -67,7 +67,7 @@ private:
       }
       return parse_array(depth + 1U);
     case '"': {
-      containers::string value;
+      caors::string value;
       const error status = parse_string(value);
       if (status.failed()) {
         return caors::unexpected{status};
@@ -104,7 +104,7 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    caors::containers::vector<caors::record_field> members{
+    caors::vector<caors::record_field> members{
         caors::allocator<caors::record_field>{scratch_resource_}};
     skip_space();
     if (consume('}')) {
@@ -112,7 +112,7 @@ private:
     }
 
     while (true) {
-      containers::string name_text;
+      caors::string name_text;
       error status = parse_string(name_text);
       if (status.failed()) {
         return caors::unexpected{status};
@@ -159,7 +159,7 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    caors::containers::vector<caors::sequence_element> values{
+    caors::vector<caors::sequence_element> values{
         caors::allocator<caors::sequence_element>{scratch_resource_}};
     skip_space();
     if (consume(']')) {
@@ -194,8 +194,8 @@ private:
     return caors::value::sequence(caors::sequence_mode::positional, values);
   }
 
-  [[nodiscard]] error add_object_member(caors::containers::vector<caors::record_field>& members,
-                                        containers::string name, caors::value value) const {
+  [[nodiscard]] error add_object_member(caors::vector<caors::record_field>& members,
+                                        caors::string name, caors::value value) const {
     for (caors::record_field& member : members) {
       if (member.name != name) {
         continue;

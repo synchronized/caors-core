@@ -8,7 +8,7 @@
 
 TEST_CASE("core containers - vector uses caors allocator", "[core]") {
   caors::tracking_resource tracking(&caors::default_resource());
-  caors::containers::vector<int> values{caors::allocator<int>{&tracking}};
+  caors::vector<int> values{caors::allocator<int>{&tracking}};
 
   values.push_back(1);
   values.push_back(2);

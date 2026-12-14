@@ -206,7 +206,7 @@ private:
     plans_.nodes[index].native_ops = type.native_ops();
     const auto* policy = type.metadata().find<record>();
     std::optional<meta::construction> construction;
-    std::span<const containers::string> bound_fields;
+    std::span<const caors::string> bound_fields;
     for (const auto signature : type.constructions()) {
       const auto* ctor = signature.metadata().find<constructor_binding>();
       const auto* factory = signature.metadata().find<factory_binding>();
@@ -342,7 +342,7 @@ private:
     if (*choice == contract_id<meta::cap::variant>()) {
       if (!schema->domain || schema->alternative_ids.size() != variant->data.count)
         return failure(errc::invalid_argument);
-      containers::set<std::uint32_t> ids;
+      caors::set<std::uint32_t> ids;
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].variant = &variant->ops;
       plans_.nodes[index].guid = schema->domain;
@@ -430,8 +430,8 @@ private:
     plans_.nodes[index].guid = type.guid();
     plans_.nodes[index].record_version = policy->version;
 
-    containers::set<std::string_view> names;
-    containers::small_vector<meta::type, 4> declarations{type};
+    caors::set<std::string_view> names;
+    caors::small_vector<meta::type, 4> declarations{type};
     while (!declarations.empty()) {
       const auto declaring = declarations.back();
       declarations.pop_back();
@@ -459,7 +459,7 @@ private:
         if (!child)
           return at_field(std::move(child).error(), name);
         plans_.nodes[index].fields.push_back(
-            {containers::string{name}, member, *access, *child, option && option->required});
+            {caors::string{name}, member, *access, *child, option && option->required});
       }
     }
     auto& node = plans_.nodes[index];
@@ -490,13 +490,13 @@ private:
 
 private:
   detail::plan_set_data& plans_;
-  containers::map<std::uint64_t, std::size_t> indices_{};
+  caors::map<std::uint64_t, std::size_t> indices_{};
 };
 
 // 图的递归边可先指向占位节点，待节点全部填充再判定透明链的最终形态。
 result<void, plan_error> resolve_nullability(detail::plan_set_data& plans) {
   using state = detail::plan_nullability;
-  containers::vector<std::size_t> path;
+  caors::vector<std::size_t> path;
   for (std::size_t i = 0; i < plans.nodes.size(); ++i) {
     auto at = i;
     while (plans.nodes[at].nullability == state::unknown) {
@@ -677,7 +677,7 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
     if (count > budget.max_container_items || count > budget.max_nodes / 2)
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= 2 * count;
-    containers::vector<caors::map_entry> entries{
+    caors::vector<caors::map_entry> entries{
         caors::allocator<caors::map_entry>{budget.scratch_resource}};
     entries.reserve(count);
     std::optional<plan_error> issue;
@@ -728,7 +728,7 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= count;
     const auto* identity = node.sequence_identity;
-    containers::vector<caors::sequence_element> result{
+    caors::vector<caors::sequence_element> result{
         caors::allocator<caors::sequence_element>{budget.scratch_resource}};
     result.reserve(count);
     auto status = visit_elements(
@@ -833,7 +833,7 @@ result<caors::value, plan_error> detail::capture_codec_child(const plan_set_data
 unexpected<plan_error> detail::at_index(plan_error reason, std::size_t index) {
   char digits[std::numeric_limits<std::size_t>::digits10 + 2];
   const auto end = std::to_chars(std::begin(digits), std::end(digits), index).ptr;
-  reason.path.insert(reason.path.begin(), containers::string{digits, end});
+  reason.path.insert(reason.path.begin(), caors::string{digits, end});
   return unexpected{std::move(reason)};
 }
 

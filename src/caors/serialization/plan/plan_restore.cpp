@@ -52,7 +52,7 @@ bool scalar_writable(const plan_node& node) {
   return false;
 }
 
-status qualify(const plan_set_data& plans, std::size_t index, containers::vector<unsigned>& seen,
+status qualify(const plan_set_data& plans, std::size_t index, caors::vector<unsigned>& seen,
                std::size_t depth, plan_operation operation) {
   const auto bit = static_cast<unsigned>(operation);
   if (seen[index] & bit)
@@ -329,15 +329,15 @@ const detail::plan_owned_candidate* owned_candidate(const plan_node& node,
 // 路径只借用当前遍历中的名称，命中引用时才复制到结果资源。
 struct reference_scan {
   using step = std::variant<std::string_view, std::size_t>;
-  containers::vector<step> path;
-  containers::vector<reference_occurrence> hits;
+  caors::vector<step> path;
+  caors::vector<reference_occurrence> hits;
 
   explicit reference_scan(const execution_options& options)
       : path(caors::allocator<step>{options.scratch_resource}),
         hits(caors::allocator<reference_occurrence>{options.result_resource}) {}
 
   void record(caors::guid id, const plan_node& node) {
-    containers::vector<containers::string> location{hits.get_allocator()};
+    caors::vector<caors::string> location{hits.get_allocator()};
     location.reserve(path.size());
     for (const auto& part : path) {
       if (const auto* name = std::get_if<std::string_view>(&part)) {
@@ -615,8 +615,8 @@ struct native_candidates {
     values.push_back(std::move(value));
     addresses.push_back(values.back().data());
   }
-  containers::vector<meta::any> values;
-  containers::vector<void*> addresses;
+  caors::vector<meta::any> values;
+  caors::vector<void*> addresses;
 };
 
 status restore(const plan_set_data& plans, std::size_t index, const meta::any_ref& target,
@@ -756,7 +756,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       candidates.append(std::move(*built));
     }
     if (node.replace_identified) {
-      containers::vector<caors::guid> ids{caors::allocator<caors::guid>{options.scratch_resource}};
+      caors::vector<caors::guid> ids{caors::allocator<caors::guid>{options.scratch_resource}};
       ids.reserve(count);
       for (std::size_t i = 0; i < count; ++i)
         ids.push_back(*input.identity_at(i));
@@ -871,7 +871,7 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
   }
   meta::any candidate;
   if (node.construction) {
-    containers::vector<meta::any> arguments{caors::allocator<meta::any>{options.scratch_resource}};
+    caors::vector<meta::any> arguments{caors::allocator<meta::any>{options.scratch_resource}};
     arguments.reserve(node.argument_fields.size());
     for (const auto i : node.argument_fields) {
       const auto& field = node.fields[i];
@@ -919,7 +919,7 @@ result<meta::any, plan_error> construct_checked(const plan_set_data& data, std::
 
 result<void, plan_error> detail::qualify_operations(const plan_set_data& plans, std::size_t index,
                                                     plan_operation requested) {
-  containers::vector<unsigned> seen(plans.nodes.size());
+  caors::vector<unsigned> seen(plans.nodes.size());
   for (auto op : {plan_operation::capture, plan_operation::construct, plan_operation::restore_into,
                   plan_operation::replace}) {
     if ((static_cast<unsigned>(requested) & static_cast<unsigned>(op)) == 0)
@@ -932,7 +932,7 @@ result<void, plan_error> detail::qualify_operations(const plan_set_data& plans, 
   return {};
 }
 
-result<containers::vector<reference_occurrence>, plan_error>
+result<caors::vector<reference_occurrence>, plan_error>
 plan::scan_references(reader_node input, execution_options options) const {
   const detail::diagnostic_context context{root_type(), plan_phase::scan_references};
   if (options.max_depth > 256)

@@ -62,7 +62,7 @@ struct entry_codec {
     const auto* weight = in.at(2)->get_if<float>();
     if (!id || !std::in_range<int>(*id) || !name || !weight)
       return ser::errc::invalid_type;
-    data = {static_cast<int>(*id), caors::containers::string{*name}, *weight};
+    data = {static_cast<int>(*id), caors::string{*name}, *weight};
     return {};
   }
 };
@@ -511,7 +511,7 @@ TEST_CASE("serialization - MessagePack selects container length markers",
           "[serialization][messagepack]") {
   const auto require_array_marker = [](std::size_t size, std::uint8_t marker,
                                        std::span<const std::uint8_t> encoded_size) {
-    caors::containers::vector<caors::sequence_element> values;
+    caors::vector<caors::sequence_element> values;
     values.resize(size);
     const caors::serialization::byte_buffer_result encoded =
         caors::serialization::messagepack::encode_plain(
@@ -525,7 +525,7 @@ TEST_CASE("serialization - MessagePack selects container length markers",
 
   const auto require_map_marker = [](std::size_t size, std::uint8_t marker,
                                      std::span<const std::uint8_t> encoded_size) {
-    caors::containers::vector<caors::map_entry> entries;
+    caors::vector<caors::map_entry> entries;
     entries.reserve(size);
     for (std::size_t i = 0; i < size; ++i)
       entries.push_back({caors::value{i}, {}});
@@ -582,15 +582,15 @@ TEST_CASE("serialization - MessagePack typed APIs round trip reflected objects",
 TEST_CASE("MessagePack 字符串由宿主持有，视图可在释放输入后建立", "[serialization][messagepack]") {
   auto registry = caors::meta::registry_builder{}.build().value();
   ser::plan_set_builder plans{registry};
-  REQUIRE(plans.add_root<caors::containers::string>(ser::plan_operation::capture |
+  REQUIRE(plans.add_root<caors::string>(ser::plan_operation::capture |
                                                           ser::plan_operation::restore_into).ok());
   auto frozen = plans.build().value();
-  auto plan = frozen.find(registry.resolve<caors::containers::string>()).value();
-  caors::containers::string owner;
+  auto plan = frozen.find(registry.resolve<caors::string>()).value();
+  caors::string owner;
   {
     caors::arena_resource temporary{64};
     ser::execution_options options{.scratch_resource = &temporary};
-    auto bytes = ser::messagepack::encode(plan, caors::containers::string{"Mina"}, options).value();
+    auto bytes = ser::messagepack::encode(plan, caors::string{"Mina"}, options).value();
     REQUIRE(ser::messagepack::restore_into(plan, owner, bytes.view(), options));
   }
   std::string_view name{owner};
@@ -672,8 +672,8 @@ TEST_CASE("MessagePack 计划恢复显式 tuple Codec、稳定分支和位置序
     REQUIRE(ser::messagepack::restore_into(plan, output, bytes.view()));
     CHECK(output == input);
   };
-  roundtrip(entry{9, caors::containers::string{"nine"}, 2.5F});
-  roundtrip(choice{caors::containers::string{"selected"}});
+  roundtrip(entry{9, caors::string{"nine"}, 2.5F});
+  roundtrip(choice{caors::string{"selected"}});
   roundtrip(scores{1, 2, 3});
 }
 
@@ -695,7 +695,7 @@ TEST_CASE("冻结计划在修改 MessagePack 目标前报告字段类型错误",
   reader_actor target{7, 95.5F, true, "original"};
   const auto status = ser::messagepack::restore_into(plan, target, encoded->view());
   REQUIRE_FALSE(status);
-  CHECK(status.error().path == caors::containers::vector<caors::containers::string>{"health"});
+  CHECK(status.error().path == caors::vector<caors::string>{"health"});
   CHECK(target.id == 7);
   CHECK(target.health == 95.5F);
   CHECK(target.active);

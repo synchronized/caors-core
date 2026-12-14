@@ -9,11 +9,11 @@
 #include <map>
 #include <utility>
 
-namespace caors::containers {
+namespace caors {
 
 /** @brief 按键排序的映射。 */
 template <typename Key, typename Value, typename Compare = std::less<Key>,
           typename Alloc = caors::allocator<std::pair<const Key, Value>>>
 using map = std::map<Key, Value, Compare, Alloc>;
 
-} // namespace caors::containers
+} // namespace caors

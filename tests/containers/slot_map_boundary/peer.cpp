@@ -3,8 +3,8 @@
 
 #include "caors/containers/slot_map.h"
 
-bool slot_map_peer_rejects(caors::containers::slot_map<int>::handle host) {
-  caors::containers::slot_map<int> peer;
+bool slot_map_peer_rejects(caors::slot_map<int>::handle host) {
+  caors::slot_map<int> peer;
   peer.emplace(20);
   return !peer.get(host);
 }

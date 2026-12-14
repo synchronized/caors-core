@@ -18,7 +18,7 @@ namespace detail {
 template <typename T> using scalar_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
 template <typename T>
-inline constexpr bool owning_scalar_string_v = std::is_same_v<scalar_type<T>, containers::string> ||
+inline constexpr bool owning_scalar_string_v = std::is_same_v<scalar_type<T>, caors::string> ||
                                                std::is_same_v<scalar_type<T>, std::string>;
 
 template <typename T>

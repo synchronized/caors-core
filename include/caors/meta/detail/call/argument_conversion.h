@@ -134,7 +134,7 @@ try_get_argument_string_view(const argument& value) noexcept {
   if (const auto* text = value.try_get<std::string_view>(); text != nullptr) {
     return *text;
   }
-  if (const auto* text = value.try_get<containers::string>(); text != nullptr) {
+  if (const auto* text = value.try_get<caors::string>(); text != nullptr) {
     return std::string_view{text->data(), text->size()};
   }
   if (const auto* text = value.try_get<caors::string_name>(); text != nullptr) {
@@ -252,8 +252,8 @@ template <typename Target>
   } else if constexpr (std::is_same_v<target_type, caors::string_name>) {
     const caors::string_name parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
-  } else if constexpr (std::is_same_v<target_type, containers::string>) {
-    const containers::string parsed{*text};
+  } else if constexpr (std::is_same_v<target_type, caors::string>) {
+    const caors::string parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
   } else if constexpr (std::is_same_v<target_type, std::string>) {
     const std::string parsed{*text};

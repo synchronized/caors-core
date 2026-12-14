@@ -15,7 +15,7 @@ namespace caors::serialization::json {
 open_reader(const plan& compiled, std::string_view text, execution_options options = {});
 
 /** @brief 用冻结计划写出普通配置 JSON，返回的文本拥有其数据。 */
-[[nodiscard]] CAORS_API result<containers::string, plan_error>
+[[nodiscard]] CAORS_API result<caors::string, plan_error>
 encode(const plan& compiled, meta::const_any_ref host, execution_options options = {});
 
 /** @brief 按冻结计划读取普通配置 JSON。解析或预检失败时保留宿主原值。 */
@@ -26,7 +26,7 @@ encode(const plan& compiled, meta::const_any_ref host, execution_options options
 
 /** @brief 按冻结根的原生类型写出 JSON，字段绑定来自计划所属注册代。 */
 template <typename T>
-[[nodiscard]] result<containers::string, plan_error> encode(const plan& compiled, const T& host,
+[[nodiscard]] result<caors::string, plan_error> encode(const plan& compiled, const T& host,
                                                             execution_options options = {})
   requires(requires { meta::make_any_ref(compiled.root_type(), host); })
 {

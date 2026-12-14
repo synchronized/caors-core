@@ -28,7 +28,7 @@ TEST_CASE("冻结 Plan 的 JSON 和逻辑读入在暂存作用域结束后保留
   const plan_actor source{507};
   plan_actor target{};
   caors::tracking_resource upstream{&caors::default_resource()};
-  caors::containers::string json;
+  caors::string json;
   {
     caors::arena_resource scratch{64, &upstream};
     ser::execution_options options{.scratch_resource = &scratch};

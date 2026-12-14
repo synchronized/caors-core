@@ -66,13 +66,13 @@ private:
 
 namespace detail {
 struct indexed_child {
-  containers::string name;
+  caors::string name;
   reader_node node;
 };
 struct indexed_container {
   caors::value_kind kind;
   caors::guid type;
-  containers::vector<indexed_child> children;
+  caors::vector<indexed_child> children;
 };
 } // namespace detail
 

@@ -106,7 +106,7 @@ private:
   select(std::span<const Arg> args, argument_resolution_options options, host_access host) const;
 
   string_name name_{};
-  caors::containers::vector<method_data> overloads_{};
+  caors::vector<method_data> overloads_{};
 };
 
 } // namespace caors::meta::detail

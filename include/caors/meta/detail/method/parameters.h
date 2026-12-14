@@ -26,16 +26,16 @@ public:
   // 数量一致的位置调用直接借用输入；需要重排或补齐时借用调用方提供的临时存储。
   [[nodiscard]] std::optional<std::span<const argument>>
   bind(const method_signature& signature, std::span<const argument> input,
-       containers::vector<argument>& ordered, argument_resolution_options options) const;
+       caors::vector<argument>& ordered, argument_resolution_options options) const;
   [[nodiscard]] std::optional<std::span<const argument>>
   bind(const method_signature& signature, std::span<const named_argument> input,
-       containers::vector<argument>& ordered, argument_resolution_options options) const;
+       caors::vector<argument>& ordered, argument_resolution_options options) const;
 
 private:
   [[nodiscard]] argument borrow_default(const method_signature& signature, std::size_t index,
                                         const registry* context) const;
-  containers::vector<any> defaults_;
-  containers::vector<string_name> names_;
+  caors::vector<any> defaults_;
+  caors::vector<string_name> names_;
 };
 
 } // namespace caors::meta::detail

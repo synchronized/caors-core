@@ -14,11 +14,11 @@
 
 namespace caors::meta::cap {
 
-/** @brief `caors::containers::small_vector` 的顺序容器反射适配。 */
+/** @brief `caors::small_vector` 的顺序容器反射适配。 */
 template <typename T, std::size_t InlineCapacity>
-struct sequence_traits<containers::small_vector<T, InlineCapacity>>
-    : detail::indexed_edit<containers::small_vector<T, InlineCapacity>> {
-  using value_type = containers::small_vector<T, InlineCapacity>;
+struct sequence_traits<caors::small_vector<T, InlineCapacity>>
+    : detail::indexed_edit<caors::small_vector<T, InlineCapacity>> {
+  using value_type = caors::small_vector<T, InlineCapacity>;
   using bulk_adapter = detail::small_vector_replace<T, InlineCapacity>;
   static constexpr bool enabled = true;
   static constexpr bool owns_elements = true;
@@ -31,17 +31,17 @@ struct sequence_traits<containers::small_vector<T, InlineCapacity>>
   }
 
   [[nodiscard]] static std::size_t
-  size(const containers::small_vector<T, InlineCapacity>& values) noexcept {
+  size(const caors::small_vector<T, InlineCapacity>& values) noexcept {
     return values.size();
   }
 
   [[nodiscard]] static const element_type*
-  element(const containers::small_vector<T, InlineCapacity>& values, std::size_t index) noexcept {
+  element(const caors::small_vector<T, InlineCapacity>& values, std::size_t index) noexcept {
     return index < values.size() ? &values[index] : nullptr;
   }
 
   [[nodiscard]] static element_type*
-  mutable_element(containers::small_vector<T, InlineCapacity>& values, std::size_t index) noexcept {
+  mutable_element(caors::small_vector<T, InlineCapacity>& values, std::size_t index) noexcept {
     return index < values.size() ? &values[index] : nullptr;
   }
 };

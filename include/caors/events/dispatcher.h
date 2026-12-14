@@ -255,7 +255,7 @@ private:
     if (!pending_count_)
       return;
     // 回调可以创建新类型或再次 update，因此先保存独立的队列指针和各自的批次。
-    using batch_queues = containers::small_vector<queue_base*, 8>;
+    using batch_queues = caors::small_vector<queue_base*, 8>;
     batch_queues frozen{caors::allocator<queue_base*>{resource_}};
     frozen.reserve(queues.size());
     struct batch_scope {
@@ -277,10 +277,10 @@ private:
     struct chunk {
       explicit chunk(caors::memory_resource* resource)
           : events(caors::allocator<Event>{resource}) {}
-      containers::deque<Event> events;
+      caors::deque<Event> events;
       std::size_t next = 0;
     };
-    using chunks = containers::list<chunk>;
+    using chunks = caors::list<chunk>;
 
   public:
     explicit typed_event_queue(caors::memory_resource* resource)
@@ -348,7 +348,7 @@ private:
 
   private:
     chunks pending_;
-    containers::list<chunks> active_;
+    caors::list<chunks> active_;
     signal<void(const Event&)> listeners_;
     std::size_t count_ = 0;
   };
@@ -374,14 +374,14 @@ private:
   };
 
   using queue_ptr = std::unique_ptr<queue_base, queue_deleter>;
-  using queue_order = containers::vector<queue_base*>;
+  using queue_order = caors::vector<queue_base*>;
 
   struct binding_entry {
     queue_base* queue;
     std::size_t references;
   };
   using queue_map =
-      containers::unordered_map<detail::event_key, std::variant<queue_ptr, binding_entry>>;
+      caors::unordered_map<detail::event_key, std::variant<queue_ptr, binding_entry>>;
 
   void release_binding(detail::event_key key) noexcept {
     auto it = queues_.find(key);

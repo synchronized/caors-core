@@ -26,7 +26,7 @@ struct owned_object_step {
 /** @brief 原生位置的显式步骤。属性按名称解析，映射使用同代原生键。 */
 using value_step = std::variant<property_step, index_step, identity_step, key_step, optional_step,
                                 variant_step, owned_object_step>;
-using value_path = containers::vector<value_step>;
+using value_path = caors::vector<value_step>;
 
 /** @brief 取得叶位置。中间节点必须能按指定权限借用，叶可以是按值 getter 或只写属性。
  * 根、注册代和中间借用须在使用期间有效；中间元素被替换、销毁或移动后须重新解析。

@@ -174,9 +174,9 @@ private:
     frames_.pop_back();
     return finish_value();
   }
-  containers::small_vector<frame, 8> frames_;
-  containers::small_vector<name_slice, 8> names_;
-  containers::string name_bytes_;
+  caors::small_vector<frame, 8> frames_;
+  caors::small_vector<name_slice, 8> names_;
+  caors::string name_bytes_;
   error failure_{};
   bool finished_ = false;
 };

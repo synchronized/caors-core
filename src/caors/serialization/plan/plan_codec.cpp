@@ -31,12 +31,12 @@ struct frame {
   caors::guid id{};
   caors::sequence_mode mode{};
   caors::value_tag tag{};
-  std::optional<containers::string> name;
+  std::optional<caors::string> name;
   std::optional<caors::value> key;
   caors::value content;
-  containers::vector<caors::record_field> fields;
-  containers::vector<caors::sequence_element> elements;
-  containers::vector<caors::map_entry> entries;
+  caors::vector<caors::record_field> fields;
+  caors::vector<caors::sequence_element> elements;
+  caors::vector<caors::map_entry> entries;
 
   bool expects_value() const noexcept {
     if (written >= count)
@@ -270,7 +270,7 @@ private:
   }
   execution_options& budget_;
   std::size_t depth_;
-  containers::vector<frame> stack_;
+  caors::vector<frame> stack_;
   std::optional<caors::value> root_;
   error error_{};
   bool finished_ = false;

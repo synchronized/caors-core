@@ -26,8 +26,8 @@ public:
 
 private:
   string_name name_{};
-  caors::containers::vector<property_data> properties_{};
-  caors::containers::vector<overload_set_data> methods_{};
+  caors::vector<property_data> properties_{};
+  caors::vector<overload_set_data> methods_{};
 };
 
 } // namespace caors::meta::detail

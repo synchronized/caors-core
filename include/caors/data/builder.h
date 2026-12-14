@@ -24,7 +24,7 @@ public:
 
 private:
   caors::guid type_;
-  containers::vector<record_field> fields_;
+  caors::vector<record_field> fields_;
 };
 
 /** @brief 在临时资源上按顺序编辑序列，build 保留空序列的模式。 */
@@ -44,7 +44,7 @@ public:
 
 private:
   sequence_mode mode_;
-  containers::vector<sequence_element> elements_;
+  caors::vector<sequence_element> elements_;
 };
 
 /** @brief 在临时资源上编辑严格键映射，插入、修改、移除均检查键类型。 */
@@ -58,7 +58,7 @@ public:
   [[nodiscard]] result<value> build() &&;
 
 private:
-  containers::vector<map_entry> entries_;
+  caors::vector<map_entry> entries_;
 };
 
 } // namespace caors

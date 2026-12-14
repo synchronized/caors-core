@@ -14,10 +14,10 @@ class writer final : public detail::direct_writer<field_writer> {
 public:
   explicit writer(options options = {}, caors::memory_resource* scratch = nullptr)
       : direct_writer(scratch, options, scratch) {}
-  explicit writer(containers::string& output, options options = {},
+  explicit writer(caors::string& output, options options = {},
                   caors::memory_resource* scratch = nullptr)
       : direct_writer(scratch, output, options, scratch) {}
-  [[nodiscard]] const containers::string& text() const noexcept { return backend_.text(); }
+  [[nodiscard]] const caors::string& text() const noexcept { return backend_.text(); }
 };
 
 } // namespace caors::serialization::json

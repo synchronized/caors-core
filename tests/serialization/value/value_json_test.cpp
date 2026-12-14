@@ -13,7 +13,7 @@ using caors::value;
 void check_node(const value& v, std::string_view expected) {
   auto text = caors::serialization::json::encode(v);
   REQUIRE(text);
-  caors::containers::string document{R"({"$format":"caors.value","$version":1,"$value":)"};
+  caors::string document{R"({"$format":"caors.value","$version":1,"$value":)"};
   document.append(expected);
   document.push_back('}');
   CHECK(*text == document);
@@ -87,7 +87,7 @@ TEST_CASE("自描述 JSON 接受成员换序并严格校验信封、数值和编
         R"({"$kind":"sequence","$mode":"positional","$value":[null,]})",
         R"({"$kind":"sequence","$mode":"unknown","$value":[]})",
         R"({"$kind":"unknown","$value":[]})"}) {
-    caors::containers::string doc{R"({"$format":"caors.value","$version":1,"$value":)"};
+    caors::string doc{R"({"$format":"caors.value","$version":1,"$value":)"};
     doc.append(payload);
     doc.push_back('}');
     auto decoded = caors::serialization::json::decode(doc);

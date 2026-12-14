@@ -315,7 +315,7 @@ private:
     std::size_t remaining;
     bool mapped = false;
   };
-  using frames = containers::deque<value_frame>;
+  using frames = caors::deque<value_frame>;
 
   bool composite(std::size_t size, value& out, frames& stack) {
     std::uint64_t id{};
@@ -504,8 +504,8 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count))
         return false;
-      containers::vector<caors::record_field> fields;
-      containers::set<std::string_view> unknown;
+      caors::vector<caors::record_field> fields;
+      caors::set<std::string_view> unknown;
       for (std::size_t i = 0; i < h->count; ++i) {
         std::string_view name;
         if (!take(name))
@@ -546,7 +546,7 @@ private:
       auto* h = std::get_if<mp::array_header>(&item);
       if (!h || !count(h->count) || (seq->extent && *seq->extent != h->count))
         return false;
-      containers::vector<caors::sequence_element> values;
+      caors::vector<caors::sequence_element> values;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = values.emplace_back();
         if (seq->mode == caors::sequence_mode::identified) {
@@ -563,7 +563,7 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count) || h->count > limits_.max_nodes / 2)
         return false;
-      containers::vector<caors::map_entry> entries;
+      caors::vector<caors::map_entry> entries;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = entries.emplace_back();
         if (!guided(map->key, depth + 1, e.key))

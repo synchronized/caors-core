@@ -32,7 +32,7 @@ struct reference_occurrence {
   caors::type_id domain;
   caors::type_id target_type;
   /** @brief 从存档根到引用的字段名和十进制下标；映射条目另带 key/value。 */
-  containers::vector<containers::string> path;
+  caors::vector<caors::string> path;
 };
 
 /** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */
@@ -44,9 +44,9 @@ public:
   [[nodiscard]] CAORS_API result<data_schema, schema_error> export_schema() const;
   /** @brief 按冻结契约遍历存档，返回每处引用的拥有副本，重复目标分别报告。
    * 输入仅在调用期间借用。失败时返回诊断，结果使用 result_resource。 */
-  [[nodiscard]] CAORS_API result<containers::vector<reference_occurrence>, plan_error>
+  [[nodiscard]] CAORS_API result<caors::vector<reference_occurrence>, plan_error>
   scan_references(reader_node input, execution_options options = {}) const;
-  [[nodiscard]] result<containers::vector<reference_occurrence>, plan_error>
+  [[nodiscard]] result<caors::vector<reference_occurrence>, plan_error>
   scan_references(const caors::value& input, execution_options options = {}) const {
     return scan_references(reader_node{input}, options);
   }
@@ -124,7 +124,7 @@ public:
 
 private:
   meta::registry_ref registry_;
-  containers::vector<std::pair<meta::type, plan_operation>> roots_;
+  caors::vector<std::pair<meta::type, plan_operation>> roots_;
 };
 
 } // namespace caors::serialization

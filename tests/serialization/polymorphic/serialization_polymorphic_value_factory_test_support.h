@@ -31,7 +31,7 @@ public:
   }
 
   int level = 0;
-  caors::containers::string name{};
+  caors::string name{};
 };
 
 struct polymorphic_factory_holder {

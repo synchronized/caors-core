@@ -41,7 +41,7 @@ struct serializable_actor {
   int id = 0;
   float health = 0.0F;
   bool active = false;
-  caors::containers::string name{};
+  caors::string name{};
 };
 
 struct explicit_meta_serialization_actor {
@@ -66,7 +66,7 @@ struct reader_actor {
   int id = 0;
   float health = 0.0F;
   bool active = false;
-  caors::containers::string name{};
+  caors::string name{};
 };
 
 struct reader_field_id_actor {
@@ -165,7 +165,7 @@ struct nested_actor {
 };
 
 struct vector_actor {
-  caors::containers::vector<int> scores{};
+  caors::vector<int> scores{};
 };
 
 struct deque_actor {
@@ -181,19 +181,19 @@ struct span_actor {
 };
 
 struct pair_actor {
-  std::pair<int, caors::containers::string> entry{};
+  std::pair<int, caors::string> entry{};
 };
 
 struct tuple_actor {
-  std::tuple<int, caors::containers::string, float> entry{};
+  std::tuple<int, caors::string, float> entry{};
 };
 
 struct variant_actor {
-  std::variant<int, caors::containers::string, float> entry{};
+  std::variant<int, caors::string, float> entry{};
 };
 
 struct nested_vector_values_actor {
-  caors::containers::vector<caors::containers::vector<int>> groups{};
+  caors::vector<caors::vector<int>> groups{};
 };
 
 struct unique_ptr_vector_actor {
@@ -203,15 +203,15 @@ struct unique_ptr_vector_actor {
   unique_ptr_vector_actor(unique_ptr_vector_actor&&) noexcept = default;
   unique_ptr_vector_actor& operator=(unique_ptr_vector_actor&&) noexcept = default;
 
-  caors::containers::vector<std::unique_ptr<int>> values{};
+  caors::vector<std::unique_ptr<int>> values{};
 };
 
 struct guid_vector_actor {
-  caors::containers::vector<caors::guid> ids{};
+  caors::vector<caors::guid> ids{};
 };
 
 struct list_actor {
-  caors::containers::list<int> scores{};
+  caors::list<int> scores{};
 };
 
 struct forward_list_actor {
@@ -219,11 +219,11 @@ struct forward_list_actor {
 };
 
 struct map_actor {
-  caors::containers::unordered_map<int, caors::containers::string> labels{};
+  caors::unordered_map<int, caors::string> labels{};
 };
 
 struct set_actor {
-  caors::containers::unordered_set<int> ids{};
+  caors::unordered_set<int> ids{};
 };
 
 struct ordered_set_actor {
@@ -231,11 +231,11 @@ struct ordered_set_actor {
 };
 
 struct ordered_map_actor {
-  std::map<int, caors::containers::string> labels{};
+  std::map<int, caors::string> labels{};
 };
 
 template <typename T> struct custom_sequence {
-  caors::containers::vector<T> values{};
+  caors::vector<T> values{};
 };
 
 struct custom_sequence_actor {
@@ -243,15 +243,15 @@ struct custom_sequence_actor {
 };
 
 template <typename K, typename V> struct custom_map {
-  caors::containers::unordered_map<K, V> values{};
+  caors::unordered_map<K, V> values{};
 };
 
 struct custom_map_actor {
-  caors::tests::serialization::custom_map<int, caors::containers::string> labels{};
+  caors::tests::serialization::custom_map<int, caors::string> labels{};
 };
 
 struct nested_vector_actor {
-  caors::containers::vector<nested_stats> stats{};
+  caors::vector<nested_stats> stats{};
 };
 
 [[nodiscard]] inline bool reflection_result_ok(caors::error result) noexcept {
@@ -405,7 +405,7 @@ template <typename K, typename V> struct associative_traits<caors::tests::serial
     return values.values.size();
   }
 
-  using const_iterator = typename caors::containers::unordered_map<K, V>::const_iterator;
+  using const_iterator = typename caors::unordered_map<K, V>::const_iterator;
   static const_iterator begin(const map_type& m) { return m.values.begin(); }
   static const_iterator end(const map_type& m) { return m.values.end(); }
   static const K* key(const const_iterator& i) { return &i->first; }

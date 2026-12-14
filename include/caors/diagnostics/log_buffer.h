@@ -31,7 +31,7 @@ public:
   }
 
 private:
-  containers::vector<log_record> slots_;
+  caors::vector<log_record> slots_;
   caors::memory_block text_;
   std::size_t stride_;
   std::size_t head_ = 0, size_ = 0;

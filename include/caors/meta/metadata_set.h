@@ -61,7 +61,7 @@ public:
 private:
   friend struct detail::type_data;
   friend struct detail::extension_entry;
-  containers::vector<detail::metadata_entry> entries_;
+  caors::vector<detail::metadata_entry> entries_;
 };
 namespace detail {
 // 类型注解可通过 ADL 在类型擦除前记录目标相关信息，其他注解无需实现此操作。

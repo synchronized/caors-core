@@ -19,7 +19,7 @@ class value_json_encoder {
 public:
   explicit value_json_encoder(value_format_limits limits) : limits_(limits) {}
 
-  result<containers::string> encode(const caors::value& root) {
+  result<caors::string> encode(const caors::value& root) {
     if (limits_.max_depth > 256)
       return unexpected{error{errc::invalid_argument}};
     if (!append(R"({"$format":"caors.value","$version":1,"$value":)") || !node(root, 1) ||
@@ -28,7 +28,7 @@ public:
     return std::move(output_);
   }
 
-  result<containers::string> encode_guided(const data_schema& schema, const caors::value& root) {
+  result<caors::string> encode_guided(const data_schema& schema, const caors::value& root) {
     schema_ = schema.nodes();
     if (!guided(schema.root(), root, 1))
       return unexpected{failure_};
@@ -286,18 +286,18 @@ private:
   }
 
   value_format_limits limits_;
-  containers::string output_;
+  caors::string output_;
   std::size_t nodes_ = 0;
   error failure_;
 };
 
 } // namespace
 
-result<containers::string> json::encode(const caors::value& root, value_format_limits limits) {
+result<caors::string> json::encode(const caors::value& root, value_format_limits limits) {
   return value_json_encoder{limits}.encode(root);
 }
 
-result<containers::string, schema_error>
+result<caors::string, schema_error>
 json::encode(const data_schema& schema, const caors::value& v, value_format_limits limits) {
   auto valid = schema.validate(v, limits);
   if (!valid)

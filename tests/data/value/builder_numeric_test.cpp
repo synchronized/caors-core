@@ -26,7 +26,7 @@ TEST_CASE("文本值与记录字段在进入 Data 时校验 UTF-8", "[data]") {
   for (auto bad :
        {"\x80"sv, "\xc2"sv, "ok\0\xff"sv, "\xc0\xaf"sv, "\xed\xa0\x80"sv, "\xf4\x90\x80\x80"sv}) {
     CHECK(value::text(bad).error() == invalid);
-    CHECK(value::record({}, std::array{record_field{caors::containers::string{bad}, value{}}})
+    CHECK(value::record({}, std::array{record_field{caors::string{bad}, value{}}})
               .error() == invalid);
     CHECK(builder.insert(bad, value{1}).error() == invalid);
     CHECK(builder.set(bad, value{2}).error() == invalid);

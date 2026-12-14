@@ -59,7 +59,7 @@ template <typename C> struct standard_map_access {
   }
 };
 } // namespace detail
-/** @brief `std::unordered_map` / `caors::containers::unordered_map` 的关联容器反射适配。 */
+/** @brief `std::unordered_map` / `caors::unordered_map` 的关联容器反射适配。 */
 template <typename K, typename V, typename Hash, typename Equal, typename Allocator>
 struct associative_traits<std::unordered_map<K, V, Hash, Equal, Allocator>>
     : detail::standard_map_access<std::unordered_map<K, V, Hash, Equal, Allocator>> {

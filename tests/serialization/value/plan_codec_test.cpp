@@ -188,7 +188,7 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   auto missing = plan.restore_into(ref, caors::value::record({}, {}).value());
   REQUIRE_FALSE(missing);
   CHECK(missing.error().cause == serialization::errc::not_found);
-  CHECK(missing.error().path == containers::vector<containers::string>{"count"});
+  CHECK(missing.error().path == caors::vector<caors::string>{"count"});
   CHECK(target.n == 9);
 }
 TEST_CASE("普通格式读取 Codec 契约失败时保留路径与偏移", "[serialization][codec]") {
@@ -211,7 +211,7 @@ TEST_CASE("普通格式读取 Codec 契约失败时保留路径与偏移", "[ser
   auto host = meta::make_any_ref(type, target);
   std::string_view json_text;
   std::size_t json_offset{}, packed_offset{};
-  const containers::vector<containers::string> path{"samples", "1", "count"};
+  const caors::vector<caors::string> path{"samples", "1", "count"};
   // 第一项完整；第二项在不同的读取阶段失败。
   constexpr std::string_view prefix = "\x81\xa7"
                                       "samples"
@@ -559,7 +559,7 @@ TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力�
   native.capability(mc::model<mc::representation, array_expression>::make());
   caors::value_kind expected = caors::value_kind::null;
   std::int64_t expected_number = 10;
-  containers::vector<containers::string> conflicts;
+  caors::vector<caors::string> conflicts;
   auto op = plan_operation::capture;
   SECTION("两种默认能力必须点名") { conflicts = {"associative", "sequence"}; }
   SECTION("专门登记的 Codec 优先于两个默认能力") {
@@ -765,7 +765,7 @@ TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型
             .value();
     auto rejected = plan.restore_into(meta::make_any_ref(type, restored), value);
     REQUIRE_FALSE(rejected);
-    CHECK(rejected.error().path == containers::vector<containers::string>{"value"});
+    CHECK(rejected.error().path == caors::vector<caors::string>{"value"});
     CHECK(rejected.error().cause ==
           (id ? serialization::errc::unsupported : serialization::errc::invalid_type));
     REQUIRE(restored.value.try_cast<const milliseconds>());
@@ -778,7 +778,7 @@ TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型
     parameter source{std::move(*candidate)};
     auto rejected = plan.capture(meta::make_any_ref(type, source));
     REQUIRE_FALSE(rejected);
-    CHECK(rejected.error().path == containers::vector<containers::string>{"value"});
+    CHECK(rejected.error().path == caors::vector<caors::string>{"value"});
     CHECK(rejected.error().cause == (candidate == &foreign ? serialization::errc::invalid_type
                                                            : serialization::errc::unsupported));
   }
@@ -843,13 +843,13 @@ TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[seri
   if (!declared) {
     REQUIRE_FALSE(captured);
     CHECK(captured.error().cause == serialization::errc::unsupported);
-    CHECK(captured.error().path == containers::vector<containers::string>{"payload"});
+    CHECK(captured.error().path == caors::vector<caors::string>{"payload"});
     auto valid =
         json::decode(compiled.export_schema().value(), R"({"payload":{"count":4}})").value();
     auto denied = compiled.restore_into(host, valid);
     REQUIRE_FALSE(denied);
     CHECK(denied.error().cause == serialization::errc::unsupported);
-    CHECK(denied.error().path == containers::vector<containers::string>{"payload"});
+    CHECK(denied.error().path == caors::vector<caors::string>{"payload"});
     CHECK(source.payload.n == 17);
     return;
   }
@@ -877,7 +877,7 @@ TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[seri
   auto bad = compiled.restore_into(host, invalid);
   REQUIRE_FALSE(bad);
   CHECK(bad.error().cause == serialization::errc::invalid_argument);
-  CHECK(bad.error().path == containers::vector<containers::string>{"payload"});
+  CHECK(bad.error().path == caors::vector<caors::string>{"payload"});
   CHECK(source.payload.n == 17);
 }
 
@@ -914,7 +914,7 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
   auto plan = plans->find(type).value();
   envelope_sample source{sample{17}};
   auto host = meta::make_any_ref(type, source);
-  const containers::vector<containers::string> path{"payload", "$value", "0", "value", "0"};
+  const caors::vector<caors::string> path{"payload", "$value", "0", "value", "0"};
   auto written = plan.capture(host.as_const());
   REQUIRE_FALSE(written);
   CHECK(written.error().cause == serialization::errc::invalid_type);
@@ -979,6 +979,6 @@ TEST_CASE("多个 Codec 读取同一存档时共用委托节点额度", "[serial
   auto exhausted = plan.construct(input, {.max_nodes = 7});
   REQUIRE_FALSE(exhausted);
   CHECK(exhausted.error().cause == std::make_error_code(std::errc::value_too_large));
-  CHECK(exhausted.error().path == containers::vector<containers::string>{"1", "payload"});
+  CHECK(exhausted.error().path == caors::vector<caors::string>{"1", "payload"});
 }
 } // namespace

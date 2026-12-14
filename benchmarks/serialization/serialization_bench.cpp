@@ -87,7 +87,7 @@ void benchmark_serialization(std::size_t iterations) {
       consume_address(id.try_get<int>());
       consume_address(health.try_get<float>());
       consume_address(active.try_get<bool>());
-      consume_address(name.try_get<caors::containers::string>());
+      consume_address(name.try_get<caors::string>());
     }
   }
 
@@ -100,7 +100,7 @@ void benchmark_serialization(std::size_t iterations) {
       const auto name =
           caors::value::text(
               std::string_view{
-                  *actor_properties[3].get_ref(instance).try_get<caors::containers::string>()})
+                  *actor_properties[3].get_ref(instance).try_get<caors::string>()})
               .value();
       consume_value(id);
       consume_value(health);
@@ -127,7 +127,7 @@ void benchmark_serialization(std::size_t iterations) {
 
   {
     CTRACK_NAME("serialization.direct_json_writer_object");
-    caors::containers::string output;
+    caors::string output;
     output.reserve(benchmark_actor_json.size());
     caors::serialization::json::writer writer{output};
     for (std::size_t index = 0; index < iterations; ++index) {
@@ -144,7 +144,7 @@ void benchmark_serialization(std::size_t iterations) {
 
   {
     CTRACK_NAME("serialization.plan_write_json_reused_buffer");
-    caors::containers::string output;
+    caors::string output;
     output.reserve(benchmark_actor_json.size());
     serialization::json::writer writer{output};
     for (std::size_t index = 0; index < iterations; ++index) {
