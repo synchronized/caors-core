@@ -13,6 +13,9 @@
 #include "caors/serialization.h"
 
 #include <catch2/catch_all.hpp>
+#if CAORS_HAS_EXCEPTIONS
+#include "../../failing_resource.h"
+#endif
 
 namespace {
 
@@ -295,4 +298,82 @@ TEST_CASE("批次在构建器移动后继续向原代提交", "[registration][ba
   auto generation = moved.build().value();
   CHECK(generation.resolve("actor"));
   CHECK(generation.resolve("state"));
+}
+
+namespace {
+struct first_persistent {};
+struct second_persistent {};
+} // namespace
+
+template <> struct caors::stable_type_id_traits<first_persistent> {
+  static constexpr auto value =
+      caors::stable_type_id::literal("b013da61-2ee8-4d10-b484-906548886833");
+};
+template <>
+struct caors::stable_type_id_traits<second_persistent>
+    : caors::stable_type_id_traits<first_persistent> {};
+
+TEST_CASE("批次预检在提交前定位重复的持久身份", "[registration][batch]") {
+  caors::meta::registry_builder builder;
+  auto batch = builder.batch();
+  batch.type<first_persistent>("first");
+  batch.type<second_persistent>("second");
+  CHECK(batch.validate_all() == caors::meta::registration_errc::duplicate_guid);
+  CHECK(batch.failed_index() == 1);
+  auto owner = builder.build().value();
+  CHECK((*owner).size() == 0);
+}
+
+TEST_CASE("成员代理不能因草稿赋值而改写另一份声明", "[registration][batch]") {
+  using draft = caors::meta::registry_builder::type_registration<batch_actor>;
+  CHECK(std::is_move_constructible_v<draft>);
+  CHECK_FALSE(std::is_move_assignable_v<draft>);
+}
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("批次分配失败后从中断项重试并保留此前成功项", "[registration][batch]") {
+  std::size_t count = 0;
+  for (std::size_t step = 0; step <= count; ++step) {
+    CAPTURE(step);
+    caors::tests::failing_resource resource;
+    {
+      caors::meta::registry_builder builder{caors::meta::registry_options{&resource}};
+      auto batch = builder.batch();
+      batch.type<batch_actor>("actor");
+      batch.type<first_persistent>("first");
+      const auto start = resource.allocations;
+      if (step) {
+        resource.fail_at = start + step;
+        REQUIRE_THROWS_AS(batch.commit(), std::bad_alloc);
+        CHECK_FALSE(batch.succeeded());
+        CHECK(batch.has_diagnostic());
+        REQUIRE(batch.validate_all().ok());
+      }
+      REQUIRE(batch.commit().ok());
+      if (!step) {
+        count = resource.allocations - start;
+        REQUIRE(count > 0);
+      }
+      CHECK_FALSE(batch.has_diagnostic());
+      REQUIRE(batch.commit().ok());
+      auto owner = builder.build().value();
+      REQUIRE((*owner).size() == 2);
+      CHECK(owner.resolve("actor"));
+      CHECK(owner.resolve("first"));
+    }
+    CHECK(resource.bytes_in_use == 0);
+  }
+}
+#endif
+
+TEST_CASE("成功提交后追加的声明仍须预检和提交", "[registration][batch]") {
+  caors::meta::registry_builder builder;
+  auto batch = builder.batch();
+  batch.type<batch_actor>("actor");
+  REQUIRE(batch.commit().ok());
+  batch.type<batch_context_type>("context");
+  REQUIRE(batch.validate_all().ok());
+  REQUIRE(batch.commit().ok());
+  auto owner = builder.build().value();
+  CHECK((*owner).size() == 2);
 }

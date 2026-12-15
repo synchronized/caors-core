@@ -75,7 +75,14 @@ caors::error register_batch(caors::meta::registry_builder& builder) {
 }
 ```
 
-单个草稿用 `validate()` 预检。批次的 `validate_all()` 不会提交记录。`batch.commit()` 按顺序提交，遇到首个错误停止，已提交项仍然保留。用 `batch.diagnostic()` 查看失败项。扩展由 `builder.extend<T>()` 提交，可以先于类型声明。
+单个草稿用 `validate()` 预检。批次的 `validate_all()` 检查剩余声明与已登记项之间、剩余声明彼此之间的
+运行期 ID、名称和非空持久身份冲突，不提交记录。跨类型依赖仍由 `build()` 检查。
+
+批次按顺序提交，首个登记错误会终止本批，之前成功的项仍然保留。用 `batch.diagnostic()` 查询失败项。
+启用异常时，若提交抛出 `std::bad_alloc`，可在恢复资源后再次调用 `batch.commit()`，从中断项继续。
+成功后追加的声明需要再次提交。重复提交不会重放已成功的项。
+
+扩展由 `builder.extend<T>()` 提交，可以先于类型声明。
 
 ## 注册失败处理
 

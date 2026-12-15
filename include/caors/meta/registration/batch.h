@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/config.h"
 #include "caors/base/error.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
@@ -17,6 +18,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <new>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -89,6 +91,8 @@ public:
         string_name::find(name).value_or(string_name{}), std::move(candidate));
     auto* model = static_cast<item_model<draft>*>(item.get());
     items_.push_back(std::move(item));
+    if (status_.ok())
+      committed_ = false;
     return model->builder;
   }
 
@@ -98,24 +102,32 @@ public:
       return status_;
     }
 
-    committed_ = true;
     failure_ = {};
     status_ = {};
-
-    for (std::size_t index = 0; index < items_.size(); ++index) {
-      item_base& item = *items_[index];
-      const error item_status = item.commit();
-      if (item_status.failed()) {
-        status_ = item_status;
-        failure_ = batch_diagnostic{item.kind(), index, item.id(), item.name(), item_status};
-        return status_;
+    // 成功项的草稿已经消耗，分配失败后只重试尚未提交的后缀。
+    for (; next_ < items_.size(); ++next_) {
+      item_base& item = *items_[next_];
+#if CAORS_HAS_EXCEPTIONS
+      try {
+#endif
+        status_ = item.commit();
+#if CAORS_HAS_EXCEPTIONS
+      } catch (const std::bad_alloc&) {
+        status_ = caors::errc::out_of_memory;
+        failure_ = {item.kind(), next_, item.id(), item.name(), status_};
+        throw;
+      }
+#endif
+      if (status_.failed()) {
+        failure_ = {item.kind(), next_, item.id(), item.name(), status_};
+        break;
       }
     }
-
+    committed_ = true;
     return status_;
   }
 
-  /** @brief 预检全部注册项和同一 batch 内的显式 ID/name 冲突，不发布任何记录。 */
+  /** @brief 预检剩余项的运行期 ID、名称与非空持久身份冲突，不发布任何记录。 */
   [[nodiscard]] error validate_all() {
     if (committed_) {
       return status_;
@@ -123,13 +135,9 @@ public:
 
     failure_ = {};
     status_ = {};
-    caors::vector<type_id> seen_ids{caors::vector<type_id>::allocator_type{resource_}};
-    caors::vector<caors::string_name> seen_names{
-        caors::vector<caors::string_name>::allocator_type{resource_}};
-
-    for (std::size_t index = 0; index < items_.size(); ++index) {
+    for (std::size_t index = next_; index < items_.size(); ++index) {
       item_base& item = *items_[index];
-      const error duplicate_status = validate_unique_batch_identity(item, seen_ids, seen_names);
+      const error duplicate_status = validate_unique_batch_identity(item, index);
       if (duplicate_status.failed()) {
         status_ = duplicate_status;
         failure_ = batch_diagnostic{item.kind(), index, item.id(), item.name(), duplicate_status};
@@ -141,11 +149,6 @@ public:
         status_ = item_status;
         failure_ = batch_diagnostic{item.kind(), index, item.id(), item.name(), item_status};
         return status_;
-      }
-
-      seen_ids.push_back(item.id());
-      if (item.name()) {
-        seen_names.push_back(item.name());
       }
     }
 
@@ -189,6 +192,7 @@ private:
   public:
     virtual ~item_base() = default;
 
+    [[nodiscard]] virtual stable_type_id stable_id() const noexcept = 0;
     [[nodiscard]] virtual error commit() = 0;
     [[nodiscard]] virtual error validate() = 0;
     [[nodiscard]] virtual batch_item_kind kind() const noexcept = 0;
@@ -202,6 +206,9 @@ private:
                Builder&& builder_value)
         : builder(std::move(builder_value)), kind_(kind_value), id_(id_value), name_(name_value) {}
 
+    [[nodiscard]] stable_type_id stable_id() const noexcept override {
+      return builder.pending_.stable_id;
+    }
     [[nodiscard]] error commit() override { return builder.commit(); }
     [[nodiscard]] error validate() override { return builder.validate(); }
     [[nodiscard]] batch_item_kind kind() const noexcept override { return kind_; }
@@ -229,23 +236,17 @@ private:
     return result;
   }
 
-  [[nodiscard]] static error
-  validate_unique_batch_identity(const item_base& item, const caors::vector<type_id>& seen_ids,
-                                 const caors::vector<caors::string_name>& seen_names) {
-    for (type_id seen_id : seen_ids) {
-      if (seen_id == item.id()) {
-        return {meta::registration_errc::duplicate_id};
-      }
+  [[nodiscard]] error validate_unique_batch_identity(const item_base& item, std::size_t end) const {
+    // 已提交项由注册表查重，批内只需检查此前仍未提交的草稿。
+    for (auto i = next_; i < end; ++i) {
+      const auto& prior = *items_[i];
+      if (prior.id() == item.id())
+        return meta::registration_errc::duplicate_id;
+      if (item.name() && prior.name() == item.name())
+        return meta::registration_errc::duplicate_name;
+      if (item.stable_id() && prior.stable_id() == item.stable_id())
+        return meta::registration_errc::duplicate_guid;
     }
-
-    if (item.name()) {
-      for (caors::string_name seen_name : seen_names) {
-        if (seen_name == item.name()) {
-          return {meta::registration_errc::duplicate_name};
-        }
-      }
-    }
-
     return {};
   }
 
@@ -257,6 +258,7 @@ private:
   item_list items_{};
   error status_{};
   batch_diagnostic failure_{};
+  std::size_t next_{};
   bool committed_ = false;
 };
 

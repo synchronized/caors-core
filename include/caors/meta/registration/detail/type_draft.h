@@ -48,7 +48,8 @@ namespace caors::meta::detail {
 template <typename T> class type_draft final {
 public:
   type_draft(type_draft&&) = default;
-  type_draft& operator=(type_draft&&) = default;
+  // 成员代理按草稿地址和下标借用，不能原地换成另一份声明。
+  type_draft& operator=(type_draft&&) = delete;
   type_draft(const type_draft&) = delete;
   type_draft& operator=(const type_draft&) = delete;
 

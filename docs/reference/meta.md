@@ -591,7 +591,7 @@ const auto* range = property.metadata().find<editor_range>();
 
 使用 `registry_builder` 时，`.metadata(M{...})` 将注解登记到类型，`.property<&T::member>("name")(M{...})`
 将其登记到指定属性。代理按声明下标定位，追加其他属性后仍可给先前的属性添加注解。单独保存代理时，
-须先保存其所属的类型构建器，并在提交前使用。原有的 `.property<&T::member>("name", M{...})` 也可使用。
+须保留所属草稿，在移动草稿或成功提交前使用代理。草稿支持移动构造，禁止移动赋值。原有的 `.property<&T::member>("name", M{...})` 也可使用。
 同一目标重复登记同一归一化类型会使整个类型提交返回 `registration_errc::duplicate_component`。
 类型构建器的 `.emplace_metadata<M>(args...)` 可直接构造不可移动的注解。
 
