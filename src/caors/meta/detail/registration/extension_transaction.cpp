@@ -4,6 +4,7 @@
 #include "extension_transaction.h"
 #include "../registry/registry_state.h"
 #include "../type/type_details.h"
+#include "caors/meta/detail/type/descriptor.h"
 
 #include <algorithm>
 #include <optional>
@@ -35,7 +36,7 @@ extension_transaction::~extension_transaction() {
     while (it->applied)
       it->batch.entries[--it->applied].undo(*it->record);
     if (it->created)
-      state.types.rollback_insert(it->batch.native.id);
+      state.types.rollback_insert(it->batch.native.native_record.id);
   }
 }
 
@@ -44,7 +45,7 @@ build_diagnostic extension_transaction::apply(extension_queue& extensions) {
   for (auto& candidate : extensions.batches) {
     auto& batch = *candidate;
     auto& applied = batches.emplace_back(applied_batch{batch});
-    const auto id = batch.native.id;
+    const auto id = batch.native.native_record.id;
     build_diagnostic target{{}, id, batch.name};
     target.extension = batches.size() - 1;
     auto* record = state.types.find_mutable(id);

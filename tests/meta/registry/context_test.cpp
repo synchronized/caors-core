@@ -5,6 +5,7 @@
 #include "caors/identity/type_name.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/scalar/model.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
@@ -332,4 +333,39 @@ TEST_CASE("两指针视图跨代回退时只保留原生声明", "[meta][registr
   CHECK(target.resolve(assigned).id() == type_id_of<context_identity_type>());
   CHECK_FALSE(target.resolve(original).stable_id());
   CHECK(original.stable_id() == assigned);
+}
+
+TEST_CASE("静态默认记录与登记记录使用同一类型且互不覆盖", "[meta][registry][native_record]") {
+  using namespace caors;
+  using meta::detail::type_access;
+  const auto native = meta::resolve<context_local_type>();
+  const auto* descriptor = type_access::native_of(native);
+  REQUIRE(descriptor != nullptr);
+  const meta::detail::type_record& record = descriptor->native_record;
+  CHECK(record.descriptor == descriptor);
+  CHECK(record.id == native.id());
+  CHECK(record.stable_id == native.stable_id());
+  CHECK_FALSE(record.resource());
+  CHECK_FALSE(type_access::registered_record_of(native));
+  CHECK_FALSE(type_access::registered_record_of(type_access::make(nullptr, &record)));
+
+  meta::registry_builder builder;
+  constexpr stable_type_id assigned{context_identity_guid};
+  REQUIRE(builder.type<context_local_type>(assigned, "record.local").commit().ok());
+  const auto owner = builder.build().value();
+  const auto registered = owner.resolve<context_local_type>();
+  const auto* local = type_access::registered_record_of(registered);
+  REQUIRE(local != nullptr);
+  CHECK(local != &record);
+  CHECK(local->descriptor == descriptor);
+  CHECK(local->stable_id == assigned);
+  CHECK(registered.name().view() == "record.local");
+
+  const auto empty = meta::registry_builder{}.build().value();
+  const auto fallback = empty.resolve(registered);
+  CHECK(type_access::native_of(fallback) == descriptor);
+  CHECK_FALSE(type_access::registered_record_of(fallback));
+  CHECK(fallback.name() == native.name());
+  CHECK(fallback.stable_id() == record.stable_id);
+  CHECK(empty.types().empty());
 }

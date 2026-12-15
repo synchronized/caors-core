@@ -3,6 +3,7 @@
 
 #include "type_store.h"
 #include "caors/base/config.h"
+#include "caors/meta/detail/type/descriptor.h"
 
 namespace caors::meta::detail {
 

@@ -66,7 +66,7 @@ builder.type<Player>(stable_id, "Player");
 
 ### 3.1 两指针视图
 
-视图布局为 `const registry* registry_` 和 `const detail::type_header* header_`。视图借用数据，不持有共享所有权。有效记录必有原生描述，登记附加数据可以为空。
+视图布局为 `const registry* registry_` 和 `const detail::type_record* record_`。视图借用数据，不持有共享所有权。有效记录必有原生描述，登记附加数据可以为空。
 
 | 来源 | Registry | 记录 | 可观察结果 |
 | --- | --- | --- | --- |
@@ -75,9 +75,11 @@ builder.type<Player>(stable_id, "Player");
 | `r.resolve<T>()`，本代未登记 | r 所属代 | 静态原生记录 | 固有能力，保留本代上下文 |
 | `r.resolve<T>()`，本代已登记 | r 所属代 | 本代登记记录 | 本代名称、身份、成员和显式能力 |
 
-在静态描述旁提供地址稳定的原生记录，允许仅持描述的 `r.resolve(source)` 重新绑定。命中目标代时使用目标记录，未命中时只回退到原生描述，不携带源代注解或宿主身份。无可用描述时返回空视图。回退不插入记录、不为记录分配内存，名称首次驻留另计。上下文相等继续比较有效性、所属代与运行时 ID，不比较记录地址。
+静态描述内嵌完整的默认 `type_record`，允许仅持描述的 `r.resolve(source)` 重新绑定。命中目标代时使用目标记录，未命中时只回退到原生描述，不携带源代注解或宿主身份。无可用描述时返回空视图。回退不插入记录、不为记录分配内存，名称首次驻留另计。上下文相等继续比较有效性、所属代与运行时 ID，不比较记录地址。
 
-登记节点可内嵌记录和登记详情，成员集合按需分配。若记录指向节点内部，必须在最终地址建立关联，草稿移动或 map 扩容不得留下自引用悬挂。空成员的已登记类型仍有登记详情。借用期间持有对应注册代并保活原生代码，详见[模块边界](../concepts/module-boundary.md)。两个指针节省视图空间，也可能增加一次间接访问，需实测。
+内嵌记录原型让原生描述和注册表分别拥有同一种 `type_record`。默认记录持有原生 ID 和持久身份，按需解析名称。它不取得注册代资源，不分配登记详情。登记记录持有本代名称和身份，并借用原生描述。通过比较记录地址与描述内嵌记录的地址判断是否登记，不能根据注册表指针或成员数量推断。复制描述时须重建默认记录与描述之间的关联。此方案改变了内部布局，宿主、插件和运行库需要一起重编译。
+
+借用期间持有对应注册代并保活原生代码，详见[模块边界](../concepts/module-boundary.md)。两个指针节省视图空间，也可能增加一次间接访问，需实测。
 
 ### 3.2 提交、构建与发布
 
@@ -126,7 +128,7 @@ builder.type<Player>(stable_id, "Player");
 | 职责 | 实现位置 |
 | --- | --- |
 | 统一声明、成员代理和批次 | [registry_builder](../../include/caors/meta/registry_builder.h)、[type_draft](../../include/caors/meta/registration/detail/type_draft.h) |
-| 原生描述与可选登记详情 | [type_header](../../include/caors/meta/detail/type/descriptor.h)、[type_record](../../include/caors/meta/detail/type_record.h)、[type_details](../../src/caors/meta/detail/type/type_details.h) |
+| 原生描述与可选登记详情 | [type_descriptor](../../include/caors/meta/detail/type/descriptor.h)、[type_record](../../include/caors/meta/detail/type_record.h)、[type_details](../../src/caors/meta/detail/type/type_details.h) |
 | 记录所有权与三类键 | [type_store](../../src/caors/meta/detail/registry/type_store.cpp) |
 | 受限编辑、扩展应用与失败撤销 | [type_edit](../../src/caors/meta/detail/registration/type_edit.cpp)、[extension_transaction](../../src/caors/meta/detail/registration/extension_transaction.cpp) |
 | 发布顺序、跨记录校验与成员索引构建 | [publish](../../src/caors/meta/detail/build/publish.cpp)、[validation](../../src/caors/meta/detail/build/validation.cpp)、[member_index](../../src/caors/meta/detail/build/member_index.cpp) |

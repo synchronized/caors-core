@@ -16,20 +16,20 @@
 #include "detail/query/member_query.h"
 
 namespace caors::meta {
-bool type::valid() const noexcept { return header_ != nullptr; }
+bool type::valid() const noexcept { return record_ != nullptr; }
 
 const caors::storage_ops* type::storage_ops() const noexcept {
-  return header_ ? header_->descriptor->storage : nullptr;
+  return record_ ? record_->descriptor->storage : nullptr;
 }
 
 const native_type_ops* type::native_ops() const noexcept {
-  return header_ ? &header_->descriptor->native : nullptr;
+  return record_ ? &record_->descriptor->native : nullptr;
 }
 
-std::size_t type::size() const noexcept { return header_ ? header_->descriptor->size : 0; }
+std::size_t type::size() const noexcept { return record_ ? record_->descriptor->size : 0; }
 
 std::size_t type::alignment() const noexcept {
-  return header_ ? header_->descriptor->alignment : 0;
+  return record_ ? record_->descriptor->alignment : 0;
 }
 
 bool type::value_constructible() const noexcept {
@@ -37,22 +37,18 @@ bool type::value_constructible() const noexcept {
   return storage_ops() && native && native->value_construct;
 }
 
-type_id type::id() const noexcept { return header_ ? header_->descriptor->id : type_id{}; }
+type_id type::id() const noexcept { return record_ ? record_->id : type_id{}; }
 
 caors::string_name type::name() const noexcept {
-  if (!header_)
+  if (!record_)
     return {};
-  if (const auto* data = header_->registration)
-    return data->name;
-  return header_->descriptor->resolve_name({}).value_or(caors::string_name{});
+  if (record_->name)
+    return record_->name;
+  return record_->descriptor->resolve_name({}).value_or(caors::string_name{});
 }
 
 stable_type_id type::stable_id() const noexcept {
-  if (!header_)
-    return {};
-  if (const auto* data = header_->registration)
-    return data->stable_id;
-  return header_->descriptor->stable_id;
+  return record_ ? record_->stable_id : stable_type_id{};
 }
 
 type detail::project_member(type owner, const parent_cast_ops* first, std::size_t i) {

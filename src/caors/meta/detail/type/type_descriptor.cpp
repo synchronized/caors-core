@@ -6,8 +6,8 @@
 namespace caors::meta::detail {
 
 bool type_descriptor::matches(const type_descriptor& other) const noexcept {
-  if (id != other.id || size != other.size || alignment != other.alignment ||
-      bool(storage) != bool(other.storage) ||
+  if (native_record.id != other.native_record.id || size != other.size ||
+      alignment != other.alignment || bool(storage) != bool(other.storage) ||
       (storage && (bool(storage->copy_construct) != bool(other.storage->copy_construct) ||
                    bool(storage->relocate_nothrow) != bool(other.storage->relocate_nothrow))) ||
       bool(native.value_construct) != bool(other.native.value_construct) ||

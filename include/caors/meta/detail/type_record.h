@@ -8,7 +8,6 @@
 #include "caors/identity/type_id.h"
 #include "caors/memory/default_resource.h"
 #include "caors/meta/cap/detail/capability_storage.h"
-#include "caors/meta/detail/type/descriptor.h"
 #include "caors/meta/detail/type/descriptor_fwd.h"
 #include "caors/meta/detail/type/parent_cast_ops.h"
 #include "caors/meta/metadata_set.h"
@@ -42,17 +41,18 @@ struct nested_type_record {
 };
 
 /**
- * @brief 注册表内部保存的完整 meta 类型数据。
+ * @brief 原生描述内嵌的默认记录或注册表拥有的登记记录。
  *
- * 类型注册 builder 会在调用模块中构造临时记录，因此共享库构建必须导出其非模板操作。记录最终
- * 仍由 CAORS runtime 接管，调用方不应直接依赖该 detail 类型。
+ * 类型注册 builder 会在调用模块中构造临时记录，因此共享库构建必须导出其非模板操作。登记记录
+ * 由 CAORS runtime 接管，调用方不应直接依赖该 detail 类型。
  */
-struct CAORS_API type_record : type_header {
+struct CAORS_API type_record {
+  const type_descriptor* descriptor = nullptr;
   type_id id{};
   string_name name{};
   stable_type_id stable_id{};
 
-  type_record() noexcept : type_header{nullptr, this} {}
+  type_record() noexcept = default;
   type_record(type_id type_key, string_name type_name, caors::memory_resource* resource = nullptr);
   type_record(const type_record& other) = delete;
   type_record& operator=(const type_record& other) = delete;
@@ -82,6 +82,11 @@ struct CAORS_API type_record : type_header {
   [[nodiscard]] bool contains_capability(type_id key) const noexcept;
 
 private:
+  friend struct type_descriptor;
+  // 默认记录只借用静态描述，不解析名称、不取得注册代资源。
+  type_record(const type_descriptor* native, type_id key, stable_type_id stable) noexcept
+      : descriptor(native), id(key), stable_id(stable), resource_(nullptr) {}
+
   template <typename T> friend class type_draft;
   friend struct extension_entry;
   friend class extension_transaction;

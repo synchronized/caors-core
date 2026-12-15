@@ -43,7 +43,6 @@ namespace detail {
 
 struct type_record;
 struct type_descriptor;
-struct type_header;
 class type_access;
 struct construction_record;
 struct parent_cast_ops;
@@ -143,11 +142,11 @@ public:
 private:
   friend class detail::type_access;
 
-  type(const registry* registry, const detail::type_header* header) noexcept
-      : registry_(registry), header_(header) {}
+  type(const registry* registry, const detail::type_record* record) noexcept
+      : registry_(registry), record_(record) {}
 
   const registry* registry_ = nullptr;
-  const detail::type_header* header_ = nullptr;
+  const detail::type_record* record_ = nullptr;
 };
 
 /** @brief 一条本地嵌套声明，包含声明内的短名和同一注册代中的目标类型。 */

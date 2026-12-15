@@ -40,6 +40,9 @@ TEST_CASE("meta static type data - detects incompatible runtime models", "[meta]
   REQUIRE(expected);
   CHECK(expected->matches(*expected));
   auto incompatible = *expected;
+  CHECK(incompatible.native_record.descriptor == &incompatible);
+  CHECK(incompatible.native_record.id == expected->native_record.id);
+  CHECK(expected->matches(incompatible));
   ++incompatible.size;
   CHECK_FALSE(expected->matches(incompatible));
 }

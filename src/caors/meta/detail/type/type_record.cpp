@@ -17,13 +17,12 @@
 namespace caors::meta::detail {
 
 type_record::type_record(type_id type_key, string_name type_name, caors::memory_resource* resource)
-    : type_header{nullptr, this}, id(type_key), name(type_name),
+    : id(type_key), name(type_name),
       resource_(resource != nullptr ? resource : &caors::default_resource()) {}
 
 type_record::type_record(type_record&& other) noexcept
-    : type_header{other.descriptor, this}, id(other.id), name(other.name),
-      stable_id(other.stable_id), resource_(other.resource_),
-      details_(std::exchange(other.details_, nullptr)) {}
+    : descriptor(other.descriptor), id(other.id), name(other.name), stable_id(other.stable_id),
+      resource_(other.resource_), details_(std::exchange(other.details_, nullptr)) {}
 
 type_record& type_record::operator=(type_record&& other) noexcept {
   if (this != &other) {
@@ -163,7 +162,8 @@ std::span<const property_record> type_record::properties() const noexcept {
                   : std::span<const property_record>{};
 }
 
-const property_record* type_record::find_property_ptr(caors::string_name property_name) const noexcept {
+const property_record*
+type_record::find_property_ptr(caors::string_name property_name) const noexcept {
   if (!property_name) {
     return nullptr;
   }
@@ -186,7 +186,8 @@ std::span<const overload_set_record> type_record::methods() const noexcept {
                   : std::span<const overload_set_record>{};
 }
 
-const overload_set_record* type_record::find_method_ptr(caors::string_name method_name) const noexcept {
+const overload_set_record*
+type_record::find_method_ptr(caors::string_name method_name) const noexcept {
   if (!method_name) {
     return nullptr;
   }

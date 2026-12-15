@@ -76,7 +76,7 @@ host 复制字符串和 descriptor 数据。
 
 ## Meta 相关风险
 
-`meta::type` 借用注册表与 `type_header`。原生类型直接使用静态描述中的入口，已登记类型使用本代的 `type_record`。`type_record` 不是纯元数据，它包含：
+`meta::type` 借用注册表与 `type_record`。未登记时借用静态描述内嵌的默认记录，已登记时借用本代的独立记录。`type_record` 不是纯元数据，它包含：
 
 - 原生描述指针，描述中包含 Core 存储表、Meta 原生操作和固有能力表；
 - 随类型绑定借用的容器批量操作；

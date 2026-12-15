@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type/descriptor.h"
 #include "caors/meta/type.h"
 
 namespace caors::meta::detail {
@@ -27,13 +27,14 @@ public:
 
   [[nodiscard]] static type from_native(const registry* registry,
                                         const type_descriptor* native) noexcept {
-    return native ? type{registry, &native->native_header} : type{};
+    return native ? type{registry, &native->native_record} : type{};
   }
   [[nodiscard]] static const type_descriptor* native_of(const type& value) noexcept {
-    return value.header_ ? value.header_->descriptor : nullptr;
+    return value.record_ ? value.record_->descriptor : nullptr;
   }
   [[nodiscard]] static const type_record* registered_record_of(const type& value) noexcept {
-    return value.header_ ? value.header_->registration : nullptr;
+    const auto* record = value.record_;
+    return record && record != &record->descriptor->native_record ? record : nullptr;
   }
 };
 

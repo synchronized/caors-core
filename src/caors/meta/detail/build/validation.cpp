@@ -3,6 +3,7 @@
 
 #include "../registry/registry_state.h"
 #include "caors/meta/cap/representation/contract.h"
+#include "caors/meta/detail/type/descriptor.h"
 #include "caors/meta/error.h"
 #include <algorithm>
 #include <unordered_map>

@@ -3,6 +3,7 @@
 
 #include "caors/containers/vector.h"
 #include "caors/meta/detail/construction_record.h"
+#include "caors/meta/detail/type/descriptor.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/error.h"
 
@@ -28,7 +29,7 @@ error type_record::add_base(parent_cast_ops base) {
 }
 
 error type_record::set_static_data(const type_descriptor* fallback) noexcept {
-  if (!fallback || fallback->id != id) {
+  if (!fallback || fallback->native_record.id != id) {
     return {registration_errc::invalid_type};
   }
 
@@ -37,11 +38,12 @@ error type_record::set_static_data(const type_descriptor* fallback) noexcept {
     return resolved.error();
   name = *resolved;
 
-  if (stable_id && fallback->stable_id && stable_id != fallback->stable_id) {
+  if (stable_id && fallback->native_record.stable_id &&
+      stable_id != fallback->native_record.stable_id) {
     return {registration_errc::inconsistent_type};
   }
   if (!stable_id) {
-    stable_id = fallback->stable_id;
+    stable_id = fallback->native_record.stable_id;
   }
 
   descriptor = fallback;
@@ -86,7 +88,9 @@ property_record* type_record::mutable_find_property_ptr(caors::string_name prope
   return nullptr;
 }
 
-property_record& type_record::property_at(std::size_t index) { return details_->properties.at(index); }
+property_record& type_record::property_at(std::size_t index) {
+  return details_->properties.at(index);
+}
 
 result<std::size_t> type_record::add_property(property_record property) {
   if (!property.valid())
