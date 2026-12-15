@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+## v0.14.0 — 2026-12-15（alpha 源码）
+
 - 序列化字段后端改用 `begin_field(std::string_view name)`。移除 `field_schema.h`、`field_schema`、`field_id`、`format_features` 和 `features()`。自定义读写后端须更新重写签名、删除能力查询并重新编译。字段名的借用期见[字段后端](docs/reference/serialization.md#字段后端)。
 
 - 移除 `caors/meta/property_accessor.h`、`property_accessor` 和 `compile_property_accessor()`。原 `compile_property_accessor(field).get_ref(ptr)` 改为 [`field.get_ref_unchecked(ptr)`](docs/reference/meta-properties-and-methods.md)，仍需传入声明类的子对象地址。需要宿主校验时使用 `get_ref(host)`。宿主和插件需一起重新编译。
