@@ -5,7 +5,7 @@
 
 #include "caors/containers/vector.h"
 #include "caors/meta/detail/construction/construction_record.h"
-#include "../method/overload_set_record.h"
+#include "../method/method_store.h"
 #include "caors/meta/detail/property/property_record.h"
 #include "caors/meta/detail/type/type_record.h"
 
@@ -19,7 +19,6 @@ struct type_details {
   explicit type_details(caors::memory_resource* resource)
       : bases(0, caors::allocator<parent_cast_ops>{resource}), annotations(*resource),
         properties(0, caors::allocator<property_record>{resource}),
-        methods(0, caors::allocator<overload_set_record>{resource}),
         construction_records(empty_signatures, empty_signatures,
                              caors::allocator<construction_record>{resource}),
         nested_types(0, caors::allocator<nested_type_record>{resource}),
@@ -28,7 +27,7 @@ struct type_details {
   caors::vector<parent_cast_ops> bases;
   metadata_set annotations;
   caors::vector<property_record> properties{};
-  caors::vector<overload_set_record> methods{};
+  caors::unique_ptr<method_store> methods{};
   caors::vector<construction_record> construction_records;
   caors::vector<nested_type_record> nested_types{};
   caors::vector<cap::detail::capability_data> capabilities{};

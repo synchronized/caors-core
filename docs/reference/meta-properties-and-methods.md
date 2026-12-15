@@ -596,6 +596,8 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `name()`：查询方法名。
 - `overloads()` 返回按登记顺序借用的重载范围；可用范围 for 遍历，用 `.at(i)` 访问时越界返回无效方法。
 - `single()`：只有一个重载时返回该 `meta::method`；存在多个重载时返回无效视图。
+  调用方要求名称唯一时可用 `type.find_method("update").single()`。需要按实参选择时使用重载组的 `match(args)` 或 `invoke(host, args)`。
+  `overloads().at(0)` 只表示登记顺序中的第一项，不参与参数匹配或歧义检查。
 - `match(args, options)`：返回结构化 `meta::method_match_result`，区分未匹配、精确匹配、转换匹配和歧义匹配。
 - `resolve(args, options)`：按参数列表匹配唯一重载；没有匹配或匹配不唯一时返回无效视图。开启默认参数或
   命名参数后，如果多个重载都能匹配，也会返回无效视图。

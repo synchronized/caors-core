@@ -190,6 +190,7 @@ public:
   [[nodiscard]] string_name name() const noexcept;
   /** @brief 返回借用所属注册代的重载范围，无效方法组返回空范围。 */
   [[nodiscard]] overload_range overloads() const noexcept;
+  /** @brief 仅当组中恰有一个重载时返回该方法，否则返回空视图。 */
   [[nodiscard]] method single() const;
   [[nodiscard]] method_match_result match(std::span<const argument> arguments = {},
                                           argument_match_options options = {}) const;

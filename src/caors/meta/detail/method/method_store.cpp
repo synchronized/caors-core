@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "method_store.h"
+
+#include "caors/meta/error.h"
+
+#include <algorithm>
+#include <limits>
+#include <numeric>
+
+namespace caors::meta::detail {
+
+result<method_position> method_store::add(method_record method) {
+  if (!method.valid() || records_.size() >= std::numeric_limits<std::uint32_t>::max())
+    return unexpected{error{registration_errc::invalid_argument}};
+
+  auto group = std::ranges::find(groups_, method.name, &overload_set_record::name);
+  const auto index = static_cast<std::size_t>(group - groups_.begin());
+  const auto pos = static_cast<std::uint32_t>(records_.size());
+  std::uint32_t tail = 0;
+  const bool fresh = group == groups_.end();
+  if (!fresh) {
+    tail = group->first_;
+    for (std::uint32_t i = 0; i < group->count_; ++i) {
+      if (records_[tail].same_signature(method))
+        return unexpected{error{registration_errc::duplicate_method}};
+      if (i + 1 < group->count_)
+        tail = next_.empty() ? tail + 1 : next_[tail];
+    }
+  }
+
+  // 所有可能失败的扩容都先于逻辑写入。代理用组号和组内序号，扩容后仍有效。
+  const bool link = !next_.empty() || (!fresh && tail + 1 != pos);
+  if (fresh && groups_.size() == groups_.capacity())
+    groups_.reserve(std::max<std::size_t>(1, groups_.size() * 2));
+  if (link && next_.capacity() <= pos)
+    next_.reserve(static_cast<std::size_t>(pos) + pos / 2 + 1);
+  if (records_.capacity() == pos)
+    records_.reserve(std::max<std::size_t>(1, records_.size() * 2));
+  records_.push_back(std::move(method));
+  if (link && next_.empty()) {
+    next_.resize(pos);
+    std::iota(next_.begin(), next_.end(), 1u);
+  }
+  if (link)
+    next_.push_back(0);
+  if (fresh) {
+    auto& added = groups_.emplace_back();
+    added.name_ = records_.back().name;
+    added.first_ = pos;
+    added.count_ = 1;
+    return method_position{index, 0};
+  }
+  if (link)
+    next_[tail] = pos;
+  return method_position{index, group->count_++};
+}
+
+method_record& method_store::at(method_position position) {
+  const auto& group = groups_.at(position.group);
+  if (next_.empty())
+    return records_.at(group.first_ + position.overload);
+  auto i = group.first_;
+  for (std::size_t n = 0; n < position.overload; ++n)
+    i = next_.at(i);
+  return records_.at(i);
+}
+
+bool method_store::valid() const noexcept {
+  return std::ranges::all_of(records_, &method_record::valid);
+}
+
+void method_store::finish() {
+  groups_.shrink_to_fit();
+  if (next_.empty()) {
+    records_.shrink_to_fit();
+  } else {
+    // 先备齐空间，再按组首次出现顺序和组内登记顺序移动。分配失败时草稿可重试。
+    caors::vector<method_record> ordered(records_.get_allocator());
+    caors::vector<std::uint32_t> empty_links(next_.get_allocator());
+    ordered.reserve(records_.size());
+    for (auto& group : groups_) {
+      auto i = group.first_;
+      group.first_ = static_cast<std::uint32_t>(ordered.size());
+      for (std::uint32_t n = 0; n < group.count_; ++n) {
+        ordered.push_back(std::move(records_[i]));
+        i = next_[i];
+      }
+    }
+    records_.swap(ordered);
+    next_.swap(empty_links);
+  }
+  for (auto& group : groups_)
+    group.data_ = records_.data() + group.first_;
+}
+
+} // namespace caors::meta::detail

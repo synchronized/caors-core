@@ -7,7 +7,6 @@
 #include "caors/meta/detail/type/type_record.h"
 #include "caors/meta/error.h"
 
-#include "../method/registration.h"
 #include "../type/type_details.h"
 #include "caors/memory/resource.h"
 #include "caors/meta/detail/property/property_record.h"
@@ -103,16 +102,16 @@ result<std::size_t> type_record::add_property(property_record property) {
 }
 
 method_record& type_record::method_at(method_position position) {
-  return *details_->methods.at(position.group).mutable_overload_at(position.overload);
+  return details_->methods->at(position);
 }
 
 result<method_position> type_record::add_method_overload(method_record method) {
   if (!method.valid())
     return unexpected{error{registration_errc::invalid_field}};
-  auto position = register_overload(ensure_details().methods, std::move(method));
-  if (!position)
-    return unexpected{error{registration_errc::duplicate_method}};
-  return *position;
+  auto& store = ensure_details().methods;
+  if (!store)
+    store = caors::make_unique<method_store>(resource_, resource_);
+  return store->add(std::move(method));
 }
 
 error type_record::add_nested_type(nested_type_record nested_type) {

@@ -245,6 +245,15 @@ TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册
   REQUIRE(methods.size() == 2);
   CHECK(methods.at(0).name() == "add");
   CHECK(methods.at(0).overloads().size() == 2);
+  CHECK_FALSE(game.find_method("add").single());
+  CHECK(methods.at(0).overloads().at(0).parameter_count() == 2);
+  CHECK(methods.at(0).overloads().at(1).parameter_count() == 1);
+  const auto sum = game.invoke("add", 3, 4);
+  const auto identity = game.invoke("add", 11);
+  REQUIRE(sum.try_get<int>());
+  REQUIRE(identity.try_get<int>());
+  CHECK(*sum.try_get<int>() == 7);
+  CHECK(*identity.try_get<int>() == 11);
   CHECK(methods.at(1).name() == "identity");
   CHECK(methods.at(1).overloads().size() == 1);
   CHECK_FALSE(game.find_property("invalid"));

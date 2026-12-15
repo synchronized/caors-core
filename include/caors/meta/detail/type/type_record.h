@@ -108,6 +108,7 @@ private:
   template <typename T> friend class type_draft;
   friend struct extension_entry;
   friend class extension_transaction;
+  friend class type_store;
 
   [[nodiscard]] error add_base(parent_cast_ops base);
   [[nodiscard]] error set_static_data(const type_descriptor* fallback) noexcept;

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "type_store.h"
+#include "../type/type_details.h"
 #include "caors/base/config.h"
 #include "caors/meta/detail/type/descriptor.h"
 
@@ -96,6 +97,9 @@ error type_store::insert(type_record_ptr& pending) {
     if (!undo.identified)
       return registration_errc::duplicate_guid;
   }
+  // 整理是移交前最后一个可能分配的步骤，失败仍由上面的守卫撤销索引。
+  if (pending->details_ && pending->details_->methods)
+    pending->details_->methods->finish();
   position->second = std::move(pending);
   return {};
 }

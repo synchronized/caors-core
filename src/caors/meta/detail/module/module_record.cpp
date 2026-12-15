@@ -4,7 +4,6 @@
 #include "module_record.h"
 
 #include "caors/meta/error.h"
-#include "../method/registration.h"
 
 #include <algorithm>
 #include <utility>
@@ -17,8 +16,8 @@ const property_record* module_record::find_property(string_name name) const noex
 }
 
 const overload_set_record* module_record::find_method(string_name name) const noexcept {
-  const auto it = std::ranges::find(methods_, name, &overload_set_record::name);
-  return it == methods_.end() ? nullptr : &*it;
+  const auto it = std::ranges::find(methods(), name, &overload_set_record::name);
+  return it == methods().end() ? nullptr : &*it;
 }
 
 error module_record::add_property(property_record property) {
@@ -34,8 +33,8 @@ error module_record::add_property(property_record property) {
 error module_record::add_method(method_record method) {
   if (!method.valid())
     return registration_errc::invalid_argument;
-  return register_overload(methods_, std::move(method)) ? error{}
-                                                        : error{registration_errc::duplicate_method};
+  auto position = methods_.add(std::move(method));
+  return position ? error{} : position.error();
 }
 
 } // namespace caors::meta::detail

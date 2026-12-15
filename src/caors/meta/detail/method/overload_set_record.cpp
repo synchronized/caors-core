@@ -92,7 +92,7 @@ method_resolution overload_set_record::select(std::span<const Arg> args,
   caors::small_vector<const method_record*, 4> candidates{*scratch.resource()};
   auto best = argument_match_rank::none;
   auto failure = invoke_failure_reason::argument_mismatch;
-  for (const auto& method : overloads_) {
+  for (const auto& method : overloads()) {
     const auto rank = method.match_rank(args, options);
     if (rank == argument_match_rank::none || rank < best)
       continue;

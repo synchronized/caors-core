@@ -348,6 +348,58 @@ TEST_CASE("移动或提交后的代理不能更改已经移交的记录", "[regi
   CHECK_FALSE(type.find_property("value").metadata().find<int>());
 }
 
+TEST_CASE("交错重载整理失败可继续编辑并通过原代理添加注解", "[registration][record]") {
+  std::size_t count = 0;
+  for (std::size_t attempt = 0; attempt <= count; ++attempt) {
+    tests::failing_resource resource;
+    {
+      meta::registry_builder builder{{&resource}};
+      auto draft = builder.type<registration_actor>("test.interleaved");
+      auto get = draft.method<&registration_actor::get_value>("a");
+      auto set = draft.method<&registration_actor::set_value>("b");
+      auto later = draft.method<&registration_actor::set_value>("a");
+      draft.method<&registration_actor::get_value>("b");
+      const auto before = resource.allocations;
+      if (attempt) {
+        resource.fail_at = before + attempt;
+        REQUIRE_THROWS_AS(draft.commit(), std::bad_alloc);
+        REQUIRE(draft.validate().ok());
+        draft.method<&registration_actor::get_value>("extra");
+        later(2);
+        get(1);
+        set(3);
+      }
+      REQUIRE(draft.commit().ok());
+      if (!attempt)
+        count = resource.allocations - before;
+      auto owner = builder.build().value();
+      auto type = owner.resolve<registration_actor>();
+      auto a = type.find_method("a");
+      auto b = type.find_method("b");
+      REQUIRE(a.overloads().size() == 2);
+      REQUIRE(b.overloads().size() == 2);
+      CHECK_FALSE(a.single());
+      CHECK_FALSE(type.find_method("missing").single());
+      CHECK(a.overloads().at(0).parameter_count() == 0);
+      CHECK(a.overloads().at(1).parameter_count() == 1);
+      CHECK(b.overloads().at(0).parameter_count() == 1);
+      CHECK(b.overloads().at(1).parameter_count() == 0);
+      if (attempt) {
+        CHECK(type.find_method("extra").single());
+        auto check = [](meta::method method, int expected) {
+          REQUIRE(method.metadata().find<int>());
+          CHECK(*method.metadata().find<int>() == expected);
+        };
+        check(a.overloads().at(0), 1);
+        check(a.overloads().at(1), 2);
+        check(b.overloads().at(0), 3);
+      }
+    }
+    CHECK(resource.bytes_in_use == 0);
+  }
+  CHECK(count > 0);
+}
+
 TEST_CASE("索引分配失败保留草稿地址、编辑能力和已有声明", "[registration][record]") {
   constexpr stable_type_id id{guid::literal("370adbad-d465-4b21-b676-3be2568837e0")};
   constexpr auto name = "test.schema.atomic";
