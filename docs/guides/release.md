@@ -40,10 +40,10 @@ python -B scripts/verify_local_package.py --archives vendor/cache/archives --out
 | --- | --- |
 | 工程版本 | [caors_version.cmake](../../cmake/caors_version.cmake) 的 `CAORS_PROJECT_VERSION`；根 `project()` 读取并派生版本组件 |
 | 版本范围、任务依赖、发布出口 | [versions](../versions/README.md) 中对应版本文档 |
-| 单项实现与待办 | 对应 Plan，不复制版本清单 |
+| 单项实现与待办 | Issue 或 PR，不复制版本清单 |
 | 用户可见变化、破坏性影响和迁移入口 | [CHANGELOG](../../CHANGELOG.md) |
 | 版本验证条件 | [发布清单](../checklists/release-readiness.md) |
-| 最终提交、环境、测试与制品结果 | 按[验收模板](../templates/release-acceptance.md)建立的 Record |
+| 最终提交、环境、测试与制品结果 | 按[验收模板](../templates/release-acceptance.md)在 `docs/versions/` 建立的验收文件|
 | 当前兼容和稳定性政策 | [API 稳定性](../reference/api-stability.md) |
 
 生成头 `caors/version.h` 由 `include/caors/version.h.in` 从工程版本生成；运行时版本查询来自同一组常量。
@@ -73,7 +73,7 @@ main 是唯一集成分支。功能和修复先通过各自 PR 合入 main；rel
 ## 1. 确定版本范围
 
 从[版本模板](../templates/version-plan.md)建立 `docs/versions/vX.Y.Z.md`，明确目标、非目标、
-关联 Plan、依赖、承诺平台、源码或二进制交付形式，以及阻塞项。
+关联任务、依赖、承诺平台、源码或二进制交付形式，以及阻塞项。
 不把整个库笼统声明为稳定，也不把已经完成的旧功能自动纳入本次发布范围。
 CAORS 仍处于早期阶段，破坏性调整必须记录影响和升级操作，但不新增稳定 C++ ABI 承诺。
 
@@ -83,8 +83,8 @@ CAORS 仍处于早期阶段，破坏性调整必须记录影响和升级操作�
 
 1. 修改 `cmake/caors_version.cmake` 中唯一的工程版本，确认生成常量、版本函数及包版本一致。
 2. 把 CHANGELOG 的相应 Unreleased 内容移入带版本、日期的章节，保留新的 Unreleased 入口。
-3. 版本文档固定范围与门槛；关联 Plan 标明真实完成范围与延期，不保留虚假的“已通过”。
-4. 建立候选 Record，记录当前提交与验证证据；发布状态写“候选验收中/已验收，尚未发布”。
+3. 版本文档固定范围与门槛；关联任务标明真实完成范围与延期，不保留虚假的“已通过”。
+4. 建立候选验收文件，记录当前提交与验证证据；发布状态写“候选验收中/已验收，尚未发布”。
 5. 相关文档、示例、迁移说明和已知限制完成收口，检查 diff 后提交、推送并创建版本准备 PR。
 
 源码、CMake、依赖或版本配置有变化时按[CI 策略](ci.md)验证，不能把版本准备当作纯 Markdown 改动。
@@ -103,7 +103,7 @@ git worktree add --detach .worktrees/release-verify <最终完整SHA>
 若 main 已前进，从版本准备 PR 取得合并提交，用 `git merge-base --is-ancestor <最终完整SHA> origin/main` 核实它仍在主线历史中。在验证工作树运行 `git status --porcelain` 和 `git rev-parse HEAD`，确认没有待提交内容且 HEAD 与发布对象一致。按[CI 策略](ci.md)查验每个工作流实际运行的 `headSha`，归档、manifest 和标签始终使用这一 SHA。
 
 执行[发布清单](../checklists/release-readiness.md)，最终 SHA 的证据先保存在按 SHA 标识的 CI 运行、
-制品 manifest 或发布附件；发布后把这些链接写回 Record，不为写入自身 SHA 而改变已冻结的发布提交。
+制品 manifest 或发布附件；发布后把这些链接写回验收文件，不为写入自身 SHA 而改变已冻结的发布提交。
 预发布标记不能替代检查；不能覆盖的平台应从承诺交付范围中移除并明确说明，或等待环境补齐。
 自动创建 tag 前的门禁尚未实现，目前由维护者按清单逐项执行。
 
@@ -127,7 +127,7 @@ Release 说明引用对应 CHANGELOG、版本范围和验收记录，包含交�
 
 从实际 Release 下载入口重新获取制品，检查文件集、SHA-256、manifest、标签 SHA 和下载状态。
 源码制品核对归档内容与标签；二进制制品核对已验收字节，不能只重用本地原文件证明下载成功。
-确认后将版本文档和 Record 更新为“已发布”，附公开链接及复核结果；发布前不可提前写已发布。
+确认后将版本文档和验收文件更新为“已发布”，附公开链接及复核结果；发布前不可提前写已发布。
 这一更新只记录公开事实，不用来补做发布前未完成的设计或验收。
 
 构建或发布前检查失败时停止，修复后重新固定提交与验证。
@@ -142,4 +142,4 @@ Release 说明引用对应 CHANGELOG、版本范围和验收记录，包含交�
 python scripts/verify_release_download.py --manifest build/release/v0.9.0/release-manifest.json
 ```
 
-脚本读取 manifest 的版本、提交和预发布标记，核对远端带注释标签、Release 状态和附件名称，在新临时目录下载附件，比对归档字节数、SHA-256、公开 manifest 与校验清单。成功返回 0；失败返回非零并指出原因，供维护者调查。复核通过后把结果写回 Record。后续自动化范围见[发布自动化计划](../plans/release-automation.md)。
+脚本读取 manifest 的版本、提交和预发布标记，核对远端带注释标签、Release 状态和附件名称，在新临时目录下载附件，比对归档字节数、SHA-256、公开 manifest 与校验清单。成功返回 0；失败返回非零并指出原因，供维护者调查。复核通过后把结果写回验收文件。后续自动化范围见[发布自动化方向](../roadmap.md#发布自动化)。

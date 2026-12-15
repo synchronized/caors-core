@@ -16,7 +16,7 @@
 
 每组峰值业务载荷 16,384 字节。另以 `tracking_checks growth` 计量索引实际向后端请求的元数据字节，含状态、节点及桶。Windows 初始 552 字节，256 块时 35,240 字节。Linux 两组分别为 264 和 26,896 字节。上述满载值也是该次采样的峰值，资源销毁后归零。分配器内部保留空间和进程 RSS 不在采样范围内。
 
-Windows 使用 Core i5-8600K、VS 2022 x64 generator。Ubuntu 运行器报告 Xeon 6975P-C，使用 Ninja。实验独立配置，复现命令见 [P01 记录](../../docs/records/2026-12-06-greenfield-p01.md)。工作负载及预热固定，操作系统调度和 CPU 频率可影响尾部。[Linux 两组原始输出](https://github.com/synchronized/caors-core/actions/runs/47620288771)
+Windows 使用 Core i5-8600K、VS 2022 x64 generator。Ubuntu 运行器报告 Xeon 6975P-C，使用 Ninja。实验独立配置，复现命令见 [P01 记录](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-06-greenfield-p01.md)。工作负载及预热固定，操作系统调度和 CPU 频率可影响尾部。[Linux 两组原始输出](https://github.com/synchronized/caors-core/actions/runs/47620288771)
 
 ## 多线程索引锁等待
 

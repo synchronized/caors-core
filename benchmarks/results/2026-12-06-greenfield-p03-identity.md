@@ -19,4 +19,4 @@
 
 域查表和预先保存编号的中位吞吐量分别约为每秒 3900 万次和 7.19 亿次。RTTI 行只测本机生成哈希的成本，哈希碰撞及跨模块身份验证不在此路径内。显式编号对照预先完成查询，仅计读取成本。此次固定规模的测量没有采集内存峰值或多线程争用，结果用于选择查询位置。可在模块接入或反射描述符构建时查一次并保存编号，逐帧调用重复读取已有编号。
 
-复现命令及 Linux GCC/Clang、隐藏符号与链接时优化配置的输出见 [P03 记录](../../docs/records/2026-12-06-greenfield-p03.md)和 [Linux 验证日志](https://github.com/synchronized/caors-core/actions/runs/47626526044)。
+复现命令及 Linux GCC/Clang、隐藏符号与链接时优化配置的输出见 [P03 记录](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-06-greenfield-p03.md)和 [Linux 验证日志](https://github.com/synchronized/caors-core/actions/runs/47626526044)。

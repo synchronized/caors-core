@@ -109,6 +109,6 @@ registry。`get_*_type()` 系列接口返回 `meta::type`；调用方需要 `typ
 
 ## 后续规划
 
-数学值快路径的候选范围见[统一路线图](../roadmap.md#foundation-重构主线)，
+数学值快路径的候选范围见[统一路线图](../roadmap.md#研究与复验)，
 测量方法见[Benchmark 指南](../guides/benchmarking.md#math-fast-path-判断)。本页只维护当前值类型契约；
-原规划说明保留在[整理前基线](../records/history/2026-10-19-roadmap-baseline.md)。
+原规划说明保留在[整理前基线](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/history/2026-10-19-roadmap-baseline.md)。

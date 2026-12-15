@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 CAORS contributors -->
 
 # Caors Core / Error / Code Lifetime — v0.264
-CCE01–49 已确认。实现与验收证据见[核心任务归档](../records/history/caors-implementation-v0264.md#m3-core)。
+CCE01–49 已确认。实现与验收证据见[核心任务归档](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/history/caors-implementation-v0264.md#m3-core)。
 
 - CCE01: 保留 erased_storage 作为非反射擦除存储
 - CCE02: 不新增重复通用 Any

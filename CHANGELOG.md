@@ -85,7 +85,7 @@
 ## v0.11.0 — 2026-12-12（alpha 源码）
 
 - Jobs 新增手动调度器 `scheduler{manual_drive}`、同步执行 `execute_inline(graph)` 和定向推进 `scheduler::pump(run, budget)`。既有执行器构造与跨图 `pump(budget)` 可继续使用。宿主和插件请随库重编，新入口需要配套的运行库。[升级指南](docs/guides/upgrade-v0-11.md)
-- 修复 Jobs 在执行器预留期间替换图句柄时可能占错图的问题，并修复 MSVC Debug 下接纳工作区等内存分配失败可能终止进程的问题。[接纳回滚](docs/records/2026-12-12-jobs-admission-consistency.md) · [其他受影响的分配路径](docs/records/2026-12-09-jobs-baseline-preflight.md)
+- 修复 Jobs 在执行器预留期间替换图句柄时可能占错图的问题，并修复 MSVC Debug 下接纳工作区等内存分配失败可能终止进程的问题。[接纳回滚](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-12-jobs-admission-consistency.md) · [其他受影响的分配路径](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-09-jobs-baseline-preflight.md)
 
 ## v0.10.0 — 2026-12-08（alpha 源码）
 

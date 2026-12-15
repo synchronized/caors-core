@@ -18,7 +18,7 @@
 | Windows x64，MSVC 19.41 或 clang-cl 19.1.7 | MSVC 工具集 14.41 配套 STL | 共享、静态 |
 | Web wasm32，Emscripten 5.0.6 | SDK 自带 libc++ | 单线程静态 |
 
-表中版本是本项目验证和维护的起点。其他组合可尝试构建。Debian 12 的 GCC 12.2 可通过配置检查，但 CAORS 的协程运行测试失败，使用 GCC 时请选择表中的基线或更新版本。详见 [M08 验收记录](../records/2026-12-05-foundation-m08.md)。
+表中版本是本项目验证和维护的起点。其他组合可尝试构建。Debian 12 的 GCC 12.2 可通过配置检查，但 CAORS 的协程运行测试失败，使用 GCC 时请选择表中的基线或更新版本。详见 [M08 验收记录](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-05-foundation-m08.md)。
 
 配置提示缺少 `std::source_location` 时，先核对错误中的编译器路径和版本，以及它实际选用的标准库。仅提高 `CMAKE_CXX_STANDARD` 无法补齐工具链缺失的实现。更换工具链后请用独立构建目录重新配置。
 
@@ -265,7 +265,7 @@ cmake --build <consumer-build>
 `caors::caors` 会传递 C++20、头文件目录和 Static/Shared 所需编译定义。当前安装契约通过五类独立
 consumer 覆盖基础 API 与序列化、Execution、Async 协程、共享宿主及静态宿主，并验证安装前缀移动后的
 重新配置。普通投递只需包含对应执行器头，内置调度后端仅依赖 C++ 标准库和平台线程支持，不再引入 Asio。
-具体已执行的配置与结果见[验收记录索引](../records/README.md)。
+具体已执行的配置与结果见[验收记录索引](../versions/README.md)。
 
 ### Shared 运行时库
 
