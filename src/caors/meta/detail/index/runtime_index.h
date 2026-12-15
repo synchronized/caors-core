@@ -47,7 +47,7 @@ public:
 
   const indexed_base* find_base(type_id host, type_id base) const;
   const indexed_property* find_property(type_id host, string_name name) const;
-  const indexed_method* find_method(type_id host, string_name name) const;
+  const indexed_method* find_overloads(type_id host, string_name name) const;
   template <typename T> T* upcast(const member_path& path, T* address) const {
     if (!path.castable)
       return nullptr;

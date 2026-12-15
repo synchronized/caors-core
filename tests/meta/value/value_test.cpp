@@ -89,7 +89,7 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   const auto input_1 = 6;
   std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
       caors::meta::resolve<decltype(input_1)>(*registry_owner), input_1))};
-  caors::meta::invoke_result add_result = reflected.find_method("add").invoke(instance, arguments);
+  caors::meta::invoke_result add_result = reflected.find_overloads("add").invoke(instance, arguments);
   REQUIRE(add_result);
   REQUIRE(add_result.has_value());
   REQUIRE(add_result.try_get<int>() != nullptr);
@@ -98,7 +98,7 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   const auto multiplier = 4.0;
   caors::meta::invoke_result multiply_result =
       instance.get_type()
-          .find_method("multiply")
+          .find_overloads("multiply")
           .invoke(instance,
                   std::array{caors::arg(caors::meta::make_any_ref(
                       caors::meta::resolve<decltype(multiplier)>(*registry_owner), multiplier))});
@@ -110,7 +110,7 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   const caors::string prefix = "runtime-";
   caors::meta::invoke_result label_result =
       instance.get_type()
-          .find_method("append_label")
+          .find_overloads("append_label")
           .invoke(instance, std::array{caors::arg(caors::meta::make_any_ref(
                                 caors::meta::resolve<decltype(prefix)>(*registry_owner), prefix))});
   REQUIRE(label_result);
@@ -119,13 +119,13 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   CHECK(*label_result.try_get<caors::string>() == "runtime-actor");
 
   caors::meta::invoke_result tag_result =
-      instance.get_type().find_method("tag_name").invoke(instance);
+      instance.get_type().find_overloads("tag_name").invoke(instance);
   REQUIRE(tag_result);
   REQUIRE(tag_result.has_value());
   REQUIRE(tag_result.try_get<caors::string_name>() != nullptr);
   CHECK(tag_result.try_get<caors::string_name>()->view() == "caors.test.meta.value.tag");
 
-  caors::meta::invoke_result ref_result = instance.get_type().find_method("ref").invoke(instance);
+  caors::meta::invoke_result ref_result = instance.get_type().find_overloads("ref").invoke(instance);
   REQUIRE(ref_result);
   REQUIRE(ref_result.has_reference());
   caors::meta::any_ref ref = ref_result.ref();

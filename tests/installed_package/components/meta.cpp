@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/identified_sequence.h"
+#include "caors/meta/method.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/meta/value/value_path.h"
 
@@ -12,6 +13,8 @@
 namespace {
 struct inventory {
   caors::identified_sequence<int> counts;
+  int read() const { return 1; }
+  int add(int n) const { return n + 1; }
 };
 } // namespace
 
@@ -22,6 +25,8 @@ int main() {
   meta::registry_builder builder;
   if (builder.type<inventory>(caors::stable_type_id{inventory_id})
           .property<&inventory::counts>("counts")
+          .method<&inventory::read>("read")
+          .method<&inventory::add>("read")
           .commit()
           .failed())
     return 1;
@@ -29,6 +34,14 @@ int main() {
   if (!registry)
     return 1;
   const auto type = registry->resolve<inventory>();
+  const meta::method first = type.find_method("read");
+  const meta::overload_set group = type.find_overloads("read");
+  if (!first || first.parameter_count() != 0 || group.overloads().size() != 2 || group.single())
+    return 3;
+  inventory instance;
+  const auto invoked = type.invoke("read", meta::make_any_ref(type, instance), 10);
+  if (!invoked.try_get<int>() || *invoked.try_get<int>() != 11)
+    return 3;
   meta::registry_builder next;
   const caors::stable_type_id stable{inventory_id};
   if (next.type<inventory>(stable).property<&inventory::counts>("counts").commit().failed())

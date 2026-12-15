@@ -129,7 +129,7 @@ TEST_CASE("登记代理转发多条注解且保留声明归属", "[registration]
     REQUIRE(data.find<bool>());
     CHECK(*data.find<bool>());
   };
-  check(type.find_method("get").single().metadata(), 1);
+  check(type.find_overloads("get").single().metadata(), 1);
   REQUIRE(type.constructions().size() == 2);
   check(type.constructions().front().metadata(), 2);
   check(type.constructions().back().metadata(), 3);
@@ -172,7 +172,7 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
   CHECK(meta_type.native_ops()->value_construct == fallback.native_ops()->value_construct);
   CHECK(registered_value_ops->destroy == fallback_value_ops->destroy);
   CHECK(static_cast<bool>(meta_type.find_property("value")));
-  CHECK(static_cast<bool>(meta_type.find_method("set_value")));
+  CHECK(static_cast<bool>(meta_type.find_overloads("set_value")));
 
   const auto* record = meta_type.metadata().find<caors::serialization::record>();
   REQUIRE(record);
@@ -374,18 +374,18 @@ TEST_CASE("交错重载整理失败可继续编辑并通过原代理添加注解
         count = resource.allocations - before;
       auto owner = builder.build().value();
       auto type = owner.resolve<registration_actor>();
-      auto a = type.find_method("a");
-      auto b = type.find_method("b");
+      auto a = type.find_overloads("a");
+      auto b = type.find_overloads("b");
       REQUIRE(a.overloads().size() == 2);
       REQUIRE(b.overloads().size() == 2);
       CHECK_FALSE(a.single());
-      CHECK_FALSE(type.find_method("missing").single());
+      CHECK_FALSE(type.find_overloads("missing").single());
       CHECK(a.overloads().at(0).parameter_count() == 0);
       CHECK(a.overloads().at(1).parameter_count() == 1);
       CHECK(b.overloads().at(0).parameter_count() == 1);
       CHECK(b.overloads().at(1).parameter_count() == 0);
       if (attempt) {
-        CHECK(type.find_method("extra").single());
+        CHECK(type.find_overloads("extra").single());
         auto check = [](meta::method method, int expected) {
           REQUIRE(method.metadata().find<int>());
           CHECK(*method.metadata().find<int>() == expected);

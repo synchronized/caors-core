@@ -39,13 +39,17 @@ public:
   [[nodiscard]] property find_property(std::string_view name) const;
   /** @brief 按登记顺序借用本模块声明的方法重载组，须保持注册代有效。 */
   [[nodiscard]] method_range methods() const noexcept;
-  [[nodiscard]] overload_set find_method(string_name name) const;
-  [[nodiscard]] overload_set find_method(std::string_view name) const;
+  /** @brief 返回按登记顺序的首个同名方法。未命中返回空视图，不检查唯一性或匹配参数。 */
+  [[nodiscard]] method find_method(string_name name) const;
+  [[nodiscard]] method find_method(std::string_view name) const;
+  /** @brief 返回完整的同名重载组。未命中返回空视图，要求唯一时使用 single()。 */
+  [[nodiscard]] overload_set find_overloads(string_name name) const;
+  [[nodiscard]] overload_set find_overloads(std::string_view name) const;
 
   /** @brief 按名同步调用模块函数，使用本注册代精确匹配原生位置实参。 */
   template <typename... Args>
   [[nodiscard]] invoke_result invoke(std::string_view name, Args&&... args) const {
-    const auto group = find_method(name);
+    const auto group = find_overloads(name);
     const detail::native_arguments<Args...> call{group.context(), std::forward<Args>(args)...};
     return group.invoke_positional(call.values, {}, call.allow_reference);
   }

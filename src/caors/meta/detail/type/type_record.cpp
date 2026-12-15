@@ -123,7 +123,7 @@ std::span<const overload_set_record> type_record::methods() const noexcept {
 }
 
 const overload_set_record*
-type_record::find_method_ptr(caors::string_name method_name) const noexcept {
+type_record::find_overloads_ptr(caors::string_name method_name) const noexcept {
   if (!method_name) {
     return nullptr;
   }

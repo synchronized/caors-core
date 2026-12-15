@@ -20,7 +20,7 @@ public:
   [[nodiscard]] std::span<const property_record> properties() const noexcept { return properties_; }
   [[nodiscard]] std::span<const overload_set_record> methods() const noexcept { return methods_.groups(); }
   [[nodiscard]] const property_record* find_property(string_name name) const noexcept;
-  [[nodiscard]] const overload_set_record* find_method(string_name name) const noexcept;
+  [[nodiscard]] const overload_set_record* find_overloads(string_name name) const noexcept;
   [[nodiscard]] error add_property(property_record property);
   [[nodiscard]] error add_method(method_record method);
   void finish_methods() { methods_.finish(); }

@@ -147,9 +147,9 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
   REQUIRE(inherited_id);
   CHECK(inherited_id.get_owner_type().id() == reflected_actor.id());
 
-  CHECK_FALSE(reflected_player.find_method("base_score"));
+  CHECK_FALSE(reflected_player.find_overloads("base_score"));
   const caors::meta::overload_set inherited_base_score =
-      reflected_player.find_method("base_score", caors::meta::member_search::include_bases);
+      reflected_player.find_overloads("base_score", caors::meta::member_search::include_bases);
   REQUIRE(inherited_base_score);
   CHECK(inherited_base_score.single().get_owner_type().id() == reflected_actor.id());
 
@@ -164,8 +164,8 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
   const auto view = caors::meta::make_any_ref(reflected_player, instance);
   CHECK_FALSE(view.get_type().find_property("id"));
   CHECK(view.get_type().find_property("id", caors::meta::member_search::include_bases));
-  CHECK_FALSE(view.get_type().find_method("base_score"));
-  CHECK(view.get_type().find_method("base_score", caors::meta::member_search::include_bases));
+  CHECK_FALSE(view.get_type().find_overloads("base_score"));
+  CHECK(view.get_type().find_overloads("base_score", caors::meta::member_search::include_bases));
 }
 
 // 原测试文件：meta_registry_registry_reports_duplicate_field_test.cpp
@@ -334,7 +334,7 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   CHECK(names[0] == "increment");
   CHECK(names[1] == "read");
   CHECK(names[2] == "select");
-  CHECK_FALSE(type.find_method("read"));
+  CHECK_FALSE(type.find_overloads("read"));
 
   constexpr auto inherited = meta::member_search::include_bases;
   leaf object{};
@@ -373,7 +373,7 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   CHECK_FALSE(field.get_ref(foreign));
   CHECK_FALSE(field.get_any(foreign.as_const()));
   CHECK_FALSE(field.try_set_any(foreign, replacement));
-  auto increment = type.find_method("increment", inherited);
+  auto increment = type.find_overloads("increment", inherited);
   REQUIRE(increment);
   auto method = increment.resolve();
   REQUIRE(method);
@@ -384,10 +384,15 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   REQUIRE(method.invoke(host));
   CHECK(object.value == 8);
   CHECK(object.guard == 93);
-  auto read = type.find_method("read", inherited).invoke(host.as_const());
+  CHECK_FALSE(type.find_method("read"));
+  const auto read_name = caors::string_name::intern("read");
+  const meta::method first = type.find_method(read_name, inherited);
+  REQUIRE(first);
+  CHECK(first.get_owner_type().same_context_type(registry.resolve<root>()));
+  auto read = first.invoke(host.as_const());
   REQUIRE(read.try_get<int>());
   CHECK(*read.try_get<int>() == 8);
-  const auto selected = type.find_method("select", inherited);
+  const auto selected = type.find_overloads("select", inherited);
   REQUIRE(selected.single());
   CHECK(selected.single().get_owner_type().same_context_type(registry.resolve<middle>()));
   CHECK(selected.single().parameter_count() == 0);
@@ -427,8 +432,8 @@ TEST_CASE("多个直接基类分别定位成员，独立基类的同名方法须
   CHECK(type.find_property("a", inherited).get_ref(host).data() == &object.a);
   CHECK(type.find_property("b", inherited).get_ref(host.as_const()).data() == &object.b);
   CHECK(bases[1].find_property("b").get_ref(host).data() == &object.b);
-  CHECK_FALSE(type.find_method("read", inherited));
-  auto from_right = bases[1].find_method("read").invoke(host.as_const());
+  CHECK_FALSE(type.find_overloads("read", inherited));
+  auto from_right = bases[1].find_overloads("read").invoke(host.as_const());
   REQUIRE(from_right.try_get<int>());
   CHECK(*from_right.try_get<int>() == 5);
 }
@@ -495,9 +500,9 @@ TEST_CASE("多层分叉的基类转换保留共享前缀，独立分支同名方
   const auto host = meta::make_any_ref(type, object);
   CHECK(type.find_property("a", inherited).get_ref(host).data() == &object.a);
   CHECK(type.find_property("b", inherited).get_ref(host).data() == &object.b);
-  CHECK_FALSE(type.find_method("read", inherited));
+  CHECK_FALSE(type.find_overloads("read", inherited));
   auto selected =
-      generation.resolve<branch>().find_method("read", inherited).invoke(host.as_const());
+      generation.resolve<branch>().find_overloads("read", inherited).invoke(host.as_const());
   REQUIRE(selected.try_get<int>());
   CHECK(*selected.try_get<int>() == 7);
 }

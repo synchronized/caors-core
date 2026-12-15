@@ -236,7 +236,7 @@ if (!built)
 const auto& registry = built.value();
 caors::meta::type type = registry.resolve<actor>();
 caors::meta::property health = type.find_property("health");
-caors::meta::method add_health = type.find_method("add_health").single();
+caors::meta::method add_health = type.find_method("add_health");
 ```
 
 属性和方法直接接收宿主借用。用同代的宿主类型创建借用，例如 `make_any_ref(registry.resolve<T>(), object)`。
@@ -249,13 +249,14 @@ caors::meta::method add_health = type.find_method("add_health").single();
 int delta = 5;
 actor object;
 auto host = caors::meta::make_any_ref(type, object);
-auto result = host.get_type().find_method("add_health").invoke(host, std::array{caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), delta))});
+auto result = type.invoke("add_health", host, delta);
 if (const int* health = result.try_get<int>()) {
   // 读取调用后的生命值。
 }
 ```
 
-`find_property()` 和 `find_method()` 默认只查询当前类型声明的成员。需要查询父类成员时显式传入
+`find_method()` 返回按登记顺序的首个方法。需要匹配参数或校验唯一性时，使用[完整重载组](meta-properties-and-methods.md) `find_overloads()`。
+`find_property()`、`find_method()` 和 `find_overloads()` 默认只查询当前类型声明的成员。需要查询父类成员时显式传入
 `meta::member_search::include_bases`；同名成员由子类优先返回，遍历 API 仍只遍历本类型成员：
 
 ```cpp
@@ -571,7 +572,7 @@ if (!built)
 const auto& registry = built.value();
 caors::meta::module game = registry.find_module("game");
 caors::meta::property version_property = game.find_property("version");
-caors::meta::overload_set add_function = game.find_method("add");
+caors::meta::overload_set add_function = game.find_overloads("add");
 
 if (!version_property.try_set_any(caors::meta::make_any<int>(2)))
   return;

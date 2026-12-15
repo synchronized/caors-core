@@ -217,7 +217,7 @@ options.allow_named_arguments = true;
 options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
 
 auto reflected = registry.resolve<actor>();
-auto result = reflected.find_method("add")
+auto result = reflected.find_overloads("add")
                   .invoke(caors::meta::make_any_ref(reflected, instance), args, options);
 ```
 
@@ -494,8 +494,10 @@ ref.try_set(9);
 ### meta::type、meta::property、meta::overload_set 和 meta::method
 
 `meta::type`、`meta::property`、`meta::overload_set` 和 `meta::method`
-是外部查询属性和方法信息的推荐入口。`find_method()` 返回同名方法集合；如果该名称只有一个重载，可以通过
-`single()` 取得具体 `meta::method`，否则使用 `resolve(args)` 或直接在集合上 `invoke()`：
+是外部查询属性和方法信息的推荐入口。`type` 和 `module` 采用相同的查询规则。
+`find_method(name)` 返回按登记顺序的首个 `meta::method`，调用该方法只检查当前签名。
+`find_overloads(name)` 返回完整的 `meta::overload_set`，可用 `single()` 要求唯一，或用 `resolve(args)` 按参数选择。
+直接按名调用时，`type.invoke(name, host, ...)` 和 `module.invoke(name, ...)` 都会在整组中匹配。
 
 ```cpp
 auto reflected = registry.resolve("game.actor");
@@ -504,7 +506,7 @@ auto field = reflected.find_property("health");
 actor instance{};
 field.try_set<float>(caors::meta::make_any_ref(reflected, instance), 75.0F);
 
-auto damage = reflected.find_method("damage");
+auto damage = reflected.find_overloads("damage");
 int amount = 10;
 std::array<caors::meta::argument, 1> args{caors::meta::arg(caors::meta::make_any_ref(registry.resolve<int>(), amount))};
 damage.invoke(caors::meta::make_any_ref(reflected, instance), args);
@@ -514,7 +516,7 @@ damage.invoke(caors::meta::make_any_ref(reflected, instance), args);
 
 ```cpp
 int input = 42;
-auto take = reflected.find_method("take").single();
+auto take = reflected.find_overloads("take").single();
 std::array<caors::meta::argument, 1> args{
     caors::meta::argument::move(caors::meta::make_any_ref(registry.resolve<int>(), input)),
 };
@@ -534,7 +536,8 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
   这里的名称只使用 meta 注册属性名；序列化 schema 的 `serialized_name`、legacy name 或字段 id
   不会作为 `find_property()` 别名。
 - `methods()` 返回 `method_range`，每个元素为一个 `overload_set`。同名重载在范围中占一个位置。
-- `find_method(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overload_set`。
+- `find_method(name, search)` 返回同名组中登记的第一项，未命中时返回无效 `meta::method`。
+- `find_overloads(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overload_set`。
   `search` 默认只查当前类型；传入 `include_bases` 时查询最近的同名声明。冻结注册表按宿主与名称索引重载组，并保存到声明类型的地址转换路径。
 
 使用属性范围时包含 `caors/meta/property.h`，使用方法范围时包含 `caors/meta/method.h`。
@@ -596,7 +599,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `name()`：查询方法名。
 - `overloads()` 返回按登记顺序借用的重载范围；可用范围 for 遍历，用 `.at(i)` 访问时越界返回无效方法。
 - `single()`：只有一个重载时返回该 `meta::method`；存在多个重载时返回无效视图。
-  调用方要求名称唯一时可用 `type.find_method("update").single()`。需要按实参选择时使用重载组的 `match(args)` 或 `invoke(host, args)`。
+  调用方要求名称唯一时可用 `type.find_overloads("update").single()`。需要按实参选择时使用重载组的 `match(args)` 或 `invoke(host, args)`。
   `overloads().at(0)` 只表示登记顺序中的第一项，不参与参数匹配或歧义检查。
 - `match(args, options)`：返回结构化 `meta::method_match_result`，区分未匹配、精确匹配、转换匹配和歧义匹配。
 - `resolve(args, options)`：按参数列表匹配唯一重载；没有匹配或匹配不唯一时返回无效视图。开启默认参数或

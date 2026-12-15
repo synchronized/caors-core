@@ -354,7 +354,7 @@ void benchmark_math(std::size_t iterations) {
     const auto type = registry.resolve<math_benchmark_actor>();
     const auto instance = caors::meta::make_any_ref(type, actor);
     const auto vector = registry.resolve<caors::math::vec3>();
-    const caors::meta::method offset = type.find_method("offset").single();
+    const caors::meta::method offset = type.find_overloads("offset").single();
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 31U) * 0.01F;
       caors::math::vec3 delta{step, step, step};

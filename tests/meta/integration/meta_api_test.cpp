@@ -92,7 +92,7 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
       property.try_set_any(caors::meta::make_any_ref(type, actor), caors::meta::make_any<int>(11)));
   CHECK(actor.health == 11);
 
-  caors::meta::method method = type.find_method("add_health").single();
+  caors::meta::method method = type.find_overloads("add_health").single();
   REQUIRE(method.valid());
 
   const auto input_1 = 5;
@@ -121,7 +121,7 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
   REQUIRE(type);
 
   const caors::meta::property health = type.find_property("health");
-  const caors::meta::overload_set add_health = type.find_method("add_health");
+  const caors::meta::overload_set add_health = type.find_overloads("add_health");
   REQUIRE(health);
   REQUIRE(add_health);
 
@@ -190,7 +190,7 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
   const auto delta = 5;
   caors::meta::invoke_result result =
       instance.get_type()
-          .find_method("add_health")
+          .find_overloads("add_health")
           .invoke(instance, std::array{caors::arg(caors::meta::make_any_ref(
                                 caors::meta::resolve<decltype(delta)>(*registry_owner), delta))});
   REQUIRE(result.has_value());
@@ -207,24 +207,24 @@ TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api
   CHECK(invalid.get_type().properties().size() == 0);
   CHECK(invalid.get_type().methods().size() == 0);
   CHECK_FALSE(invalid.get_type().find_property("missing"));
-  CHECK_FALSE(invalid.get_type().find_method("missing"));
+  CHECK_FALSE(invalid.get_type().find_overloads("missing"));
   CHECK_FALSE(invalid.get_type().find_property("missing").get_any(invalid));
   CHECK_FALSE(invalid.get_type().find_property("missing").get_ref(invalid));
   CHECK_FALSE(invalid.get_type().find_property("missing").try_set_any(
       invalid, caors::meta::make_any<int>(1)));
-  CHECK_FALSE(invalid.get_type().find_method("missing").invoke(invalid));
+  CHECK_FALSE(invalid.get_type().find_overloads("missing").invoke(invalid));
 
   meta_api_instance_owner owner{};
   const auto registry_owner = registry_builder.build().value();
   const auto& registry = *registry_owner;
   auto instance = caors::meta::make_any_ref(registry.find_type<meta_api_instance_owner>(), owner);
   CHECK_FALSE(instance.get_type().find_property("missing"));
-  CHECK_FALSE(instance.get_type().find_method("missing"));
+  CHECK_FALSE(instance.get_type().find_overloads("missing"));
   CHECK_FALSE(instance.get_type().find_property("missing").get_any(instance));
   CHECK_FALSE(instance.get_type().find_property("missing").get_ref(instance));
   CHECK_FALSE(instance.get_type().find_property("missing").try_set_any(
       instance, caors::meta::make_any<int>(1)));
-  CHECK_FALSE(instance.get_type().find_method("missing").invoke(instance));
+  CHECK_FALSE(instance.get_type().find_overloads("missing").invoke(instance));
 }
 
 TEST_CASE("meta api - const instance is read only", "[meta][api]") {
@@ -261,7 +261,7 @@ TEST_CASE("meta api - const instance is read only", "[meta][api]") {
   CHECK(owner.health == 7);
 
   const caors::meta::invoke_result readonly_result =
-      instance.get_type().find_method("read_health").invoke(instance);
+      instance.get_type().find_overloads("read_health").invoke(instance);
   REQUIRE(readonly_result.has_value());
   REQUIRE(readonly_result.try_get<int>() != nullptr);
   CHECK(*readonly_result.try_get<int>() == 7);
@@ -271,7 +271,7 @@ TEST_CASE("meta api - const instance is read only", "[meta][api]") {
       caors::meta::make_any_ref(caors::meta::resolve<decltype(delta)>(*registry_owner), delta))};
   CHECK_FALSE(
       instance.get_type()
-          .find_method("add_health")
+          .find_overloads("add_health")
           .invoke(instance, std::span<const caors::argument>{arguments.data(), arguments.size()}));
   CHECK(owner.health == 7);
 }

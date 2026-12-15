@@ -15,7 +15,7 @@ const property_record* module_record::find_property(string_name name) const noex
   return it == properties_.end() ? nullptr : &*it;
 }
 
-const overload_set_record* module_record::find_method(string_name name) const noexcept {
+const overload_set_record* module_record::find_overloads(string_name name) const noexcept {
   const auto it = std::ranges::find(methods(), name, &overload_set_record::name);
   return it == methods().end() ? nullptr : &*it;
 }

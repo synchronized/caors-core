@@ -114,10 +114,16 @@ public:
                                        member_search search = member_search::local_only) const;
   /** @brief 按登记顺序借用本类型声明的方法重载组，须保持注册代有效。 */
   [[nodiscard]] method_range methods() const noexcept;
-  [[nodiscard]] overload_set find_method(string_name name,
-                                         member_search search = member_search::local_only) const;
-  [[nodiscard]] overload_set find_method(std::string_view name,
-                                         member_search search = member_search::local_only) const;
+  /** @brief 返回按登记顺序的首个同名方法。未命中返回空视图，不检查唯一性或匹配参数。 */
+  [[nodiscard]] method find_method(string_name name,
+                                   member_search search = member_search::local_only) const;
+  [[nodiscard]] method find_method(std::string_view name,
+                                   member_search search = member_search::local_only) const;
+  /** @brief 返回完整的同名重载组。未命中返回空视图，要求唯一时使用 single()。 */
+  [[nodiscard]] overload_set find_overloads(string_name name,
+                                            member_search search = member_search::local_only) const;
+  [[nodiscard]] overload_set find_overloads(std::string_view name,
+                                            member_search search = member_search::local_only) const;
   /** @brief 按名同步调用本地成员方法。直接传入位置实参，精确匹配；使用时包含 method.h。 */
   template <cap::access A, typename... Args>
   [[nodiscard]] invoke_result invoke(std::string_view name, basic_any_ref<A> host,

@@ -41,7 +41,7 @@ TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", 
     const auto type = registry.resolve<setting>();
     setting object;
     auto host_ref = meta::make_any_ref(type, object);
-    auto method = type.find_method("select").single();
+    auto method = type.find_overloads("select").single();
     CHECK(registry.owns(method.get_owner_type()));
     CHECK(registry.owns(method.get_return_type()));
     REQUIRE(method.get_parameter_type(0));
@@ -201,8 +201,8 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
                ? caors::result<void>{}
                : caors::unexpected{caors::error{meta::registration_errc::invalid_field}};
   }));
-  auto inspect = type.find_method("inspect");
-  auto increment = type.find_method("increment");
+  auto inspect = type.find_overloads("inspect");
+  auto increment = type.find_overloads("increment");
   auto read = inspect.single().invoke(ro);
   REQUIRE(read);
   REQUIRE(read.try_get<int>());
@@ -215,7 +215,7 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   CHECK(field.get_ref(ro).get_type().same_context_type(registry.resolve<int>()));
   CHECK_FALSE(field.get_ref(foreign));
   CHECK_FALSE(field.try_set_any(foreign, meta::make_any<int>(0)));
-  auto add = type.find_method("add");
+  auto add = type.find_overloads("add");
   const int delta = 2;
   std::array foreign_args{meta::arg(meta::make_any_ref(other.resolve<int>(), delta))};
   CHECK_FALSE(add.resolve(foreign_args));
@@ -249,7 +249,7 @@ TEST_CASE("成员调用按同代继承关系调整非首基类地址", "[meta][a
   auto registry = types.build().value();
   derived object;
   auto native = registry.resolve<derived>();
-  auto methods = native.find_method("increment", meta::member_search::include_bases);
+  auto methods = native.find_overloads("increment", meta::member_search::include_bases);
   REQUIRE(methods);
   auto ref = meta::make_any_ref(native, object);
   REQUIRE(methods.overloads().size() == 1);

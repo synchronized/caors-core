@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
   {
     auto reflected = registry.find_type("caors.test.plugin.reflected");
     auto reflected_property = reflected.find_property("value");
-    auto reflected_method = reflected.find_method("block");
+    auto reflected_method = reflected.find_overloads("block");
     auto reflected_overload = reflected_method.single();
     auto reflected_nested = reflected.find_nested("nested");
     const auto* reflected_capability = reflected.metadata().find<module_capability>();
