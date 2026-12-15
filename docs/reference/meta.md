@@ -284,7 +284,7 @@ auto type = registry.resolve<actor>();
 
 ### 类型名称与注册
 
-`caors::declared_type_name<int>()` 返回 `"int"`。业务类型可以声明默认名称，或在注册时提供名称。静态声明和注册代分别维护；按名称查找已登记类型时使用 `registry.resolve(name)`。[类型名称与稳定 GUID](traits.md#类型名称与稳定-guid)
+当 `int` 与 `std::int32_t` 同型时，`caors::declared_type_name<int>()` 返回 `"i32"`，详见[规范标量表](traits.md#规范标量名称与持久身份)。业务类型可以声明默认名称，或在注册时提供名称。静态声明和注册代分别维护；按名称查找已登记类型时使用 `registry.resolve(name)`。[类型名称与稳定 GUID](traits.md#类型名称与稳定-guid)
 
 宿主提供持久身份时，使用以下入口。
 
@@ -431,7 +431,7 @@ CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建�
 ### 内部结构：type_record 和 ops
 
 每种原生对象类型共享一份静态描述，保存 ID、布局、存储和赋值操作、固有能力及包装关系。原生名称优先使用静态声明，容器或指针还可以根据组成类型生成默认名称。原生 GUID 读取独立的静态声明。注册记录借用这个描述，持有本代的属性、方法和显式能力绑定。描述符内部统一通过 `resolve_name(proposed)` 处理注册名与原生默认名，缓存只保存原生默认名。
-显式注册名称或 GUID 与对应的静态声明冲突时，提交返回 `meta::registration_errc::inconsistent_type`。组合名称只作为默认值，例如可以在一个注册代把 `std::vector<int>` 登记为 `game.scores`，该代按 `game.scores` 查找，无上下文的 `meta::resolve<std::vector<int>>().name()` 仍返回 `std.vector<int>`。
+显式注册名称或 GUID 与对应的静态声明冲突时，提交返回 `meta::registration_errc::inconsistent_type`。组合名称只作为默认值，例如可以在一个注册代把 `std::vector<int>` 登记为 `game.scores`，该代按 `game.scores` 查找，无上下文的 `meta::resolve<std::vector<int>>().name()` 仍返回 `std.vector<i32>`。
 
 省略注册名且类型缺少声明名、组合名时，`builder.type<T>(id)` 和 `builder.extend<T>()` 使用去除顶层 cv/ref 后的编译器名称。其拼写来自 `caors::compiler_type_name<std::remove_cvref_t<T>>()`。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义和

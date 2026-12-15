@@ -55,9 +55,9 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   REQUIRE(x);
   REQUIRE(y);
   REQUIRE(z);
-  CHECK(x.get_type().name() == "float");
-  CHECK(y.get_type().name() == "float");
-  CHECK(z.get_type().name() == "float");
+  CHECK(x.get_type().name() == "f32");
+  CHECK(y.get_type().name() == "f32");
+  CHECK(z.get_type().name() == "f32");
 
   caors::math::vec3 value{1.0F, 2.0F, 3.0F};
   REQUIRE(x.try_get<float>(caors::meta::make_any_ref(vec3_type, value)).has_value());
@@ -113,13 +113,13 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   REQUIRE(sphere_type);
   CHECK(sphere_type.find_property("center").get_type().id() ==
         caors::type_id_of<caors::math::vec3>());
-  CHECK(sphere_type.find_property("radius").get_type().name() == "float");
+  CHECK(sphere_type.find_property("radius").get_type().name() == "f32");
 
   const caors::meta::type plane_type = registry.resolve<caors::math::plane>();
   REQUIRE(plane_type);
   CHECK(plane_type.find_property("normal").get_type().id() ==
         caors::type_id_of<caors::math::vec3>());
-  CHECK(plane_type.find_property("distance").get_type().name() == "float");
+  CHECK(plane_type.find_property("distance").get_type().name() == "f32");
 
   const caors::meta::type frustum_type = registry.resolve<caors::math::frustum>();
   REQUIRE(frustum_type);

@@ -179,7 +179,8 @@ concept replaceable_default_resource =
 static_assert(!replaceable_default_resource<caors::callback_memory_resource>);
 static_assert(std::is_same_v<caors::vector<int, std::allocator<int>>, std::vector<int>>);
 static_assert(caors::declared_type_name<caors::string>() == "caors.string");
-static_assert(!caors::declared_stable_type_id<const int&>());
+static_assert(caors::declared_stable_type_id<const std::int32_t&>() ==
+              caors::stable_type_id::literal("705f4179-7f85-481c-96f4-af6cdc5bc9db"));
 static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);
 
 struct consumer_record {

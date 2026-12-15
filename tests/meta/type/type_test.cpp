@@ -89,7 +89,7 @@ TEST_CASE("名称和 GUID 可独立声明，注册代可补充另一项", "[meta
                 declared_guid);
   static_assert(!caors::declared_stable_type_id<identified_type*>());
   static_assert(caors::declared_type_name<std::vector<int>>().empty());
-  CHECK(meta::resolve<std::vector<int>>().name() == "std.vector<int>");
+  CHECK(meta::resolve<std::vector<int>>().name() == "std.vector<i32>");
 
   constexpr auto assigned = guid::literal("eae8e622-d495-469a-80b2-30ad0542c43e");
   meta::registry_builder builder;
@@ -123,17 +123,17 @@ TEST_CASE("两个注册代可以为同一容器指定各自的名称", "[meta]")
   CHECK(editor_registry.resolve("editor.scores").same_context_type(editor_type));
   CHECK_FALSE(game_registry.resolve("editor.scores"));
   CHECK_FALSE(editor_registry.resolve("game.scores"));
-  CHECK_FALSE(game_registry.resolve("std.vector<int>"));
+  CHECK_FALSE(game_registry.resolve("std.vector<i32>"));
   REQUIRE(game_type.metadata().find<int>());
   CHECK(*game_type.metadata().find<int>() == 7);
   CHECK_FALSE(editor_type.metadata().find<int>());
-  CHECK(meta::resolve<scores>().name() == "std.vector<int>");
+  CHECK(meta::resolve<scores>().name() == "std.vector<i32>");
 }
 
 TEST_CASE("登记已驻留的别名不占用原生组合名额度", "[meta]") {
   using namespace caors;
   using samples = std::array<int, 271>;
-  constexpr auto native_name = "std.array<int,271>";
+  constexpr auto native_name = "std.array<i32,271>";
   constexpr auto alias = "test.samples.271";
   meta::registry_builder builder;
   REQUIRE(string_name::try_intern(alias));
@@ -161,20 +161,60 @@ TEST_CASE("省略注册名时沿用组合名称", "[meta]") {
   SECTION("正式登记") { REQUIRE(builder.type<scores>().commit().ok()); }
   SECTION("仅登记扩展") { REQUIRE(builder.extend<scores>().metadata(7).commit().ok()); }
   const auto registry = builder.build().value();
-  CHECK(registry.resolve("std.vector<int>").same_context_type(registry.resolve<scores>()));
+  CHECK(registry.resolve("std.vector<i32>").same_context_type(registry.resolve<scores>()));
 }
 
 TEST_CASE("组合名称保留空参数列表、零容量和未知元素的语义", "[meta]") {
   using namespace caors;
   CHECK(meta::resolve<std::tuple<>>().name() == "std.tuple<>");
-  CHECK(meta::resolve<std::array<std::vector<int>, 0>>().name() == "std.array<std.vector<int>,0>");
+  CHECK(meta::resolve<std::array<std::vector<int>, 0>>().name() == "std.array<std.vector<i32>,0>");
   CHECK(meta::resolve<std::tuple<int, identified_type>>().name().empty());
 }
 
 TEST_CASE("meta type - built-in C++ types have default names", "[meta]") {
-  CHECK(caors::declared_type_name<int>() == "int");
-  CHECK(caors::declared_type_name<float>() == "float");
+  CHECK(caors::declared_type_name<int>() == "i32");
+  CHECK(caors::declared_type_name<float>() == "f32");
   CHECK(caors::declared_type_name<bool>() == "bool");
+}
+
+TEST_CASE("规范标量按名称和持久身份定位同一登记记录", "[meta][scalar]") {
+  using namespace caors;
+  meta::registry_builder builder;
+  auto declare = [&]<typename T>() {
+    REQUIRE(builder.type<T>().commit().ok());
+  };
+  auto each = []<typename F>(F apply) {
+    apply.template operator()<bool>();
+    apply.template operator()<std::int8_t>();
+    apply.template operator()<std::uint8_t>();
+    apply.template operator()<std::int16_t>();
+    apply.template operator()<std::uint16_t>();
+    apply.template operator()<std::int32_t>();
+    apply.template operator()<std::uint32_t>();
+    apply.template operator()<std::int64_t>();
+    apply.template operator()<std::uint64_t>();
+    apply.template operator()<float>();
+    apply.template operator()<double>();
+  };
+  each(declare);
+  REQUIRE(builder.type<char>().commit().ok());
+  const auto owner = builder.build().value();
+  each([&]<typename T>() {
+    constexpr auto declared = declared_type<T>();
+    const auto value = owner.resolve<T>();
+    REQUIRE(value);
+    CHECK(value.name().view() == declared.name);
+    CHECK(value.stable_id() == declared.stable_id);
+    CHECK(owner.resolve(declared.name).same_context_type(value));
+    CHECK(owner.resolve(declared.stable_id).same_context_type(value));
+  });
+  CHECK_FALSE(owner.resolve<char>().stable_id());
+  CHECK(owner.resolve<char>().name() == "char");
+  CHECK_FALSE(owner.resolve<char>().same_context_type(owner.resolve<std::int8_t>()));
+  meta::registry_builder conflict;
+  CHECK(conflict.type<std::int32_t>("int").commit() == meta::registration_errc::inconsistent_type);
+  CHECK(conflict.type<float>(declared_stable_type_id<double>()).commit() ==
+        meta::registration_errc::inconsistent_type);
 }
 
 TEST_CASE("meta type - declared identity is preserved by registration", "[meta]") {

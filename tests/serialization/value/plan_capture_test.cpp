@@ -213,12 +213,14 @@ TEST_CASE("标量视图与序列化计划共用覆盖绑定并区分浮点精度
   meta::registry_builder builder;
   auto binding = meta::cap::model<contract, shifted_float>::make();
   REQUIRE(
-      builder.type<float>(caors::stable_type_id::literal("e05128d1-51b9-41f2-85d7-048a18ba278e"))
+      builder.type<float>()
           .capability<contract>(binding)
           .commit()
           .ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<float>();
+  CHECK(type.stable_id() == caors::declared_stable_type_id<float>());
+  CHECK(type.name() == "f32");
   float number = 41.0f;
   auto host = meta::make_any_ref(type, number);
   auto view = host.capability<contract, meta::cap::access::read_write>();
