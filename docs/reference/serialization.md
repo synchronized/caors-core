@@ -490,7 +490,7 @@ auto status = caors::serialization::json::restore_into(plan, instance, text);
 文件与网络读取由宿主完成，解析入口只接收完整内存文本。
 
 当前 JSON parser 支持对象、数组、字符串、整数、浮点、`true`、`false` 和 `null`。字符串支持常见转义、
-完整 `\uXXXX` UTF-8 解码和 surrogate pair。字段 id 无法从 JSON 对象名表达，因此 JSON 读入主要按字段名匹配。
+完整 `\uXXXX` UTF-8 解码和 surrogate pair。JSON 对象按字段名匹配。
 
 `json::options` 同时影响 JSON writer 和 parser：
 

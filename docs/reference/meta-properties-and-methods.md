@@ -533,7 +533,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `find_property(name, search)`：按属性名查询属性视图；未命中时返回无效 `meta::property`。
   `search` 默认是 `meta::member_search::local_only`，只查当前类型；传入
   `meta::member_search::include_bases` 时也查询继承属性。冻结注册表要求有效属性名唯一。
-  这里的名称只使用 meta 注册属性名；序列化 schema 的 `serialized_name`、legacy name 或字段 id
+  这里的名称只使用 meta 注册属性名；序列化 schema 的 `serialized_name` 或 legacy name
   不会作为 `find_property()` 别名。
 - `methods()` 返回 `method_range`，每个元素为一个 `overload_set`。同名重载在范围中占一个位置。
 - `find_method(name, search)` 返回同名组中登记的第一项，未命中时返回无效 `meta::method`。
