@@ -14,7 +14,8 @@
   `meta::type` 缩为两个指针，所有宿主、插件和嵌入视图的消费者须一起重建。详见[迁移指南](docs/guides/type-registration.md#从旧版迁移)。
 
 - 持久类型身份下沉至 Identity。使用 `caors::stable_type_id` 和[新的声明方式](docs/reference/traits.md)。
-  旧 Meta 名称和 GUID 特化保留源码过渡支持。类型的实际命名空间发生变化，宿主、插件及消费者需一起重新编译。
+  移除 `caors/identity/type_guid.h` 和 `caors/meta/stable_type_id.h`，请包含 `caors/identity/stable_type_id.h`。
+  旧 GUID 特化仍可读取。类型的实际命名空间发生变化，宿主、插件及消费者需一起重新编译。
   GUID 标量编码和已有数学类型的身份值保持不变。
 
 ## v0.13.0 — 2026-12-15（alpha 源码）

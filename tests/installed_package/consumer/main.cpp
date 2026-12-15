@@ -10,7 +10,7 @@
 #include "caors/identity/compiler_type_name.h"
 #include "caors/identity/guid.h"
 #include "caors/identity/string_name.h"
-#include "caors/identity/type_guid.h"
+#include "caors/identity/stable_type_id.h"
 #include "caors/identity/type_id.h"
 #include "caors/identity/type_name.h"
 #include "caors/math/constants.h"
@@ -39,6 +39,10 @@
 #include "caors/version.h"
 #include "removed_io_api.h"
 #include <glm/glm.hpp>
+
+#if __has_include(<caors/identity/type_guid.h>)
+#error "安装包不应包含已移除的类型 GUID 转发头"
+#endif
 
 #if __has_include(<caors/registration.h>) || __has_include(<caors/registration/type_builder.h>) || \
     __has_include(<caors/registration/enum_builder.h>) || __has_include(<caors/registration/batch.h>)

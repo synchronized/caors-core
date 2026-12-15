@@ -5,7 +5,6 @@
 #include "caors/identity/guid.h"
 #include "caors/identity/stable_type_id.h"
 #include "caors/identity/string_name.h"
-#include "caors/identity/type_guid.h"
 #include "caors/identity/type_id.h"
 #include "caors/identity/type_name.h"
 #include "caors/memory/memory_tag.h"

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/type_guid.h"
+#include "caors/identity/stable_type_id.h"
 #include "caors/meta.h"
 #include "caors/meta/value.h"
 #include "caors/meta/registration.h"
