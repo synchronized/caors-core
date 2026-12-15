@@ -1,6 +1,19 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
+# 只更新 DLL 实现时导入库可能不变，宿主不会重新链接。每次构建插件宿主都核对本地副本。
+function(caors_sync_test_runtime host)
+  if(WIN32 AND CAORS_BUILD_SHARED)
+    add_custom_target(${host}_runtime
+      COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${host}>"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:caors>"
+              "$<TARGET_FILE_DIR:${host}>"
+      DEPENDS caors
+      VERBATIM)
+    add_dependencies(${host} ${host}_runtime)
+  endif()
+endfunction()
+
 function(caors_add_test_directory TEST_DIRECTORY)
   set(TEST_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${TEST_DIRECTORY}")
   file(

@@ -463,3 +463,41 @@ TEST_CASE("冻结拒绝同一祖先的多条反射路径，包括虚菱形", "[m
           meta::registration_errc::duplicate_component);
   }
 }
+
+TEST_CASE("多层分叉的基类转换保留共享前缀，独立分支同名方法不按深度选取", "[meta][registry]") {
+  namespace meta = caors::meta;
+  struct left {
+    int a = 3;
+    int read() const { return a; }
+  };
+  struct right {
+    int b = 7;
+    int read() const { return b; }
+  };
+  struct branch : right {};
+  struct forked : left, branch {};
+  struct prefix {
+    int guard = 99;
+  };
+  struct leaf : prefix, forked {};
+
+  meta::registry_builder builder;
+  REQUIRE(builder.type<leaf>().base<forked>().commit().ok());
+  REQUIRE(builder.type<forked>().base<left>().base<branch>().commit().ok());
+  REQUIRE(builder.type<branch>().base<right>().commit().ok());
+  REQUIRE(builder.type<left>().property<&left::a>("a").method<&left::read>("read").commit().ok());
+  REQUIRE(
+      builder.type<right>().property<&right::b>("b").method<&right::read>("read").commit().ok());
+  const auto generation = builder.build().value();
+  const auto type = generation.resolve<leaf>();
+  constexpr auto inherited = meta::member_search::include_bases;
+  leaf object;
+  const auto host = meta::make_any_ref(type, object);
+  CHECK(type.find_property("a", inherited).get_ref(host).data() == &object.a);
+  CHECK(type.find_property("b", inherited).get_ref(host).data() == &object.b);
+  CHECK_FALSE(type.find_method("read", inherited));
+  auto selected =
+      generation.resolve<branch>().find_method("read", inherited).invoke(host.as_const());
+  REQUIRE(selected.try_get<int>());
+  CHECK(*selected.try_get<int>() == 7);
+}

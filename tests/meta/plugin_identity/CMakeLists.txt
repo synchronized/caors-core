@@ -43,15 +43,7 @@ add_dependencies(caors_meta_plugin_identity_test caors_meta_identity_plugin_a
                  caors_meta_identity_plugin_b)
 set_target_properties(caors_meta_plugin_identity_test PROPERTIES FOLDER "Tests")
 
-if(WIN32)
-  add_custom_command(
-    TARGET caors_meta_plugin_identity_test
-    POST_BUILD
-    COMMAND
-      ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:caors>
-      $<TARGET_FILE_DIR:caors_meta_plugin_identity_test>
-  )
-endif()
+caors_sync_test_runtime(caors_meta_plugin_identity_test)
 
 add_test(
   NAME caors.meta.plugin_identity
