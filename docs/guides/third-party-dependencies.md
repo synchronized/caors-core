@@ -113,4 +113,4 @@ CI 仅缓存 archives/sources，按平台、依赖集合及清单/缓存实现�
 
 GLM 采用其 MIT 许可选项，许可文本在 `copying.txt`。Catch2 为 BSL-1.0，ctrack 为 MIT，上游许可文本分别位于源码根目录的 LICENSE.txt 和 LICENSE。
 源码来源与固定提交见清单；迁移未升级版本，现有聚合代码与上游内容经比对一致，仅保留构建目录适配。
-实际比对、缓存测试、构建及安装证据见[迁移记录](../records/2026-10-20-dependency-source-cache.md)。
+实际比对、缓存测试、构建及安装证据见[迁移记录](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-10-20-dependency-source-cache.md)。

@@ -45,4 +45,4 @@ API 可见性、detail、根命名空间别名和 facade 规则统一由
 ## 扫描与验收
 
 扫描命令、Beta Gate 和未验证项记录要求统一见[Beta 验收清单](../checklists/beta-readiness.md)。
-[历史扫描摘要](../records/history/api-boundary-scan-undated.md)没有被验证提交信息，不能作为当前检查通过的结论。
+[历史扫描摘要](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/history/api-boundary-scan-undated.md)没有被验证提交信息，不能作为当前检查通过的结论。

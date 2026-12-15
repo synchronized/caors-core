@@ -21,5 +21,5 @@ CAORS 不再接管应用的资源与文件策略。resources、assets 和 io 的
 
 ## 验证与限制
 
-本改动的实际验证由[移除记录](../records/2026-11-27-application-modules-removal.md)维护。
+本改动的实际验证由[移除记录](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-11-27-application-modules-removal.md)维护。
 旧版本文档和记录只作为历史证据；不能用于描述当前工作树的可用接口。

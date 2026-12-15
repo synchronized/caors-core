@@ -26,7 +26,7 @@ updated: 2026-12-14
 - CJ139 先实际源码审计、行为基线测试，再重构及 Benchmark；不一次性改造所有模块。
 - CJ140 分阶段发布及独立验收；基础驱动、Binding/Algorithms、Execution 扩展、Dynamic/Lane/Multi-domain 分期。
 
-阶段 A–F 的目标与候选拼写保留在下文，当前实现见 [Jobs 参考](../reference/jobs.md)，验收见[专项复验](../records/2026-12-15-jobs-verification.md)。
+阶段 A–F 的目标与候选拼写保留在下文，当前实现见 [Jobs 参考](../reference/jobs.md)，验收见[专项复验](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-15-jobs-verification.md)。
 
 ## v0.40 已确认决议：Multi Executor Graph
 

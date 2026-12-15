@@ -18,7 +18,7 @@
 稳定 GUID 由 `caors/meta/cap/sequence_identity.h` 中的独立协议提供。普通序列只需实现
 `sequence`。适配者在对应能力目录提供强类型 Traits，通过 `model<C, Traits>`
 生成绑定。注册表可为同一协议整体覆盖固有绑定。其余内置能力的迁移范围见
-[Meta 设计](../plans/foundation/meta.md)。
+[Meta 设计](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/plans/foundation/meta.md)。
 
 ## 映射与集合
 

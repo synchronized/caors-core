@@ -3,12 +3,12 @@
 
 # 版本验收记录模板
 
-复制到 `docs/records/YYYY-MM-DD-vX.Y.Z-acceptance.md`，日期为实际记录/验收日期。
+复制到 `docs/versions/vX.Y.Z-acceptance.md`，日期为实际记录/验收日期。
 未执行项如实标注，不以模板内容或工程版本证明已经发布。
 
 ## 版本范围
 
-关联版本文档、Plan 和 CHANGELOG；交付形式、承诺平台与非目标。
+关联版本文档、关联 PR 和 CHANGELOG；交付形式、承诺平台与非目标。
 
 ## 提交与环境
 

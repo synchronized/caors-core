@@ -3,7 +3,7 @@
 
 # JOB-008 静态图驱动成本
 
-在同一台 Intel Core i5-8600K（6 个逻辑处理器）、Windows 10 专业版 x64 19045 上测量提交 `ba33d2ebe94e90d1b87d8ff0cf4d1824dc70bdf1`。基线为 JOB-007 的 `9309d9a9`。两次构建分别使用 `windows-msvc-static-release`（MSVC 19.41，/O2）和 `emscripten-static-release`（Emscripten 5.0.6，-O3，Node 24.19.0，单线程 wasm32）。变化限于基准和测量说明。Jobs 的公共 API、ABI、图接纳、运行所有权均沿用 [JOB-006](../../docs/records/2026-12-12-jobs-admission-consistency.md)。
+在同一台 Intel Core i5-8600K（6 个逻辑处理器）、Windows 10 专业版 x64 19045 上测量提交 `ba33d2ebe94e90d1b87d8ff0cf4d1824dc70bdf1`。基线为 JOB-007 的 `9309d9a9`。两次构建分别使用 `windows-msvc-static-release`（MSVC 19.41，/O2）和 `emscripten-static-release`（Emscripten 5.0.6，-O3，Node 24.19.0，单线程 wasm32）。变化限于基准和测量说明。Jobs 的公共 API、ABI、图接纳、运行所有权均沿用 [JOB-006](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-12-jobs-admission-consistency.md)。
 
 ## 结果
 
@@ -32,7 +32,7 @@ Web 长链 Inline 的 P99 三轮分别为 301.4、262.0、203.0 µs，同轮 P50
 - 普通函数按拓扑序逐个调用。所有驱动共用节点函数，每个样本重置输出、交替使用两个输入种子，在计时外逐项核对 64 个结果。Manual 每次定向推进最多 8 个节点。自动调度每轮预算 8、每 Run 上限 2、固定 64 个续体席位；Windows 用两个 worker 并在提交线程等待，Web 通过 `manual_executor.poll_n(1)` 连续轮询。这里测量完成一张图的成本，不包含跨浏览器帧的等待时间。
 - 所有驱动复用同一张已构建的图。三个 Jobs 模式另测每次重新建图。普通函数没有构图步骤。Inline 每次调用包含私有调度器的创建与回收；Manual 和自动调度器在测量前创建并复用。
 - 每个组合先预热 32 次，再计时 256 次。每个平台启动三个独立进程，Windows 和 Web 依次运行。总耗时从调用前（重建时从构图前）到返回或成功观察终态，包含手动及自动句柄离开作用域，不含重新构建的图在该轮末尾的析构。自动调度在下一样本前确认已排空。提交耗时为整个 `submit` 调用，包含 Run 初始化；Windows 上也可能与 worker 工作重叠。Inline 不单列内部提交耗时。
-- 每个组合另跑一次统计提交线程的普通标量 `operator new` 调用。CSV 的分配数来自该计数轮。其范围不含其他线程、对齐分配、PMR 独立后端和线程池初始化。Linux 延续 [JOB-007 的平台缺口](../../docs/records/2026-12-12-jobs-platform-acceptance.md)。本轮未测多图并发、帧间间隔或系统饱和吞吐，未调整产品调度参数。
+- 每个组合另跑一次统计提交线程的普通标量 `operator new` 调用。CSV 的分配数来自该计数轮。其范围不含其他线程、对齐分配、PMR 独立后端和线程池初始化。Linux 延续 [JOB-007 的平台缺口](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-12-jobs-platform-acceptance.md)。本轮未测多图并发、帧间间隔或系统饱和吞吐，未调整产品调度参数。
 
 ## 复现
 

@@ -123,8 +123,8 @@ ctest --test-dir build/linux-clang-asan \
 
 ## 已完成记录
 
-历史验收结果已移至[Linux 历史验收记录](../records/history/2026-08-05-linux-validation-history.md)。
-新执行结果写入独立 Record；本清单仅维护操作步骤和记录模板。
+历史验收结果已移至[Linux 历史验收记录](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/history/2026-08-05-linux-validation-history.md)。
+新执行结果附在 PR 或版本验收文件中；本清单仅维护操作步骤和记录模板。
 
 ## 结果记录模板
 

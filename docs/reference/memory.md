@@ -541,9 +541,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 
 ## 后续路线图
 
-后续方向见[统一路线图](../roadmap.md#foundation-重构主线)，分级池的验收与延期范围由
-[对应计划](../plans/size-class-pool.md)维护。原规划清单保留在
-[整理前基线](../records/history/2026-10-19-roadmap-baseline.md)。
+后续方向见[统一路线图](../roadmap.md#研究与复验)。
 
 ## 相关入口
 
