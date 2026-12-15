@@ -89,13 +89,13 @@ property type::find_property(caors::string_name property_name, member_search sea
     return {};
   }
 
-  const detail::type_data* data = detail::type_access::registered_data_of(*this);
-  if (data != nullptr) {
-    property found = detail::property_access::make(data->find_property_ptr(property_name), *this);
-    if (found || search == member_search::local_only) {
-      return found;
-    }
-  }
+  const auto* data = detail::type_access::registered_data_of(*this);
+  if (!data)
+    return {};
+  if (const auto* field = data->find_property_ptr(property_name))
+    return detail::property_access::make(field, *this);
+  if (search == member_search::local_only || data->bases().empty())
+    return {};
 
   if (registry_) {
     const auto* field =

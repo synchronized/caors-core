@@ -46,7 +46,10 @@ property::property(const detail::property_data* property, meta::type owner,
     frozen_value_type_ = property->ops->value(registry);
 }
 
-bool property::valid() const noexcept { return property_ != nullptr && property_->valid(); }
+bool property::valid() const noexcept {
+  // 登记属性在发布前已验证，构造视图时也已解析本代值类型。全局属性仍走原校验。
+  return property_ && (frozen_value_type_ || property_->valid());
+}
 
 caors::string_name property::name() const noexcept {
   const detail::property_data* property = info();
