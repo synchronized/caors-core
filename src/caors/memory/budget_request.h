@@ -12,6 +12,7 @@ struct budget_request {
   memory_budget& owner;
   std::size_t bytes;
   void (*notify)(budget_request&) noexcept;
+  bool wait_for_growth{};
   memory_budget::reservation value{};
   status outcome = status::initial;
   budget_request* prev{};

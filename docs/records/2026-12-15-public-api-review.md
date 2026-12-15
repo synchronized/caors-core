@@ -20,7 +20,7 @@
 | 平台与构建 | 环境查询实际入口为 [read_environment](../../include/caors/platform/environment.h)，失败类型为 std::error_code。目标设计里的 get_environment_variable 属候选拼写。平台、语言、警告、插桩和链接选择均可在 [CaorsBuild](../../cmake/CaorsBuild.cmake) 找到对应函数。 |
 | Trace 与指标 | [捕获会话、Span、Instant、快照](../../include/caors/diagnostics/trace_buffer.h)和[计数、当前值、峰值](../../include/caors/diagnostics/counter.h)已有公共入口。静态 Tracer、导出与外部分析器按原研究项评估。 |
 
-CMA25 与 CBE25 需要在相应版本范围确认时明确处置。二者均不影响现有日志调用验证，未记为已验收能力。
+上述两处差距记录复核时的基线。后续对照[数学用例](../../tests/math/basic/math_test.cpp)和[预算用例](../../tests/async/runtime/budget_test.cpp)检查新增入口。
 
 ## 日志验证
 

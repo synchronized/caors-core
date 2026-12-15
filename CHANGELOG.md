@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- 新增[固定轴 XYZ 欧拉角转换](docs/reference/math.md#变换和投影)，输入为弧度，拒绝非有限值。
+- [异步字节预算](docs/reference/tasks.md#异步字节预算)可显式等待上限增长，默认仍拒绝超限申请。
+
 - **破坏性变更**。Base、Platform、Events、Diagnostics 的公共声明统一到 `caors`。
   CMake 目标和包含路径保持不变。见[升级指南](docs/guides/upgrade-from-v0-12.md)。
 - 新增[编辑器工厂](docs/reference/data.md)和[旋转等价、受检包围盒变换、反向深度视锥](docs/reference/math.md)。
