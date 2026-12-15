@@ -61,9 +61,9 @@ Math 的仓内实现与本机验证已完成，范围和结果见 [Math 仓内�
 
 ## 当前版本
 
-[v0.13.0 基础库契约与诊断](versions/v0.13.0.md)正在进行[发布验收](records/2026-12-15-v0-13-0-acceptance.md)。
+[v0.13.0 基础库契约与诊断](versions/v0.13.0.md)已发布 alpha 源码，见[验收记录](records/2026-12-15-v0-13-0-acceptance.md)。
 
-当前发布 [v0.12.0 Jobs 扩展](versions/v0.12.0.md)，源码及公开复核证据见[验收记录](records/2026-12-13-v0-12-0-acceptance.md)。
+上一版 [v0.12.0 Jobs 扩展](versions/v0.12.0.md)，源码及公开复核证据见[验收记录](records/2026-12-13-v0-12-0-acceptance.md)。
 
 上一版 [v0.11.0 Jobs 基础驱动](versions/v0.11.0.md)，alpha 源码和公开下载复核已完成，详细证据见[发布记录](records/2026-12-12-v0-11-0-acceptance.md)。
 
