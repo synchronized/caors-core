@@ -179,7 +179,7 @@ TEST_CASE("定宽整数的持久身份不改变数值载荷和导出 Schema", "[
   const auto binary = ser::messagepack::encode(plan, source);
   REQUIRE(binary);
   REQUIRE(binary->size() == 1);
-  CHECK(static_cast<unsigned>(binary->front()) == 0x2aU);
+  CHECK(static_cast<unsigned>((*binary)[0]) == 0x2aU);
   number target{};
   REQUIRE(ser::json::restore_into(plan, target, "42"));
   CHECK(target == source);
