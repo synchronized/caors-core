@@ -22,8 +22,9 @@ struct budget_fixture {
   budget_queue queue{8, 2};
   memory_budget& budget = queue.budget();
 
-  join_handle<budget_result> start(std::size_t bytes) {
-    auto handle = runtime.root_scope().spawn(queue.acquire(bytes), executor_ref{executor});
+  join_handle<budget_result> start(std::size_t bytes,
+                                   budget_limit_policy policy = budget_limit_policy::reject) {
+    auto handle = runtime.root_scope().spawn(queue.acquire(bytes, policy), executor_ref{executor});
     REQUIRE(handle);
     return std::move(*handle);
   }
@@ -221,3 +222,43 @@ TEST_CASE("预算归还、关闭和取消并发只产生一次终态", "[async][
 }
 #endif
 } // namespace
+
+TEST_CASE_METHOD(budget_fixture, "等待增额保留队首，降额只淘汰默认策略的超限请求",
+                 "[async][budget]") {
+  auto head = start(10, budget_limit_policy::wait_for_growth);
+  auto next = start(4);
+  auto excess = start(12, budget_limit_policy::wait_for_growth);
+  REQUIRE(executor.poll() == 3);
+  expect_error(excess, budget_wait_error::full);
+  CHECK(budget.used() == 0);
+  budget.set_limit(3);
+  REQUIRE(executor.poll() == 1);
+  expect_error(next, budget_wait_error::oversized);
+  REQUIRE_FALSE(head.ready());
+  budget.set_limit(10);
+  CHECK(budget.used() == 10);
+  REQUIRE(executor.poll() == 1);
+  {
+    auto value = std::move(head).get();
+    REQUIRE(value);
+    CHECK(value->size() == 10);
+  }
+  CHECK(budget.used() == 0);
+}
+
+TEST_CASE_METHOD(budget_fixture, "取消增额等待后推进下一项，关闭终结剩余超限请求",
+                 "[async][budget]") {
+  auto head = start(9, budget_limit_policy::wait_for_growth);
+  auto second = start(2);
+  REQUIRE(executor.poll() == 2);
+  REQUIRE(head.request_cancel());
+  CHECK(budget.used() == 2);
+  auto last = start(10, budget_limit_policy::wait_for_growth);
+  REQUIRE(executor.poll() == 3);
+  expect_error(head, budget_wait_error::cancelled);
+  REQUIRE(std::move(second).get());
+  queue.close();
+  REQUIRE(executor.poll() == 1);
+  expect_error(last, budget_wait_error::closed);
+  CHECK(budget.used() == 0);
+}

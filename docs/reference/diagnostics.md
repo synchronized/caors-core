@@ -9,7 +9,7 @@
 
 ```cpp
 using namespace caors;
-log_buffer buffer{256, 64 * 1024}; // 256 条，每条类别与正文合计最多 256 字节。
+log_buffer buffer{256, 64 * 1024}; // 256 条，每条全部文本合计最多 256 字节。
 logger log;
 log.set_sink(&buffer, log_level::info);
 log.write(log_level::debug, "frame", [&] { return describe_frame(frame); });
@@ -20,6 +20,35 @@ buffer.drain(editor_console); // 由宿主选择时机，editor_console 实现 l
 通过回调传入格式化操作。未配置接收端或低于阈值时直接返回。同线程调用同一接收端时，递归写入在格式化前丢弃；不同接收端可嵌套。查看该 logger 的 `reentrant()` 和 `failures()` 可区分递归与外部回调异常。
 
 ## 频道和路由
+
+宿主在启动时保留路由的强引用。其他文件可以各自声明静态频道，调用处无需传入服务对象。
+
+```cpp
+#include "caors/diagnostics/log_route.h"
+
+static constexpr caors::logger frames{"render.frame"};
+
+int main() {
+  auto route = std::make_shared<caors::log_route>(
+      std::make_shared<caors::console_sink>(), caors::log_level::info);
+  caors::set_default_log_route(route);
+  frames.info("frame {} submitted", 42);
+  frames.debug_lazy([] { return "skipped"; });
+  frames.write({.level = caors::log_level::warning, .category = "gpu", .text = "busy"});
+  caors::set_default_log_route({});
+  return route->close() ? 0 : 1;
+}
+```
+
+`logger` 默认构造时只使用显式配置的同步接收端。由静态频道构造时，未设置独立接收端则使用默认路由。
+只需要频道的轻量入口可用 `log_emitter`。动态频道用 `bound_logger`，路由过期后停止写入。
+三个入口共用下列调用方式。
+
+- `trace`、`debug`、`info`、`warning`、`error` 和 `critical` 按级别发射。默认阈值为 debug。critical 使用 fatal 级别，程序继续执行。
+- `enabled(level)` 只查询当前状态。开销大的操作放入对应的 `*_lazy` 零参数回调，过滤、关闭或重入时跳过。回调返回字符串或本次发射期间有效的视图。
+- `write(level, "id {}", id)` 或 `format(message, "id {}", id)` 在编译期检查占位符数量，支持顺序 `{}`、转义 `{{` 与 `}}`。整数、浮点数、布尔值、窄字符和字符串可直接传入。宽度、精度、自定义类型等用已有的格式化回调。运行时原文使用 `write_text` 或 `write(log_message)`，不解析花括号。
+- 级别快捷方法及字面量格式串记录 `site.file`、`site.function` 和 `site.line`，文件只取末段。结构化消息可以显式指定位置。`source` 仍表示业务来源。默认路由的异常与重入计数由该路由提供。
+- `console_sink` 同步写入标准错误流。跨线程消费可使用下方缓冲，槽预算须计入文件名和函数名。元数据超限时即使允许截断正文也会丢弃整条记录。
 
 `caors/diagnostics/log_route.h` 提供静态入口和绑定入口。宿主持有路由，
 路由持有共享接收端。入口只在一次调用期间取得强引用，不在内部锁中执行格式化器和接收端。
@@ -39,7 +68,7 @@ upload.write_text({log_level::warning, "resource"}, "pending");
 静态入口只借用静态频道字面量，每条消息跟随当前默认路由。默认槽在共享 Runtime 内，
 宿主和插件须链接同一个动态库。各自静态链接的副本没有进程级唯一性。
 绑定入口拥有动态频道名且弱引用原路由。替换默认路由不关闭原路由。最长点分段前缀优先，
-例如 render 不匹配 renderer。相同前缀以后声明者为准。四级从 debug 到 error，
+例如 render 不匹配 renderer。相同前缀以后声明者为准。级别从 trace 到 fatal，
 日志只用于诊断，业务失败需单独返回。两类入口都支持 write_text、延迟 write 和
 `format(message, formatter, args...)`。format 延迟调用格式化器，实参仍按 C++ 规则求值。
 

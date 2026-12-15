@@ -41,6 +41,7 @@ public:
   }
 
 private:
+  friend class logger;
   bool acquire(std::string_view channel, log_level level) noexcept;
   void release() noexcept;
   bool matches(std::string_view channel, log_level level) const noexcept;
@@ -59,26 +60,24 @@ CAORS_API void set_default_log_route(const std::shared_ptr<log_route>& route) no
 [[nodiscard]] CAORS_API std::shared_ptr<log_route> default_log_route() noexcept;
 
 /** @brief 仅保存静态频道文本，构造不访问 Runtime，每次发射解析最新默认路由。 */
-class log_emitter final {
+class log_emitter final : public detail::log_api<log_emitter> {
 public:
+  using detail::log_api<log_emitter>::write;
   template <std::size_t N>
-  consteval explicit log_emitter(const char (&name)[N]) : channel_(name, N - 1) {}
+  consteval explicit log_emitter(const char (&name)[N]) : channel_(name, N - 1) {
+    if (name[N - 1] != '\0')
+      std::abort();
+  }
   /** @brief 禁用或关闭时不调用格式化器。 */
   template <typename Format> void write(log_message message, Format&& make_text) const noexcept {
     if (auto route = default_log_route())
       route->write(channel_, message, make_text);
   }
 
-  /** @brief 同步写入已生成的文本，借用至调用结束。 */
-  void write_text(log_message message, std::string_view text) const noexcept {
-    write(message, [&] { return text; });
-  }
-  /** @brief 启用后调用格式化器；若实参求值也较昂贵，请用 write 的延迟回调。 */
-  template <typename Formatter, typename... Args>
-  void format(log_message message, Formatter&& formatter, Args&&... args) const noexcept {
-    write(message, [&]() -> decltype(auto) {
-      return std::invoke(std::forward<Formatter>(formatter), std::forward<Args>(args)...);
-    });
+  /** @brief 查询当前路由状态，不为后续写入保留资格。 */
+  [[nodiscard]] bool enabled(log_level level) const noexcept {
+    auto route = default_log_route();
+    return route && route->enabled(channel_, level);
   }
 
 private:
@@ -86,8 +85,9 @@ private:
 };
 
 /** @brief 拥有动态频道名，弱绑定指定路由，默认路由变化不会改变绑定。 */
-class bound_logger final {
+class bound_logger final : public detail::log_api<bound_logger> {
 public:
+  using detail::log_api<bound_logger>::write;
   bound_logger(std::string_view channel, const std::shared_ptr<log_route>& route)
       : channel_(channel), route_(route) {}
   /** @brief 路由到期时直接返回，不调用格式化器。 */
@@ -96,16 +96,10 @@ public:
       route->write(channel_, message, make_text);
   }
 
-  /** @brief 同步写入已生成的文本，借用至调用结束。 */
-  void write_text(log_message message, std::string_view text) const noexcept {
-    write(message, [&] { return text; });
-  }
-  /** @brief 启用后调用格式化器；若实参求值也较昂贵，请用 write 的延迟回调。 */
-  template <typename Formatter, typename... Args>
-  void format(log_message message, Formatter&& formatter, Args&&... args) const noexcept {
-    write(message, [&]() -> decltype(auto) {
-      return std::invoke(std::forward<Formatter>(formatter), std::forward<Args>(args)...);
-    });
+  /** @brief 查询当前路由状态，不为后续写入保留资格。 */
+  [[nodiscard]] bool enabled(log_level level) const noexcept {
+    auto route = route_.lock();
+    return route && route->enabled(channel_, level);
   }
 
 private:

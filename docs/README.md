@@ -15,12 +15,15 @@
 - 参与开发：[开发规范](guides/development.md) → [文档规范](../DOCUMENTATION_GUIDE.md) →
   [路线图](roadmap.md) → [相关计划](plans/README.md) → [测试组织](../tests/README.md)。
 
+[基础库研究与负载复核](../benchmarks/results/2026-12-15-foundation-research.md)汇总作业、数据、诊断和数学的测量与决策。
+
 ## 模块范围调整
 
 [作业扩展复验](records/2026-12-15-jobs-verification.md)汇总五阶段的 25 项验证。
 
 [分批集成验证](records/2026-12-15-foundation-integration.md)记录各次受测提交与主线合并的对应关系。
 [基础库主线验收](records/2026-12-15-foundation-acceptance.md)汇总平台、独立消费者、离线交付与未覆盖范围。
+[公共 API 复核](records/2026-12-15-public-api-review.md)记录日志调用、候选名称和仍需明确的接口边界。
 
 [异步字节预算](reference/tasks.md#异步字节预算)与[本地验收记录](records/2026-12-14-buffer-budget.md)涵盖等待、取消及凭证移交。
 

@@ -8,6 +8,12 @@
 
 namespace caors {
 
+/** @brief 超出当前上限时的处理方式，排队期间也适用。 */
+enum class budget_limit_policy {
+  reject,         ///< 超限立即拒绝。
+  wait_for_growth ///< 等待增额并保留 FIFO 位置，可能长期阻塞后续请求。
+};
+
 /** @brief 固定额度申请失败原因。取消只撤回尚未授予的请求。 */
 enum class budget_wait_error {
   cancelled, ///< 收到任务停止请求。
@@ -34,6 +40,9 @@ public:
   memory_budget& budget() noexcept { return *budget_; }
   /** @brief 任务开始时申请。严格按入队顺序授予，挂起期间不占用工作线程。 */
   [[nodiscard]] CAORS_API task<budget_result> acquire(std::size_t bytes) const;
+  /** @brief 显式选择超限策略。等待增额也占用队列容量，宿主须能独立增额、取消或关闭。 */
+  [[nodiscard]] CAORS_API task<budget_result> acquire(std::size_t bytes,
+                                                      budget_limit_policy policy) const;
   /** @brief 拒绝后续异步申请并结束等待，不影响同步预算和已授予凭证。 */
   CAORS_API void close() noexcept;
 

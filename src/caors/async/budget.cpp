@@ -59,8 +59,9 @@ struct budget_wait {
 
 namespace {
 task<budget_result> acquire_budget(std::shared_ptr<memory_budget> budget, std::size_t capacity,
-                                   std::size_t bytes) {
-  detail::budget_node node{{*budget, bytes, detail::budget_node::deliver}};
+                                   std::size_t bytes, budget_limit_policy policy) {
+  detail::budget_node node{{*budget, bytes, detail::budget_node::deliver,
+                            policy == budget_limit_policy::wait_for_growth}};
   co_return co_await detail::budget_wait{node, capacity};
 }
 } // namespace
@@ -72,7 +73,11 @@ budget_queue::budget_queue(std::size_t limit, std::size_t waiter_capacity)
 budget_queue::~budget_queue() { close(); }
 
 task<budget_result> budget_queue::acquire(std::size_t bytes) const {
-  return acquire_budget(budget_, capacity_, bytes);
+  return acquire(bytes, budget_limit_policy::reject);
+}
+
+task<budget_result> budget_queue::acquire(std::size_t bytes, budget_limit_policy policy) const {
+  return acquire_budget(budget_, capacity_, bytes, policy);
 }
 
 void budget_queue::close() noexcept { detail::budget_request::close(*budget_); }

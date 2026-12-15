@@ -73,7 +73,7 @@ void memory_budget::set_limit(std::size_t bytes) noexcept {
     // 降额后连非队首也可能永久无法满足。
     for (auto* item = state_->head; item;) {
       auto* next = item->next;
-      if (item->bytes > bytes)
+      if (!item->wait_for_growth && item->bytes > bytes)
         state_->finish(*item, detail::budget_request::status::oversized, ready);
       item = next;
     }
@@ -133,7 +133,7 @@ bool detail::budget_request::submit(std::size_t capacity, bool can_suspend) noex
     return false;
   if (s.closed)
     outcome = status::closed;
-  else if (bytes > s.limit)
+  else if (!wait_for_growth && bytes > s.limit)
     outcome = status::oversized;
   else if (!s.head && bytes <= s.available()) {
     grant();

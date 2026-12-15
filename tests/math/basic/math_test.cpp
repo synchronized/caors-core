@@ -489,3 +489,16 @@ TEST_CASE("受检包围盒变换区分空盒、奇异仿射、投影及数值溢
   matrix[3][2] = std::numeric_limits<float>::quiet_NaN();
   CHECK_FALSE(try_transform_aabb(matrix, aabb::empty()));
 }
+
+TEST_CASE("固定轴 XYZ 欧拉角以弧度输入，非交换旋转按 X、Y、Z 顺序执行", "[math]") {
+  using namespace caors::math;
+  constexpr double turn = 1.5707963267948966;
+  const auto xy = try_from_euler_xyz(dvec3{turn, turn, 0});
+  REQUIRE(xy);
+  CHECK(nearly_equal(rotate(*xy, dvec3{0, 1, 0}), dvec3{1, 0, 0}));
+  const auto yz = try_from_euler_xyz(vec3{0, float(turn), float(turn)});
+  REQUIRE(yz);
+  CHECK(nearly_equal(rotate(*yz, vec3{0, 0, 1}), vec3{0, 1, 0}));
+  CHECK_FALSE(try_from_euler_xyz(vec3{0, 0, std::numeric_limits<float>::infinity()}));
+  CHECK_FALSE(try_from_euler_xyz(dvec3{NAN, 0, 0}));
+}

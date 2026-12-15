@@ -11,6 +11,20 @@
 
 namespace caors::math {
 
+/** @brief 右手系外旋，依次绕固定 X、Y、Z 轴旋转，输入为各轴弧度。
+ * 列向量下合成为 qz * qy * qx。非有限输入返回空，不保存编辑器角度状态。
+ */
+template <typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] inline std::optional<quat_t<T>> try_from_euler_xyz(vec3_t<T> radians) noexcept {
+  if (!std::isfinite(radians.x) || !std::isfinite(radians.y) || !std::isfinite(radians.z))
+    return std::nullopt;
+  const auto x = glm::angleAxis(radians.x, vec3_t<T>{1, 0, 0});
+  const auto y = glm::angleAxis(radians.y, vec3_t<T>{0, 1, 0});
+  const auto z = glm::angleAxis(radians.z, vec3_t<T>{0, 0, 1});
+  return glm::normalize(z * y * x);
+}
+
 using glm::conjugate;
 using glm::dot;
 using glm::length;

@@ -90,7 +90,7 @@ bool exercise(const char* path, bool cancel) {
   }
 #if !defined(CAORS_STATIC_DEFINE)
   using namespace caors;
-  auto records = std::make_shared<log_buffer>(1, 128);
+  auto records = std::make_shared<log_buffer>(1, 2048);
   auto route = std::make_shared<log_route>(records);
   set_default_log_route(route);
 #endif
@@ -118,7 +118,8 @@ bool exercise(const char* path, bool cancel) {
       ok = record.channel == "module.callback" && record.text == "module text" &&
            record.category == "payload" && record.source == "fixture" &&
            record.context.trace == 3 && record.result_value == 7 &&
-           record.result_category == "fixture";
+           record.result_category == "fixture" && record.site.file == "module.cpp" &&
+           !record.site.function.empty() && record.site.line != 0;
     }
   } receiver;
   const auto mark = records->close();

@@ -146,6 +146,11 @@ caors::math::vec3 rotated = caors::math::rotate(rotation, caors::math::vec3{1.0F
 
 ## 变换和投影
 
+`math::try_from_euler_xyz(vec3{rx, ry, rz})` 接受右手系弧度，按固定外部轴依次执行 X、Y、Z 旋转。
+对列向量，相应四元数为 `qz * qy * qx`。也可传入 dvec3。任意分量非有限时返回空。
+例如绕 X 和 Y 各转正 90°，正 Y 先转到正 Z，再转到正 X。
+这里只提供角度到姿态的正向转换，包含中间角为 ±π/2 的情况。反解可能多值，编辑器需自行保留显示角度。
+
 用 `caors::transform` 保存局部平移、旋转和缩放。默认值是单位变换。矩阵通过 `matrix * vector` 作用于列向量，先缩放，再旋转，最后平移。
 
 ```cpp
