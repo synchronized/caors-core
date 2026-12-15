@@ -73,14 +73,28 @@ cmake --build --preset windows-clang-benchmark --target caors_scheduler_benchmar
 build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
 ```
 
-独立目标 `caors_scheduler_benchmarks` 用于调度器对比：构建该目标后直接运行
-`build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks`。每个场景采集 10,000
-个样本，输出 p50/p95、吞吐、显式 resource 分配和句柄大小。`context.lifecycle` 包含构造和销毁；
-`context.post_drain` 使用常驻 context；`pool.roundtrip` 使用常驻单 worker，并包含第二个屏障任务
-及线程同步成本。常驻执行环境自身使用系统 resource，分配统计只覆盖传入的 task resource，
-历史 Asio 基线不覆盖其内部 operation、线程、全局分配和屏障任务；新后端需独立重测。源码可在旧调度器版本中独立编译，
-用于同机比较；基准不构成性能保证，也不作为测试门禁。
+### 调度器与续体
 
+直接运行 `caors_scheduler_benchmarks`，每个场景采集 10,000 个样本，输出 P50、P95、吞吐和
+显式资源分配。`manual.lifecycle` 包含构造和销毁，`manual.post_poll` 与其 `.trace` 变体
+对比常驻队列关闭和开启追踪的成本。`pool.roundtrip` 包含单 worker 的屏障任务和线程同步。
+分配统计仅覆盖显式传入的资源。
+
+运行 `caors_scheduler_benchmarks --continuations` 可对比普通队列已满时交付 64 个回调的成本。
+各组先预热 100 轮，再采集 5,000 轮。每轮开始前向容量为 1 的普通队列投递一个标记任务。
+
+| 输出 | 方法 | 需要注意 |
+| --- | --- | --- |
+| `grow` | 原执行器按需扩展续体席位 | 复用已经分配的席位 |
+| `grow.first` | 每轮新建执行器，首次预约 | 包含首次扩容，构造和销毁在计时外 |
+| `fixed` | 预置 64 个固定席位 | 容量成本计入初始化 |
+| `host_drain` | 队满时由宿主轮询再重试 | 提交期间会执行其他工作 |
+| `channel` | 另建容量为 64 的队列 | 宿主需额外推进该队列 |
+
+输出每批交付与排空（delivery）、总耗时（total）的 P50 和 P99，单位为纳秒。
+使用续体许可的组另报预约耗时（admit）。总耗时按每轮独立计量，不能将分位数相加。
+单独用跟踪资源统计初始化、首次预约、交付及复用时的分配，检查销毁后活动字节归零。
+这是单线程手动执行器对照，未测量跨线程唤醒、真实 I/O 或完整协程的开销。
 
 ## 当前用例
 
