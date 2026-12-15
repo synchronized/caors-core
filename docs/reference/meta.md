@@ -5,7 +5,7 @@
 
 本文档说明 CAORS 类型元数据层的当前设计。`meta` 不是运行期游戏 ECS，而是围绕 `string_name` 和
 `type_id` 组织 C++ 类型、对象、反射和序列化元信息的共享底座。脚本或动态类型后续应放到独立注册系统，
-再通过上层 resolver 统一查询。`string_name` 定义在 `caors/core/string_name.h`，完整说明见
+再通过上层 resolver 统一查询。`string_name` 定义在 `caors/identity/string_name.h`，完整说明见
 [core.md](core.md)。
 
 ## 序列能力的查询与装配
@@ -108,7 +108,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/identity/type_id.h` 提供进程内的 `type_id`。
 - `caors/identity/compiler_type_name.h` 提供编译期类型名称查询。
 - `caors/identity/guid.h`：通用 GUID 标量。
-- `caors/identity/type_name.h` 和 `caors/identity/stable_type_id.h` 提供类型名称与持久类型身份的独立声明。
+- `caors/identity/type_declaration.h` 提供名称与持久身份的统一声明和查询，`caors/identity/type_name.h` 补充常用库类型的声明。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/construction.h`：`meta::construction` 表示已登记的构造或工厂签名，可通过其 `invoke()` 调用。
@@ -142,13 +142,22 @@ Meta 注册使用 `string_name::intern(text)` 保存名称，按文本查找已�
 caors::type_id id = caors::type_id_of<player>();
 ```
 
-类型注册后，也可以通过名称查询当前进程内的运行期 id：
+以下使用 `return;` 的登记片段放在返回 `void` 的函数中，失败时提前返回。实际接入时应保留提交错误和构建诊断，见[类型注册指南](../guides/type-registration.md#显式初始化)。
 
 ```cpp
+struct player {};
 caors::meta::registry_builder builder;
-builder.type<player>("game.player").commit();
-auto registry = builder.build().value();
-caors::type_id id = registry.resolve("game.player").id();
+if (builder.type<player>("game.player").commit().failed())
+  return;
+auto result = builder.build();
+if (!result)
+  return;
+const auto& registry = result.value();
+const auto id = registry.resolve("game.player").id();
+const auto registered = (*registry).find_type<player>();
+const auto by_id = registry.resolve(id);
+if (!registered || !by_id.same_context_type(registered))
+  return;
 ```
 
 `type_id` 适合当前进程内的运行期查找，不适合作为序列化长期稳定 ID。需要长期稳定身份时使用
@@ -156,7 +165,7 @@ caors::type_id id = registry.resolve("game.player").id();
 
 共同业务类型和自定义能力在首次查询前绑定宿主签发的键。Runtime 提供基础标量、GUID、驻留名称和底座内建协议的身份；具体容器类型按普通类型处理。插件与宿主须使用一致的类型定义、工具链、ABI 并共享同一 Runtime。[插件绑定示例](../guides/plugin-integration.md#共享原生类型)
 
-已知 C++ 类型时可用 `registry.find_type<T>()` 查询；持有 CAORS 运行期编号时可用 `registry.find_type(id)` 查询。
+这里的 `registry` 是持有注册代的 `registry_ref`。`(*registry).find_type<T>()` 和 `registry.resolve(id)` 只查已登记记录，未命中时返回空视图。需要在未登记时回退到原生描述，可用 `registry.resolve<T>()`。使用这些视图期间须保留注册代所有者。
 
 ### 稳定类型 GUID
 
@@ -164,7 +173,8 @@ caors::type_id id = registry.resolve("game.player").id();
 
 ```cpp
 constexpr caors::stable_type_id id{caors::guid::literal("5ed39a97-7b20-4d87-86ac-e62a4a615b10")};
-auto status = builder.type<player>(id, "game.player").commit();
+if (builder.type<player>(id, "game.player").commit().failed())
+  return;
 ```
 
 省略身份时使用原生声明，未声明则为 nil。不要用类型名、运行期编号或哈希值生成持久身份。
@@ -176,7 +186,7 @@ meta 类型记录由所属注册表内部保存，普通代码不直接构造或
 
 - `id`
 - `name`
-- `stable_type_id`
+- `stable_id()`，返回 `caors::stable_type_id`
 - `size`
 - `alignment`
 - `bases()`（已登记的直接基类）
@@ -210,15 +220,20 @@ if (type) {
 ```cpp
 struct actor {
   int health = 100;
-  int add_health(int value);
+  int add_health(int value) { health += value; return health; }
 };
 
-builder.type<actor>("game.actor")
+auto status = builder.type<actor>("game.actor")
     .property("health", &actor::health)
     .method("add_health", &actor::add_health)
     .commit();
+if (status.failed())
+  return;
 
-auto registry = builder.build().value();
+auto built = builder.build();
+if (!built)
+  return;
+const auto& registry = built.value();
 caors::meta::type type = registry.resolve<actor>();
 caors::meta::property health = type.find_property("health");
 caors::meta::method add_health = type.find_method("add_health").single();
@@ -275,8 +290,12 @@ auto inherited_id = registry.resolve<player>().find_property(
 
 ```cpp
 caors::meta::registry_builder builder;
-builder.type<actor>("game.actor").commit();
-auto registry = builder.build().value();
+if (builder.type<actor>("game.actor").commit().failed())
+  return;
+auto built = builder.build();
+if (!built)
+  return;
+const auto& registry = built.value();
 auto type = registry.resolve<actor>();
 ```
 
@@ -289,16 +308,15 @@ auto type = registry.resolve<actor>();
 宿主提供持久身份时，使用以下入口。
 
 ```cpp
-builder.type<actor>(caors::stable_type_id{*guid}, "game.actor")
-    .commit();
+if (builder.type<actor>(caors::stable_type_id{*guid}, "game.actor").commit().failed())
+  return;
 ```
 
 如果类型需要表达 C++ 继承关系，推荐使用 类型化基类 注册：
 
 ```cpp
-builder.type<player>("game.player")
-    .base<actor>()
-    .commit();
+if (builder.type<player>("game.player").base<actor>().commit().failed())
+  return;
 ```
 
 `.base<actor>()` 同时记录父类型身份和 `player* -> actor*` 的安全向上转换回调。`.base(type_id)` 仅登记类型关系。
@@ -318,15 +336,22 @@ struct outer {
   enum class kind { local };
 };
 
-builder.type<outer::inner>("game.outer.inner").commit();
-builder.type<outer::kind>("game.outer.kind").commit();
+if (builder.type<outer::inner>("game.outer.inner").commit().failed())
+  return;
+if (builder.type<outer::kind>("game.outer.kind").commit().failed())
+  return;
 
-builder.type<outer>("game.outer")
+auto status = builder.type<outer>("game.outer")
     .nested<outer::inner>("inner")
     .nested("kind", caors::type_id_of<outer::kind>())
     .commit();
+if (status.failed())
+  return;
 
-auto registry = builder.build().value();
+auto built = builder.build();
+if (!built)
+  return;
+const auto& registry = built.value();
 caors::meta::type outer_type = registry.resolve<outer>();
 caors::meta::type inner_type = outer_type.find_nested("inner");
 ```
@@ -344,10 +369,12 @@ nested 类型。
 void* construct_player(caors::memory_resource* resource);
 void destroy_player(caors::memory_resource* resource, void* value) noexcept;
 
-builder.type<player>(caors::stable_type_id{player_guid}, "game.player")
+auto status = builder.type<player>(caors::stable_type_id{player_guid}, "game.player")
     .base<actor>()
     .factory(&construct_player, &destroy_player)
     .commit();
+if (status.failed())
+  return;
 ```
 
 `.constructor<>()` 登记可反射调用的无参构造。使用 `.factory(construct, destroy)` 时，`destroy` 必须按 `construct` 的分配方式释放对象。
@@ -361,9 +388,8 @@ struct actor {
   int health = 0;
 };
 
-builder.type<actor>("game.actor")
-    .constructor<int>()
-    .commit();
+if (builder.type<actor>("game.actor").constructor<int>().commit().failed())
+  return;
 ```
 
 `constructor<Args...>()` 使用 `std::span<const meta::argument>` 参数列表做精确匹配：参数数量必须一致，
@@ -408,8 +434,8 @@ caors::result<caors::meta::any> instantiate(caors::meta::type type,
 
 - `meta::type` 是统一类型视图。调用方通过 `meta::resolve<T>()`、冻结代上的 `registry_ref::resolve` 和
   `meta::type::capability<C>()` 查询类型身份、注册数据和能力。
-- `meta::registry` 是注册后元数据和模块数据索引。只有显式 `builder.type<T>("name")` 注册后的类型，
-  才拥有稳定名称、GUID、父类型关系、属性、方法、对象数据和序列化 Schema 元数据 等全局可查询数据。
+- `meta::registry` 为本代已登记的类型和模块建立索引。静态名称与持久身份可直接从原生描述读取。
+  `builder.type<T>()` 显式提交声明，`builder.extend<T>()` 提交扩展。若扩展目标尚未登记，构建时会创建登记记录。
 - CAORS 从固定的规范适配生成类型的固有能力。外部协议和覆盖绑定由 Builder 显式安装，随注册代持有。
 
 协议查询优先使用所属注册代选定的绑定，再使用适用的静态绑定。类型上的描述数据由 `type.metadata().find<T>()` 查询。
@@ -419,8 +445,7 @@ caors::result<caors::meta::any> instantiate(caors::meta::type type,
 - C++ 类型事实只保存可由 `T` 推导的能力，不保存反射属性、序列化属性配置或对象注册数据。
 - registry 保存注册后事实、metadata 和动态 capability，不复制未注册 C++ 类型视图中的布局、子类型和内置 ops 数据。
 - static capability 不应承担用户插件协议；它适合编译期可见、进程内静态生命周期的模块能力。
-- dynamic capability 不是 meta extension，也不替代业务类型注册；需要稳定名称、GUID 或跨模块 capability 查询时仍要注册
-  meta 类型。
+- 显式能力绑定只在所属注册代内生效。按名称或持久身份查找类型，需要该代已登记记录且对应的键非空。
 
 跨 EXE、DLL 和插件边界使用 meta API 时，同一进程必须只有一个 CAORS runtime。`meta::type`、
 property/method view、`any`、`any_ref`、容器 view、capability facade 和 raw ops 都是当前 runtime
@@ -468,8 +493,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 无静态名称的未注册业务类型名称为空，但仍可通过属性、`any` / `any_ref` 或嵌套容器元素携带的
 `meta::type` 使用布局、值操作和运行期视图能力。
 
-meta 不会因为存在 `caors::type_declaration_traits<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
-反射属性列表或多态序列化身份的 C++ 类型仍应通过 `builder.type<T>("name")` 显式注册。
+`caors::type_declaration_traits<T>` 只提供静态声明，不会自动向注册表插入记录。需要反射属性、基类关系或对象工厂时，通过 `builder.type<T>()` 登记。仅需追加类型注解或能力时，可使用 `builder.extend<T>()`。
 
 ### meta::registry
 
@@ -506,10 +530,12 @@ struct object_factory_meta {
   bool constructible = false;
 };
 
-builder.type<actor>("game.actor")
+auto status = builder.type<actor>("game.actor")
     .property("id", &actor::id, caors::serialization::field{})
     .metadata(caors::serialization::record{})
     .commit();
+if (status.failed())
+  return;
 ```
 
 ### meta::module
@@ -528,20 +554,27 @@ int add(int left, int right) {
   return left + right;
 }
 
+// 以下代码放在函数内，按值捕获局部变量。
 int offset = 10;
 
 caors::meta::registry_builder builder;
-builder.module("game")
-    .property("version", &version)
+auto module = builder.module("game");
+module.property("version", &version)
     .function("add", &add)
     .function("add_offset", [offset](int value) { return value + offset; });
+if (!module.succeeded())
+  return;
 
-auto registry = builder.build().value();
+auto built = builder.build();
+if (!built)
+  return;
+const auto& registry = built.value();
 caors::meta::module game = registry.find_module("game");
 caors::meta::property version_property = game.find_property("version");
 caors::meta::overload_set add_function = game.find_method("add");
 
-version_property.try_set_any(caors::meta::make_any<int>(2));
+if (!version_property.try_set_any(caors::meta::make_any<int>(2)))
+  return;
 
 int left = 1;
 int right = 2;
@@ -572,10 +605,16 @@ module 和 class 的边界：
 ```cpp
 struct editor_range { int minimum, maximum; };
 
-builder.type<texture_config>(caors::stable_type_id{texture_guid})
+auto status = builder.type<texture_config>(caors::stable_type_id{texture_guid})
     .property<&texture_config::priority>("priority")(editor_range{1, 100})
     .commit();
+if (status.failed())
+  return;
 
+auto built = builder.build();
+if (!built)
+  return;
+const auto& registry = built.value();
 const auto property = registry.resolve<texture_config>().find_property("priority");
 const auto* range = property.metadata().find<editor_range>();
 ```
@@ -632,8 +671,12 @@ auto declaration = builder.type<actor>(caors::stable_type_id{actor_guid});
 declaration.metadata(category{"gameplay"})
     .property<&actor::health>("health")(display_name{"Health"})
     .method<&actor::damage>("damage")(scriptable{});
-if (auto status = declaration.commit(); status.failed()) return status;
-auto registry = builder.build().value();
+if (declaration.commit().failed())
+  return;
+auto built = builder.build();
+if (!built)
+  return;
+const auto& registry = built.value();
 const auto* group = registry.resolve<actor>().metadata().find<category>();
 ```
 
@@ -650,8 +693,12 @@ auto declaration = builder.type<actor_state>(caors::stable_type_id{caors::guid::
 declaration.value("idle", actor_state::idle)
     .value("running", actor_state::running)
     .value("on", actor_state::running)(editor_hidden{});
-auto status = declaration.commit();
-auto registry = builder.build().value();
+if (declaration.commit().failed())
+  return;
+auto built = builder.build();
+if (!built)
+  return;
+const auto& registry = built.value();
 auto state_type = registry.resolve<actor_state>();
 auto values = state_type.capability<caors::meta::cap::enumeration>();
 if (const auto* entry = values.find("on")) {
@@ -673,8 +720,8 @@ auto view = caors::meta::make_any_ref(state_type, state).capability<cap::enumera
 if (view) {
   auto number = view->read();
   auto facade = state_type.capability<cap::enumeration>();
-  if (const auto* idle = facade.find("idle"))
-    view->write(idle->value);
+  if (const auto* idle = facade.find("idle"); idle && !view->write(idle->value))
+    return;
 }
 ```
 
@@ -689,7 +736,7 @@ if (view) {
 
 外部扩展定义自己的 Contract，把操作和可选配置组成 `cap::binding<C>`，通过类型 Builder 提交。类型查询与实例绑定复用所属注册代选定的同一份 Binding。描述性数据通过 `metadata().find<T>()` 查询。
 
-类型级 facade 可以再绑定到具体实例：
+包含 `caors/meta/cap/sequence.h` 后，可将顺序容器的类型级 facade 绑定到具体实例。
 
 ```cpp
 std::vector<int> values{1, 2, 3};
@@ -724,8 +771,12 @@ using matrix_capability =
 caors::meta::registry_builder builder;
 auto status = builder.type<matrix>(caors::stable_type_id{caors::guid::literal("c27008ca-233a-405d-811d-8509dc983758")})
     .capability(matrix_capability::model<matrix>::make()).commit();
-// 以下假定注册和冻结均成功。
-auto registry = builder.build().value();
+if (status.failed())
+  return;
+auto built = builder.build();
+if (!built)
+  return;
+const auto& registry = built.value();
 auto type = registry.resolve<matrix>();
 auto capability = type.capability<matrix_capability>();
 auto created = capability.create();
@@ -785,9 +836,9 @@ if (view) view->set(1, 1, 42);
 
 - `type_id`：运行期类型标识。
 - `stable_type_id`：稳定类型标识。
-- `string_name`：运行期 interned 名称，定义在 `caors/core/string_name.h`。
+- `string_name`：运行期 interned 名称，定义在 `caors/identity/string_name.h`。
 - `meta::resolve<T>()`：查询 C++ 类型视图；未注册类型也可返回有效视图。
-- `registry.find_type<T>()`：查询已注册 C++ 类型；未注册类型返回空视图。
+- `(*registry).find_type<T>()`：从 `registry_ref` 借用只读注册表，查询已登记类型，未登记时返回空视图。
 - `registry.resolve(type.id())` 查询该代是否登记了这个运行期 ID。
 - `caors::type_id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
 - `registry.resolve(name).id()`：根据本代登记的名称查询运行期类型标识。
