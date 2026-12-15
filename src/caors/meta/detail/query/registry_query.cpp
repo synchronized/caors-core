@@ -32,7 +32,7 @@ caors::vector<type> cap::detail::owned_candidates(const type& owner, type_id key
   if (!registry || !key)
     return result;
   const auto& index = meta::detail::registry_access::state(*registry)->index;
-  auto matches = std::ranges::equal_range(index.owned_candidates, key.value(), {},
+  auto matches = std::ranges::equal_range(index.candidates(), key.value(), {},
                                           &meta::detail::indexed_owned_candidate::owner_key);
   for (const auto& entry : matches)
     result.push_back(meta::detail::type_access::make(registry, entry.actual));

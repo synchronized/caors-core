@@ -42,7 +42,6 @@ public:
         base_paths(caors::allocator<indexed_base>{resource}),
         member_casts(caors::allocator<parent_cast_ops>{resource}) {}
 
-  build_diagnostic build(const type_store& types, memory_resource* resource);
   const indexed_base* find_base(type_id host, type_id base) const;
   const indexed_property* find_property(type_id host, string_name name) const;
   const indexed_method* find_method(type_id host, string_name name) const;
@@ -59,9 +58,13 @@ public:
     }
     return address;
   }
-  caors::vector<indexed_owned_candidate> owned_candidates;
+  [[nodiscard]] std::span<const indexed_owned_candidate> candidates() const noexcept {
+    return owned_candidates;
+  }
 
 private:
+  friend build_diagnostic build_index(runtime_index&, const type_store&, memory_resource*);
+  caors::vector<indexed_owned_candidate> owned_candidates;
   caors::vector<indexed_property> inherited_properties;
   caors::vector<indexed_method> inherited_methods;
   caors::vector<indexed_base> base_paths;
