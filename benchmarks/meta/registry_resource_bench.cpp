@@ -75,6 +75,32 @@ void print_memory_sample(std::string_view strategy, std::string_view phase,
             << " peak_bytes=" << statistics.peak_bytes_in_use << '\n';
 }
 
+void benchmark_record_allocations() {
+  tracking_resource tracking{&caors::default_resource()};
+  {
+    meta::registry_builder types{meta::registry_options{.internal_resource = &tracking}};
+    auto sample = [&](std::string_view phase, auto operation) {
+      const auto before = tracking.statistics();
+      if (!operation()) {
+        std::cerr << "登记记录采样失败 " << phase << '\n';
+        return;
+      }
+      const auto after = tracking.statistics();
+      std::cout << "meta.registry.record phase=" << phase
+                << " allocations=" << after.allocation_count - before.allocation_count
+                << " bytes_allocated=" << after.bytes_allocated - before.bytes_allocated
+                << " bytes_in_use=" << after.bytes_in_use - before.bytes_in_use << '\n';
+    };
+    using item = registry_resource_type<0>;
+    sample("discard", [&] { return types.type<item>("sample").validate().ok(); });
+    sample("commit", [&] { return types.type<item>("sample").commit().ok(); });
+    sample("duplicate", [&] {
+      return types.type<item>("sample").commit() == meta::registration_errc::duplicate_id;
+    });
+  }
+  print_memory_sample("record", "released", tracking.statistics());
+}
+
 void benchmark_system_resource(std::size_t iterations) {
   tracking_resource tracking{&caors::default_resource()};
   meta::registry_ref registry;
@@ -156,6 +182,7 @@ void benchmark_pool_resource(std::size_t iterations) {
 } // namespace
 
 void benchmark_registry_resources(std::size_t iterations) {
+  benchmark_record_allocations();
   benchmark_system_resource(iterations);
   benchmark_arena_resource(iterations);
   benchmark_pool_resource(iterations);

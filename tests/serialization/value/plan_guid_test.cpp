@@ -7,6 +7,7 @@
 #include "caors/serialization/json.h"
 #include "caors/serialization/messagepack.h"
 
+#include <cstdint>
 #include <map>
 
 using namespace caors::tests::serialization;
@@ -156,4 +157,33 @@ TEST_CASE("持久身份 Codec 使用原 GUID 标量且失败保留目标", "[ser
     CHECK_FALSE(ser::json::restore_into(plan, target, "42"));
     CHECK(target == id);
   }
+}
+
+TEST_CASE("定宽整数的持久身份不改变数值载荷和导出 Schema", "[serialization][stable]") {
+  namespace ser = caors::serialization;
+  using number = std::int32_t;
+  caors::meta::registry_builder types;
+  REQUIRE(types.type<number>().commit().ok());
+  auto [plans, type] = record_plans<number>(types);
+  REQUIRE(type.stable_id() == caors::declared_stable_type_id<number>());
+  const auto plan = plans.find(type).value();
+  const auto schema = plan.export_schema();
+  REQUIRE(schema);
+  CHECK(schema->validate(caors::value{42}));
+  CHECK_FALSE(schema->validate(caors::value{type.stable_id().value()}));
+
+  constexpr number source = 42;
+  const auto text = ser::json::encode(plan, source);
+  REQUIRE(text);
+  CHECK(*text == "42");
+  const auto binary = ser::messagepack::encode(plan, source);
+  REQUIRE(binary);
+  REQUIRE(binary->size() == 1);
+  CHECK(static_cast<unsigned>(binary->front()) == 0x2aU);
+  number target{};
+  REQUIRE(ser::json::restore_into(plan, target, "42"));
+  CHECK(target == source);
+  target = 0;
+  REQUIRE(ser::messagepack::restore_into(plan, target, *binary));
+  CHECK(target == source);
 }

@@ -123,7 +123,7 @@ builder.type<Player>(stable_id, "Player");
 
 ## 6. 实现与验证记录
 
-本轮覆盖阶段 1 至 7。接口用法见[类型注册与初始化](../guides/type-registration.md)。为便于隔离本轮改动，阶段 2 至 7 的实测对照使用已完成 Identity 迁移的 `5a784b4a`。旧 Identity traits 和 Meta 类型别名仅保留声明迁移兼容。直接写 Registry、独立类型和枚举构建器、原始类型 GUID 重载均已移除。
+本轮覆盖阶段 1 至 7。接口用法见[类型注册与初始化](../guides/type-registration.md)。为便于隔离本轮改动，阶段 2 至 7 的实测对照使用已完成 Identity 迁移的 `5a784b4a`。下表后的基准和 Linux 结果来自早期迁移阶段。后续已移除旧 Identity traits 和 Meta 类型别名，统一使用 [类型声明与规范标量表](../reference/traits.md) 中的接口。直接写 Registry、独立类型和枚举构建器、原始类型 GUID 重载均已移除。
 
 | 职责 | 实现位置 |
 | --- | --- |

@@ -99,6 +99,9 @@ caors::error register_batch(caors::meta::registry_builder& builder) {
 
 ## 从旧版迁移
 
+- 自定义类型的名称和持久身份统一声明在 `caors::type_declaration_traits<T>::value`。包含 `caors/identity/type_declaration.h`，数学类型的声明由 `caors/integration/math_type_declaration.h` 提供。
+- 迁移按名称查找的代码时也要检查组合名，例如 `std.vector<i32>`。对照[规范标量表](../reference/traits.md#规范标量名称与持久身份)检查已有标量 GUID。若存档将旧自定义 GUID 用作类型标签，读取时需要由应用按已知类型显式映射，不能按字节宽度猜测身份。
+
 - 将模块登记函数的参数改为 `registry_builder&`，类型和枚举统一使用 `builder.type<T>(name)`。批次改用 `builder.batch()`，基类改用 `.base<Base>()`。
 - 将原始类型 GUID 在输入边界显式包装为 `caors::stable_type_id{guid}`。将 `stable_type<T>` 改为 `type<T>`，空身份直接省略。读取使用 `type.stable_id()`。实例 GUID 保持原类型。
 - 将直接构造和冻结注册表改为 `builder.build()`，保留返回的所有者。不要混用新旧布局的宿主、插件或静态库。存档中的 GUID 编码保持不变。
