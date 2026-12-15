@@ -40,6 +40,10 @@
 #include "removed_io_api.h"
 #include <glm/glm.hpp>
 
+#if __has_include(<caors/meta/detail/overload_set_record.h>) || \
+    __has_include(<caors/meta/detail/method/overload_set_record.h>)
+#error "重载集记录只应在库内部可见"
+#endif
 #if __has_include(<caors/meta/property_accessor.h>)
 #error "obsolete property_accessor.h"
 #endif

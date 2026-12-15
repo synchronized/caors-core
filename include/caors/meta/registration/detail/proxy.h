@@ -40,20 +40,27 @@ public:
   }
 
   template <auto Member, auto Setter = nullptr, typename... M>
-  decltype(auto) property(std::string_view name, M&&... annotations) const {
+  decltype(auto) property(std::string_view name, M&&... annotations) const
+    requires requires {
+      std::declval<Owner&>().template property<Member, Setter>(name,
+                                                               std::forward<M>(annotations)...);
+    }
+  {
     return owner_.template property<Member, Setter>(name, std::forward<M>(annotations)...);
   }
-  template <auto Method>
-  auto method(std::string_view name) const
-    requires requires { std::declval<Owner&>().template method<Method>(name); }
+  template <auto Method, typename... M>
+  decltype(auto) method(std::string_view name, M&&... annotations) const
+    requires requires {
+      std::declval<Owner&>().template method<Method>(name, std::forward<M>(annotations)...);
+    }
   {
-    return owner_.template method<Method>(name);
+    return owner_.template method<Method>(name, std::forward<M>(annotations)...);
   }
-  template <typename E>
-  auto value(std::string_view name, E value) const
-    requires requires { std::declval<Owner&>().value(name, value); }
+  template <typename E, typename... M>
+  decltype(auto) value(std::string_view name, E item, M&&... annotations) const
+    requires requires { std::declval<Owner&>().value(name, item, std::forward<M>(annotations)...); }
   {
-    return owner_.value(name, value);
+    return owner_.value(name, item, std::forward<M>(annotations)...);
   }
   template <typename M> Owner& metadata(M&& annotation) const {
     return owner_.metadata(std::forward<M>(annotation));
@@ -73,13 +80,21 @@ public:
   template <typename C, typename... Traits> Owner& capability() const {
     return owner_.template capability<C, Traits...>();
   }
-  template <typename... A> auto constructor() const { return owner_.template constructor<A...>(); }
-  template <auto Factory> auto factory() const { return owner_.template factory<Factory>(); }
-  template <typename... A, typename M> Owner& constructor(M&& annotation) const {
-    return owner_.template constructor<A...>(std::forward<M>(annotation));
+  template <typename... A, typename... M>
+  decltype(auto) constructor(M&&... annotations) const
+    requires requires {
+      std::declval<Owner&>().template constructor<A...>(std::forward<M>(annotations)...);
+    }
+  {
+    return owner_.template constructor<A...>(std::forward<M>(annotations)...);
   }
-  template <auto Factory, typename M> Owner& factory(M&& annotation) const {
-    return owner_.template factory<Factory>(std::forward<M>(annotation));
+  template <auto Factory, typename... M>
+  decltype(auto) factory(M&&... annotations) const
+    requires requires {
+      std::declval<Owner&>().template factory<Factory>(std::forward<M>(annotations)...);
+    }
+  {
+    return owner_.template factory<Factory>(std::forward<M>(annotations)...);
   }
   [[nodiscard]] error commit() const { return owner_.commit(); }
 

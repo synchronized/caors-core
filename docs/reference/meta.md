@@ -628,9 +628,14 @@ const auto* range = property.metadata().find<editor_range>();
 `type.metadata().find<M>()`、`property.metadata().find<M>()` 或 `entry->metadata().find<M>()` 查询原生注解。
 缺少注解时返回空指针，查到的指针借用所属注册代。
 
-使用 `registry_builder` 时，`.metadata(M{...})` 将注解登记到类型，`.property<&T::member>("name")(M{...})`
-将其登记到指定属性。代理按声明下标定位，追加其他属性后仍可给先前的属性添加注解。单独保存代理时，
-须保留所属草稿，在移动草稿或成功提交前使用代理。草稿支持移动构造，禁止移动赋值。原有的 `.property<&T::member>("name", M{...})` 也可使用。
+使用 `registry_builder` 时，`.metadata(M{...})` 将注解登记到类型。属性、方法、构造函数、工厂和枚举项都支持两种注解写法。
+直接传一条或多条注解会返回草稿引用，例如 `.method<&T::run>("run", A{}, B{})`。
+省略注解会返回该声明的代理，可用 `.method<&T::run>("run")(A{}, B{})` 得到相同结果。
+对于构造函数和工厂，对应的直接写法是 `.constructor<int>(A{}, B{})` 和 `.factory<&make>(A{}, B{})`。
+枚举项可用 `.value("idle", State::idle, A{}, B{})`。
+
+代理按声明下标定位，追加其他声明后仍可给先前的声明添加注解。单独保存代理时，
+须保留所属草稿，在移动草稿或成功提交前使用代理。草稿支持移动构造，禁止移动赋值。
 同一目标重复登记同一归一化类型会使整个类型提交返回 `registration_errc::duplicate_component`。
 类型构建器的 `.emplace_metadata<M>(args...)` 可直接构造不可移动的注解。
 

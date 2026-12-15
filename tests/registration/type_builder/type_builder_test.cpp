@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/config.h"
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/error.h"
 #include "caors/serialization/metadata.h"
@@ -59,6 +60,38 @@ static_assert(!runtime_method<actor_draft>);
 static_assert(!runtime_readonly<actor_draft>);
 static_assert(!runtime_accessors<actor_draft>);
 
+constexpr int (registration_actor::*null_getter)() const = nullptr;
+constexpr void (registration_actor::*null_setter)(int) = nullptr;
+constexpr int registration_actor::* null_field = nullptr;
+constexpr registration_actor (*null_factory)() = nullptr;
+constexpr int (*null_reader)(const registration_actor&) = nullptr;
+constexpr void (*null_writer)(registration_actor&, int) = nullptr;
+
+template <typename D, auto Get, auto Set = nullptr>
+concept can_bind = requires(D& draft) { draft.template property<Get, Set>("test"); };
+template <typename D, auto Get, auto Set>
+concept can_annotate = requires(D& draft) { draft.template property<Get, Set>("test", 1, true); };
+template <typename D>
+concept null_method_allowed = requires(D& draft) { draft.template method<null_getter>("bad", 1); };
+template <typename D>
+concept null_factory_allowed = requires(D& draft) { draft.template factory<null_factory>(1); };
+
+template <typename D> consteval bool checks_bindings() {
+  constexpr auto get = &registration_actor::get_value;
+  constexpr auto set = &registration_actor::set_value;
+  static_assert(can_bind<D, get> && can_bind<D, nullptr, set> && can_annotate<D, get, set>);
+  static_assert(!can_bind<D, nullptr> && !can_bind<D, null_field>);
+  static_assert(!can_bind<D, null_getter, set> && !can_bind<D, get, null_setter>);
+  static_assert(!can_annotate<D, null_reader, set> && !can_annotate<D, get, null_writer>);
+  static_assert(!null_method_allowed<D> && !null_factory_allowed<D>);
+  return true;
+}
+
+static_assert(checks_bindings<actor_draft>());
+static_assert(checks_bindings<actor_draft::property_proxy>());
+
+registration_actor make_actor(int value) { return {value}; }
+
 struct registration_validate_type {
   int value = 0;
 };
@@ -72,6 +105,41 @@ struct registration_frozen_validate_type {
 };
 
 } // namespace
+
+TEST_CASE("登记代理转发多条注解且保留声明归属", "[registration]") {
+  namespace meta = caors::meta;
+  meta::registry_builder builder;
+  auto draft = builder.type<registration_actor>("test.annotations");
+  auto field = draft.property<&registration_actor::value>("value");
+  field.method<&registration_actor::get_value>("get", 1, true);
+  field.constructor<>(2, true);
+  field.factory<&make_actor>(3, true);
+  field(4, true);
+  REQUIRE(draft.commit().ok());
+
+  enum class mode { idle, running };
+  auto states = builder.type<mode>("test.mode");
+  states.value("idle", mode::idle).value("running", mode::running, 5, true);
+  REQUIRE(states.commit().ok());
+  auto owner = builder.build().value();
+  auto type = owner.resolve<registration_actor>();
+  auto check = [](const meta::metadata_set& data, int expected) {
+    REQUIRE(data.find<int>());
+    CHECK(*data.find<int>() == expected);
+    REQUIRE(data.find<bool>());
+    CHECK(*data.find<bool>());
+  };
+  check(type.find_method("get").single().metadata(), 1);
+  REQUIRE(type.constructions().size() == 2);
+  check(type.constructions().front().metadata(), 2);
+  check(type.constructions().back().metadata(), 3);
+  check(type.find_property("value").metadata(), 4);
+  auto values = owner.resolve<mode>().capability<meta::cap::enumeration>();
+  REQUIRE(values.find("running"));
+  check(values.find("running")->metadata(), 5);
+  REQUIRE(values.find("idle"));
+  CHECK_FALSE(values.find("idle")->metadata().find<int>());
+}
 
 TEST_CASE("registration - type builder registers reflected fields and serialization together",
           "[registration]") {

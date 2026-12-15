@@ -100,6 +100,7 @@ caors::error register_batch(caors::meta::registry_builder& builder) {
 ## 从旧版迁移
 
 - 将 `.property("health", &Player::health)` 改为 `.property<&Player::health>("health")`，省略原先可选的属性类型名。属性类型由成员指针推导。
+- 只读属性用 `.property<&Player::get_health>("health")`，只写属性用 `.property<nullptr, &Player::set_health>("health")`。省略的一侧使用 `nullptr`，带具体指针类型的空值会被编译器拒绝。
 - 将 `.method("heal", &Player::heal, annotation)` 改为 `.method<&Player::heal>("heal")(annotation)`。重载函数用 `static_cast` 指定签名。
 - 只读属性改用 `.property<&Player::get_health>("health")`，读写属性用 `.property<&Player::get_health, &Player::set_health>("health")`。运行期选择成员时，可在分支中分别调用已绑定的登记代码。模块级全局变量、函数及捕获 lambda 的登记方式不变。
 - 自定义类型的名称和持久身份统一声明在 `caors::type_declaration_traits<T>::value`。包含 `caors/identity/type_declaration.h`，数学类型的声明由 `caors/integration/math_type_declaration.h` 提供。

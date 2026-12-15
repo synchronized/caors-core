@@ -3,11 +3,11 @@
 
 #include "caors/meta/detail/type/type_record.h"
 #include "caors/containers/vector.h"
-#include "caors/meta/detail/construction_record.h"
+#include "caors/meta/detail/construction/construction_record.h"
 #include "caors/meta/error.h"
 
 #include "caors/memory/resource.h"
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/property/property_record.h"
 #include "type_details.h"
 
 #include <algorithm>

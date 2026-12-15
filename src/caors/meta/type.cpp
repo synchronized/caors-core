@@ -2,8 +2,8 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/type.h"
-#include "caors/meta/detail/overload_set_record.h"
-#include "caors/meta/detail/property_record.h"
+#include "detail/method/overload_set_record.h"
+#include "caors/meta/detail/property/property_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/detail/type/resolve_native_type.h"
 #include "caors/meta/detail/type/type_record.h"

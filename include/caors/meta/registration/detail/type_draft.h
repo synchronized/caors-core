@@ -99,7 +99,9 @@ public:
 
   /** @brief 绑定成员或 getter/setter，返回借用类型候选的属性代理。用 property<nullptr, Setter>
    * 登记只写属性。外部类型可绑定以 const T& 读取、以 T& 写入的自由函数。 */
-  template <auto Member, auto Setter = nullptr> property_proxy property(std::string_view name) {
+  template <auto Member, auto Setter = nullptr>
+    requires(valid_property_binding<T, Member, Setter>())
+  property_proxy property(std::string_view name) {
     return declare_property(name, [&](string_name stored) {
       return detail::property_model<T, Member, Setter>::make(stored, pending_->resource());
     });
@@ -107,6 +109,7 @@ public:
 
   /** @brief 声明属性并在同一次调用中添加注解，等价于在属性代理上调用 operator()。 */
   template <auto Member, auto Setter = nullptr, typename M, typename... More>
+    requires(valid_property_binding<T, Member, Setter>())
   type_draft& property(std::string_view name, M&& annotation, More&&... rest) {
     return property<Member, Setter>(name)(std::forward<M>(annotation), std::forward<More>(rest)...);
   }
@@ -137,6 +140,16 @@ public:
     return {*this, *position};
   }
 
+  template <auto Method, typename M, typename... More>
+    requires(
+        std::same_as<
+            typename detail::callable_signature<std::remove_cv_t<decltype(Method)>>::class_type,
+            T> &&
+        Method != nullptr)
+  type_draft& method(std::string_view name, M&& annotation, More&&... rest) {
+    return method<Method>(name)(std::forward<M>(annotation), std::forward<More>(rest)...);
+  }
+
   /** @brief 按登记顺序添加枚举项。同值别名可分别附加类型化元数据。 */
   enum_value_proxy value(std::string_view name, T item)
     requires(std::is_enum_v<T> && cap::enumeration_traits<T>::enabled)
@@ -154,6 +167,12 @@ public:
       return {*this, 0};
     status_ = registration::add(*enumerators_, stored, item);
     return {*this, index};
+  }
+
+  template <typename M, typename... More>
+    requires(std::is_enum_v<T> && cap::enumeration_traits<T>::enabled)
+  type_draft& value(std::string_view name, T item, M&& annotation, More&&... rest) {
+    return value(name, item)(std::forward<M>(annotation), std::forward<More>(rest)...);
   }
 
   /** @brief 登记一个可公开、无歧义转换的直接基类，用于成员查找和宿主地址调整。 */
@@ -232,19 +251,24 @@ public:
       return {*this, 0};
     }
   }
-  template <typename... Parameters, typename M> type_draft& constructor(M&& annotation) {
-    return constructor<Parameters...>()(std::forward<M>(annotation));
+  template <typename... Parameters, typename M, typename... More>
+  type_draft& constructor(M&& annotation, More&&... rest) {
+    return constructor<Parameters...>()(std::forward<M>(annotation), std::forward<More>(rest)...);
   }
 
   /** @brief 登记返回 T 或 result<T,E> 的工厂，注解仅作用于选中的函数。 */
-  template <auto Factory> construction_proxy factory() {
+  template <auto Factory>
+    requires(std::is_function_v<std::remove_pointer_t<decltype(Factory)>> && Factory != nullptr)
+  construction_proxy factory() {
     if (!can_edit())
       return {*this, 0};
     return add_construction(
         detail::construction_record::make_factory<T, Factory>(*pending_->resource(), Factory));
   }
-  template <auto Factory, typename M> type_draft& factory(M&& annotation) {
-    return factory<Factory>()(std::forward<M>(annotation));
+  template <auto Factory, typename M, typename... More>
+    requires(std::is_function_v<std::remove_pointer_t<decltype(Factory)>> && Factory != nullptr)
+  type_draft& factory(M&& annotation, More&&... rest) {
+    return factory<Factory>()(std::forward<M>(annotation), std::forward<More>(rest)...);
   }
 
   /** @brief 将本地声明提交到构建器。成功后消耗候选，分配失败可继续编辑并重试。基类依赖在 build()

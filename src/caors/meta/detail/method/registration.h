@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/overload_set_record.h"
+#include "overload_set_record.h"
 #include "caors/meta/detail/type/type_record.h"
 
 #include <algorithm>

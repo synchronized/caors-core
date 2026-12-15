@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/containers/vector.h"
-#include "caors/meta/detail/construction_record.h"
+#include "caors/meta/detail/construction/construction_record.h"
 #include "caors/meta/detail/type/descriptor.h"
 #include "caors/meta/detail/type/type_record.h"
 #include "caors/meta/error.h"
@@ -10,7 +10,7 @@
 #include "../method/registration.h"
 #include "../type/type_details.h"
 #include "caors/memory/resource.h"
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/property/property_record.h"
 
 #include <algorithm>
 #include <iterator>

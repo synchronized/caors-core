@@ -3,8 +3,8 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/meta/detail/method_record.h"
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/method/method_record.h"
+#include "caors/meta/detail/property/property_record.h"
 #include "caors/meta/detail/type/descriptor_model.h"
 #include "caors/meta/property.h"
 #include "caors/meta/registration.h"
