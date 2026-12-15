@@ -9,6 +9,7 @@
 #include "caors/meta/type.h"
 
 #include <cstddef>
+#include <memory>
 #include <string_view>
 
 namespace caors::meta::detail {
@@ -17,6 +18,7 @@ class registry_state;
 template <typename T> class type_draft;
 class registry_access;
 struct type_record;
+struct type_record_deleter;
 
 } // namespace caors::meta::detail
 
@@ -24,7 +26,7 @@ namespace caors::meta {
 
 /** @brief registry 创建选项。 */
 struct registry_options {
-  /** @brief registry 内部状态使用的资源；为空时使用 CAORS process/library 资源。 */
+  /** @brief 资源须覆盖注册代和所有未提交草稿的生存期。为空时使用默认资源。 */
   caors::memory_resource* internal_resource = nullptr;
 };
 
@@ -73,7 +75,8 @@ private:
   template <typename T> friend class detail::type_draft;
 
   [[nodiscard]] error validate_type(const detail::type_record& pending) const;
-  [[nodiscard]] error stage_type(detail::type_record& pending);
+  [[nodiscard]] error
+  stage_type(std::unique_ptr<detail::type_record, detail::type_record_deleter>& pending);
   caors::memory_resource* state_resource_ = nullptr;
   detail::registry_state* state_ = nullptr;
 };

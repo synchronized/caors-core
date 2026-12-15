@@ -30,7 +30,7 @@ int main() {
     return 1;
   const auto type = registry->resolve<inventory>();
   meta::registry_builder next;
-  const meta::stable_type_id stable{inventory_id};
+  const caors::stable_type_id stable{inventory_id};
   if (next.type<inventory>(stable).property<&inventory::counts>("counts").commit().failed())
     return 2;
   const auto foreign = next.build();

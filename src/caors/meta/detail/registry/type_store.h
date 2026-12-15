@@ -4,9 +4,8 @@
 #pragma once
 
 #include "caors/containers/unordered_map.h"
-#include "caors/memory/unique_ptr.h"
 #include "caors/meta/build_diagnostic.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type/type_record.h"
 
 namespace caors::meta::detail {
 
@@ -23,7 +22,7 @@ public:
   const type_record* find(stable_type_id id) const;
   type_record* find_mutable(type_id id);
   error check_insert(const type_record& candidate) const;
-  error insert(type_record& candidate);
+  [[nodiscard]] error insert(type_record_ptr& pending);
   void rollback_insert(type_id id) noexcept;
   build_diagnostic validate_indices() const;
   auto size() const noexcept { return records_.size(); }
@@ -32,7 +31,7 @@ public:
 
 private:
   memory_resource* resource_;
-  caors::unordered_map<std::uint64_t, caors::unique_ptr<type_record>> records_;
+  caors::unordered_map<std::uint64_t, type_record_ptr> records_;
   caors::unordered_map<string_name, type_record*> names_;
   caors::unordered_map<stable_type_id, type_record*> stable_ids_;
 };

@@ -44,7 +44,7 @@ View 的 `index()` 在 valueless 状态返回空；`value()` 固定当前分支�
 
 ## 持久类型身份
 
-包含 `caors/identity/stable_type_id.h` 即可使用 `caors::stable_type_id`。旧 Meta 头和限定名转发到同一类型。
+包含 `caors/identity/stable_type_id.h` 即可使用 `caors::stable_type_id`。旧 Meta 转发头和限定名已移除，声明查询使用 `caors::declared_stable_type_id<T>()`。
 默认构造得到 nil，表示未指定。用 `caors::declared_stable_type_id<T>()` 读取[类型声明](traits.md)，
 或显式构造并传入宿主指定的类型 GUID。复制和比较无需分配。
 `std::hash` 用于进程内容器，持久化使用 `value()` 取得原 GUID。
@@ -448,7 +448,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 覆盖标准绑定的元素映射、键视图或类型配置后，原模型的批量操作自动失效；适配器可以在绑定上提供自己的选择函数。
 手工装配绑定时，`data.select_bulk(binding)` 可返回本绑定的操作表，或返回空指针表示不提供。映射和集合的整批恢复需要同时提供 `first_duplicate` 与 `replace`，前者使用目标容器的键等价规则，返回首个冲突下标或键数。身份序列的 `data.select_replace(sequence, identity)` 还接收位置绑定，只有两者描述同一组元素时才应返回安装函数。自定义表及其回调应活过借用该绑定的注册代。调用方和共享库须用同一版能力头文件重新编译。
 
-`meta/detail/type/descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type_record.h` 定义注册代拥有的记录。`meta::type` 同时借用原生描述、可选注册记录及所属注册表。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
+`meta/detail/type/descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type/type_record.h` 定义原生描述与注册代共用的记录类型。`meta::type` 借用一份记录和可选的注册表。默认记录内嵌在静态描述中，不分配详情。有效草稿在创建时分配登记节点，提交成功仅转移所有权，丢弃或查重失败的草稿也会承担这次分配。自定义资源须活过所有草稿及其注册代。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
 
 #### 能力协议与绑定
 

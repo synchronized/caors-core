@@ -23,7 +23,7 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
 
   const caors::meta::type vec3_type = registry.resolve<caors::math::vec3>();
   REQUIRE(vec3_type);
-  constexpr caors::meta::stable_type_id stable{
+  constexpr caors::stable_type_id stable{
       caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56")};
   CHECK(vec3_type.same_context_type(registry.resolve(stable)));
   CHECK(other.resolve(stable).same_context_type(other.resolve<glm::vec3>()));

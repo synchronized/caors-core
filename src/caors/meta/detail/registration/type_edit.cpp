@@ -4,7 +4,7 @@
 #include "caors/containers/vector.h"
 #include "caors/meta/detail/construction_record.h"
 #include "caors/meta/detail/type/descriptor.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type/type_record.h"
 #include "caors/meta/error.h"
 
 #include "../method/registration.h"

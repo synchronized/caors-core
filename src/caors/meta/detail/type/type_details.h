@@ -7,7 +7,7 @@
 #include "caors/meta/detail/construction_record.h"
 #include "caors/meta/detail/overload_set_record.h"
 #include "caors/meta/detail/property_record.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type/type_record.h"
 
 #include <iterator>
 

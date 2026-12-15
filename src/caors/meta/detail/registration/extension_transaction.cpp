@@ -50,8 +50,8 @@ build_diagnostic extension_transaction::apply(extension_queue& extensions) {
     target.extension = batches.size() - 1;
     auto* record = state.types.find_mutable(id);
     if (!record) {
-      detail::type_record implicit{id, batch.name, state.resource};
-      auto status = implicit.set_static_data(&batch.native);
+      auto implicit = make_type_record(id, batch.name, state.resource);
+      auto status = implicit->set_static_data(&batch.native);
       if (status.ok())
         status = state.types.insert(implicit);
       if (status.failed()) {

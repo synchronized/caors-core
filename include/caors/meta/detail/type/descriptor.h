@@ -7,7 +7,7 @@
 #include "caors/identity/string_name.h"
 #include "caors/identity/type_id.h"
 #include "caors/meta/cap/detail/capability_storage.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type/type_record.h"
 #include "caors/meta/native_type_ops.h"
 #include <span>
 

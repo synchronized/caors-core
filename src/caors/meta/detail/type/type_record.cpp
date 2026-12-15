@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type/type_record.h"
 #include "caors/containers/vector.h"
 #include "caors/meta/detail/construction_record.h"
 #include "caors/meta/error.h"
@@ -11,89 +11,28 @@
 #include "type_details.h"
 
 #include <algorithm>
-#include <iterator>
+#include <exception>
 #include <utility>
 
 namespace caors::meta::detail {
 
-type_record::type_record(type_id type_key, string_name type_name, caors::memory_resource* resource)
-    : id(type_key), name(type_name),
-      resource_(resource != nullptr ? resource : &caors::default_resource()) {}
-
-type_record::type_record(type_record&& other) noexcept
-    : descriptor(other.descriptor), id(other.id), name(other.name), stable_id(other.stable_id),
-      resource_(other.resource_), details_(std::exchange(other.details_, nullptr)) {}
-
-type_record& type_record::operator=(type_record&& other) noexcept {
-  if (this != &other) {
-    if (details_ != nullptr) {
-      caors::destroy(details_, resource_);
-    }
-    id = other.id;
-    name = other.name;
-    stable_id = other.stable_id;
-    descriptor = other.descriptor;
-    resource_ = other.resource_;
-    details_ = std::exchange(other.details_, nullptr);
-  }
-  return *this;
+type_record_ptr make_type_record(type_id id, string_name name, memory_resource* resource) {
+  auto* resolved = resource ? resource : &caors::default_resource();
+  return type_record_ptr{
+      caors::make<type_record>(resolved, type_record::allocation_key{}, id, name, resolved)};
 }
 
-type_record::~type_record() {
-  if (details_ != nullptr) {
-    caors::destroy(details_, resource_);
-  }
-}
-
-void type_record::rebind_resource(caors::memory_resource* resource) {
-  caors::memory_resource* resolved = resource != nullptr ? resource : &caors::default_resource();
-  if (resolved == resource_) {
+void type_record_deleter::operator()(type_record* record) const noexcept {
+  if (!record)
     return;
-  }
-
-  if (details_ == nullptr) {
-    resource_ = resolved;
-    return;
-  }
-
-  auto replacement = caors::make_unique<type_details>(resolved, resolved);
-  replacement->bases = details_->bases;
-
-  // 条目容器使用目标资源，擦除载荷保留原有资源和移动语义。
-  auto& source = details_->annotations;
-  auto& target = replacement->annotations;
-  target.entries_.reserve(source.entries_.size());
-  replacement->properties.reserve(details_->properties.size());
-  replacement->methods.reserve(details_->methods.size());
-  replacement->nested_types.reserve(details_->nested_types.size());
-  replacement->capabilities.reserve(details_->capabilities.size());
-  replacement->construction_records.reserve(details_->construction_records.size());
-  replacement->properties.insert(replacement->properties.end(),
-                                 std::make_move_iterator(details_->properties.begin()),
-                                 std::make_move_iterator(details_->properties.end()));
-  replacement->methods.insert(replacement->methods.end(),
-                              std::make_move_iterator(details_->methods.begin()),
-                              std::make_move_iterator(details_->methods.end()));
-
-  replacement->nested_types.insert(replacement->nested_types.end(),
-                                   std::make_move_iterator(details_->nested_types.begin()),
-                                   std::make_move_iterator(details_->nested_types.end()));
-  replacement->capabilities.insert(replacement->capabilities.end(),
-                                   std::make_move_iterator(details_->capabilities.begin()),
-                                   std::make_move_iterator(details_->capabilities.end()));
-
-  replacement->construction_records.insert(
-      replacement->construction_records.end(),
-      std::make_move_iterator(details_->construction_records.begin()),
-      std::make_move_iterator(details_->construction_records.end()));
-  for (auto& entry : source.entries_)
-    target.entries_.push_back(std::move(entry));
-  caors::destroy(details_, resource_);
-  details_ = replacement.release();
-  resource_ = resolved;
+  auto* resource = record->resource_;
+  caors::destroy(record->details_, resource);
+  caors::destroy(record, resource);
 }
 
 type_details& type_record::ensure_details() {
+  if (!resource_)
+    std::terminate();
   if (details_ == nullptr) {
     details_ = caors::make<type_details>(resource_, resource_);
   }

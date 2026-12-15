@@ -13,7 +13,7 @@
 namespace {
 namespace ser = caors::serialization;
 namespace meta = caors::meta;
-using id_type = meta::stable_type_id;
+using id_type = caors::stable_type_id;
 struct actor {};
 constexpr id_type identity{caors::guid::literal("78618fa3-3339-46df-a002-93245574c021")};
 

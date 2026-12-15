@@ -204,11 +204,10 @@ private:
   public:
     item_model(batch_item_kind kind_value, type_id id_value, caors::string_name name_value,
                Builder&& builder_value)
-        : builder(std::move(builder_value)), kind_(kind_value), id_(id_value), name_(name_value) {}
+        : builder(std::move(builder_value)), kind_(kind_value), id_(id_value), name_(name_value),
+          stable_id_(builder.pending_ ? builder.pending_->stable_id : stable_type_id{}) {}
 
-    [[nodiscard]] stable_type_id stable_id() const noexcept override {
-      return builder.pending_.stable_id;
-    }
+    [[nodiscard]] stable_type_id stable_id() const noexcept override { return stable_id_; }
     [[nodiscard]] error commit() override { return builder.commit(); }
     [[nodiscard]] error validate() override { return builder.validate(); }
     [[nodiscard]] batch_item_kind kind() const noexcept override { return kind_; }
@@ -221,6 +220,7 @@ private:
     batch_item_kind kind_ = batch_item_kind::type;
     type_id id_{};
     caors::string_name name_{};
+    stable_type_id stable_id_{};
   };
 
   template <typename Builder>

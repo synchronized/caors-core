@@ -5,7 +5,7 @@
 
 #include "caors/containers/vector.h"
 #include "caors/meta/build_diagnostic.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type/type_record.h"
 
 namespace caors::meta::detail {
 

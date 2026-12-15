@@ -58,39 +58,45 @@ error type_store::check_insert(const type_record& candidate) const {
   return {};
 }
 
-error type_store::insert(type_record& candidate) {
-  if (auto status = check_insert(candidate); status.failed())
+error type_store::insert(type_record_ptr& pending) {
+  if (!pending || pending->resource() != resource_)
+    return registration_errc::invalid_argument;
+  if (auto status = check_insert(*pending); status.failed())
     return status;
-  candidate.rebind_resource(resource_);
-  auto record = caors::make_unique<type_record>(resource_);
-  auto [position, inserted] = records_.try_emplace(candidate.id.value(), std::move(record));
-  if (!inserted) {
-    return {registration_errc::duplicate_id};
+
+  auto [position, inserted] = records_.try_emplace(pending->id.value());
+  if (!inserted)
+    return registration_errc::duplicate_id;
+
+  // 空槽仅在串行构建中可见。失败时只撤销本次插入，候选仍归草稿所有。
+  struct rollback {
+    type_store& store;
+    decltype(records_)::iterator slot;
+    type_record* candidate;
+    bool named = false;
+    bool identified = false;
+    ~rollback() {
+      if (slot->second)
+        return;
+      if (identified)
+        store.stable_ids_.erase(candidate->stable_id);
+      if (named)
+        store.names_.erase(candidate->name);
+      store.records_.erase(slot);
+    }
+  } undo{*this, position, pending.get()};
+
+  if (pending->name) {
+    undo.named = names_.try_emplace(pending->name, pending.get()).second;
+    if (!undo.named)
+      return registration_errc::duplicate_name;
   }
-
-  type_record* stored = position->second.get();
-#if CAORS_HAS_EXCEPTIONS
-  try {
-#endif
-    if (candidate.name)
-      names_.emplace(candidate.name, stored);
-    if (candidate.stable_id)
-      stable_ids_.emplace(candidate.stable_id, stored);
-#if CAORS_HAS_EXCEPTIONS
-  } catch (...) {
-    // 索引节点可能分别分配，完整发布前必须同时撤销已写入的索引与记录。
-    if (candidate.stable_id)
-      stable_ids_.erase(candidate.stable_id);
-    if (candidate.name)
-      names_.erase(candidate.name);
-    records_.erase(position);
-    throw;
+  if (pending->stable_id) {
+    undo.identified = stable_ids_.try_emplace(pending->stable_id, pending.get()).second;
+    if (!undo.identified)
+      return registration_errc::duplicate_guid;
   }
-#endif
-
-  // 所有索引均已分配，以无异常移动移交完整候选。
-  *stored = std::move(candidate);
-
+  position->second = std::move(pending);
   return {};
 }
 

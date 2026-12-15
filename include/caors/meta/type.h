@@ -12,7 +12,7 @@
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/native_type_ops.h"
-#include "caors/meta/stable_type_id.h"
+#include "caors/identity/stable_type_id.h"
 #include "caors/meta/value/any_ref_fwd.h"
 
 #include <cstddef>

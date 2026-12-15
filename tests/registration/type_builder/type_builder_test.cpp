@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/config.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/meta/error.h"
 #include "caors/serialization/metadata.h"
 #if CAORS_HAS_EXCEPTIONS
@@ -15,6 +16,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <type_traits>
 #include <typeinfo>
 
 namespace {
@@ -180,37 +182,151 @@ TEST_CASE("registration - type builder validate reports frozen registry", "[regi
 }
 
 #if CAORS_HAS_EXCEPTIONS
-TEST_CASE("Schema 注册分配失败时撤销所有索引，再次注册可成功", "[registration]") {
-  using namespace caors;
-  constexpr auto id = guid::literal("370adbad-d465-4b21-b676-3be2568837e0");
-  constexpr auto name = "test.schema.atomic";
-  for (std::size_t attempt = 1;; ++attempt) {
-    tests::failing_resource resource;
-    meta::registry_builder registry_builder{meta::registry_options{.internal_resource = &resource}};
-    auto make = [&] {
-      auto builder =
-          registry_builder.type<registration_validate_type>(caors::stable_type_id{id}, name);
-      builder.property("value", &registration_validate_type::value, caors::serialization::field{})
-          .metadata(caors::serialization::record{});
-      return builder;
-    };
-    auto builder = make();
-    resource.fail_at = resource.allocations + attempt;
-    try {
-      const auto status = builder.commit();
-      REQUIRE(status.ok());
-      break;
-    } catch (const std::bad_alloc&) {
-      REQUIRE(builder.validate().ok());
-      REQUIRE(builder.commit().ok());
-      const auto owner = registry_builder.build().value();
-      const auto& registry = *owner;
-      CHECK(registry.find_type(caors::stable_type_id{id})
-                .same_context_type(registry.find_type(name)));
-      CHECK(registry.find_type(type_id_of<registration_validate_type>())
-                .same_context_type(registry.find_type(name)));
-      REQUIRE(registry.find_type(name).metadata().find<serialization::record>());
+namespace {
+using namespace caors;
+using meta::detail::type_access;
+using meta::detail::type_record;
+using meta::detail::type_record_ptr;
+
+static_assert(std::is_trivially_destructible_v<type_record>);
+static_assert(std::is_trivially_destructible_v<meta::detail::type_descriptor>);
+static_assert(!std::is_move_constructible_v<type_record>);
+static_assert(!std::is_copy_constructible_v<type_record>);
+static_assert(std::is_nothrow_move_constructible_v<type_record_ptr>);
+static_assert(std::is_nothrow_move_assignable_v<type_record_ptr>);
+static_assert(sizeof(meta::type) == 2 * sizeof(void*));
+
+TEST_CASE("草稿创建失败、丢弃和构建器失效都归还原资源", "[registration][record]") {
+  tests::failing_resource resource;
+  {
+    meta::registry_builder builder{{&resource}};
+    const auto baseline = resource.bytes_in_use;
+    const auto before = resource.allocations;
+    CHECK(builder.type<int>("").validate().failed());
+    CHECK(resource.allocations == before);
+    resource.fail_at = before + 1;
+    REQUIRE_THROWS_AS(builder.type<int>(), std::bad_alloc);
+    CHECK(resource.bytes_in_use == baseline);
+    {
+      auto draft = builder.type<int>();
+      REQUIRE(draft.validate().ok());
+      CHECK(resource.bytes_in_use == baseline + sizeof(type_record));
     }
+    CHECK(resource.bytes_in_use == baseline);
+    {
+      auto draft = builder.type<int>();
+      resource.fail_at = resource.allocations + 1;
+      REQUIRE_THROWS_AS(draft.metadata(3), std::bad_alloc);
+      draft.metadata(4);
+      REQUIRE(draft.validate().ok());
+      CHECK(resource.bytes_in_use > baseline + sizeof(type_record));
+    }
+    CHECK(resource.bytes_in_use == baseline);
+  }
+  CHECK(resource.bytes_in_use == 0);
+  {
+    auto expired = [&] {
+      meta::registry_builder builder{{&resource}};
+      auto draft = builder.type<int>();
+      draft.metadata(7);
+      return draft;
+    }();
+    CHECK(expired.validate().failed());
+    CHECK(expired.commit().failed());
+  }
+  CHECK(resource.bytes_in_use == 0);
+}
+
+TEST_CASE("移动或提交后的代理不能更改已经移交的记录", "[registration][record]") {
+  meta::registry_builder builder;
+  auto source = builder.type<registration_actor>();
+  auto old = source.property<&registration_actor::value>("value");
+  auto target = std::move(source);
+  old(7);
+  CHECK(source.validate().failed());
+  CHECK(source.commit().failed());
+  auto proxy = target.method<&registration_actor::set_value>("set");
+  REQUIRE(target.commit().ok());
+  proxy(9);
+  CHECK(target.commit().failed());
+  const auto owner = builder.build().value();
+  const auto type = owner.resolve<registration_actor>();
+  REQUIRE(type.find_property("value"));
+  CHECK_FALSE(type.find_property("value").metadata().find<int>());
+}
+
+TEST_CASE("索引分配失败保留草稿地址、编辑能力和已有声明", "[registration][record]") {
+  constexpr stable_type_id id{guid::literal("370adbad-d465-4b21-b676-3be2568837e0")};
+  constexpr auto name = "test.schema.atomic";
+  std::size_t count = 0;
+  for (std::size_t attempt = 0; attempt <= count; ++attempt) {
+    tests::failing_resource resource;
+    {
+      meta::registry_builder builder{{&resource}};
+      auto draft = builder.type<registration_validate_type>(id, name);
+      const auto* address = resource.last_allocation;
+      draft.property("value", &registration_validate_type::value, serialization::field{})
+          .metadata(serialization::record{});
+      const auto before = resource.allocations;
+      if (attempt) {
+        resource.fail_at = before + attempt;
+        REQUIRE_THROWS_AS(draft.commit(), std::bad_alloc);
+        REQUIRE(draft.validate().ok());
+        draft.metadata(42);
+      }
+      REQUIRE(draft.commit().ok());
+      if (!attempt) {
+        count = resource.allocations - before;
+        REQUIRE(count >= 3);
+      }
+      CHECK(draft.validate().failed());
+      CHECK(draft.commit().failed());
+      CHECK(builder.type<registration_actor>(id, "conflict").commit() ==
+            meta::registration_errc::duplicate_guid);
+      CHECK(builder.type<duplicate_field_annotation_actor>(name).commit() ==
+            meta::registration_errc::duplicate_name);
+      CHECK(builder.type<registration_validate_type>(name).commit() ==
+            meta::registration_errc::duplicate_id);
+      // 扩表不能改变已提交节点的地址。
+      auto append = [&]<typename... T>() { return (builder.type<T>().commit().ok() && ...); };
+      REQUIRE((append.operator()<int, long, short, float, double, unsigned, bool, char>()));
+      const auto owner = builder.build().value();
+      const auto value = owner.resolve(id);
+      REQUIRE(type_access::registered_record_of(value) == address);
+      CHECK(type_access::registered_record_of(owner.resolve(name)) == address);
+      CHECK(type_access::registered_record_of(owner.resolve<registration_validate_type>()) ==
+            address);
+      CHECK(type_access::registered_record_of(
+                owner.resolve(type_id_of<registration_validate_type>())) == address);
+      REQUIRE(value.metadata().find<serialization::record>());
+      REQUIRE(value.find_property("value").metadata().find<serialization::field>());
+      if (attempt) {
+        REQUIRE(value.metadata().find<int>());
+        CHECK(*value.metadata().find<int>() == 42);
+      }
+    }
+    CHECK(resource.bytes_in_use == 0);
   }
 }
+TEST_CASE("隐式登记无法提交时释放详情并恢复先前扩展", "[registration][record]") {
+  tests::failing_resource resource;
+  {
+    meta::registry_builder builder{{&resource}};
+    REQUIRE(builder.extend<registration_actor>().metadata(17).commit().ok());
+    REQUIRE(builder.extend<registration_actor>().property("value", 23).commit().ok());
+    REQUIRE_FALSE(builder.build());
+    auto draft = builder.type<registration_actor>();
+    draft.property("value", &registration_actor::value);
+    REQUIRE(draft.commit().ok());
+    const auto generation = builder.build().value();
+    const auto type = generation.resolve<registration_actor>();
+    REQUIRE(type.metadata().find<int>());
+    CHECK(*type.metadata().find<int>() == 17);
+    const auto property = type.find_property("value");
+    REQUIRE(property.metadata().find<int>());
+    CHECK(*property.metadata().find<int>() == 23);
+  }
+  CHECK(resource.bytes_in_use == 0);
+}
+} // namespace
 #endif

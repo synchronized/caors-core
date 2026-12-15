@@ -13,6 +13,7 @@ namespace caors::tests {
 // 单线程分配故障注入；计数包含失败的那次申请。
 class failing_resource final : public std::pmr::memory_resource {
 public:
+  void* last_allocation = nullptr;
   std::size_t allocations{};
   std::size_t bytes_in_use{};
   std::size_t fail_at = std::numeric_limits<std::size_t>::max();
@@ -22,6 +23,7 @@ private:
     if (++allocations == fail_at)
       throw std::bad_alloc{};
     void* ptr = std::pmr::new_delete_resource()->allocate(bytes, alignment);
+    last_allocation = ptr;
     bytes_in_use += bytes;
     return ptr;
   }

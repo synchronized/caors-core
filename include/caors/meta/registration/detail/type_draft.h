@@ -88,7 +88,7 @@ public:
   {
     (void)declare_property(name, [&](string_name stored) {
       return registration::detail::make_accessor_property_record<T>(stored, getter, setter,
-                                                                  pending_.resource());
+                                                                    pending_->resource());
     });
     return *this;
   }
@@ -97,7 +97,7 @@ public:
   template <typename Getter> type_draft& property_readonly(std::string_view name, Getter getter) {
     (void)declare_property(name, [&](string_name stored) {
       return registration::detail::make_readonly_property_record<T>(stored, getter,
-                                                                  pending_.resource());
+                                                                    pending_->resource());
     });
     return *this;
   }
@@ -111,7 +111,7 @@ public:
       status_ = {meta::registration_errc::invalid_type};
     } else {
       (void)add_construction(meta::detail::construction_record::make_resource_factory<T>(
-          *pending_.resource(), construct, destroy));
+          *pending_->resource(), construct, destroy));
     }
     return *this;
   }
@@ -125,8 +125,8 @@ public:
     auto stored = string_name::try_intern(name, status_);
     if (status_.failed())
       return *this;
-    auto record = detail::make_method_record<T>(stored, member, pending_.resource());
-    auto position = pending_.add_method_overload(std::move(record));
+    auto record = detail::make_method_record<T>(stored, member, pending_->resource());
+    auto position = pending_->add_method_overload(std::move(record));
     if (!position) {
       status_ = position.error();
       return *this;
@@ -141,14 +141,14 @@ public:
     auto target = writable_registry();
     if (!target || (enumerators_ && !cap::enumeration::validate(*enumerators_)))
       return registration_errc::invalid_argument;
-    return target->validate_type(pending_);
+    return target->validate_type(*pending_);
   }
   [[nodiscard]] error status() const noexcept { return status_; }
 
   /** @brief 声明逻辑基类，仅提供身份关系。安全地址转换请使用 base<Base>()。 */
   type_draft& base(type_id id) {
     if (can_edit())
-      status_ = pending_.add_base({id});
+      status_ = pending_->add_base({id});
     return *this;
   }
 
@@ -159,13 +159,13 @@ public:
   type_draft& nested(std::string_view name, type_id id) {
     if (!can_edit())
       return *this;
-    if (!id || id == pending_.id || name.empty()) {
+    if (!id || id == pending_->id || name.empty()) {
       status_ = registration_errc::invalid_type;
       return *this;
     }
     auto stored = string_name::try_intern(name, status_);
     if (status_.ok())
-      status_ = pending_.add_nested_type({stored, id});
+      status_ = pending_->add_nested_type({stored, id});
     return *this;
   }
 
@@ -173,7 +173,7 @@ public:
    * 登记只写属性。外部类型可绑定以 const T& 读取、以 T& 写入的自由函数。 */
   template <auto Member, auto Setter = nullptr> property_proxy property(std::string_view name) {
     return declare_property(name, [&](string_name stored) {
-      return detail::property_model<T, Member, Setter>::make(stored, pending_.resource());
+      return detail::property_model<T, Member, Setter>::make(stored, pending_->resource());
     });
   }
 
@@ -200,8 +200,8 @@ public:
     const auto stored = string_name::try_intern(name, status_);
     if (status_.failed())
       return {*this, {}};
-    auto record = detail::make_method_record<T>(stored, Method, pending_.resource());
-    const auto position = pending_.add_method_overload(std::move(record));
+    auto record = detail::make_method_record<T>(stored, Method, pending_->resource());
+    const auto position = pending_->add_method_overload(std::move(record));
     if (!position) {
       status_ = position.error();
       return {*this, {}};
@@ -233,7 +233,7 @@ public:
     requires(std::derived_from<T, Base> && !std::same_as<T, Base>)
   type_draft& base() {
     if (can_edit())
-      status_ = pending_.add_base(detail::parent_cast_ops_for<T, Base>());
+      status_ = pending_->add_base(detail::parent_cast_ops_for<T, Base>());
     return *this;
   }
 
@@ -247,7 +247,7 @@ public:
     const auto key = type_id_of<host>();
     using declarations = cap::detail::owned_candidate_declarations;
     if (!candidates_)
-      candidates_ = install_data(type_id_of<declarations>(), declarations{pending_.resource()});
+      candidates_ = install_data(type_id_of<declarations>(), declarations{pending_->resource()});
     if (!candidates_)
       return *this;
     if (candidates_->find(key)) {
@@ -284,7 +284,7 @@ public:
   template <typename M, typename... Args> type_draft& emplace_metadata(Args&&... args) {
     if (can_edit())
       status_ =
-          detail::emplace_type_metadata<T, M>(pending_.annotations(), std::forward<Args>(args)...);
+          detail::emplace_type_metadata<T, M>(pending_->annotations(), std::forward<Args>(args)...);
     return *this;
   }
 
@@ -298,7 +298,7 @@ public:
                       std::is_const_v<std::remove_reference_t<Parameters>>)) &&
                    ...)) {
       return add_construction(
-          detail::construction_record::make_constructor<T, Parameters...>(*pending_.resource()));
+          detail::construction_record::make_constructor<T, Parameters...>(*pending_->resource()));
     } else {
       status_ = registration_errc::invalid_type;
       return {*this, 0};
@@ -313,7 +313,7 @@ public:
     if (!can_edit())
       return {*this, 0};
     return add_construction(
-        detail::construction_record::make_factory<T, Factory>(*pending_.resource(), Factory));
+        detail::construction_record::make_factory<T, Factory>(*pending_->resource(), Factory));
   }
   template <auto Factory, typename M> type_draft& factory(M&& annotation) {
     return factory<Factory>()(std::forward<M>(annotation));
@@ -330,8 +330,11 @@ public:
     if (enumerators_ && !cap::enumeration::validate(*enumerators_))
       return registration_errc::invalid_argument;
     const auto status = target->stage_type(pending_);
-    if (status.ok())
+    if (status.ok()) {
+      candidates_ = nullptr;
+      enumerators_ = nullptr;
       registry_.reset();
+    }
     return status;
   }
 
@@ -354,7 +357,7 @@ private:
     const auto stored = string_name::try_intern(name, status_);
     if (status_.failed())
       return {*this, 0};
-    auto index = pending_.add_property(make(stored));
+    auto index = pending_->add_property(make(stored));
     if (!index) {
       status_ = index.error();
       return {*this, 0};
@@ -370,19 +373,19 @@ private:
                   "Property member pointer owner must match builder type");
     return declare_property(name, [&](string_name stored) {
       return registration::detail::make_property_record(*writable_registry(), stored, type_name,
-                                                      member, pending_.resource());
+                                                        member, pending_->resource());
     });
   }
 
   template <typename Data> Data* install_data(type_id key, Data data) {
-    auto owned = cap::detail::make_owned_capability(std::move(data), pending_.resource());
+    auto owned = cap::detail::make_owned_capability(std::move(data), pending_->resource());
     auto* value = &owned->value();
-    status_ = pending_.add_owned_capability(key, std::move(owned));
+    status_ = pending_->add_owned_capability(key, std::move(owned));
     return status_.failed() ? nullptr : value;
   }
 
   construction_proxy add_construction(detail::construction_record signature) {
-    const auto index = pending_.add_construction(std::move(signature));
+    const auto index = pending_->add_construction(std::move(signature));
     if (!index) {
       status_ = index.error();
       return {*this, 0};
@@ -392,7 +395,7 @@ private:
 
   [[nodiscard]] std::shared_ptr<registry> writable_registry() const {
     auto target = registry_.lock();
-    return target && !target->frozen() ? target : nullptr;
+    return pending_ && target && !target->frozen() ? target : nullptr;
   }
 
   bool can_edit() {
@@ -412,17 +415,17 @@ private:
                   "Method options require a method declaration");
     if constexpr (std::same_as<entry_type, allow_mutable_borrow>) {
       static_assert(Target == detail::proxy_target::property);
-      return pending_.property_at(index).enable_mutable_borrow()
+      return pending_->property_at(index).enable_mutable_borrow()
                  ? error{}
                  : error{registration_errc::invalid_field};
     } else if constexpr (Target == detail::proxy_target::method) {
-      return registration::detail::apply_method_entry(pending_.method_at(index),
+      return registration::detail::apply_method_entry(pending_->method_at(index),
                                                       std::forward<M>(entry));
     } else if constexpr (Target == detail::proxy_target::property) {
-      auto& metadata = pending_.property_at(index).mutable_metadata();
+      auto& metadata = pending_->property_at(index).mutable_metadata();
       return metadata.template emplace<M>(std::forward<M>(entry));
     } else if constexpr (Target == detail::proxy_target::construction) {
-      return pending_.construction_metadata(index).template emplace<M>(std::forward<M>(entry));
+      return pending_->construction_metadata(index).template emplace<M>(std::forward<M>(entry));
     } else {
       return detail::enumeration_registration<T>::annotate(*enumerators_, index,
                                                            std::forward<M>(entry));
@@ -431,21 +434,20 @@ private:
 
   type_draft(const std::shared_ptr<registry>& target, stable_type_id stable_id,
              result<string_name> name)
-      : status_(name ? error{} : name.error()), registry_(target),
-        pending_(type_id_of<T>(), name.value_or(string_name{}),
-                 target ? target->internal_resource() : nullptr) {
+      : status_(name ? error{} : name.error()), registry_(target) {
     if (status_.failed())
       return;
-    if (!target) {
+    if (!target || target->frozen() || !*name) {
       status_ = registration_errc::invalid_argument;
       return;
     }
-    pending_.stable_id = stable_id;
-    status_ = pending_.set_static_data(detail::type_descriptor_of<T>());
+    pending_ = make_type_record(type_id_of<T>(), *name, target->internal_resource());
+    pending_->stable_id = stable_id;
+    status_ = pending_->set_static_data(detail::type_descriptor_of<T>());
   }
   error status_;
   std::weak_ptr<registry> registry_;
-  detail::type_record pending_;
+  detail::type_record_ptr pending_;
   // 数据由 pending_ 拥有，候选可跨多次编辑和提交尝试使用同一份声明。
   cap::detail::owned_candidate_declarations* candidates_ = nullptr;
   cap::binding<cap::enumeration>* enumerators_ = nullptr;

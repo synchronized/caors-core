@@ -6,7 +6,7 @@
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/detail/type/resolve_native_type.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type/type_record.h"
 #include "caors/meta/method.h"
 #include "caors/meta/native_type_ops.h"
 #include "caors/meta/property.h"

@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <utility>
 
 namespace caors::meta::detail {
@@ -40,25 +41,42 @@ struct nested_type_record {
   [[nodiscard]] constexpr bool valid() const noexcept { return name && nested_type; }
 };
 
+/** @brief 仅销毁工厂分配的登记节点及其可选详情。 */
+struct type_record_deleter {
+  CAORS_API void operator()(type_record* record) const noexcept;
+};
+
+using type_record_ptr = std::unique_ptr<type_record, type_record_deleter>;
+
+/** @brief 在指定资源中创建地址固定的候选。资源须覆盖草稿和注册代的生存期。 */
+[[nodiscard]] CAORS_API type_record_ptr make_type_record(type_id id, string_name name,
+                                                         memory_resource* resource);
+
 /**
  * @brief 原生描述内嵌的默认记录或注册表拥有的登记记录。
  *
- * 类型注册 builder 会在调用模块中构造临时记录，因此共享库构建必须导出其非模板操作。登记记录
- * 由 CAORS runtime 接管，调用方不应直接依赖该 detail 类型。
+ * 草稿与注册表通过独占指针移交同一节点。默认记录未绑定资源，不具备编辑权限。
  */
-struct CAORS_API type_record {
+struct CAORS_API type_record final {
+private:
+  struct allocation_key {
+    explicit allocation_key() = default;
+  };
+  friend CAORS_API type_record_ptr make_type_record(type_id, string_name, memory_resource*);
+  friend struct type_record_deleter;
+
+public:
   const type_descriptor* descriptor = nullptr;
   type_id id{};
   string_name name{};
   stable_type_id stable_id{};
 
-  type_record() noexcept = default;
-  type_record(type_id type_key, string_name type_name, caors::memory_resource* resource = nullptr);
-  type_record(const type_record& other) = delete;
-  type_record& operator=(const type_record& other) = delete;
-  type_record(type_record&&) noexcept;
-  type_record& operator=(type_record&&) noexcept;
-  ~type_record();
+  type_record(allocation_key, type_id key, string_name label, memory_resource* resource) noexcept
+      : id(key), name(label), resource_(resource) {}
+  type_record(const type_record&) = delete;
+  type_record& operator=(const type_record&) = delete;
+  type_record(type_record&&) = delete;
+  type_record& operator=(type_record&&) = delete;
 
   [[nodiscard]] std::span<const parent_cast_ops> bases() const noexcept;
 
@@ -90,10 +108,6 @@ private:
   template <typename T> friend class type_draft;
   friend struct extension_entry;
   friend class extension_transaction;
-  friend class type_store;
-
-  /** @brief 将记录拥有的动态存储迁移到指定注册表资源。 */
-  void rebind_resource(caors::memory_resource* resource);
 
   [[nodiscard]] error add_base(parent_cast_ops base);
   [[nodiscard]] error set_static_data(const type_descriptor* fallback) noexcept;
@@ -112,7 +126,7 @@ private:
 
   [[nodiscard]] type_details& ensure_details();
 
-  caors::memory_resource* resource_ = &caors::default_resource();
+  caors::memory_resource* resource_ = nullptr;
   type_details* details_ = nullptr;
 };
 

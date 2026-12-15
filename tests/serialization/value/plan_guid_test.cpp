@@ -96,7 +96,6 @@ namespace {
 struct persistent_actor {};
 struct competing_actor {};
 using persistent_id = caors::stable_type_id;
-static_assert(std::is_same_v<persistent_id, caors::meta::stable_type_id>);
 constexpr auto actor_guid = caors::guid::literal("78618fa3-3339-46df-a002-93245574c021");
 static_assert(sizeof(persistent_id) == sizeof(caors::guid));
 static_assert(alignof(persistent_id) == alignof(caors::guid));
@@ -110,9 +109,9 @@ template <> struct caors::stable_type_id_traits<persistent_actor> {
 
 TEST_CASE("持久类型身份沿用声明值，改名后在新注册代重新绑定", "[serialization][stable]") {
   using namespace caors::meta;
-  constexpr auto id = declared_stable_type_id<const persistent_actor&>();
+  constexpr auto id = caors::declared_stable_type_id<const persistent_actor&>();
   static_assert(id.value() == actor_guid);
-  static_assert(!declared_stable_type_id<competing_actor>());
+  static_assert(!caors::declared_stable_type_id<competing_actor>());
   static_assert(id > persistent_id{});
   CHECK(std::hash<persistent_id>{}(id) == caors::guid_hash{}(actor_guid));
   registry_builder first, second, conflict;
