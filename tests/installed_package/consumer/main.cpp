@@ -178,8 +178,8 @@ concept replaceable_default_resource =
     requires(R* resource) { set_default_memory_resource(resource); };
 static_assert(!replaceable_default_resource<caors::callback_memory_resource>);
 static_assert(std::is_same_v<caors::vector<int, std::allocator<int>>, std::vector<int>>);
-static_assert(caors::type_name_traits<caors::string>::value == "caors.string");
-static_assert(caors::declared_type_guid<const int&>().is_nil());
+static_assert(caors::declared_type_name<caors::string>() == "caors.string");
+static_assert(!caors::declared_stable_type_id<const int&>());
 static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);
 
 struct consumer_record {

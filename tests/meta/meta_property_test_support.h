@@ -47,8 +47,8 @@ template <typename T> struct custom_sequence {
 
 namespace caors {
 
-template <> struct type_name_traits<test_meta::named_field_value> {
-  static constexpr std::string_view value = "caors.test.meta.named_field_value";
+template <> struct type_declaration_traits<test_meta::named_field_value> {
+  static constexpr type_declaration value{.name = "caors.test.meta.named_field_value"};
 };
 
 } // namespace caors

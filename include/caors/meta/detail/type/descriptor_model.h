@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/stable_type_id.h"
+#include "caors/identity/type_declaration.h"
 #include "caors/meta/cap/detail/intrinsic_bindings.h"
 #include "caors/meta/detail/type/descriptor.h"
 #include "caors/meta/detail/type/descriptor_fwd.h"

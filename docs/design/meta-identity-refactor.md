@@ -26,7 +26,7 @@
 
 在 `include/caors/identity/stable_type_id.h` 定义值类型。复用现有显式构造、`value()`、空值判断、比较和散列，保证可平凡复制、与 GUID 等大、双向无隐式转换。默认 nil 表示未指定。解析和字面量如需提供则复用 GUID 实现。Identity 单独安装后无需包含或链接 Meta。
 
-以 `stable_type_id_traits<T>::value` 作为唯一声明点，`caors::declared_stable_type_id<T>()` 去除 cv/ref 后读取，未声明返回 nil。原生描述读取一次，登记时结合宿主输入确定该代的有效身份。宿主提供的值只写入该代，不能回写静态描述。禁止从显示名、地址或运行时 ID 推导。迁移旧特化期间可单向适配，冲突声明应报告错误，不能静默选一个。
+以 `type_declaration_traits<T>::value.stable_id` 作为唯一声明点，`caors::declared_stable_type_id<T>()` 去除 cv/ref 后读取，未声明返回 nil。原生描述读取一次，登记时结合宿主输入确定该代的有效身份。宿主提供的值只写入该代，不能回写静态描述。禁止从显示名、地址或运行时 ID 推导。名称和身份合并为同一份声明。
 
 | 声明 | 提交 | 结果 |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ builder.type<Player>(stable_id, "Player");
 
 | 基线入口 | 目标入口或迁移动作 |
 | --- | --- |
-| `meta::stable_type_id`、`type_guid_traits<T>` | 移入 Identity，特化改用 `caors::stable_type_id_traits<T>` |
+| `meta::stable_type_id`、`type_guid_traits<T>` | 移入 Identity，特化改用 `caors::type_declaration_traits<T>` |
 | `declared_type_guid<T>()`、Meta 下的声明读取 | `caors::declared_stable_type_id<T>()` |
 | `builder.stable_type<T>(id, name)` | `builder.type<T>(id, name)`。宿主显式身份不得在迁移时省略 |
 | `builder.type<T>(guid::nil(), name)` | `builder.type<T>(name)` |

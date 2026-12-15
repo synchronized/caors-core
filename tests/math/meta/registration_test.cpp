@@ -7,6 +7,23 @@
 #include <catch2/catch_all.hpp>
 #include <cstdint>
 
+namespace {
+struct game_type {};
+template <typename T>
+concept accepts_math_registration = requires(caors::meta::registry_builder& builder) {
+  caors::integration::register_math_type<T>(builder);
+};
+} // namespace
+
+template <> struct caors::type_declaration_traits<game_type> {
+  static constexpr caors::type_declaration value{
+      .stable_id = caors::stable_type_id::literal("49b6e949-c0a9-4509-874d-440ca9ce6107"),
+      .name = "test.game"};
+};
+
+static_assert(accepts_math_registration<caors::math::vec3>);
+static_assert(!accepts_math_registration<game_type>);
+
 TEST_CASE("math - meta registration helper registers built in math types", "[math][meta]") {
   caors::meta::registry_builder first, second;
   REQUIRE(caors::integration::register_math_types(first).ok());

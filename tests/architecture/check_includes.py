@@ -29,10 +29,10 @@ ALLOWED = {
 
 # Integration 根据来源文件应用适配器规则，共用数学登记模板也单独检查。
 ADAPTERS = {
-    "math_identity": {"math", "identity"},
-    "math_meta": {"math", "meta", "identity", "integration/math_identity", "integration/detail/math_types"},
-    "math_serialization": {"meta", "serialization", "integration/math_identity", "integration/detail/math_types"},
-    "detail/math_types": {"meta", "integration/math_identity"},
+    "math_type_declaration": {"math", "identity"},
+    "math_meta": {"math", "meta", "identity", "integration/math_type_declaration", "integration/detail/math_types"},
+    "math_serialization": {"meta", "serialization", "integration/math_type_declaration", "integration/detail/math_types"},
+    "detail/math_types": {"meta", "integration/math_type_declaration"},
     "await_job": {"async", "jobs"},
     "events_execution": {"events", "execution"},
     "events_async": {"events", "async"},

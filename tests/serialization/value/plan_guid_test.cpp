@@ -103,8 +103,8 @@ static_assert(std::is_trivially_copyable_v<persistent_id>);
 static_assert(!std::is_convertible_v<caors::guid, persistent_id>);
 static_assert(!std::is_convertible_v<persistent_id, caors::guid>);
 }
-template <> struct caors::stable_type_id_traits<persistent_actor> {
-  static constexpr persistent_id value{actor_guid};
+template <> struct caors::type_declaration_traits<persistent_actor> {
+  static constexpr caors::type_declaration value{.stable_id = persistent_id{actor_guid}};
 };
 
 TEST_CASE("持久类型身份沿用声明值，改名后在新注册代重新绑定", "[serialization][stable]") {

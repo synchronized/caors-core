@@ -16,7 +16,7 @@
 
 默认名依次采用声明名、组合名和编译器拼写。显式名称不能为空，也不能与声明名冲突。编译器拼写可能随工具链变化。
 
-持久身份由 `caors::stable_type_id_traits<T>` 声明，读取方式见[类型定制点](../reference/traits.md)。宿主传入的 `caors::stable_type_id` 为 nil 时沿用声明，两者都为空时只创建运行期记录。两者均非空且不同则返回 `inconsistent_type`。不同类型使用相同的非空身份会返回 `duplicate_guid`。宿主输入只影响本代。
+持久身份由 `caors::type_declaration_traits<T>::value.stable_id` 声明，读取方式见[类型定制点](../reference/traits.md)。宿主传入的 `caors::stable_type_id` 为 nil 时沿用声明，两者都为空时只创建运行期记录。两者均非空且不同则返回 `inconsistent_type`。不同类型使用相同的非空身份会返回 `duplicate_guid`。宿主输入只影响本代。
 
 ## 显式初始化
 

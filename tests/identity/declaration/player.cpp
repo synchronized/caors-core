@@ -7,16 +7,17 @@ namespace game {
 struct player {};
 }
 
-template <> struct caors::type_name_traits<game::player> {
-  static constexpr std::string_view value = "game.player";
-};
-
-template <> struct caors::stable_type_id_traits<game::player> {
-  static constexpr auto value = caors::stable_type_id::literal("2148d12b-9da2-4582-967a-5703297b465c");
+template <> struct caors::type_declaration_traits<game::player> {
+  static constexpr caors::type_declaration value{
+      .stable_id = caors::stable_type_id::literal("2148d12b-9da2-4582-967a-5703297b465c"),
+      .name = "game.player"};
 };
 
 static_assert(caors::declared_type_name<const game::player&>() == "game.player");
-static_assert(!caors::declared_type_guid<const game::player&>().is_nil());
+constexpr auto player = caors::declared_type<const game::player&>();
+static_assert(player.name == "game.player");
+static_assert(player.stable_id == caors::declared_stable_type_id<game::player>());
+static_assert(caors::declared_type<game::player*>().name.empty());
 
 using caors::declared_stable_type_id;
 using caors::stable_type_id;

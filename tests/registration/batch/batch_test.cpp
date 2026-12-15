@@ -305,13 +305,13 @@ struct first_persistent {};
 struct second_persistent {};
 } // namespace
 
-template <> struct caors::stable_type_id_traits<first_persistent> {
-  static constexpr auto value =
-      caors::stable_type_id::literal("b013da61-2ee8-4d10-b484-906548886833");
+template <> struct caors::type_declaration_traits<first_persistent> {
+  static constexpr caors::type_declaration value{
+      .stable_id = caors::stable_type_id::literal("b013da61-2ee8-4d10-b484-906548886833")};
 };
 template <>
-struct caors::stable_type_id_traits<second_persistent>
-    : caors::stable_type_id_traits<first_persistent> {};
+struct caors::type_declaration_traits<second_persistent>
+    : caors::type_declaration_traits<first_persistent> {};
 
 TEST_CASE("批次预检在提交前定位重复的持久身份", "[registration][batch]") {
   caors::meta::registry_builder builder;

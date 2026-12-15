@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/integration/math_identity.h"
+#include "caors/integration/math_type_declaration.h"
 #include "caors/meta/registry_builder.h"
 
 #include <array>

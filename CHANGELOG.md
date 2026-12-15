@@ -15,7 +15,9 @@
 
 - 持久类型身份下沉至 Identity。使用 `caors::stable_type_id` 和[新的声明方式](docs/reference/traits.md)。
   移除 `caors/identity/type_guid.h` 和 `caors/meta/stable_type_id.h`，请包含 `caors/identity/stable_type_id.h`。
-  旧 GUID 特化仍可读取。类型的实际命名空间发生变化，宿主、插件及消费者需一起重新编译。
+  将原名称和身份特化合并为 `caors::type_declaration_traits<T>`，声明头为 `caors/identity/type_declaration.h`。
+  用 `caors::declared_stable_type_id<T>().value()` 替代 `declared_type_guid<T>()`。数学声明头改为
+  `caors/integration/math_type_declaration.h`，CMake 组件仍为 `caors::math_identity`。宿主、插件及消费者需一起重新编译。
   GUID 标量编码和已有数学类型的身份值保持不变。
 
 ## v0.13.0 — 2026-12-15（alpha 源码）

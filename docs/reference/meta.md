@@ -44,7 +44,7 @@ View 的 `index()` 在 valueless 状态返回空；`value()` 固定当前分支�
 
 ## 持久类型身份
 
-包含 `caors/identity/stable_type_id.h` 即可使用 `caors::stable_type_id`。旧 Meta 转发头和限定名已移除，声明查询使用 `caors::declared_stable_type_id<T>()`。
+包含 `caors/identity/stable_type_id.h` 即可使用 `caors::stable_type_id`。声明查询包含 `caors/identity/type_declaration.h`，使用 `caors::declared_stable_type_id<T>()`。
 默认构造得到 nil，表示未指定。用 `caors::declared_stable_type_id<T>()` 读取[类型声明](traits.md)，
 或显式构造并传入宿主指定的类型 GUID。复制和比较无需分配。
 `std::hash` 用于进程内容器，持久化使用 `value()` 取得原 GUID。
@@ -468,7 +468,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 无静态名称的未注册业务类型名称为空，但仍可通过属性、`any` / `any_ref` 或嵌套容器元素携带的
 `meta::type` 使用布局、值操作和运行期视图能力。
 
-meta 不会因为存在 `caors::type_name_traits<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
+meta 不会因为存在 `caors::type_declaration_traits<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
 反射属性列表或多态序列化身份的 C++ 类型仍应通过 `builder.type<T>("name")` 显式注册。
 
 ### meta::registry
@@ -791,7 +791,7 @@ if (view) view->set(1, 1, 42);
 - `registry.resolve(type.id())` 查询该代是否登记了这个运行期 ID。
 - `caors::type_id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
 - `registry.resolve(name).id()`：根据本代登记的名称查询运行期类型标识。
-- `caors::type_name_traits<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
+- `caors::type_declaration_traits<T>`：声明类型名称和持久身份。
 - 内部 `type_descriptor` 保存布局、值操作、包装关系和固有能力。
 - `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::associative_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
 - `meta::type`：类型只读视图，注册数据可选。

@@ -64,12 +64,10 @@ struct context_capability {
 
 namespace caors {
 
-template <> struct type_name_traits<tests::meta_context::context_identity_type> {
-  static constexpr std::string_view value = "caors.test.meta.context.identity";
-};
-
-template <> struct type_guid_traits<tests::meta_context::context_identity_type> {
-  static constexpr caors::guid value = tests::meta_context::context_identity_guid;
+template <> struct type_declaration_traits<tests::meta_context::context_identity_type> {
+  static constexpr type_declaration value{
+      .stable_id = caors::stable_type_id{tests::meta_context::context_identity_guid},
+      .name = "caors.test.meta.context.identity"};
 };
 
 } // namespace caors

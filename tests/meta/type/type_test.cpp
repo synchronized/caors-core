@@ -24,8 +24,8 @@ struct budget_type {
 constexpr auto declared_guid = caors::guid::literal("fc367773-91e1-489a-8121-35d3c077a45c");
 } // namespace
 
-template <> struct caors::type_name_traits<budget_type> {
-  static constexpr std::string_view value = "test.budget.type";
+template <> struct caors::type_declaration_traits<budget_type> {
+  static constexpr caors::type_declaration value{.name = "test.budget.type"};
 };
 
 TEST_CASE("原生类型首次解析和插件注册遇到额度后可恢复", "[meta]") {
@@ -56,12 +56,12 @@ TEST_CASE("原生类型首次解析和插件注册遇到额度后可恢复", "[m
   REQUIRE(plugin.build());
 }
 
-template <> struct caors::type_name_traits<named_type> {
-  static constexpr std::string_view value = "test.named";
+template <> struct caors::type_declaration_traits<named_type> {
+  static constexpr caors::type_declaration value{.name = "test.named"};
 };
 
-template <> struct caors::type_guid_traits<identified_type> {
-  static constexpr auto value = declared_guid;
+template <> struct caors::type_declaration_traits<identified_type> {
+  static constexpr caors::type_declaration value{.stable_id = caors::stable_type_id{declared_guid}};
 };
 
 TEST_CASE("无声明名称时，登记与扩展使用归一化类型的编译器名称", "[meta]") {
@@ -83,10 +83,11 @@ TEST_CASE("无声明名称时，登记与扩展使用归一化类型的编译器
 TEST_CASE("名称和 GUID 可独立声明，注册代可补充另一项", "[meta]") {
   using namespace caors;
   static_assert(caors::declared_type_name<const named_type&>() == "test.named");
-  static_assert(caors::declared_type_guid<named_type>().is_nil());
+  static_assert(!caors::declared_stable_type_id<named_type>());
   static_assert(caors::declared_type_name<identified_type>().empty());
-  static_assert(caors::declared_type_guid<volatile identified_type&&>() == declared_guid);
-  static_assert(caors::declared_type_guid<identified_type*>().is_nil());
+  static_assert(caors::declared_stable_type_id<volatile identified_type&&>().value() ==
+                declared_guid);
+  static_assert(!caors::declared_stable_type_id<identified_type*>());
   static_assert(caors::declared_type_name<std::vector<int>>().empty());
   CHECK(meta::resolve<std::vector<int>>().name() == "std.vector<int>");
 
@@ -171,9 +172,9 @@ TEST_CASE("组合名称保留空参数列表、零容量和未知元素的语义
 }
 
 TEST_CASE("meta type - built-in C++ types have default names", "[meta]") {
-  CHECK(caors::type_name_traits<int>::value == "int");
-  CHECK(caors::type_name_traits<float>::value == "float");
-  CHECK(caors::type_name_traits<bool>::value == "bool");
+  CHECK(caors::declared_type_name<int>() == "int");
+  CHECK(caors::declared_type_name<float>() == "float");
+  CHECK(caors::declared_type_name<bool>() == "bool");
 }
 
 TEST_CASE("meta type - declared identity is preserved by registration", "[meta]") {

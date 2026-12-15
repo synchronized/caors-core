@@ -15,12 +15,10 @@
 
 struct actor {};
 
-template <> struct caors::type_name_traits<actor> {
-  static constexpr std::string_view value = "game.actor";
-};
-
-template <> struct caors::type_guid_traits<actor> {
-  static constexpr auto value = caors::guid::literal("2148d12b-9da2-4582-967a-5703297b465c");
+template <> struct caors::type_declaration_traits<actor> {
+  static constexpr caors::type_declaration value{
+      .stable_id = caors::stable_type_id::literal("2148d12b-9da2-4582-967a-5703297b465c"),
+      .name = "game.actor"};
 };
 
 int main() {
@@ -29,9 +27,8 @@ int main() {
   static_assert(caors::declared_type_name<caors::string>() == "caors.string");
   struct unnamed {};
   static_assert(caors::declared_type_name<unnamed>().empty());
-  static_assert(caors::declared_type_guid<const actor&>() == caors::type_guid_traits<actor>::value);
   constexpr auto stable = caors::declared_stable_type_id<const actor&>();
-  static_assert(stable.value() == caors::type_guid_traits<actor>::value);
+  static_assert(stable == caors::stable_type_id::literal("2148d12b-9da2-4582-967a-5703297b465c"));
   if (std::hash<caors::stable_type_id>{}(stable) != caors::guid_hash{}(stable.value()))
     return 7;
   if (caors::set_memory_tag_limits({0, 0}))
