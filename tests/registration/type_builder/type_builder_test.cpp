@@ -16,6 +16,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <string_view>
 #include <type_traits>
 #include <typeinfo>
 
@@ -33,6 +34,16 @@ struct registration_actor final {
 
   void set_value(int next) { value = next; }
 };
+
+template <typename Entry>
+concept accepts_property_entry =
+    requires(caors::meta::registry_builder& builder, const Entry& entry) {
+      builder.type<registration_actor>().property("value", &registration_actor::value, entry);
+    };
+
+static_assert(!accepts_property_entry<std::string_view>);
+static_assert(!accepts_property_entry<char[4]>);
+static_assert(accepts_property_entry<caors::serialization::field>);
 
 struct registration_validate_type {
   int value = 0;

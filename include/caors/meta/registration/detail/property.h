@@ -4,22 +4,13 @@
 #pragma once
 
 #include "caors/meta/detail/property/make_property_ops.h"
-#include "caors/meta/registry.h"
+#include "caors/meta/detail/type/resolve_native_type.h"
 
 #include <cstddef>
 #include <cstdint>
-#include <string_view>
 #include <type_traits>
 
 namespace caors::meta::registration::detail {
-
-template <typename T>
-[[nodiscard]] bool property_type_matches_name(const meta::registry& context,
-                                              std::string_view name) {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  const meta::type registered = context.find_type(type_id_of<type>());
-  return registered && !registered.name().empty() && registered.name() == name;
-}
 
 template <typename Class, typename Property>
 [[nodiscard]] std::size_t member_offset(Property Class::* member) noexcept {
@@ -30,11 +21,10 @@ template <typename Class, typename Property>
 
 template <typename Class, typename Property>
 [[nodiscard]] meta::detail::property_record
-make_property_record(const meta::registry& context, string_name name, std::string_view type_name,
-                   Property Class::* member, caors::memory_resource* resource = nullptr) {
+make_property_record(string_name name, Property Class::* member,
+                     caors::memory_resource* resource = nullptr) {
   using property_type = std::remove_cv_t<Property>;
-  if (!meta::detail::resolve_native_type<property_type>(nullptr) ||
-      (!type_name.empty() && !property_type_matches_name<property_type>(context, type_name))) {
+  if (!meta::detail::resolve_native_type<property_type>(nullptr)) {
     return {};
   }
 

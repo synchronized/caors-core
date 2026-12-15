@@ -74,13 +74,6 @@ public:
     return add_property(name, member)(std::forward<Entries>(entries)...);
   }
 
-  /** @brief 使用显式类型名登记数据成员。 */
-  template <typename Member>
-  type_draft& property(std::string_view name, Member member, std::string_view type_name) {
-    (void)add_property(name, member, type_name);
-    return *this;
-  }
-
   /** @brief 将读取和写入成员函数绑定为同一属性。 */
   template <typename Getter, typename Setter>
   type_draft& property(std::string_view name, Getter getter, Setter setter)
@@ -366,14 +359,12 @@ private:
   }
 
   template <typename Member>
-  property_proxy add_property(std::string_view name, Member member,
-                              std::string_view type_name = {}) {
+  property_proxy add_property(std::string_view name, Member member) {
     using traits = registration::detail::member_object_pointer_traits<Member>;
     static_assert(std::is_same_v<typename traits::class_type, T>,
                   "Property member pointer owner must match builder type");
     return declare_property(name, [&](string_name stored) {
-      return registration::detail::make_property_record(*writable_registry(), stored, type_name,
-                                                        member, pending_->resource());
+      return registration::detail::make_property_record(stored, member, pending_->resource());
     });
   }
 
