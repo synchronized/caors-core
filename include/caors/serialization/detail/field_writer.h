@@ -4,7 +4,6 @@
 #pragma once
 
 #include "caors/base/error.h"
-#include "caors/serialization/field_schema.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -23,10 +22,10 @@ public:
   field_writer(field_writer&&) = delete;
   field_writer& operator=(field_writer&&) = delete;
 
-  [[nodiscard]] virtual format_features features() const noexcept = 0;
   /** @brief 开始写入对象，后续 begin_field 调用决定实际输出的字段。 */
   [[nodiscard]] virtual error begin_object() = 0;
-  [[nodiscard]] virtual error begin_field(const field_schema& field) = 0;
+  /** @brief 按最终字段名进入字段。名称仅在本次调用期间有效，后端如需保留须复制。 */
+  [[nodiscard]] virtual error begin_field(std::string_view name) = 0;
   [[nodiscard]] virtual error begin_array(std::size_t size) = 0;
   [[nodiscard]] virtual error begin_element(std::size_t index) = 0;
   [[nodiscard]] virtual error write_bool(bool value) = 0;

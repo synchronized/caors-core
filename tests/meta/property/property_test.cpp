@@ -11,58 +11,60 @@
 #include "caors/meta/cap/tuple.h"
 #include "caors/meta/cap/variant.h"
 #include "caors/meta/error.h"
-#include "caors/meta/property_accessor.h"
+#include "caors/meta/property.h"
 #include "caors/serialization/metadata.h"
 #include "meta_property_test_support.h"
+
+#include <vector>
 
 using namespace test_meta;
 
 namespace {
 
-struct compiled_property_actor {
+struct unchecked_property_actor {
   int value = 7;
   const int readonly_value = 11;
 };
 
 } // namespace
 
-TEST_CASE("meta - compiled property accessor hides node storage", "[meta]") {
+TEST_CASE("属性直接借用保留只读限制并拒绝空宿主", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(
-      test_registry_builder.type<compiled_property_actor>("caors.test.meta.compiled_property_actor")
-          .property("value", &compiled_property_actor::value)
-          .property("readonly_value", &compiled_property_actor::readonly_value)
+      test_registry_builder.type<unchecked_property_actor>("caors.test.meta.unchecked_property_actor")
+          .property<&unchecked_property_actor::value>("value")
+          .property<&unchecked_property_actor::readonly_value>("readonly_value")
           .commit() == caors::error{});
 
   const auto test_registry_owner = test_registry_builder.build().value();
   const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
-      require_reflected(test_registry, "caors.test.meta.compiled_property_actor");
-  const caors::meta::property_accessor value =
-      caors::meta::compile_property_accessor(require_property(reflected, "value"));
-  const caors::meta::property_accessor readonly_value =
-      caors::meta::compile_property_accessor(require_property(reflected, "readonly_value"));
+      require_reflected(test_registry, "caors.test.meta.unchecked_property_actor");
+  const auto value = require_property(reflected, "value");
+  const auto readonly_value = require_property(reflected, "readonly_value");
 
   REQUIRE(value);
   REQUIRE(readonly_value);
-  CHECK_FALSE(caors::meta::compile_property_accessor(caors::meta::property{}));
 
-  compiled_property_actor object{};
-  const caors::meta::any_ref mutable_ref = value.get_ref(&object);
+  unchecked_property_actor object{};
+  CHECK_FALSE(caors::meta::property{}.get_ref_unchecked(&object));
+  CHECK_FALSE(value.get_ref_unchecked(static_cast<void*>(nullptr)));
+  CHECK_FALSE(value.get_ref_unchecked(static_cast<const void*>(nullptr)));
+  const caors::meta::any_ref mutable_ref = value.get_ref_unchecked(&object);
   REQUIRE(mutable_ref);
   REQUIRE(mutable_ref.try_get<int>() != nullptr);
   CHECK(mutable_ref.try_set(42));
   CHECK(object.value == 42);
 
-  const compiled_property_actor& const_object = object;
-  const caors::meta::const_any_ref const_ref = value.get_ref(&const_object);
+  const unchecked_property_actor& const_object = object;
+  const caors::meta::const_any_ref const_ref = value.get_ref_unchecked(&const_object);
   REQUIRE(const_ref);
   REQUIRE(const_ref.try_get<int>() != nullptr);
   CHECK(*const_ref.try_get<int>() == 42);
   static_assert(std::same_as<decltype(const_ref.data()), const void*>);
 
-  CHECK_FALSE(readonly_value.get_ref(&object));
-  const auto readonly_ref = readonly_value.get_ref(&const_object);
+  CHECK_FALSE(readonly_value.get_ref_unchecked(&object));
+  const auto readonly_ref = readonly_value.get_ref_unchecked(&const_object);
   REQUIRE(readonly_ref);
   REQUIRE(readonly_ref.try_get<int>() != nullptr);
   CHECK(*readonly_ref.try_get<int>() == 11);
@@ -98,12 +100,14 @@ TEST_CASE("meta - property view describes composite traits", "[meta]") {
 
 #include "meta_property_test_support.h"
 
+#include <vector>
+
 using namespace test_meta;
 
 TEST_CASE("meta - property view describes field layout", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<field_layout_actor>("caors.test.meta.field_layout_actor")
-              .property("health", &field_layout_actor::health)
+              .property<&field_layout_actor::health>("health")
               .commit() == caors::error{});
 
   const auto test_registry_owner = test_registry_builder.build().value();
@@ -122,7 +126,43 @@ TEST_CASE("meta - property view describes field layout", "[meta]") {
   CHECK(field.alignment() == alignof(float));
 }
 
-TEST_CASE("旧注册入口拒绝同一属性上的重复领域注解", "[meta]") {
+TEST_CASE("含动态初始化容器的聚合无需构造宿主即可登记成员", "[meta][property]") {
+  struct host {
+    std::vector<int> items{1, 2, 3};
+    int count = 3;
+  };
+  caors::meta::registry_builder builder;
+  REQUIRE(builder.type<host>("test.dynamic").property<&host::count>("count").commit().ok());
+  auto owner = builder.build().value();
+  const auto field = owner.resolve<host>().find_property("count");
+  REQUIRE(field);
+  CHECK(field.offset() == 0);
+  host object;
+  REQUIRE(field.get_ref_unchecked(&object).try_set(42));
+  CHECK(object.count == 42);
+  CHECK(object.items.size() == 3);
+}
+
+TEST_CASE("非默认构造的宿主通过成员指针访问非首字段", "[meta][property]") {
+  struct host {
+    explicit host(int value) : health(value) {}
+    int id = 7;
+    int health;
+  };
+
+  caors::meta::registry_builder builder;
+  REQUIRE(builder.type<host>("test.host").property<&host::health>("health").commit().ok());
+  auto owner = builder.build().value();
+  const auto field = owner.resolve<host>().find_property("health");
+  REQUIRE(field);
+  CHECK(field.offset() == 0);
+  host object{42};
+  REQUIRE(field.get_ref_unchecked(&object).try_set(99));
+  CHECK(object.id == 7);
+  CHECK(object.health == 99);
+}
+
+TEST_CASE("属性登记拒绝同一属性上的重复领域注解", "[meta]") {
   struct editor_range {
     int min;
     int max;
@@ -132,7 +172,7 @@ TEST_CASE("旧注册入口拒绝同一属性上的重复领域注解", "[meta]")
   };
   caors::meta::registry_builder registry_builder;
   auto builder = registry_builder.type<actor>("game.actor");
-  builder.property("priority", &actor::priority, editor_range{0, 100}, editor_range{1, 100});
+  builder.property<&actor::priority>("priority")(editor_range{0, 100}, editor_range{1, 100});
   CHECK(builder.commit() == caors::meta::registration_errc::duplicate_component);
   const auto registry_owner = registry_builder.build().value();
   const auto& registry = *registry_owner;
@@ -155,6 +195,8 @@ TEST_CASE("指针属性保留原生身份，Optional 提供值能力", "[meta]")
 
 #include "meta_property_test_support.h"
 
+#include <vector>
+
 using namespace test_meta;
 
 TEST_CASE("meta - property view describes object ptr traits", "[meta]") {
@@ -173,6 +215,8 @@ TEST_CASE("meta - property view describes object ptr traits", "[meta]") {
 // 原测试文件：meta_property_property_view_describes_sequence_traits_test.cpp
 
 #include "meta_property_test_support.h"
+
+#include <vector>
 
 using namespace test_meta;
 
@@ -198,6 +242,8 @@ TEST_CASE("meta - property view describes sequence traits", "[meta]") {
 
 #include "meta_property_test_support.h"
 
+#include <vector>
+
 using namespace test_meta;
 
 TEST_CASE("meta - property view describes value and enum traits", "[meta]") {
@@ -220,13 +266,15 @@ TEST_CASE("meta - property view describes value and enum traits", "[meta]") {
 
 #include "meta_property_test_support.h"
 
+#include <vector>
+
 using namespace test_meta;
 
 TEST_CASE("meta - property view reads and writes field values", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<read_write_actor>("caors.test.meta.read_write_actor")
-              .property("id", &read_write_actor::id)
-              .property("health", &read_write_actor::health)
+              .property<&read_write_actor::id>("id")
+              .property<&read_write_actor::health>("health")
               .commit() == caors::error{});
 
   const auto test_registry_owner = test_registry_builder.build().value();
@@ -308,9 +356,9 @@ TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(
       test_registry_builder.type<accessor_property_actor>("caors.test.meta.accessor_property_actor")
-          .property("health", &accessor_property_actor::get_health,
-                    &accessor_property_actor::set_health)
-          .property_readonly("level", &accessor_property_actor::get_level)
+          .property<&accessor_property_actor::get_health, &accessor_property_actor::set_health>(
+              "health")
+          .property<&accessor_property_actor::get_level>("level")
           .commit() == caors::error{});
 
   const auto test_registry_owner = test_registry_builder.build().value();
@@ -327,6 +375,7 @@ TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
   REQUIRE(health_value.try_cast<const int>() != nullptr);
   CHECK(*health_value.try_cast<const int>() == 10);
   CHECK_FALSE(health.get_ref(caors::meta::make_any_ref(reflected, instance)));
+  CHECK_FALSE(health.get_ref_unchecked(&instance));
 
   CHECK(health.try_set_any(caors::meta::make_any_ref(reflected, instance),
                            caors::meta::make_any<int>(42)));
@@ -358,9 +407,9 @@ TEST_CASE("meta - property value write string parse conversion is explicit", "[m
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder
               .type<property_conversion_actor>("caors.test.meta.property_conversion_actor")
-              .property("value", &property_conversion_actor::value)
-              .property("enabled", &property_conversion_actor::enabled)
-              .property("scale", &property_conversion_actor::scale)
+              .property<&property_conversion_actor::value>("value")
+              .property<&property_conversion_actor::enabled>("enabled")
+              .property<&property_conversion_actor::scale>("scale")
               .commit() == caors::error{});
 
   const auto test_registry_owner = test_registry_builder.build().value();
@@ -397,8 +446,8 @@ TEST_CASE("meta - property value write keeps accessor write access explicit", "[
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder
               .type<failing_setter_property_actor>("caors.test.meta.failing_setter_property_actor")
-              .property("value", &failing_setter_property_actor::get_value,
-                        &failing_setter_property_actor::set_value)
+              .property<&failing_setter_property_actor::get_value,
+                        &failing_setter_property_actor::set_value>("value")
               .commit() == caors::error{});
 
   const auto test_registry_owner = test_registry_builder.build().value();
@@ -435,10 +484,10 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
   REQUIRE(test_registry_builder
               .type<property_conversion_extended_actor>(
                   "caors.test.meta.property_conversion_extended_actor")
-              .property("label", &property_conversion_extended_actor::label)
-              .property("guid", &property_conversion_extended_actor::guid)
-              .property("type", &property_conversion_extended_actor::type)
-              .property("state", &property_conversion_extended_actor::state)
+              .property<&property_conversion_extended_actor::label>("label")
+              .property<&property_conversion_extended_actor::guid>("guid")
+              .property<&property_conversion_extended_actor::type>("type")
+              .property<&property_conversion_extended_actor::state>("state")
               .commit() == caors::error{});
 
   const auto test_registry_owner = test_registry_builder.build().value();
@@ -483,8 +532,8 @@ TEST_CASE("meta - serialization field alias does not become property name", "[me
   REQUIRE(
       test_registry_builder
           .type<serialized_alias_property_actor>("caors.test.meta.serialized_alias_property_actor")
-          .property("value", &serialized_alias_property_actor::value,
-                    caors::serialization::field{.name = "v"})
+          .property<&serialized_alias_property_actor::value>("value")(
+              caors::serialization::field{.name = "v"})
           .metadata(caors::serialization::record{})
           .commit() == caors::error{});
 
@@ -509,12 +558,14 @@ TEST_CASE("meta - serialization field alias does not become property name", "[me
 
 #include "meta_property_test_support.h"
 
+#include <vector>
+
 using namespace test_meta;
 
 TEST_CASE("meta - property view rejects writes to readonly fields", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<readonly_actor>("caors.test.meta.readonly_actor")
-              .property("id", &readonly_actor::id)
+              .property<&readonly_actor::id>("id")
               .commit() == caors::error{});
 
   const auto test_registry_owner = test_registry_builder.build().value();
@@ -535,13 +586,15 @@ TEST_CASE("meta - property view rejects writes to readonly fields", "[meta]") {
 
 #include "meta_property_test_support.h"
 
+#include <vector>
+
 using namespace test_meta;
 
 TEST_CASE("meta - type view stores and finds fields", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<stored_fields_actor>("caors.test.meta.stored_fields_actor")
-              .property("id", &stored_fields_actor::id)
-              .property("health", &stored_fields_actor::health)
+              .property<&stored_fields_actor::id>("id")
+              .property<&stored_fields_actor::health>("health")
               .commit() == caors::error{});
 
   const auto test_registry_owner = test_registry_builder.build().value();

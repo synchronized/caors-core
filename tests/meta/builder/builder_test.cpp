@@ -121,8 +121,8 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   auto builder =
       test_registry_builder.type<reflected_meta_actor>("caors.test.meta.reflected_actor");
   builder.metadata(category{"gameplay"}).metadata(display_name{"Actor"});
-  builder.property("health", &reflected_meta_actor::health, display_name{"Health"})
-      .method("add_health", &reflected_meta_actor::add_health, scriptable{});
+  builder.property<&reflected_meta_actor::health>("health")(display_name{"Health"})
+      .method<&reflected_meta_actor::add_health>("add_health")(scriptable{});
 
   REQUIRE(builder.commit() == caors::error{});
 
@@ -151,7 +151,7 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   CHECK(health.try_set(caors::meta::make_any_ref(type, actor), 20));
   CHECK(actor.health == 20);
 
-  const caors::meta::method add_health = type.find_method("add_health").single();
+  const caors::meta::method add_health = type.find_overloads("add_health").single();
   REQUIRE(add_health);
   CHECK(add_health.parameter_count() == 1);
   REQUIRE(add_health.metadata().find<scriptable>());
@@ -177,8 +177,8 @@ TEST_CASE("重复的具名注解使登记失败并保留第一个错误", "[meta
   auto builder = registry_builder.type<sample>("test.duplicate_annotation");
   SECTION("类型") { builder.metadata(category{"first"}).metadata(category{"second"}); }
   SECTION("方法与参数选项混合") {
-    builder.method("action", &sample::action, scriptable{}, scriptable{},
-                   meta::registration::parameter_name("amount"));
+    builder.method<&sample::action>("action")(scriptable{}, scriptable{},
+                                              meta::registration::parameter_name("amount"));
   }
   CHECK(builder.commit() == meta::registration_errc::duplicate_component);
   const auto registry_owner = registry_builder.build().value();
@@ -385,7 +385,7 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
   const auto type = registry.resolve<receiver>();
   receiver object;
   const auto host = meta::make_any_ref(type, object);
-  const auto methods = type.find_method("read");
+  const auto methods = type.find_overloads("read");
   const meta::argument_match_options options{.allow_default_arguments = true,
                                              .allow_named_arguments = true};
   const payload* frozen_default = nullptr;
@@ -433,11 +433,11 @@ TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自
     REQUIRE(read(label{1}).commit().ok());
     auto registry = builder.build().value();
     auto type = registry.resolve<method_sample>();
-    const auto methods = type.find_method("update");
+    const auto methods = type.find_overloads("update");
     REQUIRE(methods.overloads().size() == 2);
     const auto getter = methods.overloads().at(0);
     const auto setter = methods.overloads().at(1);
-    const auto reset_method = type.find_method("reset").single();
+    const auto reset_method = type.find_overloads("reset").single();
     REQUIRE(getter.metadata().find<label>());
     REQUIRE(setter.metadata().find<label>());
     REQUIRE(reset_method.metadata().find<label>());

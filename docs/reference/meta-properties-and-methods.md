@@ -16,7 +16,7 @@
 - 通过 RTTR 风格 builder 描述属性和成员方法。
 - 游戏通过冻结代的 `registry_ref::resolve` 按类型 ID、名称或稳定 GUID 查询已登记的类型。
 - 类型、属性和方法视图借用其所属注册代。
-- 从已注册的类型查询属性或方法时，字段值、编译后的访问器、方法签名和返回值都使用声明所属的注册代。实参匹配与调用使用同一代解析转换目标，包括按名称解析枚举和查询自定义转换目标。
+- 从已注册的类型查询属性或方法时，字段值、直接借用的引用、方法签名和返回值都使用声明所属的注册代。实参匹配与调用使用同一代解析转换目标，包括按名称解析枚举和查询自定义转换目标。
 - 提供属性基础读写入口和运行期值拷贝。
 - 提供 getter / setter 属性、只读 getter 属性和成员方法基础调用入口。
 - 提供同名成员方法重载集合，并按运行期 `argument` 参数精确匹配唯一重载。
@@ -50,13 +50,15 @@ struct actor {
   float health = 100.0F;
 };
 
-builder.type<actor>("game.actor")
-    .property("id", &actor::id)
-    .property("health", &actor::health)
+auto status = builder.type<actor>("game.actor")
+    .property<&actor::id>("id")
+    .property<&actor::health>("health")
     .commit();
+if (status.failed())
+  return;
 ```
 
-getter / setter 属性使用成员函数指针注册。只提供 getter 时使用 `property_readonly()`：
+使用成员函数指针绑定 getter 和 setter。只读属性只传 getter，例如 `.property<&actor::health>("health")`。下面是读写属性的登记方式。
 
 ```cpp
 struct actor {
@@ -67,9 +69,11 @@ private:
   int health_ = 100;
 };
 
-builder.type<actor>("game.actor")
-    .property("health", &actor::health, &actor::set_health)
+auto status = builder.type<actor>("game.actor")
+    .property<&actor::health, &actor::set_health>("health")
     .commit();
+if (status.failed())
+  return;
 ```
 
 属性类型推导规则：
@@ -118,11 +122,13 @@ struct actor {
   int score() const { return health * 2; }
 };
 
-builder.type<actor>("game.actor")
-    .property("health", &actor::health)
-    .method("damage", &actor::damage)
-    .method("score", &actor::score)
+auto status = builder.type<actor>("game.actor")
+    .property<&actor::health>("health")
+    .method<&actor::damage>("damage")
+    .method<&actor::score>("score")
     .commit();
+if (status.failed())
+  return;
 ```
 
 使用 `meta::registry_builder` 时，`.method<&actor::damage>("damage")` 返回该声明的代理。
@@ -190,12 +196,13 @@ struct actor {
   int add(int left, int right) { return left + right; }
 };
 
-builder.type<actor>("game.actor")
-    .method("add", &actor::add,
-            caors::meta::registration::parameter_name("left"),
+auto status = builder.type<actor>("game.actor")
+    .method<&actor::add>("add")(caors::meta::registration::parameter_name("left"),
             caors::meta::registration::parameter_name("right"),
             caors::meta::registration::default_argument(8))
     .commit();
+if (status.failed())
+  return;
 
 auto registry = builder.build().value();
 actor instance{};
@@ -210,7 +217,7 @@ options.allow_named_arguments = true;
 options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
 
 auto reflected = registry.resolve<actor>();
-auto result = reflected.find_method("add")
+auto result = reflected.find_overloads("add")
                   .invoke(caors::meta::make_any_ref(reflected, instance), args, options);
 ```
 
@@ -436,6 +443,11 @@ ref.try_set(9);
 ```
 
 `any_ref` 不拥有对象，也不会延长属性所属对象生命周期。调用方必须保证原对象在引用使用期间仍然存活。
+已持有属性声明类的准确子对象地址时，可以缓存 `meta::property`，直接调用 `field.get_ref_unchecked(&object)`。
+此入口跳过宿主类型检查和继承转换。多继承时须先将派生类指针转换为属性声明类指针，传入错误地址可能导致未定义行为。
+调用方须在借用期间保持宿主、注册代及登记代码有效。传入 `const void*` 取得只读引用，传入 `void*` 请求可写引用。
+只有 setter 的属性不能据此获得可写引用。属性无效、成员宿主为空或不支持所请求的借用时返回空引用。
+
 `get_ref(host)` 根据实例可写性返回只读或可写引用；只读实例始终返回只读引用。
 
 ### any
@@ -482,8 +494,10 @@ ref.try_set(9);
 ### meta::type、meta::property、meta::overload_set 和 meta::method
 
 `meta::type`、`meta::property`、`meta::overload_set` 和 `meta::method`
-是外部查询属性和方法信息的推荐入口。`find_method()` 返回同名方法集合；如果该名称只有一个重载，可以通过
-`single()` 取得具体 `meta::method`，否则使用 `resolve(args)` 或直接在集合上 `invoke()`：
+是外部查询属性和方法信息的推荐入口。`type` 和 `module` 采用相同的查询规则。
+`find_method(name)` 返回按登记顺序的首个 `meta::method`，调用该方法只检查当前签名。
+`find_overloads(name)` 返回完整的 `meta::overload_set`，可用 `single()` 要求唯一，或用 `resolve(args)` 按参数选择。
+直接按名调用时，`type.invoke(name, host, ...)` 和 `module.invoke(name, ...)` 都会在整组中匹配。
 
 ```cpp
 auto reflected = registry.resolve("game.actor");
@@ -492,7 +506,7 @@ auto field = reflected.find_property("health");
 actor instance{};
 field.try_set<float>(caors::meta::make_any_ref(reflected, instance), 75.0F);
 
-auto damage = reflected.find_method("damage");
+auto damage = reflected.find_overloads("damage");
 int amount = 10;
 std::array<caors::meta::argument, 1> args{caors::meta::arg(caors::meta::make_any_ref(registry.resolve<int>(), amount))};
 damage.invoke(caors::meta::make_any_ref(reflected, instance), args);
@@ -502,14 +516,14 @@ damage.invoke(caors::meta::make_any_ref(reflected, instance), args);
 
 ```cpp
 int input = 42;
-auto take = reflected.find_method("take").single();
+auto take = reflected.find_overloads("take").single();
 std::array<caors::meta::argument, 1> args{
     caors::meta::argument::move(caors::meta::make_any_ref(registry.resolve<int>(), input)),
 };
 take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 ```
 
-`meta::type`、`meta::property`、`meta::overload_set` 和 `meta::method` 借用所属 Registry 的记录。调用方应使注册代所有者覆盖这些视图及编译后的 accessor 的使用期。切换注册代后，已有视图继续读取原来的记录。
+`meta::type`、`meta::property`、`meta::overload_set` 和 `meta::method` 借用所属 Registry 的记录。调用方应使注册代所有者覆盖这些视图及其借用结果的使用期。切换注册代后，已有视图继续读取原来的记录。
 
 `meta::type` 当前提供：
 
@@ -519,10 +533,11 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `find_property(name, search)`：按属性名查询属性视图；未命中时返回无效 `meta::property`。
   `search` 默认是 `meta::member_search::local_only`，只查当前类型；传入
   `meta::member_search::include_bases` 时也查询继承属性。冻结注册表要求有效属性名唯一。
-  这里的名称只使用 meta 注册属性名；序列化 schema 的 `serialized_name`、legacy name 或字段 id
+  这里的名称只使用 meta 注册属性名；序列化 schema 的 `serialized_name` 或 legacy name
   不会作为 `find_property()` 别名。
 - `methods()` 返回 `method_range`，每个元素为一个 `overload_set`。同名重载在范围中占一个位置。
-- `find_method(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overload_set`。
+- `find_method(name, search)` 返回同名组中登记的第一项，未命中时返回无效 `meta::method`。
+- `find_overloads(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overload_set`。
   `search` 默认只查当前类型；传入 `include_bases` 时查询最近的同名声明。冻结注册表按宿主与名称索引重载组，并保存到声明类型的地址转换路径。
 
 使用属性范围时包含 `caors/meta/property.h`，使用方法范围时包含 `caors/meta/method.h`。
@@ -535,7 +550,8 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `valid()`：判断视图是否仍有效。
 - `name()` / `get_type()`：查询属性声明类型信息。`get_type()` 返回 `meta::type`。
 - `get_type().capability<C>()` 查询声明类型的能力，例如通过 `cap::sequence` 的 `element_type()` 查询元素。
-- `offset()` / `size()` / `alignment()` / `writable()`：查询属性布局和可写性。
+- `size()`、`alignment()` 和 `writable()` 分别查询属性类型大小、对齐和可写性。
+- `offset()` 提供数据成员相对声明类的字节偏移。仅当宿主是可用 `T{}` 常量初始化且平凡可复制的标准布局聚合时计算，其他情况返回 0。首个成员的偏移也可能为 0，访问属性应使用属性接口。
 - 配置校验、编辑器提示和导入管线通过 `metadata().find<T>()` 查询各自的属性注解。
 - `try_get<T>()` / `try_set<T>()`：按静态类型读写属性。
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
@@ -583,6 +599,8 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `name()`：查询方法名。
 - `overloads()` 返回按登记顺序借用的重载范围；可用范围 for 遍历，用 `.at(i)` 访问时越界返回无效方法。
 - `single()`：只有一个重载时返回该 `meta::method`；存在多个重载时返回无效视图。
+  调用方要求名称唯一时可用 `type.find_overloads("update").single()`。需要按实参选择时使用重载组的 `match(args)` 或 `invoke(host, args)`。
+  `overloads().at(0)` 只表示登记顺序中的第一项，不参与参数匹配或歧义检查。
 - `match(args, options)`：返回结构化 `meta::method_match_result`，区分未匹配、精确匹配、转换匹配和歧义匹配。
 - `resolve(args, options)`：按参数列表匹配唯一重载；没有匹配或匹配不唯一时返回无效视图。开启默认参数或
   命名参数后，如果多个重载都能匹配，也会返回无效视图。
@@ -640,9 +658,11 @@ if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
 
 ```cpp
 caors::meta::registry_builder builder;
-builder.type<actor>("game.actor")
-    .property("id", &actor::id)
+auto status = builder.type<actor>("game.actor")
+    .property<&actor::id>("id")
     .commit();
+if (status.failed())
+  return;
 auto registry = builder.build().value();
 auto reflected = registry.resolve<actor>();
 ```

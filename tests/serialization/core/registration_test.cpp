@@ -31,7 +31,7 @@ TEST_CASE("serialization - registration builder commits meta and schema together
   const caors::error status =
       test_registry_builder
           .type<explicit_meta_serialization_actor>("caors.test.serialization.explicit_meta_actor")
-          .property("id", &explicit_meta_serialization_actor::id, caors::serialization::field{})
+          .property<&explicit_meta_serialization_actor::id>("id")(caors::serialization::field{})
           .metadata(caors::serialization::record{})
           .commit();
   REQUIRE(registration_result_ok(status));
@@ -59,8 +59,8 @@ TEST_CASE("serialization - registration commits schema and fields atomically", "
   REQUIRE(registration_result_ok(
       test_registry_builder
           .type<serialization_first_actor>("caors.test.serialization.serialization_first_actor")
-          .property("id", &serialization_first_actor::id,
-                    caors::serialization::field{.name = "actor_id"})
+          .property<&serialization_first_actor::id>("id")(
+              caors::serialization::field{.name = "actor_id"})
           .metadata(caors::serialization::record{})
           .commit()));
 
@@ -83,8 +83,8 @@ TEST_CASE("serialization - rejects duplicate annotated properties", "[serializat
   caors::meta::registry_builder test_registry_builder;
   const caors::error status =
       test_registry_builder.type<missing_field_actor>("caors.test.serialization.missing_field")
-          .property("id", &missing_field_actor::id)
-          .property("id", &missing_field_actor::id, caors::serialization::field{})
+          .property<&missing_field_actor::id>("id")
+          .property<&missing_field_actor::id>("id")(caors::serialization::field{})
           .commit();
 
   CHECK(status.failed());
@@ -216,8 +216,8 @@ TEST_CASE("序列化记录和游戏分类注解可以独立查询", "[serializat
       test_registry_builder
           .type<schema_metadata_actor>("caors.test.serialization.schema_metadata_actor")
           .metadata(category{"serialization"})
-          .property("value", &schema_metadata_actor::value,
-                    caors::serialization::field{.name = "v"})
+          .property<&schema_metadata_actor::value>("value")(
+              caors::serialization::field{.name = "v"})
           .metadata(caors::serialization::record{})
           .commit();
 

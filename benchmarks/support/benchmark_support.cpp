@@ -125,23 +125,23 @@ void print_memory_statistics(std::string_view name, const caors::memory_statisti
 void ensure_benchmark_types_registered(caors::meta::registry_builder& test_registry) {
   const caors::error registration_status =
       test_registry.type<benchmark_actor>("caors.benchmark.actor")
-          .property("id", &benchmark_actor::id)
-          .property("health", &benchmark_actor::health)
-          .property("active", &benchmark_actor::active)
-          .property("name", &benchmark_actor::name)
-          .property("health_int", &benchmark_actor::health_int, &benchmark_actor::set_health_int)
-          .property("referenced_value", &benchmark_actor::referenced_value_ref,
-                    &benchmark_actor::set_referenced_value)
-          .property_readonly("readonly_id", &benchmark_actor::readonly_id)
-          .method("sum", &benchmark_actor::sum)
-          .method("assign", &benchmark_actor::assign)
-          .method("select",
-                  static_cast<int (benchmark_actor::*)(int) noexcept>(&benchmark_actor::select))
-          .method("select", static_cast<int (benchmark_actor::*)(double) const noexcept>(
-                                &benchmark_actor::select))
-          .method("add_default", &benchmark_actor::add_default,
-                  caors::meta::registration::default_argument(8))
-          .method("take_i64", &benchmark_actor::take_i64)
+          .property<&benchmark_actor::id>("id")
+          .property<&benchmark_actor::health>("health")
+          .property<&benchmark_actor::active>("active")
+          .property<&benchmark_actor::name>("name")
+          .property<&benchmark_actor::health_int, &benchmark_actor::set_health_int>("health_int")
+          .property<&benchmark_actor::referenced_value_ref, &benchmark_actor::set_referenced_value>(
+              "referenced_value")
+          .property<&benchmark_actor::readonly_id>("readonly_id")
+          .method<&benchmark_actor::sum>("sum")
+          .method<&benchmark_actor::assign>("assign")
+          .method<static_cast<int (benchmark_actor::*)(int) noexcept>(&benchmark_actor::select)>(
+              "select")
+          .method<static_cast<int (benchmark_actor::*)(double) const noexcept>(
+              &benchmark_actor::select)>("select")
+          .method<&benchmark_actor::add_default>("add_default")(
+              caors::meta::registration::default_argument(8))
+          .method<&benchmark_actor::take_i64>("take_i64")
           .commit();
   if (registration_status.failed()) {
     std::cerr << "注册 benchmark 类型失败\n";

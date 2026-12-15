@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/identity/string_name.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization.h"
 #include "caors/serialization/json/writer.h"
@@ -20,6 +21,40 @@ struct encounter {
   std::vector<int> delays;
   int transient = 90;
 };
+
+TEST_CASE("冻结计划按映射名读写字段且不驻留该名称", "[serialization][plan-io]") {
+  namespace ser = caors::serialization;
+  constexpr auto key = "caors_wire_seed_not_interned";
+  REQUIRE_FALSE(string_name::find(key));
+  meta::registry_builder types;
+  REQUIRE(types.type<wave>(stable_type_id::literal("5f6bb23d-8d33-4845-99fa-ac066d0d6011"))
+              .property<&wave::seed>("random_seed")(ser::field{.name = key, .required = true})
+              .metadata(ser::record{})
+              .commit()
+              .ok());
+  auto registry = types.build().value();
+  ser::plan_set_builder plans{registry};
+  REQUIRE(plans.add_root<wave>(ser::plan_operation::capture | ser::plan_operation::restore_into)
+              .ok());
+  auto compiled = plans.build();
+  REQUIRE(compiled);
+  const auto plan = compiled->find(registry.resolve<wave>()).value();
+  const wave source{42, 3};
+  auto json = ser::json::encode(plan, source);
+  REQUIRE(json);
+  CHECK(*json == R"({"caors_wire_seed_not_interned":42})");
+  wave target;
+  REQUIRE(ser::json::restore_into(plan, target, *json));
+  CHECK(target.seed == 42);
+  CHECK_FALSE(string_name::find(key));
+
+  auto bytes = ser::messagepack::encode(plan, source);
+  REQUIRE(bytes);
+  target.seed = 0;
+  REQUIRE(ser::messagepack::restore_into(plan, target, *bytes));
+  CHECK(target.seed == 42);
+  CHECK_FALSE(string_name::find(key));
+}
 
 TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[serialization][plan-io]") {
   namespace ser = caors::serialization;

@@ -8,7 +8,7 @@
 #include "caors/containers/unordered_map.h"
 #include "caors/containers/unordered_set.h"
 #include "caors/containers/vector.h"
-#include "caors/identity/type_name.h"
+#include "caors/identity/type_declaration.h"
 #include "caors/meta.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registration.h"
@@ -67,10 +67,6 @@ struct reader_actor {
   float health = 0.0F;
   bool active = false;
   caors::string name{};
-};
-
-struct reader_field_id_actor {
-  int id = 0;
 };
 
 struct reader_field_policy_actor {
@@ -272,41 +268,26 @@ struct nested_vector_actor {
   return result.ok() || result == caors::meta::registration_errc::duplicate_id;
 }
 
-template <typename T, typename Member>
-void require_serializable_property_type(caors::meta::registry_builder& registry,
-                                        std::string_view type_name, std::string_view property_name,
-                                        Member member) {
-  REQUIRE(registration_result_ok(
-      registry.type<T>(type_name)
-          .property(property_name, member)
-          .metadata(caors::serialization::record{caors::serialization::record_policy::all})
-          .commit()));
-}
-
 inline void require_serializable_actor_metadata(caors::meta::registry_builder& registry) {
   REQUIRE(registration_result_ok(
       registry.type<serializable_actor>("caors.test.serialization.actor")
-          .property("id", &serializable_actor::id)
-          .property("health", &serializable_actor::health)
-          .property("active", &serializable_actor::active)
-          .property("name", &serializable_actor::name)
+          .property<&serializable_actor::id>("id")
+          .property<&serializable_actor::health>("health")
+          .property<&serializable_actor::active>("active")
+          .property<&serializable_actor::name>("name")
           .metadata(caors::serialization::record{caors::serialization::record_policy::all})
           .commit()));
 }
 
-class numeric_field_writer final : public caors::serialization::field_writer {
+class capturing_field_writer final : public caors::serialization::field_writer {
 public:
-  [[nodiscard]] caors::serialization::format_features features() const noexcept override {
-    return caors::serialization::format_features::numeric_fields;
-  }
-
   [[nodiscard]] caors::error begin_object() override {
     object_open = true;
     return {};
   }
 
-  [[nodiscard]] caors::error begin_field(const caors::serialization::field_schema& field) override {
-    last_field_id = field.field_id;
+  [[nodiscard]] caors::error begin_field(std::string_view name) override {
+    last_name.assign(name);
     return {};
   }
 
@@ -330,7 +311,7 @@ public:
 
   bool object_open = false;
   bool object_closed = false;
-  std::uint32_t last_field_id = 0;
+  caors::string last_name;
   std::int64_t last_i64 = 0;
 };
 

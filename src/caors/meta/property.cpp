@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/property.h"
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/property/property_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"
@@ -137,6 +137,28 @@ const_any_ref property::get_ref(const const_any_ref& object) const {
   if (!address || !valid())
     return {};
   return detail::any_ref_access::from_erased(get_type(), property_->data(address));
+}
+
+const_any_ref property::get_ref_unchecked(const void* object) const {
+  const auto native = get_type();
+  if (!native)
+    return {};
+  if (property_->kind == detail::property_storage_kind::member && object) {
+    const auto* address = static_cast<const unsigned char*>(object) + property_->offset;
+    return detail::any_ref_access::from_erased(native, address);
+  }
+  return detail::any_ref_access::from_erased(native, property_->data(object));
+}
+
+any_ref property::get_ref_unchecked(void* object) const {
+  const auto native = get_type();
+  if (!native || !property_->mutable_borrow)
+    return {};
+  if (property_->kind == detail::property_storage_kind::member && object) {
+    auto* address = static_cast<unsigned char*>(object) + property_->offset;
+    return detail::any_ref_access::from_erased(native, address);
+  }
+  return detail::any_ref_access::from_erased(native, property_->mutable_data(object));
 }
 
 const_any_ref property::get_ref() const {

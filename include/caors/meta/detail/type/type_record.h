@@ -91,7 +91,7 @@ public:
   [[nodiscard]] std::span<const property_record> properties() const noexcept;
   [[nodiscard]] const property_record* find_property_ptr(string_name property_name) const noexcept;
   [[nodiscard]] std::span<const overload_set_record> methods() const noexcept;
-  [[nodiscard]] const overload_set_record* find_method_ptr(string_name method_name) const noexcept;
+  [[nodiscard]] const overload_set_record* find_overloads_ptr(string_name method_name) const noexcept;
   [[nodiscard]] std::span<const nested_type_record> nested_types() const noexcept;
   [[nodiscard]] const nested_type_record*
   find_nested_type_ptr(string_name nested_name) const noexcept;
@@ -108,6 +108,7 @@ private:
   template <typename T> friend class type_draft;
   friend struct extension_entry;
   friend class extension_transaction;
+  friend class type_store;
 
   [[nodiscard]] error add_base(parent_cast_ops base);
   [[nodiscard]] error set_static_data(const type_descriptor* fallback) noexcept;

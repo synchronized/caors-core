@@ -5,7 +5,7 @@
 
 #include "caors/memory/tracking.h"
 #include "caors/meta/error.h"
-#include "caors/meta/property_accessor.h"
+#include "caors/meta/property.h"
 #include "caors/meta/registry_builder.h"
 #include "meta_type_registry_test_support.h"
 
@@ -36,8 +36,6 @@ static_assert(std::is_nothrow_copy_constructible_v<caors::meta::method>);
 static_assert(std::is_nothrow_move_constructible_v<caors::meta::method>);
 static_assert(std::is_nothrow_copy_constructible_v<caors::meta::overload_set>);
 static_assert(std::is_nothrow_move_constructible_v<caors::meta::overload_set>);
-static_assert(std::is_nothrow_copy_constructible_v<caors::meta::property_accessor>);
-static_assert(std::is_nothrow_move_constructible_v<caors::meta::property_accessor>);
 
 TEST_CASE("meta type - global registry checks parent relationship", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
@@ -185,7 +183,6 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
   auto active = old_owner;
   const auto old_type = active.resolve<overlay_reflected_type>();
   const auto old_property = old_type.find_property("old_value");
-  const auto accessor = meta::compile_property_accessor(old_property);
   overlay_reflected_type object{42};
 
   meta::registry_builder invalid;
@@ -210,7 +207,7 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
   CHECK(new_type.find_property("new_value"));
   CHECK_FALSE(new_type.find_property("old_value"));
   CHECK_FALSE(old_type.find_property("new_value"));
-  REQUIRE(accessor.get_ref(&object).try_get<int>() == &object.value);
+  REQUIRE(old_property.get_ref_unchecked(&object).try_get<int>() == &object.value);
 }
 
 TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态") {
@@ -222,8 +219,8 @@ TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态"
     const caors::memory_statistics baseline = tracking.statistics();
 
     REQUIRE(registry_builder.type<overlay_reflected_type>("caors.test.meta.memory_domain_baseline")
-                .property("value", &overlay_reflected_type::value)
-                .method("get_value", &overlay_reflected_type::get_value)
+                .property<&overlay_reflected_type::value>("value")
+                .method<&overlay_reflected_type::get_value>("get_value")
                 .commit()
                 .ok());
 

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/construction.h"
-#include "caors/meta/detail/construction_record.h"
+#include "caors/meta/detail/construction/construction_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/registry_ref.h"

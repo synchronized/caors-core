@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/identity/string_name.h"
 #include "caors/memory/tracking.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
@@ -89,18 +90,15 @@ TEST_CASE("serialization - rejected text leaves the writer field available", "[s
   CHECK(messagepack::parse(invalid_map).failed());
   json::field_writer json;
   messagepack::field_writer packed;
-  field_schema field{};
   for (field_writer* output :
        {static_cast<field_writer*>(&json), static_cast<field_writer*>(&packed)}) {
     REQUIRE(output->begin_object().ok());
-    field.field_name = caors::string_name{"first"};
-    REQUIRE(output->begin_field(field).ok());
+    CHECK(output->begin_field({}).failed());
+    REQUIRE(output->begin_field("first").ok());
     REQUIRE(output->write_null().ok());
     REQUIRE(output->end_field().ok());
-    field.field_name = caors::string_name{"\x80"};
-    CHECK(output->begin_field(field).failed());
-    field.field_name = caors::string_name{"second"};
-    REQUIRE(output->begin_field(field).ok());
+    CHECK(output->begin_field("\x80").failed());
+    REQUIRE(output->begin_field("second").ok());
     CHECK(output->write_string("\x80").failed());
     REQUIRE(output->write_string("ok").ok());
     REQUIRE(output->end_field().ok());
@@ -135,12 +133,10 @@ TEST_CASE("JSON 类型化读取不会驻留输入字段名", "[serialization]") 
   using caors::string_name;
   constexpr std::string_view unknown = "caors.test.transient.input.member";
   REQUIRE_FALSE(string_name::find(unknown));
-  caors::serialization::field_schema field{};
-  field.field_name = string_name::intern("known");
   caors::serialization::json::field_reader reader{
       R"({"caors.test.transient.input.member":0,"kn\u006fwn":17})"};
   REQUIRE(reader.begin_object(1).ok());
-  REQUIRE(reader.begin_field(field).ok());
+  REQUIRE(reader.begin_field("known").ok());
   std::int64_t number{};
   REQUIRE(reader.read_i64(number).ok());
   CHECK(number == 17);

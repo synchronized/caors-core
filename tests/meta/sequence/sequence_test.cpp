@@ -77,7 +77,7 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(
       test_registry_builder.type<custom_sequence_holder>("caors.test.meta.custom_sequence_holder")
-          .property("values", &custom_sequence_holder::values)
+          .property<&custom_sequence_holder::values>("values")
           .commit()
           .ok());
 
@@ -130,7 +130,7 @@ using namespace test_meta;
 TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<fixed_span_holder>("caors.test.meta.fixed_span_holder")
-              .property("values", &fixed_span_holder::values)
+              .property<&fixed_span_holder::values>("values")
               .commit()
               .ok());
 
@@ -156,7 +156,7 @@ using namespace test_meta;
 TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<list_holder>("caors.test.meta.list_holder")
-              .property("values", &list_holder::values)
+              .property<&list_holder::values>("values")
               .commit()
               .ok());
 
@@ -206,7 +206,7 @@ using namespace test_meta;
 TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<vector_holder>("caors.test.meta.vector_holder")
-              .property("values", &vector_holder::values)
+              .property<&vector_holder::values>("values")
               .commit()
               .ok());
 
@@ -295,7 +295,7 @@ using namespace test_meta;
 TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<array_holder>("caors.test.meta.array_holder")
-              .property("values", &array_holder::values)
+              .property<&array_holder::values>("values")
               .commit()
               .ok());
 
@@ -341,7 +341,7 @@ using namespace test_meta;
 TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<span_holder>("caors.test.meta.span_holder")
-              .property("values", &span_holder::values)
+              .property<&span_holder::values>("values")
               .commit()
               .ok());
 

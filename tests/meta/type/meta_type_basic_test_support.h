@@ -7,8 +7,7 @@
 #include "caors/meta.h"
 #include "caors/meta/value.h"
 #include "caors/meta/registration.h"
-#include "caors/identity/type_name.h"
-#include "caors/identity/type_name.h"
+#include "caors/identity/type_declaration.h"
 
 #include <catch2/catch_all.hpp>
 

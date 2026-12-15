@@ -3,10 +3,10 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/meta/detail/method_record.h"
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/method/method_record.h"
+#include "caors/meta/detail/property/property_record.h"
 #include "caors/meta/detail/type/descriptor_model.h"
-#include "caors/meta/property_accessor.h"
+#include "caors/meta/property.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 
@@ -83,9 +83,9 @@ template <std::size_t Index>
   const std::string_view type_name =
       make_type_name(name, "caors.benchmark.wrapper.property.", Index);
   return registry.type<sample_type>(type_name)
-      .property("member", &sample_type::member)
-      .property("accessor", &sample_type::get_accessor, &sample_type::set_accessor)
-      .property_readonly("readonly", &sample_type::get_readonly)
+      .template property<&sample_type::member>("member")
+      .template property<&sample_type::get_accessor, &sample_type::set_accessor>("accessor")
+      .template property<&sample_type::get_readonly>("readonly")
       .commit();
 }
 
@@ -97,9 +97,9 @@ template <std::size_t Index>
   std::array<char, 64> name{};
   const std::string_view type_name = make_type_name(name, "caors.benchmark.wrapper.method.", Index);
   return registry.type<sample_type>(type_name)
-      .method("add", static_cast<unary_method>(&sample_type::add))
-      .method("add", static_cast<binary_const_method>(&sample_type::add))
-      .method("reset", &sample_type::reset)
+      .template method<static_cast<unary_method>(&sample_type::add)>("add")
+      .template method<static_cast<binary_const_method>(&sample_type::add)>("add")
+      .template method<&sample_type::reset>("reset")
       .commit();
 }
 
@@ -185,8 +185,6 @@ void print_meta_wrapper_layout_samples() {
                alignof(meta::detail::method_record));
   print_layout("meta.property", sizeof(meta::property), alignof(meta::property));
   print_layout("meta.method", sizeof(meta::method), alignof(meta::method));
-  print_layout("meta.property_accessor", sizeof(meta::property_accessor),
-               alignof(meta::property_accessor));
 }
 
 void print_meta_wrapper_registration_samples() {

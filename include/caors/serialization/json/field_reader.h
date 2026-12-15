@@ -20,10 +20,9 @@ public:
   /** @brief 校验完整输入、数值范围和各层重复键策略；调用后仍可从根读取。 */
   [[nodiscard]] error validate() const;
 
-  [[nodiscard]] format_features features() const noexcept override;
   [[nodiscard]] error begin_object(std::size_t field_count_hint = 0) override;
   [[nodiscard]] result<std::string_view> field_name_at(std::size_t index) const override;
-  [[nodiscard]] error begin_field(const field_schema& field) override;
+  [[nodiscard]] error begin_field(std::string_view name) override;
   [[nodiscard]] error begin_array(std::size_t& size) override;
   [[nodiscard]] error begin_element(std::size_t index) override;
   [[nodiscard]] error read_bool(bool& value) override;

@@ -177,7 +177,7 @@ TEST_CASE("meta type - built-in C++ types have default names", "[meta]") {
   CHECK(caors::declared_type_name<bool>() == "bool");
 }
 
-TEST_CASE("规范标量按名称和持久身份定位同一登记记录", "[meta][scalar]") {
+TEST_CASE("内置类型按名称和持久身份定位同一登记记录", "[meta][scalar]") {
   using namespace caors;
   meta::registry_builder builder;
   auto declare = [&]<typename T>() {
@@ -195,6 +195,20 @@ TEST_CASE("规范标量按名称和持久身份定位同一登记记录", "[meta
     apply.template operator()<std::uint64_t>();
     apply.template operator()<float>();
     apply.template operator()<double>();
+    apply.template operator()<std::string>();
+    apply.template operator()<caors::string>();
+    apply.template operator()<std::string_view>();
+    apply.template operator()<std::filesystem::path>();
+    apply.template operator()<std::chrono::nanoseconds>();
+    apply.template operator()<std::chrono::microseconds>();
+    apply.template operator()<std::chrono::milliseconds>();
+    apply.template operator()<std::chrono::seconds>();
+    apply.template operator()<std::chrono::minutes>();
+    apply.template operator()<std::chrono::hours>();
+    apply.template operator()<std::chrono::system_clock::time_point>();
+    apply.template operator()<caors::guid>();
+    apply.template operator()<caors::stable_type_id>();
+    apply.template operator()<caors::string_name>();
   };
   each(declare);
   REQUIRE(builder.type<char>().commit().ok());
@@ -213,6 +227,8 @@ TEST_CASE("规范标量按名称和持久身份定位同一登记记录", "[meta
   CHECK_FALSE(owner.resolve<char>().same_context_type(owner.resolve<std::int8_t>()));
   meta::registry_builder conflict;
   CHECK(conflict.type<std::int32_t>("int").commit() == meta::registration_errc::inconsistent_type);
+  CHECK(conflict.type<std::string>(declared_stable_type_id<caors::string>()).commit() ==
+        meta::registration_errc::inconsistent_type);
   CHECK(conflict.type<float>(declared_stable_type_id<double>()).commit() ==
         meta::registration_errc::inconsistent_type);
 }

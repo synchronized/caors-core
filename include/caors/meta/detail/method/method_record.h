@@ -37,12 +37,16 @@ struct method_record final {
 
   method_record() noexcept = default;
 
-  template <typename Callable>
-  method_record(string_name method_name, const method_ops& operations, Callable&& callable,
-              caors::memory_resource* resource = nullptr)
+  method_record(string_name method_name, const method_ops& operations,
+                caors::memory_resource* resource)
       : name(method_name), ops(&operations),
         parameters(resource ? *resource : caors::default_resource()),
-        state(resource ? *resource : caors::default_resource()) {
+        state(resource ? *resource : caors::default_resource()) {}
+
+  template <typename Callable>
+  method_record(string_name method_name, const method_ops& operations, Callable&& callable,
+                caors::memory_resource* resource = nullptr)
+      : method_record(method_name, operations, resource) {
     state.emplace<std::decay_t<Callable>>(std::forward<Callable>(callable));
   }
 
@@ -58,7 +62,9 @@ struct method_record final {
   }
   ~method_record() = default;
 
-  [[nodiscard]] bool valid() const noexcept { return !name.empty() && state.data() != nullptr; }
+  [[nodiscard]] bool valid() const noexcept {
+    return !name.empty() && ops && (ops->signature.owner || state.data());
+  }
 
   [[nodiscard]] metadata_set& mutable_metadata() {
     if (!metadata)

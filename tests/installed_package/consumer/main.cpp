@@ -12,7 +12,7 @@
 #include "caors/identity/string_name.h"
 #include "caors/identity/stable_type_id.h"
 #include "caors/identity/type_id.h"
-#include "caors/identity/type_name.h"
+#include "caors/identity/type_declaration.h"
 #include "caors/math/constants.h"
 #include "caors/math/geometry/intersection.h"
 #include "caors/math/quaternion.h"
@@ -40,6 +40,16 @@
 #include "removed_io_api.h"
 #include <glm/glm.hpp>
 
+#if __has_include(<caors/meta/detail/overload_set_record.h>) || \
+    __has_include(<caors/meta/detail/method/overload_set_record.h>)
+#error "重载集记录只应在库内部可见"
+#endif
+#if __has_include(<caors/meta/property_accessor.h>)
+#error "obsolete property_accessor.h"
+#endif
+#if __has_include(<caors/identity/type_name.h>)
+#error "obsolete type_name.h"
+#endif
 #if __has_include(<caors/identity/type_guid.h>)
 #error "安装包不应包含已移除的类型 GUID 转发头"
 #endif
@@ -352,7 +362,7 @@ int main() {
 
   caors::meta::registry_builder direct_registry;
   if (direct_registry.type<consumer_record>("consumer.record")
-          .property("id", &consumer_record::id)
+          .property<&consumer_record::id>("id")
           .commit()
           .failed())
     return 1;

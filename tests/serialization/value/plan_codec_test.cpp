@@ -87,20 +87,9 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   using instant = caors::system_clock::time_point;
   using codec = serialization::cap::codec;
   meta::registry_builder types;
-  REQUIRE(types.type<path>(caors::stable_type_id::literal("a0d04c14-666e-4070-bc92-953cac4ba9c6"))
-              .capability(codec::of<path>())
-              .commit()
-              .ok());
-  REQUIRE(
-      types.type<duration>(caors::stable_type_id::literal("71400b94-a3a7-490f-87b8-a276686b107a"))
-          .capability(codec::of<duration>())
-          .commit()
-          .ok());
-  REQUIRE(
-      types.type<instant>(caors::stable_type_id::literal("afd6dd8b-4782-4f74-9ba0-61c589e5d7f0"))
-          .capability(codec::of<instant>())
-          .commit()
-          .ok());
+  REQUIRE(types.type<path>().capability(codec::of<path>()).commit().ok());
+  REQUIRE(types.type<duration>().capability(codec::of<duration>()).commit().ok());
+  REQUIRE(types.type<instant>().capability(codec::of<instant>()).commit().ok());
   auto registry = types.build().value();
   auto path_type = registry.resolve<path>();
   auto duration_type = registry.resolve<duration>();
@@ -734,23 +723,12 @@ struct parameter_codec {
 TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型", "[serialization][codec]") {
   using codec = serialization::cap::codec;
   using namespace std::chrono;
-  constexpr auto seconds_id = guid::literal("01d2434f-1802-4ab6-a4b6-097e2edb268d");
-  constexpr auto millis_id = guid::literal("155884ae-61d8-4c38-ae74-b0488c7f8ace");
-  constexpr auto minutes_id = guid::literal("38a2fcd7-d65d-4aa8-b7c5-7b91c537fa29");
-  auto make_registry = [&] {
+  constexpr auto minutes_id = caors::declared_stable_type_id<minutes>().value();
+  auto make_registry = [] {
     meta::registry_builder types;
-    REQUIRE(types.type<seconds>(caors::stable_type_id{seconds_id})
-                .capability(codec::of<seconds>())
-                .commit()
-                .ok());
-    REQUIRE(types.type<milliseconds>(caors::stable_type_id{millis_id})
-                .capability(codec::of<milliseconds>())
-                .commit()
-                .ok());
-    REQUIRE(types.type<minutes>(caors::stable_type_id{minutes_id})
-                .capability(codec::of<minutes>())
-                .commit()
-                .ok());
+    REQUIRE(types.type<seconds>().capability(codec::of<seconds>()).commit().ok());
+    REQUIRE(types.type<milliseconds>().capability(codec::of<milliseconds>()).commit().ok());
+    REQUIRE(types.type<minutes>().capability(codec::of<minutes>()).commit().ok());
     REQUIRE(
         types
             .type<parameter>(caors::stable_type_id::literal("cc238299-876f-4f1b-a80a-8458062bfaed"))

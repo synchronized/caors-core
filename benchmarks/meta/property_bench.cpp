@@ -3,7 +3,7 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/meta/property_accessor.h"
+#include "caors/meta/property.h"
 
 #include <ctrack.hpp>
 
@@ -21,14 +21,12 @@ void benchmark_properties(const caors::meta::registry& registry, std::size_t ite
   const caors::meta::property health_property = type.find_property("health_int");
   const caors::meta::property referenced_property = type.find_property("referenced_value");
   const caors::meta::property readonly_property = type.find_property("readonly_id");
-  const auto id_accessor = meta::compile_property_accessor(id_property);
   const auto frozen_type = frozen_actor_plan().type;
   const auto frozen_host = meta::make_any_ref(frozen_type, actor);
   const auto field = frozen_type.find_property("id");
-  const auto accessor = meta::compile_property_accessor(field);
   const auto position = field.bind(frozen_host);
   if (!id_property || !health_property || !referenced_property || !readonly_property ||
-      !id_accessor || !accessor || accessor.get_ref(&actor).data() != &actor.id ||
+      !field || field.get_ref_unchecked(&actor).data() != &actor.id ||
       position.try_borrow().data() != &actor.id) {
     std::cerr << "benchmark 属性未注册\n";
     std::exit(EXIT_FAILURE);
@@ -68,12 +66,12 @@ void benchmark_properties(const caors::meta::registry& registry, std::size_t ite
     }
   };
   {
-    CTRACK_NAME("meta.property.member_get_set_compiled");
-    measure_borrow([&] { return id_accessor.get_ref(&actor); });
+    CTRACK_NAME("meta.property.member_get_set_unchecked");
+    measure_borrow([&] { return id_property.get_ref_unchecked(&actor); });
   }
   {
-    CTRACK_NAME("meta.property.frozen_compiled");
-    measure_borrow([&] { return accessor.get_ref(&actor); });
+    CTRACK_NAME("meta.property.frozen_unchecked");
+    measure_borrow([&] { return field.get_ref_unchecked(&actor); });
   }
   {
     CTRACK_NAME("meta.property.frozen_get_ref");

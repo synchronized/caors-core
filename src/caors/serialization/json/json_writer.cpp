@@ -34,12 +34,6 @@ field_writer::field_writer(caors::string& output, options options,
   reset();
 }
 
-serialization::format_features field_writer::features() const noexcept {
-  return serialization::format_features::named_fields |
-         serialization::format_features::ordered_fields |
-         serialization::format_features::self_describing;
-}
-
 error field_writer::begin_object() {
   error status = prepare_value();
   if (status.failed()) {
@@ -56,8 +50,8 @@ error field_writer::begin_object() {
   return {};
 }
 
-error field_writer::begin_field(const serialization::field_schema& field) {
-  return named_field(field.field_name.view());
+error field_writer::begin_field(std::string_view name) {
+  return named_field(name);
 }
 error field_writer::named_field(std::string_view name) {
   if (contexts_.empty() || contexts_.back().kind != context_kind::object || expecting_value_) {

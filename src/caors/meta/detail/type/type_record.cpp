@@ -3,11 +3,11 @@
 
 #include "caors/meta/detail/type/type_record.h"
 #include "caors/containers/vector.h"
-#include "caors/meta/detail/construction_record.h"
+#include "caors/meta/detail/construction/construction_record.h"
 #include "caors/meta/error.h"
 
 #include "caors/memory/resource.h"
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/property/property_record.h"
 #include "type_details.h"
 
 #include <algorithm>
@@ -66,11 +66,8 @@ bool type_record::members_valid() const noexcept {
     }
   }
 
-  for (const overload_set_record& overload_set : value->methods) {
-    if (!overload_set.valid()) {
-      return false;
-    }
-  }
+  if (value->methods && !value->methods->valid())
+    return false;
 
   for (const nested_type_record& nested_type : value->nested_types) {
     if (!nested_type.valid()) {
@@ -121,12 +118,12 @@ type_record::find_property_ptr(caors::string_name property_name) const noexcept 
 }
 
 std::span<const overload_set_record> type_record::methods() const noexcept {
-  return details_ ? std::span<const overload_set_record>{details_->methods}
-                  : std::span<const overload_set_record>{};
+  return details_ && details_->methods ? details_->methods->groups()
+                                       : std::span<const overload_set_record>{};
 }
 
 const overload_set_record*
-type_record::find_method_ptr(caors::string_name method_name) const noexcept {
+type_record::find_overloads_ptr(caors::string_name method_name) const noexcept {
   if (!method_name) {
     return nullptr;
   }
@@ -135,7 +132,7 @@ type_record::find_method_ptr(caors::string_name method_name) const noexcept {
   if (value == nullptr) {
     return nullptr;
   }
-  for (const overload_set_record& overload_set : value->methods) {
+  for (const overload_set_record& overload_set : methods()) {
     if (overload_set.name() == method_name) {
       return &overload_set;
     }

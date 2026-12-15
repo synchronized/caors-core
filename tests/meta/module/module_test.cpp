@@ -58,7 +58,7 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
   CHECK_FALSE(limit.try_set_any(caors::meta::make_any<int>(12)));
   CHECK(module_test_limit == 99);
 
-  const caors::meta::overload_set add = module.find_method("add");
+  const caors::meta::overload_set add = module.find_overloads("add");
   REQUIRE(add);
   CHECK(add.overloads().size() == 1);
   const caors::meta::method add_method = add.single();
@@ -98,7 +98,7 @@ TEST_CASE("meta - module registers static properties and functions", "[meta]") {
   const auto input_1 = 7;
   std::array<caors::argument, 1> arguments{
       caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), input_1))};
-  const caors::meta::invoke_result result = module.find_method("multiply").invoke(arguments);
+  const caors::meta::invoke_result result = module.find_overloads("multiply").invoke(arguments);
   REQUIRE(result.has_value());
   REQUIRE(result.try_get<int>() != nullptr);
   CHECK(*result.try_get<int>() == 42);
@@ -131,23 +131,23 @@ TEST_CASE("meta - module registers lambda and function object callables", "[meta
   std::array<caors::argument, 1> arguments{
       caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), input_1))};
 
-  caors::meta::invoke_result add_result = module.find_method("add_base").invoke(arguments);
+  caors::meta::invoke_result add_result = module.find_overloads("add_base").invoke(arguments);
   REQUIRE(add_result.has_value());
   REQUIRE(add_result.try_get<int>() != nullptr);
   CHECK(*add_result.try_get<int>() == 17);
 
-  caors::meta::invoke_result void_result = module.find_method("set_reference").invoke(arguments);
+  caors::meta::invoke_result void_result = module.find_overloads("set_reference").invoke(arguments);
   REQUIRE(void_result.succeeded());
   CHECK(void_result.kind() == caors::meta::invoke_result_kind::void_value);
   CHECK(referenced == 7);
 
-  caors::meta::invoke_result ref_result = module.find_method("reference").invoke();
+  caors::meta::invoke_result ref_result = module.find_overloads("reference").invoke();
   REQUIRE(ref_result.has_reference());
   REQUIRE(ref_result.ref().try_get_mutable<int>() != nullptr);
   *ref_result.ref().try_get_mutable<int>() = 12;
   CHECK(referenced == 12);
 
-  caors::meta::invoke_result multiply_result = module.find_method("multiply").invoke(arguments);
+  caors::meta::invoke_result multiply_result = module.find_overloads("multiply").invoke(arguments);
   REQUIRE(multiply_result.has_value());
   REQUIRE(multiply_result.try_get<int>() != nullptr);
   CHECK(*multiply_result.try_get<int>() == 21);
@@ -171,8 +171,11 @@ TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", 
   REQUIRE(ma);
   REQUIRE(mb);
   CHECK_FALSE(ma.find_property("late"));
-  CHECK_FALSE(mb.find_method("add"));
+  CHECK_FALSE(mb.find_overloads("add"));
   CHECK(ma.properties().at(0).get_ref().data() == &first);
+  const auto version = ma.find_property("version");
+  CHECK(version.get_ref_unchecked(static_cast<const void*>(nullptr)).data() == &first);
+  CHECK(version.get_ref_unchecked(static_cast<void*>(nullptr)).try_get_mutable<int>() == &first);
   CHECK(mb.properties().at(0).get_ref().data() == &second);
   CHECK(ra.owns(ma.find_property("version").get_type()));
   CHECK(rb.owns(mb.find_property("version").get_any().get_type()));
@@ -242,10 +245,27 @@ TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册
   REQUIRE(methods.size() == 2);
   CHECK(methods.at(0).name() == "add");
   CHECK(methods.at(0).overloads().size() == 2);
+  const auto add_name = caors::string_name::intern("add");
+  const meta::method first = game.find_method(add_name);
+  REQUIRE(first);
+  CHECK(first.parameter_count() == 2);
+  CHECK(game.find_method("add").parameter_count() == 2);
+  CHECK_FALSE(game.find_method("ignored"));
+  CHECK_FALSE(game.find_method(caors::string_name{}));
+  CHECK(game.find_overloads(add_name).overloads().size() == 2);
+  CHECK_FALSE(game.find_overloads("add").single());
+  CHECK(methods.at(0).overloads().at(0).parameter_count() == 2);
+  CHECK(methods.at(0).overloads().at(1).parameter_count() == 1);
+  const auto sum = game.invoke("add", 3, 4);
+  const auto identity = game.invoke("add", 11);
+  REQUIRE(sum.try_get<int>());
+  REQUIRE(identity.try_get<int>());
+  CHECK(*sum.try_get<int>() == 7);
+  CHECK(*identity.try_get<int>() == 11);
   CHECK(methods.at(1).name() == "identity");
   CHECK(methods.at(1).overloads().size() == 1);
   CHECK_FALSE(game.find_property("invalid"));
-  CHECK_FALSE(game.find_method("ignored"));
+  CHECK_FALSE(game.find_overloads("ignored"));
   const auto empty = registry.find_module("empty");
   REQUIRE(empty);
   CHECK(empty.properties().size() == 0);

@@ -48,8 +48,8 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
   caors::meta::registry_builder primary_registry_builder{};
   if (primary_registry_builder
           .type<registry_lookup_primary_type>("caors.benchmark.registry.primary")
-          .property("value", &registry_lookup_primary_type::value, caors::serialization::field{})
-          .method("get_value", &registry_lookup_primary_type::get_value)
+          .property<&registry_lookup_primary_type::value>("value")(caors::serialization::field{})
+          .method<&registry_lookup_primary_type::get_value>("get_value")
           .metadata(caors::serialization::record{})
           .commit()
           .failed()) {
@@ -62,8 +62,8 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
 
   caors::meta::registry_builder frozen_registry_builder;
   if (frozen_registry_builder.type<registry_lookup_frozen_type>("caors.benchmark.registry.frozen")
-          .property("value", &registry_lookup_frozen_type::value, caors::serialization::field{})
-          .method("get_value", &registry_lookup_frozen_type::get_value)
+          .property<&registry_lookup_frozen_type::value>("value")(caors::serialization::field{})
+          .method<&registry_lookup_frozen_type::get_value>("get_value")
           .metadata(caors::serialization::record{})
           .commit()
           .failed()) {
@@ -115,7 +115,7 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
   {
     CTRACK_NAME("meta.registry.frozen_method_lookup");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::meta::overload_set method = frozen_type.find_method(frozen_method_name);
+      const caors::meta::overload_set method = frozen_type.find_overloads(frozen_method_name);
       consume(method ? 1U : 0U);
     }
   }
@@ -125,9 +125,9 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
   constexpr auto inherited = caors::meta::member_search::include_bases;
   const caors::string_name missing{"absent"};
   if (!derived.find_property(frozen_property_name, inherited) ||
-      !derived.find_method(frozen_method_name, inherited) ||
-      derived.find_property(missing, inherited) || derived.find_method(missing, inherited) ||
-      frozen_type.find_property(missing) || frozen_type.find_method(missing))
+      !derived.find_overloads(frozen_method_name, inherited) ||
+      derived.find_property(missing, inherited) || derived.find_overloads(missing, inherited) ||
+      frozen_type.find_property(missing) || frozen_type.find_overloads(missing))
     std::abort();
 
   {
@@ -151,19 +151,19 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
   {
     CTRACK_NAME("meta.registry.method_local_miss");
     for (std::size_t index = 0; index < iterations; ++index)
-      consume(frozen_type.find_method(missing) ? 1U : 0U);
+      consume(frozen_type.find_overloads(missing) ? 1U : 0U);
   }
 
   {
     CTRACK_NAME("meta.registry.method_inherited_hit");
     for (std::size_t index = 0; index < iterations; ++index)
-      consume(derived.find_method(frozen_method_name, inherited) ? 1U : 0U);
+      consume(derived.find_overloads(frozen_method_name, inherited) ? 1U : 0U);
   }
 
   {
     CTRACK_NAME("meta.registry.method_inherited_miss");
     for (std::size_t index = 0; index < iterations; ++index)
-      consume(derived.find_method(missing, inherited) ? 1U : 0U);
+      consume(derived.find_overloads(missing, inherited) ? 1U : 0U);
   }
 
   {

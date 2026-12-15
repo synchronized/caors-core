@@ -2,8 +2,8 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/type.h"
-#include "caors/meta/detail/overload_set_record.h"
-#include "caors/meta/detail/property_record.h"
+#include "detail/method/overload_set_record.h"
+#include "caors/meta/detail/property/property_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/detail/type/resolve_native_type.h"
 #include "caors/meta/detail/type/type_record.h"
@@ -124,29 +124,37 @@ method_range type::methods() const noexcept {
   return record ? method_range{*this, record->methods()} : method_range{};
 }
 
-overload_set type::find_method(caors::string_name method_name, member_search search) const {
+method type::find_method(caors::string_name method_name, member_search search) const {
+  return find_overloads(method_name, search).overloads().at(0);
+}
+
+method type::find_method(std::string_view method_name, member_search search) const {
+  return find_overloads(method_name, search).overloads().at(0);
+}
+
+overload_set type::find_overloads(caors::string_name method_name, member_search search) const {
   if (!method_name) {
     return {};
   }
 
   if (search == member_search::include_bases && registry_ && !bases().empty()) {
-    const auto* entry = detail::member_index(*registry_).find_method(id(), method_name);
+    const auto* entry = detail::member_index(*registry_).find_overloads(id(), method_name);
     return entry ? detail::method_access::make_set(
                        entry->member, detail::type_access::make(registry_, entry->declaring), entry)
                  : overload_set{};
   }
   const auto* data = detail::type_access::registered_record_of(*this);
-  return data ? detail::method_access::make_set(data->find_method_ptr(method_name), *this)
+  return data ? detail::method_access::make_set(data->find_overloads_ptr(method_name), *this)
               : overload_set{};
 }
 
-overload_set type::find_method(std::string_view method_name, member_search search) const {
+overload_set type::find_overloads(std::string_view method_name, member_search search) const {
   const std::optional<caors::string_name> interned_name = caors::string_name::find(method_name);
   if (!interned_name.has_value()) {
     return {};
   }
 
-  return find_method(*interned_name, search);
+  return find_overloads(*interned_name, search);
 }
 
 nested_type detail::project_member(type owner, const nested_type_record* first, std::size_t i) {

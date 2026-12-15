@@ -8,8 +8,6 @@
 #include "caors/meta/registry_builder.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/detail/overload_set_record.h"
-
 namespace caors::tests::meta_method {
 
 using namespace test_meta;
@@ -281,17 +279,17 @@ inline const caors::meta::cap::argument_conversion_ops custom_argument_value_con
 
 inline void register_method_type(caors::meta::registry_builder& registry) {
   const caors::error result = registry.type<method_actor>("caors.test.meta.method_actor")
-                                  .property("value", &method_actor::value)
-                                  .method("add", &method_actor::add)
-                                  .method("add_to", &method_actor::add_to)
-                                  .method("score", &method_actor::score)
+                                  .property<&method_actor::value>("value")
+                                  .method<&method_actor::add>("add")
+                                  .method<&method_actor::add_to>("add_to")
+                                  .method<&method_actor::score>("score")
                                   .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 }
 
 [[nodiscard]] inline caors::meta::method require_method(const caors::meta::type& type,
                                                         std::string_view name) {
-  auto overload_set = type.find_method(name);
+  auto overload_set = type.find_overloads(name);
   REQUIRE(overload_set);
   auto method = overload_set.single();
   REQUIRE(method);

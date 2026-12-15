@@ -25,18 +25,12 @@ struct standard_records {
 
 standard_records freeze_standard_records() {
   meta::registry_builder types;
-  auto add_codec = [&]<typename T>(guid id) {
-    REQUIRE(types.type<T>(caors::stable_type_id{id})
-                .capability(ser::cap::codec::of<T>())
-                .commit()
-                .ok());
+  auto add_codec = [&]<typename T>() {
+    REQUIRE(types.type<T>().capability(ser::cap::codec::of<T>()).commit().ok());
   };
-  add_codec.operator()<std::chrono::milliseconds>(
-      guid::literal("fc270697-1d71-41e8-b6ad-f0a20ec07834"));
-  add_codec.operator()<caors::system_clock::time_point>(
-      guid::literal("afd6dd8b-4782-4f74-9ba0-61c589e5d7f0"));
-  add_codec.operator()<std::filesystem::path>(
-      guid::literal("a0d04c14-666e-4070-bc92-953cac4ba9c6"));
+  add_codec.operator()<std::chrono::milliseconds>();
+  add_codec.operator()<caors::system_clock::time_point>();
+  add_codec.operator()<std::filesystem::path>();
   REQUIRE(types
               .type<codec_chrono_actor>(
                   caors::stable_type_id::literal("69d08f2b-029a-414d-9237-4c3cc10338fe"))
@@ -155,11 +149,7 @@ TEST_CASE("标准 Codec 由注册代显式选择", "[serialization][codec]") {
   meta::registry_builder types;
   auto unbound = meta::registry_builder{}.build().value();
   CHECK_FALSE(unbound.resolve<seconds>().capability<ser::cap::codec>());
-  REQUIRE(
-      types.type<seconds>(caors::stable_type_id::literal("71400b94-a3a7-490f-87b8-a276686b107a"))
-          .capability(ser::cap::codec::of<seconds>())
-          .commit()
-          .ok());
+  REQUIRE(types.type<seconds>().capability(ser::cap::codec::of<seconds>()).commit().ok());
   const auto bound = types.build().value();
   REQUIRE(bound.resolve<seconds>().capability<ser::cap::codec>());
   CHECK_FALSE(unbound.resolve<seconds>().capability<ser::cap::codec>());

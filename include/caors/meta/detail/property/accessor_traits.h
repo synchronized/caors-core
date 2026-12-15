@@ -66,6 +66,43 @@ template <typename Setter> struct accessor_types<std::nullptr_t, Setter> {
   using return_type = void;
 };
 
+// 只有字面量 nullptr 表示省略一侧。带类型的空指针不能生成调用操作。
+template <typename Owner, auto Member, auto Setter> consteval bool valid_property_binding() {
+  using G = decltype(Member);
+  using S = decltype(Setter);
+  if constexpr (std::is_member_object_pointer_v<G>) {
+    return Member != nullptr && std::is_null_pointer_v<S>&&
+             requires(Owner & object)
+    {
+      object.*Member;
+    };
+  } else if constexpr (std::is_null_pointer_v<G> && std::is_null_pointer_v<S>) {
+    return false;
+  } else {
+    if constexpr (!std::is_null_pointer_v<G>) {
+      if constexpr (!requires { typename const_member_getter_traits<G>::class_type; })
+        return false;
+      else if constexpr (Member == nullptr ||
+                         !std::same_as<typename const_member_getter_traits<G>::class_type, Owner>)
+        return false;
+    }
+    if constexpr (!std::is_null_pointer_v<S>) {
+      if constexpr (!requires { typename member_setter_traits<S>::class_type; })
+        return false;
+      else if constexpr (Setter == nullptr ||
+                         !std::same_as<typename member_setter_traits<S>::class_type, Owner>)
+        return false;
+    }
+    if constexpr (requires {
+                    typename const_member_getter_traits<G>::value_type;
+                    typename member_setter_traits<S>::value_type;
+                  })
+      return std::same_as<typename const_member_getter_traits<G>::value_type,
+                          typename member_setter_traits<S>::value_type>;
+    return true;
+  }
+}
+
 template <typename Getter, typename Setter> struct setter_modes {
   using value_type = typename accessor_types<Getter, Setter>::value_type;
   static constexpr bool copy_setter = [] {

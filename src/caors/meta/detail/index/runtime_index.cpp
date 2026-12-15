@@ -23,7 +23,7 @@ const indexed_property* runtime_index::find_property(type_id host, string_name n
   return find_member(inherited_properties, host, name);
 }
 
-const indexed_method* runtime_index::find_method(type_id host, string_name name) const {
+const indexed_method* runtime_index::find_overloads(type_id host, string_name name) const {
   return find_member(inherited_methods, host, name);
 }
 } // namespace caors::meta::detail

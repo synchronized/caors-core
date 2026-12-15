@@ -7,6 +7,7 @@
 #include "caors/containers/vector.h"
 #include "caors/serialization/detail/field_writer.h"
 #include "caors/serialization/json/options.h"
+#include <string_view>
 
 namespace caors::serialization::json {
 
@@ -21,12 +22,11 @@ public:
   field_writer(caors::string& output, options options,
                caors::memory_resource* scratch_resource);
 
-  [[nodiscard]] format_features features() const noexcept override;
   [[nodiscard]] error begin_object() override;
   /** @brief 按文本字段名写出，无需驻留名称。 */
   [[nodiscard]] error named_field(std::string_view name);
   [[nodiscard]] error write_f32(float value);
-  [[nodiscard]] error begin_field(const field_schema& field) override;
+  [[nodiscard]] error begin_field(std::string_view name) override;
   [[nodiscard]] error begin_array(std::size_t size) override;
   [[nodiscard]] error begin_element(std::size_t index) override;
   [[nodiscard]] error write_bool(bool value) override;

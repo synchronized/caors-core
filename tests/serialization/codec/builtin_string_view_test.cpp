@@ -25,13 +25,11 @@ struct scores_snapshot {
   }
 };
 
-constexpr auto text_id = guid::literal("32eb257a-83b3-4638-b352-74be780beea6");
-
 TEST_CASE("借用文本不能通过内建 Scalar 获得持久化资格", "[serialization]") {
   meta::registry_builder types;
   SECTION("默认策略") {}
   SECTION("显式选择 Scalar") {
-    REQUIRE(types.type<std::string_view>(caors::stable_type_id{text_id})
+    REQUIRE(types.type<std::string_view>()
                 .metadata(ser::use_capability<meta::cap::scalar>{})
                 .commit()
                 .ok());
@@ -48,7 +46,7 @@ TEST_CASE("借用文本不能通过内建 Scalar 获得持久化资格", "[seria
 
 TEST_CASE("显式只写 Codec 生成独立的文本和序列快照", "[serialization][codec]") {
   meta::registry_builder types;
-  REQUIRE(types.type<std::string_view>(caors::stable_type_id{text_id})
+  REQUIRE(types.type<std::string_view>()
               .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
               .commit()
               .ok());
@@ -109,7 +107,7 @@ TEST_CASE("借用文本作为记录字段可采集，恢复时在冻结阶段报
     std::string_view name;
   };
   meta::registry_builder types;
-  REQUIRE(types.type<std::string_view>(caors::stable_type_id{text_id})
+  REQUIRE(types.type<std::string_view>()
               .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
               .commit()
               .ok());

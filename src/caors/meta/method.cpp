@@ -3,7 +3,7 @@
 
 #include "caors/meta/method.h"
 
-#include "caors/meta/detail/overload_set_record.h"
+#include "detail/method/overload_set_record.h"
 #include "detail/method/access.h"
 #include "caors/meta/detail/type/access.h"
 #include "detail/query/member_address.h"
