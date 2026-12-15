@@ -15,6 +15,8 @@
 - 参与开发：[开发规范](guides/development.md) → [文档规范](../DOCUMENTATION_GUIDE.md) →
   [路线图](roadmap.md) → [相关计划](plans/README.md) → [测试组织](../tests/README.md)。
 
+[基础库研究与负载复核](../benchmarks/results/2026-12-15-foundation-research.md)汇总作业、数据、诊断和数学的测量与决策。
+
 ## 模块范围调整
 
 [作业扩展复验](records/2026-12-15-jobs-verification.md)汇总五阶段的 25 项验证。

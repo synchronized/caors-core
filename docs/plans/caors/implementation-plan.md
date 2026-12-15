@@ -14,10 +14,4 @@ v0.264 是规划文档的修订号。当前必需实现与独立消费者的验�
 
 - 发布时沿用 CAORS-258。确定交付版本、平台和制品后，按[发布清单](../../checklists/release-readiness.md)对实际候选提交重验，核对变更说明和交付字节。发布需要单独授权。
 - 下游开始接入时，按[交接规则](delivery.md)复核真实后端、设备、编辑器与场景。若独立消费者未覆盖的缺陷影响库契约，按原任务编号恢复处理并补回归测试。
-- 新增性能目标、代表性负载或宿主需求时，再评估以下独立研究。研究项没有统一的通过结论，也不阻塞本轮基础库交付。
-
-| 领域 | 原编号与需要的输入 |
-| --- | --- |
-| [基线](../../records/history/caors-implementation-v0264.md#m0-baseline)及[数据](../../records/history/caors-implementation-v0264.md#m6-data) | 006、131、133 需要代表性数据规模、持久摘要或增量写入需求及对照测量。 |
-| [日志](../../records/history/caors-implementation-v0264.md#m7-logger)及[追踪](../../records/history/caors-implementation-v0264.md#m8-trace) | 166、171、197–199 由后台分发、导出协议、静态入口、分析器接入需求或实测开销触发。 |
-| [数学](../../records/history/caors-implementation-v0264.md#m9-math) | 218 需要精度、布局和批量运算负载证据。 |
+- 006、131、133、166、171、197–199、218 已完成[本轮研究](../../../benchmarks/results/2026-12-15-foundation-research.md)。新增代表性负载、设备限制或具体接入方时，按记录中的条件复评。
