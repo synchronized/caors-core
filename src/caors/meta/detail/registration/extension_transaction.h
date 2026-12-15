@@ -22,14 +22,14 @@ public:
 private:
   struct applied_batch {
     detail::extension_batch& batch;
-    detail::type_data* record{};
+    detail::type_record* record{};
     std::size_t applied{};
     bool created{};
   };
 
   registry_state& state;
   caors::vector<applied_batch> batches;
-  std::optional<std::size_t> previous_source(const type_data&, const build_diagnostic&) const;
+  std::optional<std::size_t> previous_source(const type_record&, const build_diagnostic&) const;
 };
 
 } // namespace caors::meta::detail

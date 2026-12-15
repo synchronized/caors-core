@@ -16,10 +16,10 @@ namespace {
 
 build_diagnostic validate_representations(const registry_state& state) {
   const auto contract = cap::contract_id<cap::representation>();
-  std::unordered_map<const type_data*, bool> complete;
-  std::vector<const type_data*> path;
+  std::unordered_map<const type_record*, bool> complete;
+  std::vector<const type_record*> path;
   for (const auto& entry : state.types) {
-    const type_data* record = entry.second.get();
+    const type_record* record = entry.second.get();
     while (record) {
       auto* raw = record->find_capability(contract);
       if (!raw && record->descriptor)

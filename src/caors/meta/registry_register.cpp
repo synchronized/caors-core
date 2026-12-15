@@ -4,16 +4,16 @@
 #include "caors/meta/error.h"
 #include "detail/registry/registry_state.h"
 
-#include "caors/meta/detail/type_data.h"
+#include "caors/meta/detail/type_record.h"
 #include "caors/meta/registry.h"
 
 namespace caors::meta {
 
-error registry::validate_type(const detail::type_data& candidate) const {
+error registry::validate_type(const detail::type_record& candidate) const {
   return state_->types.check_insert(candidate);
 }
 
-error registry::stage_type(detail::type_data& candidate) {
+error registry::stage_type(detail::type_record& candidate) {
   if (frozen())
     return registration_errc::frozen;
   return state_->types.insert(candidate);

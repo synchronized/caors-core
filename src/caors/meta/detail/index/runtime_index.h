@@ -5,7 +5,7 @@
 
 #include "caors/containers/vector.h"
 #include "caors/meta/build_diagnostic.h"
-#include "caors/meta/detail/type_data.h"
+#include "caors/meta/detail/type_record.h"
 
 namespace caors::meta::detail {
 
@@ -13,7 +13,7 @@ class type_store;
 
 struct indexed_owned_candidate {
   std::uint64_t owner_key;
-  const type_data* actual;
+  const type_record* actual;
 };
 
 struct member_path {
@@ -29,12 +29,12 @@ struct indexed_base : member_path {
 
 template <typename Record> struct indexed_member : member_path {
   string_name name;
-  const type_data* declaring;
+  const type_record* declaring;
   const Record* member;
 };
 
-using indexed_property = indexed_member<property_data>;
-using indexed_method = indexed_member<overload_set_data>;
+using indexed_property = indexed_member<property_record>;
+using indexed_method = indexed_member<overload_set_record>;
 
 class runtime_index final {
 public:

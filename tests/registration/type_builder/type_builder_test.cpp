@@ -51,7 +51,7 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
   caors::meta::registry_builder test_registry_builder;
   const caors::meta::type fallback = caors::meta::resolve<registration_actor>();
   REQUIRE(fallback);
-  REQUIRE_FALSE(caors::meta::detail::type_access::registered_data_of(fallback));
+  REQUIRE_FALSE(caors::meta::detail::type_access::registered_record_of(fallback));
   const auto* fallback_value_ops = fallback.storage_ops();
   REQUIRE(fallback_value_ops != nullptr);
 

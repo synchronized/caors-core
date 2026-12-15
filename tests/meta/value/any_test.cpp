@@ -308,7 +308,7 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
   const auto row_type = outer.get_type().capability<caors::meta::cap::sequence>().element_type();
   REQUIRE(row_type);
   CHECK(row_type.id());
-  CHECK_FALSE(caors::meta::detail::type_access::registered_data_of(row_type));
+  CHECK_FALSE(caors::meta::detail::type_access::registered_record_of(row_type));
   CHECK(row_type.name() == "std.vector<int>");
 
   caors::any_ref first_row = outer.at(0).try_borrow();

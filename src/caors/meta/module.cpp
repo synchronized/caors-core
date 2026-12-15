@@ -5,12 +5,12 @@
 
 #include "caors/meta/detail/type/access.h"
 #include "detail/method/access.h"
-#include "detail/module/module_data.h"
+#include "detail/module/module_record.h"
 #include "detail/property/access.h"
 
 namespace caors::meta {
 
-module::module(const registry* registry, const detail::module_data* data) noexcept
+module::module(const registry* registry, const detail::module_record* data) noexcept
     : scope_(detail::type_access::make(registry, nullptr)), data_(data) {}
 
 bool module::valid() const noexcept { return data_ != nullptr; }

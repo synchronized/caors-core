@@ -4,8 +4,8 @@
 #include "../index/keys.h"
 #include "../registry/type_store.h"
 #include "caors/meta/cap/owned_object/contract.h"
-#include "caors/meta/detail/overload_set_data.h"
-#include "caors/meta/detail/property_data.h"
+#include "caors/meta/detail/overload_set_record.h"
+#include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/error.h"
 
@@ -82,7 +82,7 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
     }
   }
   std::ranges::sort(paths, {}, base_key);
-  std::ranges::sort(fields, {}, member_key<property_data>);
+  std::ranges::sort(fields, {}, member_key<property_record>);
   for (std::size_t i = 1; i < fields.size(); ++i) {
     if (member_key(fields[i - 1]) == member_key(fields[i])) {
       const auto* host = types.find(fields[i].host);

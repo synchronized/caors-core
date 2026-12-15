@@ -47,7 +47,7 @@ TEST_CASE("方法记录移动后仍拥有大捕获，签名查询不调用目标
   int calls = 0;
   std::array<int, 32> captured{};
   captured.back() = 42;
-  auto record = meta::detail::make_global_callable_method_data(
+  auto record = meta::detail::make_global_callable_method_record(
       caors::string_name{"sample"},
       [captured, &calls]() {
         ++calls;

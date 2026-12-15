@@ -41,15 +41,15 @@ template <typename T> [[nodiscard]] type resolve();
 
 namespace detail {
 
-struct type_data;
-struct type_descriptor;
 struct type_record;
+struct type_descriptor;
+struct type_header;
 class type_access;
-struct construction_data;
+struct construction_record;
 struct parent_cast_ops;
-struct property_data;
-class overload_set_data;
-struct nested_type_data;
+struct property_record;
+class overload_set_record;
+struct nested_type_record;
 template <typename Member, typename Record> class member_range;
 
 } // namespace detail
@@ -58,12 +58,12 @@ template <typename Member, typename Record> class member_range;
 using base_range = detail::member_range<type, detail::parent_cast_ops>;
 
 /** @brief 按声明顺序遍历属性的借用视图。 */
-using property_range = detail::member_range<property, detail::property_data>;
+using property_range = detail::member_range<property, detail::property_record>;
 /** @brief 按声明顺序遍历同名方法重载组的借用视图。 */
-using method_range = detail::member_range<overload_set, detail::overload_set_data>;
+using method_range = detail::member_range<overload_set, detail::overload_set_record>;
 
 /** @brief 按声明顺序遍历本地嵌套类型关系的借用视图。 */
-using nested_type_range = detail::member_range<nested_type, detail::nested_type_data>;
+using nested_type_range = detail::member_range<nested_type, detail::nested_type_record>;
 
 /** @brief 类型成员查询范围。 */
 enum class member_search {
@@ -143,11 +143,11 @@ public:
 private:
   friend class detail::type_access;
 
-  type(const registry* registry, const detail::type_record* record) noexcept
-      : registry_(registry), record_(record) {}
+  type(const registry* registry, const detail::type_header* header) noexcept
+      : registry_(registry), header_(header) {}
 
   const registry* registry_ = nullptr;
-  const detail::type_record* record_ = nullptr;
+  const detail::type_header* header_ = nullptr;
 };
 
 /** @brief 一条本地嵌套声明，包含声明内的短名和同一注册代中的目标类型。 */

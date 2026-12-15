@@ -21,10 +21,10 @@
 namespace caors::meta::detail {
 
 class registry_state;
-struct construction_data;
-struct method_data;
-class overload_set_data;
-struct property_data;
+struct construction_record;
+struct method_record;
+class overload_set_record;
+struct property_record;
 struct type_details;
 
 /** @brief 类型候选中方法集及其具体重载的局部下标。 */
@@ -34,7 +34,7 @@ struct method_position {
 };
 
 /** @brief 注册类型内部声明的嵌套类型关系。 */
-struct nested_type_data {
+struct nested_type_record {
   string_name name{};
   type_id nested_type{};
 
@@ -47,18 +47,18 @@ struct nested_type_data {
  * 类型注册 builder 会在调用模块中构造临时记录，因此共享库构建必须导出其非模板操作。记录最终
  * 仍由 CAORS runtime 接管，调用方不应直接依赖该 detail 类型。
  */
-struct CAORS_API type_data : type_record {
+struct CAORS_API type_record : type_header {
   type_id id{};
   string_name name{};
   stable_type_id stable_id{};
 
-  type_data() noexcept : type_record{nullptr, this} {}
-  type_data(type_id type_key, string_name type_name, caors::memory_resource* resource = nullptr);
-  type_data(const type_data& other) = delete;
-  type_data& operator=(const type_data& other) = delete;
-  type_data(type_data&&) noexcept;
-  type_data& operator=(type_data&&) noexcept;
-  ~type_data();
+  type_record() noexcept : type_header{nullptr, this} {}
+  type_record(type_id type_key, string_name type_name, caors::memory_resource* resource = nullptr);
+  type_record(const type_record& other) = delete;
+  type_record& operator=(const type_record& other) = delete;
+  type_record(type_record&&) noexcept;
+  type_record& operator=(type_record&&) noexcept;
+  ~type_record();
 
   [[nodiscard]] std::span<const parent_cast_ops> bases() const noexcept;
 
@@ -68,14 +68,14 @@ struct CAORS_API type_data : type_record {
   [[nodiscard]] bool members_valid() const noexcept;
   /** @brief 在访问注册表前检查完整记录及基类转换。 */
   [[nodiscard]] error validate() const noexcept;
-  [[nodiscard]] std::span<const construction_data> construction_records() const noexcept;
+  [[nodiscard]] std::span<const construction_record> construction_records() const noexcept;
   [[nodiscard]] const metadata_set& metadata() const noexcept;
-  [[nodiscard]] std::span<const property_data> properties() const noexcept;
-  [[nodiscard]] const property_data* find_property_ptr(string_name property_name) const noexcept;
-  [[nodiscard]] std::span<const overload_set_data> methods() const noexcept;
-  [[nodiscard]] const overload_set_data* find_method_ptr(string_name method_name) const noexcept;
-  [[nodiscard]] std::span<const nested_type_data> nested_types() const noexcept;
-  [[nodiscard]] const nested_type_data*
+  [[nodiscard]] std::span<const property_record> properties() const noexcept;
+  [[nodiscard]] const property_record* find_property_ptr(string_name property_name) const noexcept;
+  [[nodiscard]] std::span<const overload_set_record> methods() const noexcept;
+  [[nodiscard]] const overload_set_record* find_method_ptr(string_name method_name) const noexcept;
+  [[nodiscard]] std::span<const nested_type_record> nested_types() const noexcept;
+  [[nodiscard]] const nested_type_record*
   find_nested_type_ptr(string_name nested_name) const noexcept;
   [[nodiscard]] bool contains_nested_type(type_id nested_id) const noexcept;
   [[nodiscard]] const void* find_capability(type_id key) const noexcept;
@@ -92,15 +92,15 @@ private:
 
   [[nodiscard]] error add_base(parent_cast_ops base);
   [[nodiscard]] error set_static_data(const type_descriptor* fallback) noexcept;
-  [[nodiscard]] result<std::size_t> add_construction(construction_data&& signature);
+  [[nodiscard]] result<std::size_t> add_construction(construction_record&& signature);
   [[nodiscard]] metadata_set& construction_metadata(std::size_t index);
   [[nodiscard]] metadata_set& annotations();
-  [[nodiscard]] property_data* mutable_find_property_ptr(string_name property_name) noexcept;
-  [[nodiscard]] property_data& property_at(std::size_t index);
-  [[nodiscard]] result<std::size_t> add_property(property_data property);
-  [[nodiscard]] method_data& method_at(method_position position);
-  [[nodiscard]] result<method_position> add_method_overload(method_data method);
-  [[nodiscard]] error add_nested_type(nested_type_data nested_type);
+  [[nodiscard]] property_record* mutable_find_property_ptr(string_name property_name) noexcept;
+  [[nodiscard]] property_record& property_at(std::size_t index);
+  [[nodiscard]] result<std::size_t> add_property(property_record property);
+  [[nodiscard]] method_record& method_at(method_position position);
+  [[nodiscard]] result<method_position> add_method_overload(method_record method);
+  [[nodiscard]] error add_nested_type(nested_type_record nested_type);
   [[nodiscard]] error
   add_owned_capability(type_id key,
                        caors::unique_ptr<cap::detail::owned_capability_base> capability);

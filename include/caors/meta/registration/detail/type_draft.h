@@ -87,7 +87,7 @@ public:
     requires(std::is_member_function_pointer_v<Getter> && std::is_member_function_pointer_v<Setter>)
   {
     (void)declare_property(name, [&](string_name stored) {
-      return registration::detail::make_accessor_property_data<T>(stored, getter, setter,
+      return registration::detail::make_accessor_property_record<T>(stored, getter, setter,
                                                                   pending_.resource());
     });
     return *this;
@@ -96,7 +96,7 @@ public:
   /** @brief 将读取成员函数绑定为只读属性。 */
   template <typename Getter> type_draft& property_readonly(std::string_view name, Getter getter) {
     (void)declare_property(name, [&](string_name stored) {
-      return registration::detail::make_readonly_property_data<T>(stored, getter,
+      return registration::detail::make_readonly_property_record<T>(stored, getter,
                                                                   pending_.resource());
     });
     return *this;
@@ -110,7 +110,7 @@ public:
     if (!construct || !destroy || !std::is_nothrow_destructible_v<T>) {
       status_ = {meta::registration_errc::invalid_type};
     } else {
-      (void)add_construction(meta::detail::construction_data::make_resource_factory<T>(
+      (void)add_construction(meta::detail::construction_record::make_resource_factory<T>(
           *pending_.resource(), construct, destroy));
     }
     return *this;
@@ -125,7 +125,7 @@ public:
     auto stored = string_name::try_intern(name, status_);
     if (status_.failed())
       return *this;
-    auto record = detail::make_method_data<T>(stored, member, pending_.resource());
+    auto record = detail::make_method_record<T>(stored, member, pending_.resource());
     auto position = pending_.add_method_overload(std::move(record));
     if (!position) {
       status_ = position.error();
@@ -200,7 +200,7 @@ public:
     const auto stored = string_name::try_intern(name, status_);
     if (status_.failed())
       return {*this, {}};
-    auto record = detail::make_method_data<T>(stored, Method, pending_.resource());
+    auto record = detail::make_method_record<T>(stored, Method, pending_.resource());
     const auto position = pending_.add_method_overload(std::move(record));
     if (!position) {
       status_ = position.error();
@@ -298,7 +298,7 @@ public:
                       std::is_const_v<std::remove_reference_t<Parameters>>)) &&
                    ...)) {
       return add_construction(
-          detail::construction_data::make_constructor<T, Parameters...>(*pending_.resource()));
+          detail::construction_record::make_constructor<T, Parameters...>(*pending_.resource()));
     } else {
       status_ = registration_errc::invalid_type;
       return {*this, 0};
@@ -313,7 +313,7 @@ public:
     if (!can_edit())
       return {*this, 0};
     return add_construction(
-        detail::construction_data::make_factory<T, Factory>(*pending_.resource(), Factory));
+        detail::construction_record::make_factory<T, Factory>(*pending_.resource(), Factory));
   }
   template <auto Factory, typename M> type_draft& factory(M&& annotation) {
     return factory<Factory>()(std::forward<M>(annotation));
@@ -369,7 +369,7 @@ private:
     static_assert(std::is_same_v<typename traits::class_type, T>,
                   "Property member pointer owner must match builder type");
     return declare_property(name, [&](string_name stored) {
-      return registration::detail::make_property_data(*writable_registry(), stored, type_name,
+      return registration::detail::make_property_record(*writable_registry(), stored, type_name,
                                                       member, pending_.resource());
     });
   }
@@ -381,7 +381,7 @@ private:
     return status_.failed() ? nullptr : value;
   }
 
-  construction_proxy add_construction(detail::construction_data signature) {
+  construction_proxy add_construction(detail::construction_record signature) {
     const auto index = pending_.add_construction(std::move(signature));
     if (!index) {
       status_ = index.error();
@@ -445,7 +445,7 @@ private:
   }
   error status_;
   std::weak_ptr<registry> registry_;
-  detail::type_data pending_;
+  detail::type_record pending_;
   // 数据由 pending_ 拥有，候选可跨多次编辑和提交尝试使用同一份声明。
   cap::detail::owned_candidate_declarations* candidates_ = nullptr;
   cap::binding<cap::enumeration>* enumerators_ = nullptr;

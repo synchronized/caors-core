@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/construction.h"
-#include "caors/meta/detail/construction_data.h"
+#include "caors/meta/detail/construction_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/registry_ref.h"
@@ -24,17 +24,17 @@ bool arguments_belong_to(const registry* registry, std::span<const argument> arg
 }
 } // namespace
 
-construction detail::member_projection<construction, detail::construction_data>::operator()(
+construction detail::member_projection<construction, detail::construction_record>::operator()(
     std::size_t index) const noexcept {
   return construction{first[index]};
 }
 
 construction_range::construction_range(const registry* context,
-                                       std::span<const detail::construction_data> records) noexcept
+                                       std::span<const detail::construction_record> records) noexcept
     : base(records.size(), {records.data()}), registry_(context) {}
 
 construction_range type::constructions() const noexcept {
-  const auto* data = detail::type_access::registered_data_of(*this);
+  const auto* data = detail::type_access::registered_record_of(*this);
   return data ? construction_range{registry_, data->construction_records()} : construction_range{};
 }
 

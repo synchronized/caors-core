@@ -22,7 +22,7 @@
 namespace caors::meta {
 namespace detail {
 struct any_construction;
-struct construction_data;
+struct construction_record;
 class method_parameters;
 }
 
@@ -113,7 +113,7 @@ private:
   template <typename T, typename... Args>
   friend any make_any(std::allocator_arg_t, caors::memory_resource*, Args&&...);
   friend CAORS_API any make_any(std::allocator_arg_t, caors::memory_resource*, meta::type);
-  friend struct detail::construction_data;
+  friend struct detail::construction_record;
   friend any_ref;
   friend struct detail::any_construction;
   friend class detail::method_parameters;

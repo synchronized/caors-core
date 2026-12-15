@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/type_data.h"
+#include "caors/meta/detail/type_record.h"
 #include "caors/meta/type.h"
 
 namespace caors::meta::detail {
@@ -16,7 +16,7 @@ namespace caors::meta::detail {
  */
 class type_access final {
 public:
-  [[nodiscard]] static type make(const registry* registry, const type_data* data) noexcept {
+  [[nodiscard]] static type make(const registry* registry, const type_record* data) noexcept {
     // 模块没有所属 C++ 类型，仍需保留用于解析签名的注册代。
     return type{registry, data && data->descriptor ? data : nullptr};
   }
@@ -27,13 +27,13 @@ public:
 
   [[nodiscard]] static type from_native(const registry* registry,
                                         const type_descriptor* native) noexcept {
-    return native ? type{registry, &native->native_record} : type{};
+    return native ? type{registry, &native->native_header} : type{};
   }
   [[nodiscard]] static const type_descriptor* native_of(const type& value) noexcept {
-    return value.record_ ? value.record_->descriptor : nullptr;
+    return value.header_ ? value.header_->descriptor : nullptr;
   }
-  [[nodiscard]] static const type_data* registered_data_of(const type& value) noexcept {
-    return value.record_ ? value.record_->registration : nullptr;
+  [[nodiscard]] static const type_record* registered_record_of(const type& value) noexcept {
+    return value.header_ ? value.header_->registration : nullptr;
   }
 };
 

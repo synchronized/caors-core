@@ -2,14 +2,14 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/containers/vector.h"
-#include "caors/meta/detail/construction_data.h"
-#include "caors/meta/detail/type_data.h"
+#include "caors/meta/detail/construction_record.h"
+#include "caors/meta/detail/type_record.h"
 #include "caors/meta/error.h"
 
 #include "../method/registration.h"
 #include "../type/type_details.h"
 #include "caors/memory/resource.h"
-#include "caors/meta/detail/property_data.h"
+#include "caors/meta/detail/property_record.h"
 
 #include <algorithm>
 #include <iterator>
@@ -17,7 +17,7 @@
 
 namespace caors::meta::detail {
 
-error type_data::add_base(parent_cast_ops base) {
+error type_record::add_base(parent_cast_ops base) {
   if (!base.parent)
     return registration_errc::invalid_type;
   auto& entries = ensure_details().bases;
@@ -27,7 +27,7 @@ error type_data::add_base(parent_cast_ops base) {
   return {};
 }
 
-error type_data::set_static_data(const type_descriptor* fallback) noexcept {
+error type_record::set_static_data(const type_descriptor* fallback) noexcept {
   if (!fallback || fallback->id != id) {
     return {registration_errc::invalid_type};
   }
@@ -48,11 +48,11 @@ error type_data::set_static_data(const type_descriptor* fallback) noexcept {
   return {};
 }
 
-metadata_set& type_data::construction_metadata(std::size_t index) {
+metadata_set& type_record::construction_metadata(std::size_t index) {
   return details_->construction_records.at(index).metadata_;
 }
 
-result<std::size_t> type_data::add_construction(construction_data&& signature) {
+result<std::size_t> type_record::add_construction(construction_record&& signature) {
   auto& entries = ensure_details().construction_records;
   for (const auto& entry : entries) {
     if (entry.source_ != signature.source_)
@@ -70,14 +70,14 @@ result<std::size_t> type_data::add_construction(construction_data&& signature) {
   return index;
 }
 
-metadata_set& type_data::annotations() { return ensure_details().annotations; }
+metadata_set& type_record::annotations() { return ensure_details().annotations; }
 
-property_data* type_data::mutable_find_property_ptr(caors::string_name property_name) noexcept {
+property_record* type_record::mutable_find_property_ptr(caors::string_name property_name) noexcept {
   if (!property_name) {
     return nullptr;
   }
 
-  for (property_data& property : ensure_details().properties) {
+  for (property_record& property : ensure_details().properties) {
     if (property.name == property_name) {
       return &property;
     }
@@ -86,9 +86,9 @@ property_data* type_data::mutable_find_property_ptr(caors::string_name property_
   return nullptr;
 }
 
-property_data& type_data::property_at(std::size_t index) { return details_->properties.at(index); }
+property_record& type_record::property_at(std::size_t index) { return details_->properties.at(index); }
 
-result<std::size_t> type_data::add_property(property_data property) {
+result<std::size_t> type_record::add_property(property_record property) {
   if (!property.valid())
     return unexpected{error{registration_errc::invalid_field}};
   if (find_property_ptr(property.name))
@@ -98,11 +98,11 @@ result<std::size_t> type_data::add_property(property_data property) {
   return entries.size() - 1;
 }
 
-method_data& type_data::method_at(method_position position) {
+method_record& type_record::method_at(method_position position) {
   return *details_->methods.at(position.group).mutable_overload_at(position.overload);
 }
 
-result<method_position> type_data::add_method_overload(method_data method) {
+result<method_position> type_record::add_method_overload(method_record method) {
   if (!method.valid())
     return unexpected{error{registration_errc::invalid_field}};
   auto position = register_overload(ensure_details().methods, std::move(method));
@@ -111,7 +111,7 @@ result<method_position> type_data::add_method_overload(method_data method) {
   return *position;
 }
 
-error type_data::add_nested_type(nested_type_data nested_type) {
+error type_record::add_nested_type(nested_type_record nested_type) {
   if (!nested_type.valid()) {
     return {registration_errc::invalid_type};
   }
@@ -128,7 +128,7 @@ error type_data::add_nested_type(nested_type_data nested_type) {
   return {};
 }
 
-error type_data::add_owned_capability(
+error type_record::add_owned_capability(
     type_id key, caors::unique_ptr<cap::detail::owned_capability_base> capability) {
   if (!key || capability == nullptr || capability->data() == nullptr) {
     return {registration_errc::invalid_argument};

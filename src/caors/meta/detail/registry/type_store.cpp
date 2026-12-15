@@ -6,22 +6,22 @@
 
 namespace caors::meta::detail {
 
-const type_data* type_store::find(type_id id) const {
+const type_record* type_store::find(type_id id) const {
   auto it = records_.find(id.value());
   return it == records_.end() ? nullptr : it->second.get();
 }
 
-type_data* type_store::find_mutable(type_id id) {
+type_record* type_store::find_mutable(type_id id) {
   auto it = records_.find(id.value());
   return it == records_.end() ? nullptr : it->second.get();
 }
 
-const type_data* type_store::find(string_name name) const {
+const type_record* type_store::find(string_name name) const {
   auto it = names_.find(name);
   return it == names_.end() ? nullptr : it->second;
 }
 
-const type_data* type_store::find(stable_type_id id) const {
+const type_record* type_store::find(stable_type_id id) const {
   auto it = stable_ids_.find(id);
   return it == stable_ids_.end() ? nullptr : it->second;
 }
@@ -36,7 +36,7 @@ void type_store::rollback_insert(type_id id) noexcept {
   }
 }
 
-error type_store::check_insert(const type_data& candidate) const {
+error type_store::check_insert(const type_record& candidate) const {
   if (auto status = candidate.validate(); status.failed())
     return status;
   if (const auto* existing = find(candidate.id)) {
@@ -57,17 +57,17 @@ error type_store::check_insert(const type_data& candidate) const {
   return {};
 }
 
-error type_store::insert(type_data& candidate) {
+error type_store::insert(type_record& candidate) {
   if (auto status = check_insert(candidate); status.failed())
     return status;
   candidate.rebind_resource(resource_);
-  auto record = caors::make_unique<type_data>(resource_);
+  auto record = caors::make_unique<type_record>(resource_);
   auto [position, inserted] = records_.try_emplace(candidate.id.value(), std::move(record));
   if (!inserted) {
     return {registration_errc::duplicate_id};
   }
 
-  type_data* stored = position->second.get();
+  type_record* stored = position->second.get();
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif

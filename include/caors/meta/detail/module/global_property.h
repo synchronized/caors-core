@@ -4,13 +4,13 @@
 #pragma once
 
 #include "caors/meta/detail/property/conversion.h"
-#include "caors/meta/detail/property_data.h"
+#include "caors/meta/detail/property_record.h"
 #include "caors/meta/resolve.h"
 
 namespace caors::meta::detail {
 
 template <typename Property>
-property_data make_global_property_data(string_name name, Property* pointer,
+property_record make_global_property_record(string_name name, Property* pointer,
                                         caors::memory_resource* resource) {
   using V = std::remove_cv_t<Property>;
   if (!pointer || !resolve_native_type<V>(nullptr))

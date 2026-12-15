@@ -6,7 +6,7 @@
 #include "caors/containers/unordered_map.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/build_diagnostic.h"
-#include "caors/meta/detail/type_data.h"
+#include "caors/meta/detail/type_record.h"
 
 namespace caors::meta::detail {
 
@@ -18,12 +18,12 @@ public:
         names_(decltype(names_)::allocator_type{resource}),
         stable_ids_(decltype(stable_ids_)::allocator_type{resource}) {}
 
-  const type_data* find(type_id id) const;
-  const type_data* find(string_name name) const;
-  const type_data* find(stable_type_id id) const;
-  type_data* find_mutable(type_id id);
-  error check_insert(const type_data& candidate) const;
-  error insert(type_data& candidate);
+  const type_record* find(type_id id) const;
+  const type_record* find(string_name name) const;
+  const type_record* find(stable_type_id id) const;
+  type_record* find_mutable(type_id id);
+  error check_insert(const type_record& candidate) const;
+  error insert(type_record& candidate);
   void rollback_insert(type_id id) noexcept;
   build_diagnostic validate_indices() const;
   auto size() const noexcept { return records_.size(); }
@@ -32,9 +32,9 @@ public:
 
 private:
   memory_resource* resource_;
-  caors::unordered_map<std::uint64_t, caors::unique_ptr<type_data>> records_;
-  caors::unordered_map<string_name, type_data*> names_;
-  caors::unordered_map<stable_type_id, type_data*> stable_ids_;
+  caors::unordered_map<std::uint64_t, caors::unique_ptr<type_record>> records_;
+  caors::unordered_map<string_name, type_record*> names_;
+  caors::unordered_map<stable_type_id, type_record*> stable_ids_;
 };
 
 } // namespace caors::meta::detail

@@ -2,11 +2,11 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/type.h"
-#include "caors/meta/detail/overload_set_data.h"
-#include "caors/meta/detail/property_data.h"
+#include "caors/meta/detail/overload_set_record.h"
+#include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/detail/type/resolve_native_type.h"
-#include "caors/meta/detail/type_data.h"
+#include "caors/meta/detail/type_record.h"
 #include "caors/meta/method.h"
 #include "caors/meta/native_type_ops.h"
 #include "caors/meta/property.h"
@@ -16,20 +16,20 @@
 #include "detail/query/member_query.h"
 
 namespace caors::meta {
-bool type::valid() const noexcept { return record_ != nullptr; }
+bool type::valid() const noexcept { return header_ != nullptr; }
 
 const caors::storage_ops* type::storage_ops() const noexcept {
-  return record_ ? record_->descriptor->storage : nullptr;
+  return header_ ? header_->descriptor->storage : nullptr;
 }
 
 const native_type_ops* type::native_ops() const noexcept {
-  return record_ ? &record_->descriptor->native : nullptr;
+  return header_ ? &header_->descriptor->native : nullptr;
 }
 
-std::size_t type::size() const noexcept { return record_ ? record_->descriptor->size : 0; }
+std::size_t type::size() const noexcept { return header_ ? header_->descriptor->size : 0; }
 
 std::size_t type::alignment() const noexcept {
-  return record_ ? record_->descriptor->alignment : 0;
+  return header_ ? header_->descriptor->alignment : 0;
 }
 
 bool type::value_constructible() const noexcept {
@@ -37,22 +37,22 @@ bool type::value_constructible() const noexcept {
   return storage_ops() && native && native->value_construct;
 }
 
-type_id type::id() const noexcept { return record_ ? record_->descriptor->id : type_id{}; }
+type_id type::id() const noexcept { return header_ ? header_->descriptor->id : type_id{}; }
 
 caors::string_name type::name() const noexcept {
-  if (!record_)
+  if (!header_)
     return {};
-  if (const auto* data = record_->registration)
+  if (const auto* data = header_->registration)
     return data->name;
-  return record_->descriptor->resolve_name({}).value_or(caors::string_name{});
+  return header_->descriptor->resolve_name({}).value_or(caors::string_name{});
 }
 
 stable_type_id type::stable_id() const noexcept {
-  if (!record_)
+  if (!header_)
     return {};
-  if (const auto* data = record_->registration)
+  if (const auto* data = header_->registration)
     return data->stable_id;
-  return record_->descriptor->stable_id;
+  return header_->descriptor->stable_id;
 }
 
 type detail::project_member(type owner, const parent_cast_ops* first, std::size_t i) {
@@ -61,7 +61,7 @@ type detail::project_member(type owner, const parent_cast_ops* first, std::size_
 }
 
 base_range type::bases() const noexcept {
-  const auto* record = detail::type_access::registered_data_of(*this);
+  const auto* record = detail::type_access::registered_record_of(*this);
   return record ? base_range{*this, record->bases()} : base_range{};
 }
 
@@ -73,16 +73,16 @@ cap::scalar_kind type::scalar() const noexcept {
 bool type::is_scalar() const noexcept { return scalar() != cap::scalar_kind::none; }
 
 const metadata_set& type::metadata() const noexcept {
-  const auto* record = detail::type_access::registered_data_of(*this);
+  const auto* record = detail::type_access::registered_record_of(*this);
   return record ? record->metadata() : detail::empty_metadata_set();
 }
 
-property detail::project_member(type owner, const property_data* first, std::size_t i) noexcept {
+property detail::project_member(type owner, const property_record* first, std::size_t i) noexcept {
   return property_access::make(first + i, owner);
 }
 
 property_range type::properties() const noexcept {
-  const auto* record = detail::type_access::registered_data_of(*this);
+  const auto* record = detail::type_access::registered_record_of(*this);
   return record ? property_range{*this, record->properties()} : property_range{};
 }
 
@@ -91,7 +91,7 @@ property type::find_property(caors::string_name property_name, member_search sea
     return {};
   }
 
-  const auto* data = detail::type_access::registered_data_of(*this);
+  const auto* data = detail::type_access::registered_record_of(*this);
   if (!data)
     return {};
   if (const auto* field = data->find_property_ptr(property_name))
@@ -118,13 +118,13 @@ property type::find_property(std::string_view property_name, member_search searc
   return find_property(*interned_name, search);
 }
 
-overload_set detail::project_member(type owner, const overload_set_data* first,
+overload_set detail::project_member(type owner, const overload_set_record* first,
                                     std::size_t i) noexcept {
   return method_access::make_set(first + i, owner);
 }
 
 method_range type::methods() const noexcept {
-  const auto* record = detail::type_access::registered_data_of(*this);
+  const auto* record = detail::type_access::registered_record_of(*this);
   return record ? method_range{*this, record->methods()} : method_range{};
 }
 
@@ -139,7 +139,7 @@ overload_set type::find_method(caors::string_name method_name, member_search sea
                        entry->member, detail::type_access::make(registry_, entry->declaring), entry)
                  : overload_set{};
   }
-  const auto* data = detail::type_access::registered_data_of(*this);
+  const auto* data = detail::type_access::registered_record_of(*this);
   return data ? detail::method_access::make_set(data->find_method_ptr(method_name), *this)
               : overload_set{};
 }
@@ -153,14 +153,14 @@ overload_set type::find_method(std::string_view method_name, member_search searc
   return find_method(*interned_name, search);
 }
 
-nested_type detail::project_member(type owner, const nested_type_data* first, std::size_t i) {
+nested_type detail::project_member(type owner, const nested_type_record* first, std::size_t i) {
   const auto& entry = first[i];
   const auto* registry = type_access::registry_of(owner);
   return {entry.name, registry ? registry->find_type(entry.nested_type) : type{}};
 }
 
 nested_type_range type::nested_types() const noexcept {
-  const auto* record = detail::type_access::registered_data_of(*this);
+  const auto* record = detail::type_access::registered_record_of(*this);
   return record ? nested_type_range{*this, record->nested_types()} : nested_type_range{};
 }
 
@@ -169,8 +169,8 @@ type type::find_nested(caors::string_name nested_name) const {
     return {};
   }
 
-  const detail::type_data* data = detail::type_access::registered_data_of(*this);
-  const detail::nested_type_data* nested_type =
+  const detail::type_record* data = detail::type_access::registered_record_of(*this);
+  const detail::nested_type_record* nested_type =
       data != nullptr ? data->find_nested_type_ptr(nested_name) : nullptr;
   return nested_type != nullptr ? registry_->find_type(nested_type->nested_type) : type{};
 }

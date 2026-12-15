@@ -16,7 +16,7 @@ namespace caors::meta::detail {
 class registry_state;
 template <typename T> class type_draft;
 class registry_access;
-struct type_data;
+struct type_record;
 
 } // namespace caors::meta::detail
 
@@ -72,8 +72,8 @@ private:
   friend class registry_builder;
   template <typename T> friend class detail::type_draft;
 
-  [[nodiscard]] error validate_type(const detail::type_data& pending) const;
-  [[nodiscard]] error stage_type(detail::type_data& pending);
+  [[nodiscard]] error validate_type(const detail::type_record& pending) const;
+  [[nodiscard]] error stage_type(detail::type_record& pending);
   caors::memory_resource* state_resource_ = nullptr;
   detail::registry_state* state_ = nullptr;
 };

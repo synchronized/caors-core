@@ -4,13 +4,13 @@
 #pragma once
 
 #include "../index/runtime_index.h"
-#include "../module/module_data.h"
+#include "../module/module_record.h"
 #include "caors/containers/unordered_map.h"
 #include "caors/containers/vector.h"
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/build_diagnostic.h"
-#include "caors/meta/detail/type_data.h"
+#include "caors/meta/detail/type_record.h"
 #include "caors/meta/registry.h"
 #include "type_store.h"
 
@@ -37,7 +37,7 @@ public:
   /** @brief 构建器单线程生成并发布索引。分配失败仍可重试。 */
   build_diagnostic freeze();
   type_store types;
-  caors::unordered_map<caors::string_name, module_data> modules;
+  caors::unordered_map<caors::string_name, module_record> modules;
   runtime_index index;
 };
 

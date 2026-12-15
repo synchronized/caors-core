@@ -180,7 +180,7 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
   caors::meta::registry_builder test_registry_builder;
   const caors::meta::type fallback = caors::meta::resolve<declared_identity_type>();
   REQUIRE(fallback);
-  CHECK_FALSE(caors::meta::detail::type_access::registered_data_of(fallback));
+  CHECK_FALSE(caors::meta::detail::type_access::registered_record_of(fallback));
   CHECK(fallback.name() == caors::string_name{"caors.test.type.declared_identity"});
   CHECK(fallback.stable_id().value() == declared_identity_guid);
 
@@ -210,7 +210,7 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
   CHECK(registered.name() == fallback.name());
   CHECK(registered.stable_id().value() == fallback.stable_id().value());
   const auto native = caors::meta::resolve<declared_identity_type>();
-  CHECK_FALSE(caors::meta::detail::type_access::registered_data_of(native));
+  CHECK_FALSE(caors::meta::detail::type_access::registered_record_of(native));
   CHECK(native.same_context_type(fallback));
   CHECK_FALSE(native.same_context_type(registered));
 }

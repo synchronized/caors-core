@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/type_data.h"
+#include "caors/meta/detail/type_record.h"
 #include "caors/containers/vector.h"
-#include "caors/meta/detail/construction_data.h"
+#include "caors/meta/detail/construction_record.h"
 #include "caors/meta/error.h"
 
 #include "caors/memory/resource.h"
-#include "caors/meta/detail/property_data.h"
+#include "caors/meta/detail/property_record.h"
 #include "type_details.h"
 
 #include <algorithm>
@@ -16,16 +16,16 @@
 
 namespace caors::meta::detail {
 
-type_data::type_data(type_id type_key, string_name type_name, caors::memory_resource* resource)
-    : type_record{nullptr, this}, id(type_key), name(type_name),
+type_record::type_record(type_id type_key, string_name type_name, caors::memory_resource* resource)
+    : type_header{nullptr, this}, id(type_key), name(type_name),
       resource_(resource != nullptr ? resource : &caors::default_resource()) {}
 
-type_data::type_data(type_data&& other) noexcept
-    : type_record{other.descriptor, this}, id(other.id), name(other.name),
+type_record::type_record(type_record&& other) noexcept
+    : type_header{other.descriptor, this}, id(other.id), name(other.name),
       stable_id(other.stable_id), resource_(other.resource_),
       details_(std::exchange(other.details_, nullptr)) {}
 
-type_data& type_data::operator=(type_data&& other) noexcept {
+type_record& type_record::operator=(type_record&& other) noexcept {
   if (this != &other) {
     if (details_ != nullptr) {
       caors::destroy(details_, resource_);
@@ -40,13 +40,13 @@ type_data& type_data::operator=(type_data&& other) noexcept {
   return *this;
 }
 
-type_data::~type_data() {
+type_record::~type_record() {
   if (details_ != nullptr) {
     caors::destroy(details_, resource_);
   }
 }
 
-void type_data::rebind_resource(caors::memory_resource* resource) {
+void type_record::rebind_resource(caors::memory_resource* resource) {
   caors::memory_resource* resolved = resource != nullptr ? resource : &caors::default_resource();
   if (resolved == resource_) {
     return;
@@ -94,19 +94,19 @@ void type_data::rebind_resource(caors::memory_resource* resource) {
   resource_ = resolved;
 }
 
-type_details& type_data::ensure_details() {
+type_details& type_record::ensure_details() {
   if (details_ == nullptr) {
     details_ = caors::make<type_details>(resource_, resource_);
   }
   return *details_;
 }
 
-std::span<const parent_cast_ops> type_data::bases() const noexcept {
+std::span<const parent_cast_ops> type_record::bases() const noexcept {
   return details_ ? std::span<const parent_cast_ops>{details_->bases}
                   : std::span<const parent_cast_ops>{};
 }
 
-error type_data::validate() const noexcept {
+error type_record::validate() const noexcept {
   if (!id || !name || !descriptor)
     return registration_errc::invalid_type;
   for (const auto& base : bases()) {
@@ -116,25 +116,25 @@ error type_data::validate() const noexcept {
   return members_valid() ? error{} : error{registration_errc::invalid_type};
 }
 
-bool type_data::members_valid() const noexcept {
+bool type_record::members_valid() const noexcept {
   const type_details* value = details_;
   if (value == nullptr) {
     return true;
   }
 
-  for (const property_data& property : value->properties) {
+  for (const property_record& property : value->properties) {
     if (!property.valid()) {
       return false;
     }
   }
 
-  for (const overload_set_data& overload_set : value->methods) {
+  for (const overload_set_record& overload_set : value->methods) {
     if (!overload_set.valid()) {
       return false;
     }
   }
 
-  for (const nested_type_data& nested_type : value->nested_types) {
+  for (const nested_type_record& nested_type : value->nested_types) {
     if (!nested_type.valid()) {
       return false;
     }
@@ -149,21 +149,21 @@ bool type_data::members_valid() const noexcept {
   return true;
 }
 
-std::span<const construction_data> type_data::construction_records() const noexcept {
-  return details_ ? std::span<const construction_data>{details_->construction_records}
-                  : std::span<const construction_data>{};
+std::span<const construction_record> type_record::construction_records() const noexcept {
+  return details_ ? std::span<const construction_record>{details_->construction_records}
+                  : std::span<const construction_record>{};
 }
 
-const metadata_set& type_data::metadata() const noexcept {
+const metadata_set& type_record::metadata() const noexcept {
   return details_ ? details_->annotations : empty_metadata_set();
 }
 
-std::span<const property_data> type_data::properties() const noexcept {
-  return details_ ? std::span<const property_data>{details_->properties}
-                  : std::span<const property_data>{};
+std::span<const property_record> type_record::properties() const noexcept {
+  return details_ ? std::span<const property_record>{details_->properties}
+                  : std::span<const property_record>{};
 }
 
-const property_data* type_data::find_property_ptr(caors::string_name property_name) const noexcept {
+const property_record* type_record::find_property_ptr(caors::string_name property_name) const noexcept {
   if (!property_name) {
     return nullptr;
   }
@@ -172,7 +172,7 @@ const property_data* type_data::find_property_ptr(caors::string_name property_na
   if (value == nullptr) {
     return nullptr;
   }
-  for (const property_data& property : value->properties) {
+  for (const property_record& property : value->properties) {
     if (property.name == property_name) {
       return &property;
     }
@@ -181,12 +181,12 @@ const property_data* type_data::find_property_ptr(caors::string_name property_na
   return nullptr;
 }
 
-std::span<const overload_set_data> type_data::methods() const noexcept {
-  return details_ ? std::span<const overload_set_data>{details_->methods}
-                  : std::span<const overload_set_data>{};
+std::span<const overload_set_record> type_record::methods() const noexcept {
+  return details_ ? std::span<const overload_set_record>{details_->methods}
+                  : std::span<const overload_set_record>{};
 }
 
-const overload_set_data* type_data::find_method_ptr(caors::string_name method_name) const noexcept {
+const overload_set_record* type_record::find_method_ptr(caors::string_name method_name) const noexcept {
   if (!method_name) {
     return nullptr;
   }
@@ -195,7 +195,7 @@ const overload_set_data* type_data::find_method_ptr(caors::string_name method_na
   if (value == nullptr) {
     return nullptr;
   }
-  for (const overload_set_data& overload_set : value->methods) {
+  for (const overload_set_record& overload_set : value->methods) {
     if (overload_set.name() == method_name) {
       return &overload_set;
     }
@@ -204,13 +204,13 @@ const overload_set_data* type_data::find_method_ptr(caors::string_name method_na
   return nullptr;
 }
 
-std::span<const nested_type_data> type_data::nested_types() const noexcept {
-  return details_ ? std::span<const nested_type_data>{details_->nested_types}
-                  : std::span<const nested_type_data>{};
+std::span<const nested_type_record> type_record::nested_types() const noexcept {
+  return details_ ? std::span<const nested_type_record>{details_->nested_types}
+                  : std::span<const nested_type_record>{};
 }
 
-const nested_type_data*
-type_data::find_nested_type_ptr(caors::string_name nested_name) const noexcept {
+const nested_type_record*
+type_record::find_nested_type_ptr(caors::string_name nested_name) const noexcept {
   if (!nested_name) {
     return nullptr;
   }
@@ -219,7 +219,7 @@ type_data::find_nested_type_ptr(caors::string_name nested_name) const noexcept {
   if (value == nullptr) {
     return nullptr;
   }
-  for (const nested_type_data& nested_type : value->nested_types) {
+  for (const nested_type_record& nested_type : value->nested_types) {
     if (nested_type.name == nested_name) {
       return &nested_type;
     }
@@ -228,7 +228,7 @@ type_data::find_nested_type_ptr(caors::string_name nested_name) const noexcept {
   return nullptr;
 }
 
-bool type_data::contains_nested_type(type_id nested_id) const noexcept {
+bool type_record::contains_nested_type(type_id nested_id) const noexcept {
   if (!nested_id) {
     return false;
   }
@@ -237,7 +237,7 @@ bool type_data::contains_nested_type(type_id nested_id) const noexcept {
   if (value == nullptr) {
     return false;
   }
-  for (const nested_type_data& nested_type : value->nested_types) {
+  for (const nested_type_record& nested_type : value->nested_types) {
     if (nested_type.nested_type == nested_id) {
       return true;
     }
@@ -246,7 +246,7 @@ bool type_data::contains_nested_type(type_id nested_id) const noexcept {
   return false;
 }
 
-const void* type_data::find_capability(type_id key) const noexcept {
+const void* type_record::find_capability(type_id key) const noexcept {
   if (!key) {
     return nullptr;
   }
@@ -264,7 +264,7 @@ const void* type_data::find_capability(type_id key) const noexcept {
   return nullptr;
 }
 
-bool type_data::contains_capability(type_id key) const noexcept {
+bool type_record::contains_capability(type_id key) const noexcept {
   return find_capability(key) != nullptr;
 }
 

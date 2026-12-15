@@ -8,7 +8,7 @@
 #include "caors/meta/registry_builder.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/detail/overload_set_data.h"
+#include "caors/meta/detail/overload_set_record.h"
 
 namespace caors::tests::meta_method {
 

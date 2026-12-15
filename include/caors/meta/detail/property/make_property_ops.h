@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/meta/detail/property/conversion.h"
-#include "caors/meta/detail/property_data.h"
+#include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/property/accessor_traits.h"
 #include "caors/meta/value/detail/any_construction.h"
 
@@ -123,7 +123,7 @@ template <typename Owner, typename Accessors> constexpr property_ops make_proper
 }
 
 template <typename Owner, auto Member, auto Setter = nullptr> struct property_model {
-  static property_data make(string_name name, caors::memory_resource* resource) {
+  static property_record make(string_name name, caors::memory_resource* resource) {
     static_assert(Member != nullptr || Setter != nullptr);
     static constexpr auto ops = make_property_ops<Owner, static_accessors<Member, Setter>>();
     constexpr bool mutable_member =

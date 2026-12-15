@@ -11,7 +11,7 @@
 
 namespace caors::meta::detail {
 std::optional<std::size_t>
-extension_transaction::previous_source(const detail::type_data& record,
+extension_transaction::previous_source(const detail::type_record& record,
                                        const build_diagnostic& key) const {
   for (std::size_t i = 0; i + 1 < batches.size(); ++i) {
     if (batches[i].record != &record)
@@ -49,7 +49,7 @@ build_diagnostic extension_transaction::apply(extension_queue& extensions) {
     target.extension = batches.size() - 1;
     auto* record = state.types.find_mutable(id);
     if (!record) {
-      detail::type_data implicit{id, batch.name, state.resource};
+      detail::type_record implicit{id, batch.name, state.resource};
       auto status = implicit.set_static_data(&batch.native);
       if (status.ok())
         status = state.types.insert(implicit);
@@ -80,7 +80,7 @@ build_diagnostic extension_transaction::apply(extension_queue& extensions) {
   return {};
 }
 
-error extension_entry::apply(type_data& record, build_diagnostic& location) {
+error extension_entry::apply(type_record& record, build_diagnostic& location) {
   location.property = property;
   if (auto* annotation = std::get_if<metadata_entry>(&payload)) {
     location.annotation = annotation->id;
@@ -101,7 +101,7 @@ error extension_entry::apply(type_data& record, build_diagnostic& location) {
   return {};
 }
 
-void extension_entry::undo(type_data& record) noexcept {
+void extension_entry::undo(type_record& record) noexcept {
   if (auto* annotation = std::get_if<metadata_entry>(&payload)) {
     auto& entries = (property ? record.mutable_find_property_ptr(property)->mutable_metadata()
                               : record.annotations())

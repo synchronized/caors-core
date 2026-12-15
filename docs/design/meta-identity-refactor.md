@@ -66,7 +66,7 @@ builder.type<Player>(stable_id, "Player");
 
 ### 3.1 两指针视图
 
-视图布局为 `const registry* registry_` 和 `const detail::type_record* record_`。视图借用数据，不持有共享所有权。有效记录必有原生描述，登记附加数据可以为空。
+视图布局为 `const registry* registry_` 和 `const detail::type_header* header_`。视图借用数据，不持有共享所有权。有效记录必有原生描述，登记附加数据可以为空。
 
 | 来源 | Registry | 记录 | 可观察结果 |
 | --- | --- | --- | --- |
@@ -126,7 +126,7 @@ builder.type<Player>(stable_id, "Player");
 | 职责 | 实现位置 |
 | --- | --- |
 | 统一声明、成员代理和批次 | [registry_builder](../../include/caors/meta/registry_builder.h)、[type_draft](../../include/caors/meta/registration/detail/type_draft.h) |
-| 原生描述与可选登记详情 | [type_record](../../include/caors/meta/detail/type/descriptor.h)、[type_details](../../src/caors/meta/detail/type/type_details.h) |
+| 原生描述与可选登记详情 | [type_header](../../include/caors/meta/detail/type/descriptor.h)、[type_record](../../include/caors/meta/detail/type_record.h)、[type_details](../../src/caors/meta/detail/type/type_details.h) |
 | 记录所有权与三类键 | [type_store](../../src/caors/meta/detail/registry/type_store.cpp) |
 | 受限编辑、扩展应用与失败撤销 | [type_edit](../../src/caors/meta/detail/registration/type_edit.cpp)、[extension_transaction](../../src/caors/meta/detail/registration/extension_transaction.cpp) |
 | 发布顺序、跨记录校验与成员索引构建 | [publish](../../src/caors/meta/detail/build/publish.cpp)、[validation](../../src/caors/meta/detail/build/validation.cpp)、[member_index](../../src/caors/meta/detail/build/member_index.cpp) |

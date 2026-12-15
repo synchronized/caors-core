@@ -14,12 +14,12 @@ namespace caors::meta::detail {
 
 /** @brief 原生类型的静态描述，各注册代共享。仅可借用的类型具有布局但没有拥有存储表。 */
 struct type_descriptor;
-struct type_data;
+struct type_record;
 
 // 原生记录与登记记录共用的只读入口。登记记录移动时重新绑定所属节点。
-struct type_record {
+struct type_header {
   const type_descriptor* descriptor;
-  const type_data* registration;
+  const type_record* registration;
 };
 
 struct type_descriptor {
@@ -36,7 +36,7 @@ struct type_descriptor {
   std::string_view (*borrowed_text)(const void*) noexcept {};
 
   // 模板静态描述与回退记录同寿命，按擦除后的描述重新绑定也无需分配。
-  const type_record native_record{this, nullptr};
+  const type_header native_header{this, nullptr};
 
   [[nodiscard]] CAORS_API bool matches(const type_descriptor& other) const noexcept;
   [[nodiscard]] CAORS_API const void* find_capability(type_id key) const noexcept;
