@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+## v0.13.0 — 2026-12-15（alpha 源码）
+
 - 新增[固定轴 XYZ 欧拉角转换](docs/reference/math.md#变换和投影)，输入为弧度，拒绝非有限值。
 - [异步字节预算](docs/reference/tasks.md#异步字节预算)可显式等待上限增长，默认仍拒绝超限申请。
 
