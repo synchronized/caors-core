@@ -2,15 +2,21 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/patch.h"
+#include "caors/diagnostics/counter.h"
 #include "caors/diagnostics/log_buffer.h"
 #include "caors/diagnostics/log_route.h"
+#include "caors/diagnostics/trace_buffer.h"
 #include "caors/execution/thread_pool.h"
 #include "caors/integration/jobs_diagnostics.h"
 #include "caors/jobs/scheduler.h"
+#include "caors/math.h"
+#include "caors/serialization/canonical.h"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
@@ -54,6 +60,75 @@ void measure_values() {
   measure("value.diff_leaf", 10000, [&] { require(diff(original, updated).size() == 1); });
 }
 
+void measure_encoding() {
+  using namespace caors;
+  for (const int n : {64, 4096}) {
+    std::vector<sequence_element> items(n, {{}, value{42}});
+    const auto data = value::sequence(sequence_mode::positional, items).value();
+    const auto encoded = serialization::canonical_v1::encode(data).value();
+    const auto bytes = encoded.view();
+    const auto expected = sha256(bytes).value();
+    std::cout << "elements=" << n << " bytes=" << bytes.size() << '\n';
+    const int repeats = n == 64 ? 2000 : 100;
+    measure("value.encode", repeats, [&] {
+      require(serialization::canonical_v1::encode(data).value().view().size() == bytes.size());
+    });
+    measure("hash.once", repeats, [&] { require(sha256(bytes).value() == expected); });
+    measure("hash.chunked", repeats, [&] {
+      sha256_hasher state;
+      auto tail = bytes;
+      while (!tail.empty()) {
+        const auto count = std::min<std::size_t>(256, tail.size());
+        require(!state.update(tail.first(count)).failed());
+        tail = tail.subspan(count);
+      }
+      require(state.digest() == expected);
+    });
+  }
+}
+
+void measure_capture() {
+  using namespace caors;
+  counter total;
+  measure("counter.add", 100000, [&] { total.add(); });
+  require(total.snapshot().value == 100001);
+  trace_buffer buffer{10001};
+  const auto session = buffer.start();
+  measure("trace.instant", 10000, [&] { require(buffer.instant(session, "frame")); });
+  require(buffer.stop(session) && buffer.dropped() == 0);
+  std::vector<captured_event> owned(10001);
+  measure("trace.snapshot_10001", 100,
+          [&] { require(buffer.snapshot(session, owned) == owned.size()); });
+  require(buffer.start() != session && owned.back().name() == "frame");
+}
+
+void measure_points() {
+  using namespace caors::math;
+  mat4 matrix{1};
+  matrix[3].x = 1000000.0F;
+  const dmat4 wide{matrix};
+  std::cout << "matrix_bytes=" << sizeof(matrix) << " wide_bytes=" << sizeof(wide) << '\n';
+  // 用相同输入考察大坐标下的舍入和整批变换开销。
+  std::vector<vec3> input(4096);
+  for (std::size_t i = 0; i < input.size(); ++i)
+    input[i] = vec3{static_cast<float>(i % 32) + 0.01F, 2, 3};
+  std::vector<dvec3> precise(input.begin(), input.end());
+  auto batch = [&](auto& points, const auto& m, std::string_view label) {
+    auto output = points;
+    std::size_t index = 0;
+    measure(label, 500, [&] {
+      for (std::size_t i = 0; i < points.size(); ++i)
+        output[i] = transform_point(m, points[i]);
+      // 输出跨优化屏障，防止编译器只保留最后一次迭代。
+      std::atomic_signal_fence(std::memory_order_seq_cst);
+      require(output[index++ % points.size()].y == 2);
+    });
+    std::cout << "error_x=" << std::abs(double(output.front().x) - 1000000.01) << '\n';
+  };
+  batch(input, matrix, "points.f32");
+  batch(precise, wide, "points.f64");
+}
+
 void measure_logging() {
   using namespace caors;
   struct consumer final : log_sink {
@@ -61,7 +136,7 @@ void measure_logging() {
     void write(const log_record& record) override { count += record.text.size(); }
   } sink;
   constexpr log_emitter emitter{"bench.frame"};
-  auto buffer = std::make_shared<log_buffer>(1, 64);
+  auto buffer = std::make_shared<log_buffer>(1, 1024);
   auto route = std::make_shared<log_route>(buffer, log_level::info);
   set_default_log_route(route);
   bound_logger bound{"bench.frame", route};
@@ -77,9 +152,13 @@ void measure_logging() {
     bound.write_text({log_level::info, "bench"}, "tick");
     require(buffer->drain(sink) == 1);
   });
+  measure("log.formatted_enqueue_drain", iterations, [&] {
+    emitter.info("id{}", 42);
+    require(buffer->drain(sink) == 1);
+  });
   set_default_log_route({});
   require(route->close() && buffer->flushed(buffer->close()) && !buffer->dropped());
-  require(sink.count == 8U * (iterations + 1));
+  require(sink.count == 12U * (iterations + 1));
 }
 
 void measure_profile() {
@@ -156,6 +235,9 @@ void measure_graph(std::size_t workers) {
 
 int main() {
   measure_values();
+  measure_encoding();
+  measure_capture();
+  measure_points();
   measure_logging();
   measure_profile();
   measure_graph(1);
