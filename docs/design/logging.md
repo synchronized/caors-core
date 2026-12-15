@@ -2,7 +2,7 @@
 <!-- Copyright (c) 2026 CAORS contributors -->
 
 # Caors Diagnostics / Logging v0.264
-CDL01–80 已确认。具体实现待验证。
+CDL01–80 已确认。当前公共接口与缓冲边界见[日志参考](../reference/diagnostics.md#频道和路由)。
 
 - CDL01: 共享通用日志基础设施
 - CDL02: 继承 Gneiss 结构化体验

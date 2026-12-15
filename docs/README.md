@@ -21,6 +21,7 @@
 
 [分批集成验证](records/2026-12-15-foundation-integration.md)记录各次受测提交与主线合并的对应关系。
 [基础库主线验收](records/2026-12-15-foundation-acceptance.md)汇总平台、独立消费者、离线交付与未覆盖范围。
+[公共 API 复核](records/2026-12-15-public-api-review.md)记录日志调用、候选名称和仍需明确的接口边界。
 
 [异步字节预算](reference/tasks.md#异步字节预算)与[本地验收记录](records/2026-12-14-buffer-budget.md)涵盖等待、取消及凭证移交。
 

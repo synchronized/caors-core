@@ -7,7 +7,9 @@
 #include "caors/base/config.h"
 #include "sink_scope.h"
 
+#include "caors/diagnostics/log_route.h"
 #include <algorithm>
+#include <cstdio>
 
 namespace caors {
 namespace {
@@ -17,7 +19,71 @@ using detail::count_drop;
 
 } // namespace
 
-void logger::deliver(void* context, void (*send)(void*, log_sink&)) noexcept {
+void console_sink::write(const log_record& record) {
+  const auto level = [](log_level value) {
+    switch (value) {
+    case log_level::trace:
+      return "trace";
+    case log_level::debug:
+      return "debug";
+    case log_level::info:
+      return "info";
+    case log_level::warning:
+      return "warning";
+    case log_level::error:
+      return "error";
+    case log_level::fatal:
+      return "fatal";
+    }
+    return "unknown";
+  };
+  std::string line{"["};
+  line += level(record.level);
+  line += "] ";
+  for (auto field : {record.channel, record.category, record.source}) {
+    if (!field.empty()) {
+      line += field;
+      line += ' ';
+    }
+  }
+  line += record.text;
+  if (!record.result_category.empty()) {
+    line += " (";
+    line += record.result_category;
+    line += ':';
+    line += std::to_string(record.result_value);
+    line += ')';
+  }
+  if (record.site.line) {
+    line += " [";
+    line += record.site.file;
+    line += ':';
+    line += std::to_string(record.site.line);
+    line += ']';
+  }
+  line += '\n';
+  std::fwrite(line.data(), 1, line.size(), stderr);
+}
+
+bool logger::default_enabled(log_level level) const noexcept {
+  auto route = default_log_route();
+  return route && route->enabled(channel_, level);
+}
+
+void logger::deliver(std::string_view channel, log_level level, void* context,
+                     void (*send)(void*, log_sink&, std::uint64_t)) const noexcept {
+  if (!sink_) {
+    if (!channel_.data())
+      return;
+    auto route = default_log_route();
+    if (route && route->acquire(channel, level)) {
+      route->target_.deliver(channel, level, context, send);
+      route->release();
+    }
+    return;
+  }
+  if (level < minimum_)
+    return;
   if (sink_scope::contains(*sink_)) {
     count_drop(reentrant_);
     return;
@@ -26,7 +92,7 @@ void logger::deliver(void* context, void (*send)(void*, log_sink&)) noexcept {
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
-    send(context, *sink_);
+    send(context, *sink_, sequence_.fetch_add(1, std::memory_order_relaxed) + 1);
 #if CAORS_HAS_EXCEPTIONS
   } catch (...) {
     count_drop(failures_);
@@ -67,7 +133,8 @@ void log_buffer::write(const log_record& record) noexcept {
   if (flush() == UINT64_MAX)
     return reject(log_drop::exhausted);
   auto available = stride_;
-  for (auto field : {record.category, record.source, record.channel, record.result_category}) {
+  for (auto field : {record.category, record.source, record.channel, record.result_category,
+                     record.site.file, record.site.function}) {
     if (field.size() > available)
       return reject(log_drop::oversized);
     available -= field.size();
@@ -102,6 +169,8 @@ void log_buffer::write(const log_record& record) noexcept {
   copy.source = store(record.source);
   copy.channel = store(record.channel);
   copy.result_category = store(record.result_category);
+  copy.site.file = store(record.site.file);
+  copy.site.function = store(record.site.function);
   copy.text = store(text);
   ++size_;
   accepted_.fetch_add(1, std::memory_order_release);

@@ -17,6 +17,7 @@
 - [作业节点计时](docs/reference/jobs.md#节点观测)区分依赖、排队和执行，job_run_options 布局变化要求宿主与插件共同重编译。
 - 修复 tracking_resource 重置统计时丢失仍在用的字节数。
 
+- 新增 [Logger 快捷接口](docs/reference/diagnostics.md#频道和路由)、字面量格式串、按需计算、调用位置和控制台接收端。旧有四级数值不变，处理日志等级的穷举分支需覆盖 trace 和 fatal。
 - [日志路由](docs/reference/diagnostics.md#频道和路由)支持静态频道、显式绑定和分段过滤，固定缓冲新增正文截断、分类计数及关闭水位。日志记录和入口布局有变，宿主与插件需要一同重编译。
 
 - [持久类型身份](docs/reference/meta.md#持久类型身份)支持显式登记、跨代解析以及复用 GUID 的存档编解码。

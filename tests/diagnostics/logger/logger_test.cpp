@@ -295,3 +295,83 @@ TEST_CASE("并发关闭不等待在途回调，替换不销毁其接收端", "[d
   CHECK(observer.expired());
 }
 #endif
+
+TEST_CASE("级别快捷方法共享频道筛选、调用位置和关闭语义", "[diagnostics][route]") {
+  route_reset reset;
+  static constexpr caors::logger frame{"render.frame"};
+  static constexpr log_emitter light{"render.frame"};
+  auto buffer = std::make_shared<log_buffer>(8, 16384);
+  auto route = std::make_shared<log_route>(buffer, log_level::info);
+  set_default_log_route(route);
+  bound_logger bound{"render.frame", route};
+  REQUIRE(frame.enabled(log_level::info));
+  CHECK_FALSE(light.enabled(log_level::debug));
+  CHECK(bound.enabled(log_level::error));
+  int calls = 0;
+  frame.debug_lazy([&] {
+    ++calls;
+    return "never";
+  });
+  light.trace("skip");
+  const auto line = __LINE__ + 1U;
+  frame.info("frame {{}} {} {} {}", 42, true, 1.25);
+  bound.format({log_level::warning, "gpu"}, "{} ms", 2);
+  light.error_lazy([&] {
+    ++calls;
+    return std::string{"failed"};
+  });
+  frame.critical("stop");
+  bound.write(log_level::info, "{}", 'x');
+  REQUIRE(route->close());
+  CHECK_FALSE(frame.enabled(log_level::info));
+  CHECK_FALSE(bound.enabled(log_level::info));
+  bound.info_lazy([&] {
+    ++calls;
+    return "closed";
+  });
+  CHECK(calls == 1);
+  std::size_t seen = 0;
+  receiver sink{[&](const log_record& r) {
+    CHECK(r.channel == "render.frame");
+    CHECK(r.site.file == "logger_test.cpp");
+    CHECK_FALSE(r.site.function.empty());
+    switch (seen++) {
+    case 0:
+      CHECK(r.site.line == line);
+      CHECK(r.text == "frame {} 42 true 1.25");
+      break;
+    case 1:
+      CHECK(r.category == "gpu");
+      CHECK(r.text == "2 ms");
+      break;
+    case 2:
+      CHECK(r.level == log_level::error);
+      CHECK(r.text == "failed");
+      break;
+    case 3:
+      CHECK(r.level == log_level::fatal);
+      break;
+    case 4:
+      CHECK(r.text == "x");
+      break;
+    default:
+      FAIL("多余日志");
+    }
+  }};
+  CHECK(buffer->drain(sink) == 5);
+  CHECK(seen == 5);
+}
+
+TEST_CASE("完整消息与旧式回调共用同步入口，保留调用者的结构化文本") {
+  caors::logger direct;
+  int count = 0;
+  receiver sink{[&](const log_record& r) {
+    CHECK(r.category == "asset");
+    CHECK(r.text == "unformatted {}");
+    ++count;
+  }};
+  direct.set_sink(&sink);
+  direct.write({.level = log_level::info, .category = "asset", .text = "unformatted {}"});
+  direct.write(log_level::info, "asset", [] { return "unformatted {}"; });
+  CHECK(count == 2);
+}

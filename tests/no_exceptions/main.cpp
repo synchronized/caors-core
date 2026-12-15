@@ -37,10 +37,10 @@ int main(int argc, char** argv) {
   }
   {
     using namespace caors;
-    auto buffer = std::make_shared<log_buffer>(1, 32);
+    auto buffer = std::make_shared<log_buffer>(1, 1024);
     auto route = std::make_shared<log_route>(buffer);
     bound_logger log{"worker", route};
-    log.write_text({log_level::info, "job"}, "done");
+    log.info("job {}", 42);
     if (!route->close() || buffer->close() != 1)
       return 32;
   }
