@@ -19,7 +19,7 @@ TEST_CASE("Meta 保留已退役注册错误的数字诊断", "[meta]") {
 TEST_CASE("meta - registration builder commits explicit meta type", "[meta]") {
   caors::meta::registry_builder builder;
   const caors::error status =
-      builder.type<explicit_meta_actor>({}, "caors.test.meta.explicit_meta_actor")
+      builder.type<explicit_meta_actor>("caors.test.meta.explicit_meta_actor")
           .property<&explicit_meta_actor::id>("id")
           .commit();
   REQUIRE(status == caors::error{});
@@ -43,12 +43,12 @@ TEST_CASE("meta - native fallback and registered lookup on a frozen generation",
   CHECK(local.id() == native.id());
   CHECK(generation.owns(local));
   CHECK_FALSE(generation.resolve(local.id()));
-  CHECK_FALSE(generation.resolve(registry_actor_guid));
+  CHECK_FALSE(generation.resolve(caors::stable_type_id{registry_actor_guid}));
 }
 
 TEST_CASE("meta - registration builder requires a name", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error status = caors::meta::registration::type_<invalid_field_owner>(test_registry, "")
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error status = test_registry_builder.type<invalid_field_owner>("")
                                   .property("id", &invalid_field_owner::id)
                                   .commit();
 
@@ -64,9 +64,11 @@ TEST_CASE("meta - registration builder requires a name", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - registry registers and finds types", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(register_registry_actor(test_registry) == caors::error{});
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(register_registry_actor(test_registry_builder) == caors::error{});
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   CHECK(test_registry.size() >= 1);
 
   auto by_name = test_registry.find_type("caors.test.meta.registry_actor");
@@ -74,7 +76,7 @@ TEST_CASE("meta - registry registers and finds types", "[meta]") {
   CHECK(test_registry.contains(by_name.id()));
   CHECK(by_name.properties().size() == 2);
 
-  auto by_guid = test_registry.find_type(registry_actor_guid);
+  auto by_guid = test_registry.find_type(caors::stable_type_id{registry_actor_guid});
   REQUIRE(by_guid);
   CHECK(by_guid.id() == by_name.id());
 }
@@ -86,25 +88,25 @@ TEST_CASE("meta - registry registers and finds types", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - registry registers child type with parent", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const auto registration_ok = [](caors::error status) {
     return status == caors::error{} || status == caors::meta::registration_errc::duplicate_id;
   };
 
-  REQUIRE(registration_ok(
-      caors::meta::registration::type_<parent_actor>(test_registry, "caors.test.meta.parent_actor")
-          .property("id", &parent_actor::id)
-          .method("base_score", &parent_actor::base_score)
-          .commit()));
+  REQUIRE(registration_ok(test_registry_builder.type<parent_actor>("caors.test.meta.parent_actor")
+                              .property("id", &parent_actor::id)
+                              .method("base_score", &parent_actor::base_score)
+                              .commit()));
+  REQUIRE(registration_ok(test_registry_builder.type<child_player>("caors.test.meta.child_player")
+                              .base<parent_actor>()
+                              .property("level", &child_player::level)
+                              .method("child_score", &child_player::child_score)
+                              .commit()));
+
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const auto reflected_actor = test_registry.find_type("caors.test.meta.parent_actor");
   REQUIRE(reflected_actor);
-
-  REQUIRE(registration_ok(
-      caors::meta::registration::type_<child_player>(test_registry, "caors.test.meta.child_player")
-          .parent<parent_actor>()
-          .property("level", &child_player::level)
-          .method("child_score", &child_player::child_score)
-          .commit()));
 
   auto reflected_player = test_registry.find_type("caors.test.meta.child_player");
   REQUIRE(reflected_player);
@@ -114,23 +116,23 @@ TEST_CASE("meta - registry registers child type with parent", "[meta]") {
 }
 
 TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const auto registration_ok = [](caors::error status) {
     return status == caors::error{} || status == caors::meta::registration_errc::duplicate_id;
   };
 
-  REQUIRE(registration_ok(
-      caors::meta::registration::type_<parent_actor>(test_registry, "caors.test.meta.parent_actor")
-          .property("id", &parent_actor::id)
-          .method("base_score", &parent_actor::base_score)
-          .commit()));
-  REQUIRE(registration_ok(
-      caors::meta::registration::type_<child_player>(test_registry, "caors.test.meta.child_player")
-          .parent<parent_actor>()
-          .property("level", &child_player::level)
-          .method("child_score", &child_player::child_score)
-          .commit()));
+  REQUIRE(registration_ok(test_registry_builder.type<parent_actor>("caors.test.meta.parent_actor")
+                              .property("id", &parent_actor::id)
+                              .method("base_score", &parent_actor::base_score)
+                              .commit()));
+  REQUIRE(registration_ok(test_registry_builder.type<child_player>("caors.test.meta.child_player")
+                              .base<parent_actor>()
+                              .property("level", &child_player::level)
+                              .method("child_score", &child_player::child_score)
+                              .commit()));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const auto reflected_actor = test_registry.find_type("caors.test.meta.parent_actor");
   const auto reflected_player = test_registry.find_type("caors.test.meta.child_player");
   REQUIRE(reflected_actor);
@@ -173,15 +175,13 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - registry reports duplicate field", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(
-      caors::meta::registration::type_<duplicate_actor>(test_registry, "caors.test.meta.duplicate_actor")
-          .property("id", &duplicate_actor::id)
-          .commit() == caors::error{});
-  CHECK(
-      caors::meta::registration::type_<duplicate_actor>(test_registry, "caors.test.meta.duplicate_actor")
-          .property("id", &duplicate_actor::id)
-          .commit() == caors::meta::registration_errc::duplicate_id);
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<duplicate_actor>("caors.test.meta.duplicate_actor")
+              .property("id", &duplicate_actor::id)
+              .commit() == caors::error{});
+  CHECK(test_registry_builder.type<duplicate_actor>("caors.test.meta.duplicate_actor")
+            .property("id", &duplicate_actor::id)
+            .commit() == caors::meta::registration_errc::duplicate_id);
 }
 
 // 原测试文件：meta_registry_registry_returns_type_and_property_views_test.cpp
@@ -191,25 +191,27 @@ TEST_CASE("meta - registry reports duplicate field", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - registry returns type and property views", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error register_status = register_view_actor(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error register_status = register_view_actor(test_registry_builder);
   REQUIRE((register_status == caors::error{} ||
            register_status == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.view_actor");
   REQUIRE(reflected);
   CHECK(reflected.valid());
   CHECK(reflected.id() == registered_type_id(test_registry, "caors.test.meta.view_actor"));
   CHECK(reflected.name() == "caors.test.meta.view_actor");
-  CHECK(reflected.guid() == view_actor_guid);
+  CHECK(reflected.stable_id().value() == view_actor_guid);
   CHECK(reflected.properties().size() == 2);
 
   auto id = reflected.properties().at(0);
   REQUIRE(id);
   CHECK(id.valid());
   CHECK(id.name() == "id");
-  CHECK(id.get_type().name() == "int");
-  CHECK(id.get_type().id() == registered_type_id(test_registry, "int"));
+  CHECK(id.get_type().name() == "i32");
+  CHECK(id.get_type().id() == registered_type_id(test_registry, "i32"));
   CHECK_FALSE(reflected.properties().at(99));
 
   auto health = reflected.find_property("health");
@@ -244,9 +246,8 @@ TEST_CASE("meta - registry returns type and property views", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - registry validates duplicate fields", "[meta]") {
-  caors::meta::registry test_registry;
-  CHECK(caors::meta::registration::type_<duplicate_field_owner>(test_registry,
-                                                          "caors.test.meta.duplicate_field")
+  caors::meta::registry_builder test_registry_builder;
+  CHECK(test_registry_builder.type<duplicate_field_owner>("caors.test.meta.duplicate_field")
             .property("id", &duplicate_field_owner::id)
             .property("id", &duplicate_field_owner::health)
             .commit() == caors::meta::registration_errc::duplicate_field);
@@ -258,12 +259,14 @@ TEST_CASE("meta - registry validates duplicate fields", "[meta]") {
 
 using namespace test_meta;
 
-TEST_CASE("meta - views remain valid for append-only registry", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error register_status = register_view_actor(test_registry);
+TEST_CASE("meta - published views survive rejected writes", "[meta]") {
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error register_status = register_view_actor(test_registry_builder);
   REQUIRE((register_status == caors::error{} ||
            register_status == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.view_actor");
   REQUIRE(reflected);
 
@@ -272,13 +275,15 @@ TEST_CASE("meta - views remain valid for append-only registry", "[meta]") {
   CHECK(reflected.valid());
   CHECK(field.valid());
 
-  CHECK(register_view_actor(test_registry) == caors::meta::registration_errc::duplicate_id);
+  CHECK(register_view_actor(test_registry_builder) ==
+        caors::meta::registration_errc::invalid_argument);
 
   CHECK(reflected.valid());
   CHECK(field.valid());
 }
 
-TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只枚举本地成员", "[meta][property][method]") {
+TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只枚举本地成员",
+          "[meta][property][method]") {
   namespace meta = caors::meta;
   struct prefix {
     int guard = 93;
@@ -299,18 +304,23 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   static_assert(std::ranges::random_access_range<const meta::property_range>);
   static_assert(std::ranges::random_access_range<const meta::method_range>);
   meta::registry_builder builder;
-  REQUIRE(builder.type<root>({}, "range.root")
-                    .property<&root::value>("value")
-                    .method<&root::increment>("increment")
-                    .method<&root::read>("read")
-                    .method<&root::select>("select")
-                    .commit().ok());
-  REQUIRE(builder.type<middle>({}, "range.middle")
-                    .base<root>()
-                    .method<&middle::select>("select")
-                    .commit().ok());
-  REQUIRE(
-      builder.type<leaf>({}, "range.leaf").base<middle>().property<&leaf::extra>("extra").commit().ok());
+  REQUIRE(builder.type<root>("range.root")
+              .property<&root::value>("value")
+              .method<&root::increment>("increment")
+              .method<&root::read>("read")
+              .method<&root::select>("select")
+              .commit()
+              .ok());
+  REQUIRE(builder.type<middle>("range.middle")
+              .base<root>()
+              .method<&middle::select>("select")
+              .commit()
+              .ok());
+  REQUIRE(builder.type<leaf>("range.leaf")
+              .base<middle>()
+              .property<&leaf::extra>("extra")
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<leaf>();
   const auto fields = type.properties();
@@ -348,7 +358,8 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   CHECK(*copy.try_cast<const int>() == 23);
   CHECK(second.value == 23);
   CHECK(second.guard == 93);
-  const auto middle_host = meta::make_any_ref(registry.resolve<middle>(), static_cast<middle&>(second));
+  const auto middle_host =
+      meta::make_any_ref(registry.resolve<middle>(), static_cast<middle&>(second));
   CHECK(field.get_ref(middle_host).data() == &second.value);
   CHECK(field.bind(middle_host).try_borrow().data() == &second.value);
   root base{};
@@ -396,13 +407,14 @@ TEST_CASE("多个直接基类分别定位成员，独立基类的同名方法须
   };
   struct both : left, right {};
   meta::registry_builder builder;
-  REQUIRE(builder.type<both>({}).base<left>().base<right>().commit().ok());
-  REQUIRE(builder.type<left>({}).property<&left::a>("a").method<&left::read>("read").commit().ok());
+  REQUIRE(builder.type<both>().base<left>().base<right>().commit().ok());
+  REQUIRE(builder.type<left>().property<&left::a>("a").method<&left::read>("read").commit().ok());
   const auto incomplete = builder.build();
   REQUIRE_FALSE(incomplete);
   CHECK(incomplete.error().cause == meta::registration_errc::missing_parent);
   CHECK(incomplete.error().related == caors::type_id_of<right>());
-  REQUIRE(builder.type<right>({}).property<&right::b>("b").method<&right::read>("read").commit().ok());
+  REQUIRE(
+      builder.type<right>().property<&right::b>("b").method<&right::read>("read").commit().ok());
   const auto generation = builder.build().value();
   const auto type = generation.resolve<both>();
   const auto bases = type.bases();
@@ -431,11 +443,11 @@ TEST_CASE("冻结拒绝同一祖先的多条反射路径，包括虚菱形", "[m
   struct vright : virtual root {};
   struct vdiamond : vleft, vright {};
   meta::registry_builder builder;
-  REQUIRE(builder.type<root>({}).commit().ok());
+  REQUIRE(builder.type<root>().commit().ok());
   auto register_diamond = [&]<typename L, typename R, typename D>() {
-    REQUIRE(builder.type<L>({}).template base<root>().commit().ok());
-    REQUIRE(builder.type<R>({}).template base<root>().commit().ok());
-    REQUIRE(builder.type<D>({}).template base<L>().template base<R>().commit().ok());
+    REQUIRE(builder.type<L>().template base<root>().commit().ok());
+    REQUIRE(builder.type<R>().template base<root>().commit().ok());
+    REQUIRE(builder.type<D>().template base<L>().template base<R>().commit().ok());
     for (int attempt = 0; attempt < 2; ++attempt) {
       const auto result = builder.build();
       REQUIRE_FALSE(result);
@@ -447,7 +459,45 @@ TEST_CASE("冻结拒绝同一祖先的多条反射路径，包括虚菱形", "[m
   SECTION("普通菱形") { register_diamond.operator()<left, right, diamond>(); }
   SECTION("虚菱形") { register_diamond.operator()<vleft, vright, vdiamond>(); }
   SECTION("重复直接基类在登记时拒绝") {
-    CHECK(builder.type<left>({}).base<root>().base<root>().commit() ==
+    CHECK(builder.type<left>().base<root>().base<root>().commit() ==
           meta::registration_errc::duplicate_component);
   }
+}
+
+TEST_CASE("多层分叉的基类转换保留共享前缀，独立分支同名方法不按深度选取", "[meta][registry]") {
+  namespace meta = caors::meta;
+  struct left {
+    int a = 3;
+    int read() const { return a; }
+  };
+  struct right {
+    int b = 7;
+    int read() const { return b; }
+  };
+  struct branch : right {};
+  struct forked : left, branch {};
+  struct prefix {
+    int guard = 99;
+  };
+  struct leaf : prefix, forked {};
+
+  meta::registry_builder builder;
+  REQUIRE(builder.type<leaf>().base<forked>().commit().ok());
+  REQUIRE(builder.type<forked>().base<left>().base<branch>().commit().ok());
+  REQUIRE(builder.type<branch>().base<right>().commit().ok());
+  REQUIRE(builder.type<left>().property<&left::a>("a").method<&left::read>("read").commit().ok());
+  REQUIRE(
+      builder.type<right>().property<&right::b>("b").method<&right::read>("read").commit().ok());
+  const auto generation = builder.build().value();
+  const auto type = generation.resolve<leaf>();
+  constexpr auto inherited = meta::member_search::include_bases;
+  leaf object;
+  const auto host = meta::make_any_ref(type, object);
+  CHECK(type.find_property("a", inherited).get_ref(host).data() == &object.a);
+  CHECK(type.find_property("b", inherited).get_ref(host).data() == &object.b);
+  CHECK_FALSE(type.find_method("read", inherited));
+  auto selected =
+      generation.resolve<branch>().find_method("read", inherited).invoke(host.as_const());
+  REQUIRE(selected.try_get<int>());
+  CHECK(*selected.try_get<int>() == 7);
 }

@@ -32,7 +32,7 @@ struct diagnostic_context {
   unexpected<plan_error> fail(plan_error issue) const {
     if (!issue.native_type) {
       issue.native_type = native.id();
-      issue.type_guid = native.guid();
+      issue.stable_id = native.stable_id();
     }
     if (!issue.phase)
       issue.phase = phase;
@@ -58,8 +58,8 @@ struct plan_field {
 };
 
 using scalar_reader = result<caors::value, plan_error> (*)(const meta::cap::scalar_ops*,
-                                                          const meta::const_any_ref&,
-                                                          const execution_options&);
+                                                           const meta::const_any_ref&,
+                                                           const execution_options&);
 
 enum class plan_nullability { unknown, never_null, may_be_null };
 
@@ -69,21 +69,20 @@ struct plan_alternative {
 };
 
 struct plan_owned_candidate {
-  caors::guid tag;
+  caors::stable_type_id tag;
   std::size_t child;
   const meta::cap::detail::owned_candidate* factory;
 };
 
 struct codec_dependency {
   std::size_t child;
-  caors::guid registered_guid;
+  caors::stable_type_id registered_id;
 };
 
 struct plan_node {
   cap::codec_facade codec{};
   caors::vector<codec_dependency> codec_children;
-  std::optional<caors::map<caors::string, std::size_t, std::less<>>>
-      codec_reference_fields;
+  std::optional<caors::map<caors::string, std::size_t, std::less<>>> codec_reference_fields;
   plan_operation codec_field_operations{};
   const meta::cap::owned_object_ops* owner = nullptr;
   caors::vector<plan_owned_candidate> candidates;
@@ -98,7 +97,8 @@ struct plan_node {
   meta::type native;
   const caors::storage_ops* storage = nullptr;
   const meta::native_type_ops* native_ops = nullptr;
-  caors::guid guid{};
+  caors::guid variant_domain{};
+  caors::stable_type_id record_id{};
   std::uint32_t record_version = 0;
   caors::value_kind scalar_kind{};
   scalar_reader scalar = nullptr;
@@ -138,11 +138,11 @@ inline bool constructs_for_field(const plan_node& child, const meta::property_pe
 
 struct plan_set_data;
 result<caors::value, plan_error> capture_codec_child(const plan_set_data&, std::size_t index,
-                                                    const void* source, std::size_t depth,
-                                                    execution_options&);
+                                                     const void* source, std::size_t depth,
+                                                     execution_options&);
 result<caors::value, plan_error> capture_codec(const plan_set_data&, std::size_t index,
-                                              const meta::const_any_ref&, std::size_t depth,
-                                              execution_options&);
+                                               const meta::const_any_ref&, std::size_t depth,
+                                               execution_options&);
 result<void, plan_error> check_codec_input(reader_node, const execution_options&, std::size_t depth,
                                            std::size_t& remaining);
 

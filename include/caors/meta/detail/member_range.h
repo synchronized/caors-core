@@ -11,11 +11,11 @@
 namespace caors::meta::detail {
 
 CAORS_API type project_member(type owner, const parent_cast_ops* first, std::size_t i);
-CAORS_API property project_member(type owner, const property_data* first, std::size_t i) noexcept;
-CAORS_API overload_set project_member(type owner, const overload_set_data* first,
+CAORS_API property project_member(type owner, const property_record* first, std::size_t i) noexcept;
+CAORS_API overload_set project_member(type owner, const overload_set_record* first,
                                     std::size_t i) noexcept;
 
-CAORS_API nested_type project_member(type owner, const nested_type_data* first, std::size_t i);
+CAORS_API nested_type project_member(type owner, const nested_type_record* first, std::size_t i);
 
 // 索引投影在库内生成公开句柄，调用方无需看到内部记录的大小和布局。
 template <typename Member, typename Record> struct member_projection {

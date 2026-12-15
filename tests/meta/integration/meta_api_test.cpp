@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/cap/enumeration.h"
 #include "caors/meta.h"
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
@@ -62,14 +62,15 @@ enum class meta_api_state {
 } // namespace
 
 TEST_CASE("meta api - class builder registers properties and methods", "[meta][api]") {
-  caors::meta::registry registry;
-  const caors::error status =
-      caors::meta::registration::type_<meta_api_actor>(registry, "caors.test.meta.api.actor")
-          .property("health", &meta_api_actor::health)
-          .method("add_health", &meta_api_actor::add_health)
-          .commit();
+  caors::meta::registry_builder registry_builder;
+  const caors::error status = registry_builder.type<meta_api_actor>("caors.test.meta.api.actor")
+                                  .property("health", &meta_api_actor::health)
+                                  .method("add_health", &meta_api_actor::add_health)
+                                  .commit();
   CHECK(status.ok());
 
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   caors::meta::type type = registry.find_type<meta_api_actor>();
   REQUIRE(type.valid());
   CHECK(type.name() == "caors.test.meta.api.actor");
@@ -95,7 +96,8 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
   REQUIRE(method.valid());
 
   const auto input_1 = 5;
-  std::array<caors::argument, 1> arguments{caors::arg(input_1)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input_1)>(*registry_owner), input_1))};
   const caors::meta::invoke_result result =
       method.invoke(caors::meta::make_any_ref(type, actor), arguments);
   REQUIRE(result.has_value());
@@ -105,14 +107,16 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
 }
 
 TEST_CASE("meta api - cached property and method handles support hot loops", "[meta][api]") {
-  caors::meta::registry registry;
-  const caors::error status = caors::meta::registration::type_<meta_api_cached_owner>(
-                                  registry, "caors.test.meta.api.cached_owner")
-                                  .property("health", &meta_api_cached_owner::health)
-                                  .method("add_health", &meta_api_cached_owner::add_health)
-                                  .commit();
+  caors::meta::registry_builder registry_builder;
+  const caors::error status =
+      registry_builder.type<meta_api_cached_owner>("caors.test.meta.api.cached_owner")
+          .property("health", &meta_api_cached_owner::health)
+          .method("add_health", &meta_api_cached_owner::add_health)
+          .commit();
   CHECK(status.ok());
 
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   const caors::meta::type type = registry.find_type<meta_api_cached_owner>();
   REQUIRE(type);
 
@@ -131,7 +135,8 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
     CHECK(*current.try_cast<const int>() == index);
 
     const auto input_1 = 1;
-    std::array<caors::argument, 1> arguments{caors::arg(input_1)};
+    std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+        caors::meta::resolve<decltype(input_1)>(*registry_owner), input_1))};
     const caors::meta::invoke_result result = add_health.invoke(instance, arguments);
     REQUIRE(result.has_value());
     REQUIRE(result.try_get<int>() != nullptr);
@@ -140,11 +145,13 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
 }
 
 TEST_CASE("meta api - enum builder registers enum type", "[meta][api]") {
-  caors::meta::registry registry;
+  caors::meta::registry_builder registry_builder;
   const caors::error status =
-      caors::meta::registration::enum_<meta_api_state>(registry, "caors.test.meta.api.state").commit();
+      registry_builder.type<meta_api_state>("caors.test.meta.api.state").commit();
   CHECK(status.ok());
 
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   caors::meta::type type = registry.find_type<meta_api_state>();
   REQUIRE(type.valid());
   CHECK(type.name() == "caors.test.meta.api.state");
@@ -152,18 +159,19 @@ TEST_CASE("meta api - enum builder registers enum type", "[meta][api]") {
 }
 
 TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta][api]") {
-  caors::meta::registry registry;
-  const caors::error status = caors::meta::registration::type_<meta_api_instance_owner>(
-                                  registry, meta_api_instance_owner::registered_name)
-                                  .property("health", &meta_api_instance_owner::health)
-                                  .method("add_health", &meta_api_instance_owner::add_health)
-                                  .method("read_health", &meta_api_instance_owner::read_health)
-                                  .commit();
+  caors::meta::registry_builder registry_builder;
+  const caors::error status =
+      registry_builder.type<meta_api_instance_owner>(meta_api_instance_owner::registered_name)
+          .property("health", &meta_api_instance_owner::health)
+          .method("add_health", &meta_api_instance_owner::add_health)
+          .method("read_health", &meta_api_instance_owner::read_health)
+          .commit();
   CHECK(status.ok());
 
   meta_api_instance_owner owner{};
-  auto instance =
-      caors::meta::make_any_ref(registry.find_type<meta_api_instance_owner>(), owner);
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
+  auto instance = caors::meta::make_any_ref(registry.find_type<meta_api_instance_owner>(), owner);
   REQUIRE(instance);
   CHECK(instance.get_type().name() == meta_api_instance_owner::registered_name);
   CHECK(instance.get_type().properties().size() == 1);
@@ -181,7 +189,10 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
 
   const auto delta = 5;
   caors::meta::invoke_result result =
-      instance.get_type().find_method("add_health").invoke(instance, std::array{caors::arg(delta)});
+      instance.get_type()
+          .find_method("add_health")
+          .invoke(instance, std::array{caors::arg(caors::meta::make_any_ref(
+                                caors::meta::resolve<decltype(delta)>(*registry_owner), delta))});
   REQUIRE(result.has_value());
   REQUIRE(result.try_get<int>() != nullptr);
   CHECK(*result.try_get<int>() == 16);
@@ -189,7 +200,7 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
 }
 
 TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api]") {
-  caors::meta::registry registry;
+  caors::meta::registry_builder registry_builder;
   caors::meta::any_ref invalid{};
   CHECK_FALSE(invalid);
   CHECK_FALSE(invalid.get_type());
@@ -204,8 +215,9 @@ TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api
   CHECK_FALSE(invalid.get_type().find_method("missing").invoke(invalid));
 
   meta_api_instance_owner owner{};
-  auto instance =
-      caors::meta::make_any_ref(registry.find_type<meta_api_instance_owner>(), owner);
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
+  auto instance = caors::meta::make_any_ref(registry.find_type<meta_api_instance_owner>(), owner);
   CHECK_FALSE(instance.get_type().find_property("missing"));
   CHECK_FALSE(instance.get_type().find_method("missing"));
   CHECK_FALSE(instance.get_type().find_property("missing").get_any(instance));
@@ -216,9 +228,9 @@ TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api
 }
 
 TEST_CASE("meta api - const instance is read only", "[meta][api]") {
-  caors::meta::registry registry;
+  caors::meta::registry_builder registry_builder;
   const caors::error status =
-      caors::meta::registration::type_<meta_api_const_owner>(registry, "caors.test.meta.api.const_owner")
+      registry_builder.type<meta_api_const_owner>("caors.test.meta.api.const_owner")
           .property("health", &meta_api_const_owner::health)
           .method("add_health", &meta_api_const_owner::add_health)
           .method("read_health", &meta_api_const_owner::read_health)
@@ -228,6 +240,8 @@ TEST_CASE("meta api - const instance is read only", "[meta][api]") {
   meta_api_const_owner owner{};
   const meta_api_const_owner& readonly = owner;
 
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   auto instance = caors::meta::make_any_ref(registry.find_type<meta_api_const_owner>(),
                                             std::as_const(readonly));
   REQUIRE(instance);
@@ -253,7 +267,8 @@ TEST_CASE("meta api - const instance is read only", "[meta][api]") {
   CHECK(*readonly_result.try_get<int>() == 7);
 
   int delta = 5;
-  std::array<caors::argument, 1> arguments{caors::arg(delta)};
+  std::array<caors::argument, 1> arguments{caors::arg(
+      caors::meta::make_any_ref(caors::meta::resolve<decltype(delta)>(*registry_owner), delta))};
   CHECK_FALSE(
       instance.get_type()
           .find_method("add_health")

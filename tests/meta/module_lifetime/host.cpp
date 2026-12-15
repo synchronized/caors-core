@@ -16,9 +16,9 @@
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
 #include "caors/meta/property_accessor.h"
+#include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/value/any.h"
-#include "caors/meta/registration.h"
 #include "caors/serialization/cap/codec.h"
 #include "fixture.h"
 
@@ -41,7 +41,7 @@ struct host_primary_type {};
   return 1;
 }
 
-bool register_module(caors::shared_library& binary, caors::meta::registry& registry,
+bool register_module(caors::shared_library& binary, caors::meta::registry_builder& registry,
                      module_observation& observation) {
   auto entry = binary.find_function<decltype(&register_fixture_types)>("register_fixture_types");
   return entry && entry(registry, observation);
@@ -63,20 +63,23 @@ int main(int argc, char** argv) {
   auto failure = caors::shared_library::open(argv[3]);
   if (!first || !second || !failure)
     return fail("无法加载跨库反射测试模块");
-  caors::meta::registry registry{};
-  if (caors::meta::registration::type_<host_primary_type>(registry, "caors.test.plugin.host_primary")
-          .commit().failed()) {
+  caors::meta::registry_builder draft{};
+  if (draft.type<host_primary_type>("caors.test.plugin.host_primary").commit().failed()) {
     return fail("host primary 类型注册失败");
   }
-  if (!register_module(*first, registry, observation) ||
-      !register_module(*second, registry, observation) || registry.freeze().failed() ||
-      !registry.find_type("caors.test.plugin.host_primary"))
+  if (!register_module(*first, draft, observation) || !register_module(*second, draft, observation))
+    return fail("模块登记失败");
+  auto owner = draft.build();
+  if (!owner || !owner->resolve("caors.test.plugin.host_primary"))
     return fail("宿主和两个模块的注册结果未能一起冻结");
 
+  const auto& registry = **owner;
   {
-    caors::meta::registry candidate;
-    if (register_module(*failure, candidate, observation) ||
-        !candidate.find_type("caors.test.plugin.failed_draft") ||
+    caors::meta::registry_builder candidate;
+    if (register_module(*failure, candidate, observation))
+      return fail("失败模块意外登记成功");
+    const auto isolated = candidate.build();
+    if (!isolated || !isolated->resolve("caors.test.plugin.failed_draft") ||
         registry.find_type("caors.test.plugin.failed_draft"))
       return fail("失败候选的注册内容未隔离");
   }
@@ -179,9 +182,15 @@ int main(int argc, char** argv) {
       return fail("未找到插件登记的对象工厂或无参构造");
     auto created_owner = object_factory.value().invoke(reflected_object, {}, &object_resource);
     auto default_owned = default_constructor.value().invoke(reflected);
+    const auto integer_type = caors::meta::resolve<int>(registry);
+    const auto plugin_type = reflected_property.get_type();
+    if (plugin_type.name() != "i32" ||
+        plugin_type.stable_id() != caors::declared_stable_type_id<std::int32_t>() ||
+        integer_type.stable_id() != plugin_type.stable_id())
+      return fail("插件属性与宿主构造实参的标量身份不一致");
     int constructor_input = 88;
     std::array<caors::argument, 1> constructor_arguments{caors::meta::arg(
-        caors::meta::make_any_ref(caors::meta::resolve<int>(registry), constructor_input))};
+        caors::meta::make_any_ref(integer_type, constructor_input))};
     const auto constructor = reflected.constructions().match(
         caors::meta::construction_source::constructor, constructor_arguments);
     if (!constructor)

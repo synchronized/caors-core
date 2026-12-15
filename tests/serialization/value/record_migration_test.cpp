@@ -82,10 +82,11 @@ TEST_CASE("两版冻结 Plan 通过已保存的源契约升级存档和字段路
   // 第一版退出后只留下普通配置和自描述的契约快照。
   const auto [snapshot, json, bytes] = [] {
     meta::registry_builder types;
-    REQUIRE(types.type<first_save>(save_guid)
-                      .metadata(ser::record{.version = 1})
-                      .property<&first_save::points>("points")(ser::field{.required = true})
-                      .commit().ok());
+    REQUIRE(types.type<first_save>(caors::stable_type_id{save_guid})
+                .metadata(ser::record{.version = 1})
+                .property<&first_save::points>("points")(ser::field{.required = true})
+                .commit()
+                .ok());
     auto registry = types.build().value();
     ser::plan_set_builder plans{registry};
     REQUIRE(plans.add_root<first_save>(ser::plan_operation::capture).ok());
@@ -98,11 +99,12 @@ TEST_CASE("两版冻结 Plan 通过已保存的源契约升级存档和字段路
   }();
 
   meta::registry_builder types;
-  REQUIRE(types.type<next_save>(save_guid)
-                    .metadata(ser::record{.version = 2})
-                    .property<&next_save::score>("score")(ser::field{.required = true})
-                    .property<&next_save::lives>("lives")(ser::field{.required = true})
-                    .commit().ok());
+  REQUIRE(types.type<next_save>(caors::stable_type_id{save_guid})
+              .metadata(ser::record{.version = 2})
+              .property<&next_save::score>("score")(ser::field{.required = true})
+              .property<&next_save::lives>("lives")(ser::field{.required = true})
+              .commit()
+              .ok());
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
   REQUIRE(plans.add_root<next_save>(ser::plan_operation::restore_into).ok());
@@ -130,17 +132,19 @@ TEST_CASE("旧存档和持久化字段路径使用同一相邻版本规则", "[s
   // 当前构建从冻结计划导出目标快照。只维护旧契约即可读取旧版自描述存档。
   meta::registry_builder types;
   REQUIRE(
-      types.type<stats>(stats_guid)
+      types.type<stats>(caors::stable_type_id{stats_guid})
           .metadata(ser::record{ser::record_policy::all, 2})
           .property<&stats::score>("runtime_score")(ser::field{.name = "score", .required = true})
           .property<&stats::bonus>("bonus")
           .property<&stats::future>("future")
-          .commit().ok());
-  REQUIRE(types.type<save>(save_guid)
-                    .metadata(ser::record{ser::record_policy::all, 4})
-                    .property<&save::player>("player")(ser::field{.required = true})
-                    .property<&save::legacy_score>("legacy_score")(ser::field{.required = true})
-                    .commit().ok());
+          .commit()
+          .ok());
+  REQUIRE(types.type<save>(caors::stable_type_id{save_guid})
+              .metadata(ser::record{ser::record_policy::all, 4})
+              .property<&save::player>("player")(ser::field{.required = true})
+              .property<&save::legacy_score>("legacy_score")(ser::field{.required = true})
+              .commit()
+              .ok());
   const auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
   REQUIRE(plans.add_root<save>(ser::plan_operation::restore_into).ok());
@@ -273,7 +277,7 @@ TEST_CASE("源存档校验失败保留原值并返回字段路径", "[serializat
   const auto field = caors::record_field{"score", caors::value{7}};
   auto unknown =
       caors::value::record(stats_guid,
-                          std::array{caors::record_field{"legacy_score", caors::value{8}}, field})
+                           std::array{caors::record_field{"legacy_score", caors::value{8}}, field})
           .value();
   auto wrong = caors::replace_path(old, path({"player"}), unknown).value();
   auto unexpected_field = step.migrate(wrong);
@@ -321,8 +325,8 @@ TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[s
   const auto step = build().value();
   auto save_with = [](caors::sequence_mode mode, std::span<const caors::sequence_element> items) {
     return caors::value::record(save_guid,
-                               std::array{caors::record_field{
-                                   "players", caors::value::sequence(mode, items).value()}})
+                                std::array{caors::record_field{
+                                    "players", caors::value::sequence(mode, items).value()}})
         .value();
   };
   const auto positional = caors::sequence_mode::positional;
@@ -341,7 +345,7 @@ TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[s
     for (int score : {12, 48, 77}) {
       auto player =
           caors::value::record(stats_guid,
-                              std::array{caors::record_field{"legacy_score", caors::value{score}}})
+                               std::array{caors::record_field{"legacy_score", caors::value{score}}})
               .value();
       items.push_back({{}, player});
     }
@@ -353,14 +357,16 @@ TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[s
     CHECK_FALSE(caors::read_path(*current, score_path));
 
     meta::registry_builder types;
-    REQUIRE(types.type<stats>(stats_guid)
-                      .metadata(ser::record{ser::record_policy::all})
-                      .property<&stats::score>("score")
-                      .commit().ok());
-    REQUIRE(types.type<team_save>(save_guid)
-                      .metadata(ser::record{ser::record_policy::all})
-                      .property<&team_save::players>("players")
-                      .commit().ok());
+    REQUIRE(types.type<stats>(caors::stable_type_id{stats_guid})
+                .metadata(ser::record{ser::record_policy::all})
+                .property<&stats::score>("score")
+                .commit()
+                .ok());
+    REQUIRE(types.type<team_save>(caors::stable_type_id{save_guid})
+                .metadata(ser::record{ser::record_policy::all})
+                .property<&team_save::players>("players")
+                .commit()
+                .ok());
     const auto registry = types.build().value();
     ser::plan_set_builder plans{registry};
     REQUIRE(plans.add_root<team_save>(ser::plan_operation::restore_into).ok());
@@ -425,17 +431,18 @@ struct squad {
 TEST_CASE("离线记录契约保留递归元素和精确标量，独立于注册代寿命", "[serialization][migration]") {
   auto exported = [] {
     meta::registry_builder types;
-    REQUIRE(types.type<squad>(save_guid)
-                      .metadata(ser::record{.version = 4})
-                      .property<&squad::children>("children")(ser::field{.required = true})
-                      .property<&squad::score>("score")(ser::field{.name = "points"})
-                      .property<&squad::speed>("speed")(ser::field{})
-                      .property<&squad::time>("time")(ser::field{})
-                      .commit().ok());
+    REQUIRE(types.type<squad>(caors::stable_type_id{save_guid})
+                .metadata(ser::record{.version = 4})
+                .property<&squad::children>("children")(ser::field{.required = true})
+                .property<&squad::score>("score")(ser::field{.name = "points"})
+                .property<&squad::speed>("speed")(ser::field{})
+                .property<&squad::time>("time")(ser::field{})
+                .commit()
+                .ok());
     const auto registry = types.build().value();
     ser::plan_set_builder plans{registry};
-    REQUIRE(
-        plans.add_root<squad>(ser::plan_operation::capture | ser::plan_operation::restore_into).ok());
+    REQUIRE(plans.add_root<squad>(ser::plan_operation::capture | ser::plan_operation::restore_into)
+                .ok());
     const auto frozen = plans.build().value();
     const auto type = registry.resolve<squad>();
     const auto plan = frozen.find(type).value();
@@ -479,15 +486,17 @@ struct partial_save {
 
 TEST_CASE("完整快照保留未版本化记录、可空字段和定长序列", "[serialization][migration]") {
   meta::registry_builder types;
-  REQUIRE(types.type<partial_stats>(stats_guid)
-                    .metadata(ser::record{ser::record_policy::all})
-                    .property<&partial_stats::optional_score>("optional_score")
-                    .property<&partial_stats::scores>("scores")
-                    .commit().ok());
-  REQUIRE(types.type<partial_save>(save_guid)
-                    .metadata(ser::record{ser::record_policy::all, 4})
-                    .property<&partial_save::player>("player")
-                    .commit().ok());
+  REQUIRE(types.type<partial_stats>(caors::stable_type_id{stats_guid})
+              .metadata(ser::record{ser::record_policy::all})
+              .property<&partial_stats::optional_score>("optional_score")
+              .property<&partial_stats::scores>("scores")
+              .commit()
+              .ok());
+  REQUIRE(types.type<partial_save>(caors::stable_type_id{save_guid})
+              .metadata(ser::record{ser::record_policy::all, 4})
+              .property<&partial_save::player>("player")
+              .commit()
+              .ok());
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
   REQUIRE(plans.add_root<partial_save>().ok());

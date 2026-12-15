@@ -47,9 +47,10 @@ struct player {
 
 bool register_save(caors::meta::registry_builder& types, load_observer observer) {
   module.observer = observer;
-  return types.type<player>(save_guid)
-              .emplace_metadata<generation_lifetime>()
-              .metadata(caors::serialization::record{caors::serialization::record_policy::all})
-              .property<&player::get_score, &player::set_score>("score")
-              .commit().ok();
+  return types.type<player>(caors::stable_type_id{save_guid})
+      .emplace_metadata<generation_lifetime>()
+      .metadata(caors::serialization::record{caors::serialization::record_policy::all})
+      .property<&player::get_score, &player::set_score>("score")
+      .commit()
+      .ok();
 }

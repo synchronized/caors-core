@@ -4,8 +4,8 @@
 #include "caors/config.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/owned_object.h"
-#include "caors/meta/registry_builder.h"
 #include "caors/meta/registration.h"
+#include "caors/meta/registry_builder.h"
 
 #include <catch2/catch_all.hpp>
 #if CAORS_HAS_EXCEPTIONS
@@ -27,25 +27,30 @@ constexpr auto left_id = guid::literal("d44d74ac-d57d-41a9-b778-4f645886a86b");
 
 TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布", "[meta][registry]") {
   meta::registry_builder builder;
-  CHECK(builder.type<both>(both_id).polymorphic_as<left>().polymorphic_as<left>().commit() ==
-        meta::registration_errc::duplicate_component);
+  CHECK(builder.type<both>(caors::stable_type_id{both_id})
+            .polymorphic_as<left>()
+            .polymorphic_as<left>()
+            .commit() == meta::registration_errc::duplicate_component);
+  REQUIRE(builder.type<both>(caors::stable_type_id{both_id})
+              .polymorphic_as<left>()
+              .polymorphic_as<right>()
+              .commit()
+              .ok());
   REQUIRE(
-      builder.type<both>(both_id).polymorphic_as<left>().polymorphic_as<right>().commit().ok());
-  REQUIRE(builder.type<left_only>(left_id).polymorphic_as<left>().commit().ok());
+      builder.type<left_only>(caors::stable_type_id{left_id}).polymorphic_as<left>().commit().ok());
   auto registry = builder.build().value();
   auto for_left = registry.resolve<left_owner>().capability<contract>().candidates();
   REQUIRE(for_left.size() == 2);
   CHECK(for_left[0].id().value() < for_left[1].id().value());
+  CHECK((for_left[0].id() == type_id_of<both>() || for_left[1].id() == type_id_of<both>()));
   CHECK(
-      (for_left[0].id() == type_id_of<both>() || for_left[1].id() == type_id_of<both>()));
-  CHECK((for_left[0].id() == type_id_of<left_only>() ||
-         for_left[1].id() == type_id_of<left_only>()));
+      (for_left[0].id() == type_id_of<left_only>() || for_left[1].id() == type_id_of<left_only>()));
   auto for_right = registry.resolve<right_owner>().capability<contract>().candidates();
   REQUIRE(for_right.size() == 1);
   CHECK(for_right.front().same_context_type(registry.resolve<both>()));
 
   meta::registry_builder next;
-  REQUIRE(next.type<both>(both_id).polymorphic_as<right>().commit().ok());
+  REQUIRE(next.type<both>(caors::stable_type_id{both_id}).polymorphic_as<right>().commit().ok());
   auto next_generation = next.build().value();
   CHECK(next_generation.resolve<left_owner>().capability<contract>().candidates().empty());
   left_owner host;
@@ -65,7 +70,7 @@ TEST_CASE("类型提交在任一分配点失败后可用原候选继续登记", 
     tests::failing_resource resource;
     {
       meta::registry_builder builder{meta::registry_options{&resource}};
-      auto candidate = builder.type<both>(both_id, "retry.both");
+      auto candidate = builder.type<both>(caors::stable_type_id{both_id}, "retry.both");
       candidate.polymorphic_as<left>().metadata(17).constructor<>()(23);
       const auto before = resource.allocations;
       if (step) {
@@ -81,7 +86,7 @@ TEST_CASE("类型提交在任一分配点失败后可用原候选继续登记", 
       CHECK(candidate.commit() == meta::registration_errc::invalid_argument);
       auto generation = builder.build().value();
       auto type = generation.resolve<both>();
-      CHECK(generation.resolve(both_id).same_context_type(type));
+      CHECK(generation.resolve(caors::stable_type_id{both_id}).same_context_type(type));
       CHECK(generation.resolve(std::string_view{"retry.both"}).same_context_type(type));
       REQUIRE(type.metadata().find<int>());
       CHECK(*type.metadata().find<int>() == 17);
@@ -107,7 +112,7 @@ TEST_CASE("枚举候选提交失败后原有枚举项和代理仍可用", "[meta
   enum class mode { idle, running };
   tests::failing_resource resource;
   meta::registry_builder builder{meta::registry_options{&resource}};
-  auto candidate = builder.type<mode>({});
+  auto candidate = builder.type<mode>();
   auto idle = candidate.value("idle", mode::idle);
   idle(11);
   resource.fail_at = resource.allocations + 1;
@@ -136,9 +141,13 @@ TEST_CASE("多基类路径索引分配失败后可以重新冻结", "[meta][regi
     tests::failing_resource resource;
     {
       meta::registry_builder builder{meta::registry_options{&resource}};
-      REQUIRE(builder.type<left>({}).commit().ok());
-      REQUIRE(builder.type<right>({}).commit().ok());
-      REQUIRE(builder.type<both>(both_id).base<left>().base<right>().commit().ok());
+      REQUIRE(builder.type<left>().commit().ok());
+      REQUIRE(builder.type<right>().commit().ok());
+      REQUIRE(builder.type<both>(caors::stable_type_id{both_id})
+                  .base<left>()
+                  .base<right>()
+                  .commit()
+                  .ok());
       const auto before = resource.allocations;
       if (step) {
         resource.fail_at = before + step;
@@ -163,7 +172,7 @@ TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只
     tests::failing_resource resource;
     meta::registry_builder builder{meta::registry_options{&resource}};
     REQUIRE(builder.extend<int>().metadata(3).commit().ok());
-    REQUIRE(builder.type<host>({}).property<&host::n>("n").commit().ok());
+    REQUIRE(builder.type<host>().property<&host::n>("n").commit().ok());
     REQUIRE(builder.extend<host>().metadata(7).property("n", 9).commit().ok());
     const auto before = resource.allocations;
     if (step) {
@@ -192,8 +201,8 @@ TEST_CASE("候选索引分配失败后可重试冻结，已冻结的旧代保持
   auto original = meta::registry_builder{}.build().value();
   auto old_facade = original.resolve<left_owner>().capability<contract>();
   meta::registry_builder next{meta::registry_options{.internal_resource = &resource}};
-  REQUIRE(next.type<both>(both_id).polymorphic_as<left>().commit().ok());
-  auto pending = next.type<left_only>(left_id);
+  REQUIRE(next.type<both>(caors::stable_type_id{both_id}).polymorphic_as<left>().commit().ok());
+  auto pending = next.type<left_only>(caors::stable_type_id{left_id});
   resource.fail_at = resource.allocations + 1;
   REQUIRE_THROWS_AS(next.build(), std::bad_alloc);
   CHECK(old_facade.candidates().empty());

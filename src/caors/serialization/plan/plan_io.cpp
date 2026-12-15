@@ -147,7 +147,7 @@ private:
   result<reader_node, plan_error> read_record(const plan_node& node, std::size_t depth) {
     if (auto status = input_.begin_object(node.fields.size()); status.failed())
       return failed(status);
-    auto& container = add_container(caors::value_kind::record, node.guid);
+    auto& container = add_container(caors::value_kind::record, node.record_id.value());
     auto& fields = container.children;
     for (std::size_t i = 0;; ++i) {
       auto name = input_.field_name_at(i);
@@ -177,8 +177,7 @@ private:
       if (auto status = input_.end_field(); status.failed())
         return in_field(plan_error{status}, field->name);
       fields.push_back(
-          {caors::string{field->name, caors::allocator<char>{options_.result_resource}},
-           *child});
+          {caors::string{field->name, caors::allocator<char>{options_.result_resource}}, *child});
     }
     if (auto status = input_.end_object(); status.failed())
       return failed(status);

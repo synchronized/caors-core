@@ -20,7 +20,7 @@ inline const owned_candidate* candidate_for(const meta::type& owner, const meta:
   if (!actual || meta::detail::type_access::registry_of(owner) !=
                      meta::detail::type_access::registry_of(actual))
     return nullptr;
-  const auto* record = meta::detail::type_access::registered_data_of(actual);
+  const auto* record = meta::detail::type_access::registered_record_of(actual);
   if (!record)
     return nullptr;
   const auto* declarations = static_cast<const owned_candidate_declarations*>(

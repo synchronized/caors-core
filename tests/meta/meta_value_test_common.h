@@ -90,17 +90,17 @@ struct indirect_value_holder {
 }
 
 template <typename T>
-void require_registered_type(caors::meta::registry& registry, std::string_view name) {
-  REQUIRE(type_result_ok(caors::meta::registration::type_<T>(registry, name).commit()));
+void require_registered_type(caors::meta::registry_builder& registry, std::string_view name) {
+  REQUIRE(type_result_ok(registry.type<T>(name).commit()));
 }
 
-inline void require_value_test_meta(caors::meta::registry& registry) {
+inline void require_value_test_meta(caors::meta::registry_builder& registry) {
   require_registered_type<any_resource_value>(registry, "caors.test.meta.any_resource_value");
 }
 
-[[nodiscard]] inline caors::meta::property require_reflected_field(caors::meta::registry& registry,
-                                                                   std::string_view type_name,
-                                                                   std::string_view field_name) {
+[[nodiscard]] inline caors::meta::property
+require_reflected_field(const caors::meta::registry& registry, std::string_view type_name,
+                        std::string_view field_name) {
   auto reflected = registry.find_type(type_name);
   REQUIRE(reflected);
   auto field = reflected.find_property(field_name);

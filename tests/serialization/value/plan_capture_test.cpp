@@ -50,16 +50,18 @@ constexpr auto actor_id = caors::guid::literal("78618fa3-3339-46df-a002-93245574
 caors::meta::registry_ref generation() {
   using namespace caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE(types.type<position>(position_id, "position")
-                    .property<&position::x>("x")
-                    .metadata(record{record_policy::all})
-                    .commit().ok());
-  REQUIRE(types.type<actor>(actor_id, "actor")
-                    .property<&actor::location>("location")(field{"$type"})
-                    .property<&actor::transient>("transient")
-                    .property<&actor::score>("score")(field{})
-                    .metadata(record{})
-                    .commit().ok());
+  REQUIRE(types.type<position>(caors::stable_type_id{position_id}, "position")
+              .property<&position::x>("x")
+              .metadata(record{record_policy::all})
+              .commit()
+              .ok());
+  REQUIRE(types.type<actor>(caors::stable_type_id{actor_id}, "actor")
+              .property<&actor::location>("location")(field{"$type"})
+              .property<&actor::transient>("transient")
+              .property<&actor::score>("score")(field{})
+              .metadata(record{})
+              .commit()
+              .ok());
   auto result = types.build();
   REQUIRE(result);
   return *result;
@@ -100,10 +102,11 @@ TEST_CASE("从本代显式根采集授权字段并写出自描述文档", "[seri
 TEST_CASE("可达字段没有持久化策略时构建失败并返回字段位置", "[serialization]") {
   using namespace caors;
   meta::registry_builder types;
-  REQUIRE(types.type<actor>(actor_id, "actor")
-                    .property<&actor::location>("location")
-                    .metadata(serialization::record{serialization::record_policy::all})
-                    .commit().ok());
+  REQUIRE(types.type<actor>(caors::stable_type_id{actor_id}, "actor")
+              .property<&actor::location>("location")
+              .metadata(serialization::record{serialization::record_policy::all})
+              .commit()
+              .ok());
   auto registry = types.build();
   REQUIRE(registry);
   serialization::plan_set_builder builder{*registry};
@@ -123,7 +126,10 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
   constexpr auto type_id = guid::literal("5e368754-da98-4fac-9392-5279a977ece0");
   constexpr auto absent = guid::literal("1058d744-12c8-4f32-8690-7813f1c703ba");
   meta::registry_builder builder;
-  REQUIRE(builder.type<native>(type_id).capability<contract>(model::make()).commit().ok());
+  REQUIRE(builder.type<native>(caors::stable_type_id{type_id})
+              .capability<contract>(model::make())
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<native>();
   auto facade = type.capability<contract>();
@@ -143,8 +149,10 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
   CHECK(view->as_const().read().value() == guid{});
   REQUIRE(view->write(absent));
   plan_set_builder plans{registry};
-  REQUIRE(plans.add_root(type, plan_operation::capture | plan_operation::construct |
-                                         plan_operation::restore_into).ok());
+  REQUIRE(plans
+              .add_root(type, plan_operation::capture | plan_operation::construct |
+                                  plan_operation::restore_into)
+              .ok());
   const auto compiled_plans = plans.build().value();
   auto root = compiled_plans.find(type).value();
   CHECK(root.capture(host).value() == caors::value{absent});
@@ -168,9 +176,11 @@ TEST_CASE("只读引用绑定支持采集，拒绝要求写入的计划", "[seri
   auto binding = meta::cap::model<contract, identity_reference_test::adapter>::make();
   binding.ops.write = nullptr;
   meta::registry_builder builder;
-  REQUIRE(builder.type<native>(guid::literal("efb25603-f331-4ddc-aa08-9a3885190c40"))
-                    .capability<contract>(binding)
-                    .commit().ok());
+  REQUIRE(
+      builder.type<native>(caors::stable_type_id::literal("efb25603-f331-4ddc-aa08-9a3885190c40"))
+          .capability<contract>(binding)
+          .commit()
+          .ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<native>();
   plan_set_builder plans{registry};
@@ -202,11 +212,15 @@ TEST_CASE("标量视图与序列化计划共用覆盖绑定并区分浮点精度
   using contract = meta::cap::scalar;
   meta::registry_builder builder;
   auto binding = meta::cap::model<contract, shifted_float>::make();
-  REQUIRE(builder.type<float>(guid::literal("e05128d1-51b9-41f2-85d7-048a18ba278e"))
-                    .capability<contract>(binding)
-                    .commit().ok());
+  REQUIRE(
+      builder.type<float>()
+          .capability<contract>(binding)
+          .commit()
+          .ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<float>();
+  CHECK(type.stable_id() == caors::declared_stable_type_id<float>());
+  CHECK(type.name() == "f32");
   float number = 41.0f;
   auto host = meta::make_any_ref(type, number);
   auto view = host.capability<contract, meta::cap::access::read_write>();
@@ -239,7 +253,8 @@ TEST_CASE("指针只提供反射；选中字段后仍须独立的持久化策略
     std::unique_ptr<int> owned;
   };
   meta::registry_builder types;
-  auto registration = types.type<links>(guid::literal("fb915fcd-21d4-468d-bd94-ee1782531544"));
+  auto registration =
+      types.type<links>(caors::stable_type_id::literal("fb915fcd-21d4-468d-bd94-ee1782531544"));
   registration.property<&links::number>("number")(ser::field{});
   registration.property<&links::raw>("raw");
   registration.property<&links::shared>("shared");

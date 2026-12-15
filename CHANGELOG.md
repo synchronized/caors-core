@@ -9,6 +9,18 @@
 
 ## Unreleased
 
+- Identity 为 [11 个标量](docs/reference/traits.md#规范标量名称与持久身份) 固定名称和 GUID。Meta 默认组合名随之变化，例如 `std.vector<int>` 变为 `std.vector<i32>`。按旧名称查找或持久化了自定义标量 GUID 的应用需显式迁移。
+- Meta 统一通过 `registry_builder::type<T>` 提交类型和枚举，使用 `build()` 发布只读注册代。删除直接注册、手动冻结和原始类型 GUID 入口。
+  查询前须保存注册代，临时 `registry_ref` 不再提供借用视图。
+  `meta::type` 缩为两个指针，所有宿主、插件和嵌入视图的消费者须一起重建。详见[迁移指南](docs/guides/type-registration.md#从旧版迁移)。
+
+- 持久类型身份下沉至 Identity。使用 `caors::stable_type_id` 和[新的声明方式](docs/reference/traits.md)。
+  移除 `caors/identity/type_guid.h` 和 `caors/meta/stable_type_id.h`，请包含 `caors/identity/stable_type_id.h`。
+  将原名称和身份特化合并为 `caors::type_declaration_traits<T>`，声明头为 `caors/identity/type_declaration.h`。
+  用 `caors::declared_stable_type_id<T>().value()` 替代 `declared_type_guid<T>()`。数学声明头改为
+  `caors/integration/math_type_declaration.h`，CMake 组件仍为 `caors::math_identity`。宿主、插件及消费者需一起重新编译。
+  GUID 标量编码和已有数学类型的身份值保持不变。
+
 ## v0.13.0 — 2026-12-15（alpha 源码）
 
 - 新增[固定轴 XYZ 欧拉角转换](docs/reference/math.md#变换和投影)，输入为弧度，拒绝非有限值。
@@ -146,7 +158,7 @@
 
 - Jobs 的 `ctx.fail()` 只跳过依赖失败节点的后继。独立分支继续，图在收尾后报告 `failed`。需要停止整张图时，由持有 `job_run` 的调用方请求取消。宿主与插件需一起重编译。[Jobs 关闭与失败传播](docs/reference/jobs.md#驱动与关闭)
 
-- Meta 统一了类型登记和扩展的默认名称解析，继续允许注册代为组合类型指定本代名称。原生描述符布局已调整，宿主与插件需一起重编译。[类型名称规则](docs/reference/meta.md#内部结构type_data-和-ops)
+- Meta 统一了类型登记和扩展的默认名称解析，继续允许注册代为组合类型指定本代名称。原生描述符布局已调整，宿主与插件需一起重编译。[类型名称规则](docs/reference/meta.md#内部结构type_record-和-ops)
 
 - Meta 的 `construction` 可按值复制，并通过副本调用原注册代的构造函数或工厂。句柄布局已调整，宿主与插件需一起重编译。[Meta 参考](docs/reference/meta.md)
 

@@ -21,8 +21,8 @@
 namespace caors::meta {
 
 namespace detail {
-struct method_data;
-class overload_set_data;
+struct method_record;
+class overload_set_record;
 class method_access;
 struct member_path;
 } // namespace detail
@@ -121,13 +121,13 @@ public:
 private:
   friend class detail::method_access;
 
-  method(const detail::method_data* reflected_method, meta::type owner,
+  method(const detail::method_record* reflected_method, meta::type owner,
          const detail::member_path* path) noexcept;
-  [[nodiscard]] const detail::method_data* info() const noexcept;
+  [[nodiscard]] const detail::method_record* info() const noexcept;
 
   meta::type owner_{};
   const detail::member_path* path_ = nullptr;
-  const detail::method_data* method_ = nullptr;
+  const detail::method_record* method_ = nullptr;
 };
 
 /** @brief 同名方法重载集合的结构化匹配结果。 */
@@ -163,16 +163,16 @@ private:
 
 namespace detail {
 // 继承得到的重载须保留查找时确定的基类路径。
-template <> struct member_projection<method, method_data> {
+template <> struct member_projection<method, method_record> {
   type owner{};
-  const method_data* first{};
+  const method_record* first{};
   const member_path* path{};
   CAORS_API method operator()(std::size_t index) const noexcept;
 };
 } // namespace detail
 
 /** @brief 按登记顺序借用同名方法的具体重载。 */
-using overload_range = detail::member_range<method, detail::method_data>;
+using overload_range = detail::member_range<method, detail::method_record>;
 
 /**
  * @brief 同名成员方法重载集合只读视图。
@@ -233,12 +233,12 @@ private:
                                                 argument_match_options options,
                                                 bool allow_reference) const;
 
-  overload_set(const detail::overload_set_data* data, meta::type owner,
+  overload_set(const detail::overload_set_record* data, meta::type owner,
                const detail::member_path* path) noexcept;
 
   meta::type owner_{};
   const detail::member_path* path_ = nullptr;
-  const detail::overload_set_data* data_ = nullptr;
+  const detail::overload_set_record* data_ = nullptr;
 };
 
 template <cap::access A, typename... Args>

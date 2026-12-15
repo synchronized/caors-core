@@ -82,8 +82,8 @@ TEST_CASE("make_any 向 PMR 容器传递指定资源", "[meta]") {
 }
 
 TEST_CASE("meta any - copies deeply and rejects mismatched writes", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   caors::any stored = caors::meta::make_any<int>(7);
   caors::any copied = stored.clone();
@@ -111,8 +111,8 @@ TEST_CASE("meta any - copies deeply and rejects mismatched writes", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   caors::tracking_resource tracking(&caors::default_resource());
   caors::any stored = caors::meta::make_any(std::allocator_arg, &tracking,
@@ -155,16 +155,18 @@ TEST_CASE("meta any - default constructs small trivial values inline", "[meta]")
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
-  REQUIRE(caors::meta::registration::type_<reflected_value_holder>(
-              test_registry, "caors.test.meta.value_reflected_holder")
-              .property("value", &reflected_value_holder::value)
-              .property("readonly", &reflected_value_holder::readonly)
-              .commit() == caors::error{});
+  REQUIRE(
+      test_registry_builder.type<reflected_value_holder>("caors.test.meta.value_reflected_holder")
+          .property("value", &reflected_value_holder::value)
+          .property("readonly", &reflected_value_holder::readonly)
+          .commit() == caors::error{});
 
   reflected_value_holder holder{1, 7};
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::property value =
       require_reflected_field(test_registry, "caors.test.meta.value_reflected_holder", "value");
   const caors::meta::property readonly =
@@ -237,15 +239,16 @@ TEST_CASE("meta any - keeps large trivial values on heap", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
-  REQUIRE(
-      caors::meta::registration::type_<move_only_value>(test_registry, "caors.test.meta.move_only_value")
-          .property("value", &move_only_value::value)
-          .commit() == caors::error{});
+  REQUIRE(test_registry_builder.type<move_only_value>("caors.test.meta.move_only_value")
+              .property("value", &move_only_value::value)
+              .commit() == caors::error{});
 
   move_only_value holder{std::make_unique<int>(7)};
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::property field =
       require_reflected_field(test_registry, "caors.test.meta.move_only_value", "value");
 
@@ -288,15 +291,14 @@ TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates static type views for unregistered nested vectors", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   std::vector<std::vector<int>> values{{1, 2}, {3}};
 
   caors::any_ref reference = caors::meta::make_any_ref(values);
   REQUIRE(reference.valid());
-  CHECK(reference.get_type().name() ==
-        "std.vector<std.vector<int>>");
+  CHECK(reference.get_type().name() == "std.vector<std.vector<i32>>");
 
   auto outer =
       reference.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
@@ -306,8 +308,8 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
   const auto row_type = outer.get_type().capability<caors::meta::cap::sequence>().element_type();
   REQUIRE(row_type);
   CHECK(row_type.id());
-  CHECK_FALSE(caors::meta::detail::type_access::registered_data_of(row_type));
-  CHECK(row_type.name() == "std.vector<int>");
+  CHECK_FALSE(caors::meta::detail::type_access::registered_record_of(row_type));
+  CHECK(row_type.name() == "std.vector<i32>");
 
   caors::any_ref first_row = outer.at(0).try_borrow();
   REQUIRE(first_row.valid());
@@ -336,13 +338,13 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - static type fields do not require container type registration", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   caors::meta::registry_builder builder;
   REQUIRE(builder
               .type<unregistered_nested_vector_holder>(
-                  {}, "caors.test.meta.unregistered_nested_vector_holder")
+                  "caors.test.meta.unregistered_nested_vector_holder")
               .property<&unregistered_nested_vector_holder::values>("values")
               .commit() == caors::error{});
 
@@ -351,8 +353,7 @@ TEST_CASE("meta any - static type fields do not require container type registrat
   REQUIRE(reflected);
   auto values_field = reflected.find_property("values");
   REQUIRE(values_field);
-  CHECK(values_field.get_type().name() ==
-        "std.vector<std.vector<int>>");
+  CHECK(values_field.get_type().name() == "std.vector<std.vector<i32>>");
   CHECK(values_field.size() == sizeof(std::vector<std::vector<int>>));
   CHECK(values_field.alignment() == alignof(std::vector<std::vector<int>>));
   CHECK(values_field.get_type().capability<caors::meta::cap::sequence>());
@@ -392,8 +393,8 @@ TEST_CASE("meta any - static type fields do not require container type registrat
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - references external typed values", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   int source = 7;
   caors::any_ref reference = caors::meta::make_any_ref(source);
@@ -436,15 +437,15 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - stores copied values", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   int source = 7;
   caors::any stored = caors::meta::make_any<int>(source);
 
   CHECK(stored.valid());
   CHECK(stored.get_type().id() == caors::meta::make_any<int>(0).get_type().id());
-  CHECK(stored.get_type().name() == "int");
+  CHECK(stored.get_type().name() == "i32");
   CHECK(stored.matches_type<int>());
   CHECK(stored.size() == sizeof(int));
   CHECK(stored.alignment() == alignof(int));

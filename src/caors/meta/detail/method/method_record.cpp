@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/method_data.h"
+#include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/temporary_memory.h"
 
 namespace caors::meta::detail {
@@ -18,16 +18,16 @@ struct call_frame {
 
 } // namespace
 
-bool method_data::add_default_argument(any value) {
+bool method_record::add_default_argument(any value) {
   return parameters.add_default(signature(), std::move(value));
 }
 
-bool method_data::add_parameter_name(string_name parameter_name) {
+bool method_record::add_parameter_name(string_name parameter_name) {
   return parameters.add_name(signature(), parameter_name);
 }
 
 template <typename Arg>
-invoke_result method_data::invoke_impl(const void* object, bool mutable_object,
+invoke_result method_record::invoke_impl(const void* object, bool mutable_object,
                                          std::span<const Arg> arguments,
                                          argument_resolution_options options) const {
   if (!valid())
@@ -64,13 +64,13 @@ invoke_result method_data::invoke_impl(const void* object, bool mutable_object,
   return invoke_exact(options.context, object, *ordered);
 }
 
-invoke_result method_data::invoke(const void* object, bool mutable_object,
+invoke_result method_record::invoke(const void* object, bool mutable_object,
                                     std::span<const argument> arguments,
                                     argument_resolution_options options) const {
   return invoke_impl(object, mutable_object, arguments, options);
 }
 
-invoke_result method_data::invoke(const void* object, bool mutable_object,
+invoke_result method_record::invoke(const void* object, bool mutable_object,
                                     std::span<const named_argument> arguments,
                                     argument_resolution_options options) const {
   return invoke_impl(object, mutable_object, arguments, options);
@@ -78,7 +78,7 @@ invoke_result method_data::invoke(const void* object, bool mutable_object,
 
 namespace {
 template <typename Arg>
-argument_match_rank rank_bound_arguments(const method_data& method, std::span<const Arg> arguments,
+argument_match_rank rank_bound_arguments(const method_record& method, std::span<const Arg> arguments,
                                          argument_resolution_options options) {
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
@@ -88,12 +88,12 @@ argument_match_rank rank_bound_arguments(const method_data& method, std::span<co
 }
 } // namespace
 
-argument_match_rank method_data::match_rank(std::span<const named_argument> arguments,
+argument_match_rank method_record::match_rank(std::span<const named_argument> arguments,
                                             argument_resolution_options options) const {
   return valid() ? rank_bound_arguments(*this, arguments, options) : argument_match_rank::none;
 }
 
-argument_match_rank method_data::match_rank(std::span<const argument> arguments,
+argument_match_rank method_record::match_rank(std::span<const argument> arguments,
                                             argument_resolution_options options) const {
   if (!valid())
     return argument_match_rank::none;

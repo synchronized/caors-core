@@ -27,31 +27,35 @@ struct non_default_slots {
 
 auto non_default_types(bool bind_constructor) {
   caors::meta::registry_builder types;
-  auto item =
-      types.type<non_default_value>(caors::guid::literal("60257263-1438-4726-9682-8458a54e67da"));
+  auto item = types.type<non_default_value>(
+      caors::stable_type_id::literal("60257263-1438-4726-9682-8458a54e67da"));
   item.property<&non_default_value::value>("value");
   if (bind_constructor)
     item.constructor<int>()(ser::constructor_binding{"value"});
   REQUIRE(item.metadata(ser::record{ser::record_policy::all}).commit().ok());
   REQUIRE(types
-                    .type<decltype(non_default_slots::choice)>(
-                        caors::guid::literal("76196f2a-6c37-43b0-8d9d-cb7646adc3d5"))
-                    .metadata(ser::variant_schema{
-                        caors::guid::literal("052134d7-9628-4c25-877b-29595427f689"), {10, 23}})
-                    .commit().ok());
-  REQUIRE(
-      types.type<non_default_slots>(caors::guid::literal("81511f54-44af-4467-8392-5e4dd8cc2240"))
-          .property<&non_default_slots::maybe>("maybe")
-          .property<&non_default_slots::items>("items")
-          .property<&non_default_slots::choice>("choice")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
+              .type<decltype(non_default_slots::choice)>(
+                  caors::stable_type_id::literal("76196f2a-6c37-43b0-8d9d-cb7646adc3d5"))
+              .metadata(ser::variant_schema{
+                  caors::guid::literal("052134d7-9628-4c25-877b-29595427f689"), {10, 23}})
+              .commit()
+              .ok());
   REQUIRE(types
-                    .type<non_default_field_actor>(
-                        caors::guid::literal("1e59114a-e37b-419c-994a-192eae04d959"))
-                    .property<&non_default_field_actor::value>("value")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+              .type<non_default_slots>(
+                  caors::stable_type_id::literal("81511f54-44af-4467-8392-5e4dd8cc2240"))
+              .property<&non_default_slots::maybe>("maybe")
+              .property<&non_default_slots::items>("items")
+              .property<&non_default_slots::choice>("choice")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
+  REQUIRE(types
+              .type<non_default_field_actor>(
+                  caors::stable_type_id::literal("1e59114a-e37b-419c-994a-192eae04d959"))
+              .property<&non_default_field_actor::value>("value")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   return types.build().value();
 }
 
@@ -68,8 +72,10 @@ TEST_CASE("冻结时按操作区分原地更新与新建非默认构造的载荷
   }
 
   ser::plan_set_builder builder{registry};
-  REQUIRE(builder.add_root<non_default_field_actor>(ser::plan_operation::restore_into |
-                                                          ser::plan_operation::capture).ok());
+  REQUIRE(builder
+              .add_root<non_default_field_actor>(ser::plan_operation::restore_into |
+                                                 ser::plan_operation::capture)
+              .ok());
   const auto plans = builder.build().value();
   const auto plan = plans.find(registry.resolve<non_default_field_actor>()).value();
   non_default_field_actor actor{non_default_value{1}};
@@ -83,8 +89,10 @@ TEST_CASE("冻结时按操作区分原地更新与新建非默认构造的载荷
 TEST_CASE("可选值、序列及分支通过冻结的构造参数创建载荷", "[serialization]") {
   auto registry = non_default_types(true);
   ser::plan_set_builder builder{registry};
-  REQUIRE(builder.add_root<non_default_slots>(ser::plan_operation::restore_into |
-                                                    ser::plan_operation::capture).ok());
+  REQUIRE(builder
+              .add_root<non_default_slots>(ser::plan_operation::restore_into |
+                                           ser::plan_operation::capture)
+              .ok());
   const auto plans = builder.build().value();
   const auto plan = plans.find(registry.resolve<non_default_slots>()).value();
   non_default_slots target;
@@ -160,10 +168,12 @@ struct owner_field {
 
 void register_owner_field(caors::meta::registry_builder& types) {
   REQUIRE(
-      types.type<owner_field>(caors::guid::literal("57f820fb-8669-45f4-bfbe-81dd548cbe31"))
+      types
+          .type<owner_field>(caors::stable_type_id::literal("57f820fb-8669-45f4-bfbe-81dd548cbe31"))
           .property<nullptr, &owner_field::set>("item")(ser::field{})
           .metadata(ser::record{})
-          .commit().ok());
+          .commit()
+          .ok());
 }
 
 TEST_CASE("非默认构造的独占字段缺少持久化策略时在冻结阶段报告字段名", "[serialization]") {
@@ -182,9 +192,10 @@ TEST_CASE("非默认构造的独占字段通过显式工厂恢复，失败时只
   caors::meta::registry_builder types;
   register_owner_field(types);
 
-  REQUIRE(types.type<owner>(caors::guid::literal("f29383ec-b27d-4654-b723-a579bb2c24f5"))
-                    .capability(ser::cap::codec::of<owner, owner_factory>())
-                    .commit().ok());
+  REQUIRE(types.type<owner>(caors::stable_type_id::literal("f29383ec-b27d-4654-b723-a579bb2c24f5"))
+              .capability(ser::cap::codec::of<owner, owner_factory>())
+              .commit()
+              .ok());
   auto registry = types.build().value();
   ser::plan_set_builder builder{registry};
   REQUIRE(builder.add_root<owner_field>(ser::plan_operation::restore_into).ok());

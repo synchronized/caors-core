@@ -11,29 +11,38 @@ using namespace caors::tests::serialization;
 TEST_CASE("冻结计划读写嵌套记录和记录数组", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE(
-      types.type<nested_stats>(caors::guid::literal("5e553268-eea0-456c-a571-51eb581be86b"))
-          .property<&nested_stats::level>("level")
-          .property<&nested_stats::score>("score")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
-  REQUIRE(
-      types.type<nested_vector_actor>(caors::guid::literal("ab003e08-6f08-4553-b251-ebfefe17d289"))
-          .property<&nested_vector_actor::stats>("stats")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
-  REQUIRE(
-      types.type<nested_actor>(caors::guid::literal("061c78aa-5201-4c5e-bb90-c547c37e88a5"))
-          .property<&nested_actor::id>("id")
-          .property<&nested_actor::stats>("stats")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
+  REQUIRE(types
+              .type<nested_stats>(
+                  caors::stable_type_id::literal("5e553268-eea0-456c-a571-51eb581be86b"))
+              .property<&nested_stats::level>("level")
+              .property<&nested_stats::score>("score")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
+  REQUIRE(types
+              .type<nested_vector_actor>(
+                  caors::stable_type_id::literal("ab003e08-6f08-4553-b251-ebfefe17d289"))
+              .property<&nested_vector_actor::stats>("stats")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
+  REQUIRE(types
+              .type<nested_actor>(
+                  caors::stable_type_id::literal("061c78aa-5201-4c5e-bb90-c547c37e88a5"))
+              .property<&nested_actor::id>("id")
+              .property<&nested_actor::stats>("stats")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
-  REQUIRE(plans.add_root<nested_vector_actor>(ser::plan_operation::capture |
-                                                    ser::plan_operation::restore_into).ok());
-  REQUIRE(plans.add_root<nested_actor>(ser::plan_operation::capture |
-                                             ser::plan_operation::restore_into).ok());
+  REQUIRE(plans
+              .add_root<nested_vector_actor>(ser::plan_operation::capture |
+                                             ser::plan_operation::restore_into)
+              .ok());
+  REQUIRE(
+      plans.add_root<nested_actor>(ser::plan_operation::capture | ser::plan_operation::restore_into)
+          .ok());
   const auto frozen = plans.build().value();
   const auto plan = frozen.find(registry.resolve<nested_vector_actor>()).value();
 

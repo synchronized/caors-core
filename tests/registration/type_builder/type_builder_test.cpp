@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/config.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/meta/error.h"
 #include "caors/serialization/metadata.h"
 #if CAORS_HAS_EXCEPTIONS
@@ -15,14 +16,14 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <type_traits>
 #include <typeinfo>
 
 namespace {
 
 template <typename Key>
-concept registry_lookup_key = requires(const caors::meta::registry& registry, const Key& key) {
-  registry.find_type(key);
-};
+concept registry_lookup_key =
+    requires(const caors::meta::registry& registry, const Key& key) { registry.find_type(key); };
 
 static_assert(registry_lookup_key<caors::type_id>);
 static_assert(!registry_lookup_key<std::type_info>);
@@ -49,15 +50,15 @@ struct registration_frozen_validate_type {
 
 TEST_CASE("registration - type builder registers reflected fields and serialization together",
           "[registration]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::meta::type fallback = caors::meta::resolve<registration_actor>();
   REQUIRE(fallback);
-  REQUIRE_FALSE(caors::meta::detail::type_access::registered_data_of(fallback));
+  REQUIRE_FALSE(caors::meta::detail::type_access::registered_record_of(fallback));
   const auto* fallback_value_ops = fallback.storage_ops();
   REQUIRE(fallback_value_ops != nullptr);
 
   const caors::error status =
-      caors::meta::registration::type_<registration_actor>(test_registry, "caors.test.registration.actor")
+      test_registry_builder.type<registration_actor>("caors.test.registration.actor")
           .property("value", &registration_actor::value, caors::serialization::field{})
           .method("set_value", &registration_actor::set_value)
           .metadata(caors::serialization::record{})
@@ -65,6 +66,8 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
 
   REQUIRE(status == caors::error{});
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type meta_type = test_registry.find_type<registration_actor>();
   REQUIRE(meta_type.valid());
   CHECK(meta_type.name() == caors::string_name{"caors.test.registration.actor"});
@@ -88,31 +91,31 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
 
 TEST_CASE("registration - duplicate type builder commit does not mutate registered data",
           "[registration]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   struct duplicate_actor {
     int first = 0;
     int second = 0;
   };
 
-  REQUIRE(caors::meta::registration::type_<duplicate_actor>(test_registry,
-                                                      "caors.test.registration.duplicate")
+  REQUIRE(test_registry_builder.type<duplicate_actor>("caors.test.registration.duplicate")
               .property("first", &duplicate_actor::first, caors::serialization::field{})
               .metadata(caors::serialization::record{})
               .commit() == caors::error{});
 
-  const caors::meta::type old_meta_type = test_registry.find_type<duplicate_actor>();
-  REQUIRE(old_meta_type.valid());
-  REQUIRE(static_cast<bool>(old_meta_type.find_property("first")));
-  REQUIRE_FALSE(static_cast<bool>(old_meta_type.find_property("second")));
-
   const caors::error duplicate_status =
-      caors::meta::registration::type_<duplicate_actor>(test_registry,
-                                                  "caors.test.registration.duplicate")
+      test_registry_builder.type<duplicate_actor>("caors.test.registration.duplicate")
           .property("second", &duplicate_actor::second, caors::serialization::field{})
           .metadata(caors::serialization::record{})
           .commit();
   REQUIRE(duplicate_status.failed());
   CHECK(duplicate_status == caors::meta::registration_errc::duplicate_id);
+
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
+  const caors::meta::type old_meta_type = test_registry.find_type<duplicate_actor>();
+  REQUIRE(old_meta_type.valid());
+  REQUIRE(static_cast<bool>(old_meta_type.find_property("first")));
+  REQUIRE_FALSE(static_cast<bool>(old_meta_type.find_property("second")));
 
   const caors::meta::type meta_type = test_registry.find_type<duplicate_actor>();
   REQUIRE(meta_type.valid());
@@ -130,24 +133,25 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
 }
 
 TEST_CASE("registration - type builder validate does not publish type", "[registration]") {
-  caors::meta::registry test_registry;
-  auto builder = caors::meta::registration::type_<registration_validate_type>(
-      test_registry, "caors.test.registration.validate_type");
+  caors::meta::registry_builder test_registry_builder;
+  auto builder = test_registry_builder.type<registration_validate_type>(
+      "caors.test.registration.validate_type");
   builder.property("value", &registration_validate_type::value, caors::serialization::field{})
       .metadata(caors::serialization::record{});
 
-  REQUIRE(builder.validate() == caors::error{});
-  CHECK_FALSE(test_registry.find_type<registration_validate_type>());
-
-  REQUIRE(builder.commit() == caors::error{});
+  REQUIRE(builder.validate().ok());
+  REQUIRE(test_registry_builder.type<registration_validate_type>().validate().ok());
+  REQUIRE(builder.commit().ok());
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   CHECK(test_registry.find_type<registration_validate_type>().valid());
 }
 
 TEST_CASE("registration - type builder rejects repeated field annotations before publish",
           "[registration]") {
-  caors::meta::registry test_registry;
-  auto builder = caors::meta::registration::type_<duplicate_field_annotation_actor>(
-      test_registry, "caors.test.registration.duplicate_field_annotation");
+  caors::meta::registry_builder test_registry_builder;
+  auto builder = test_registry_builder.type<duplicate_field_annotation_actor>(
+      "caors.test.registration.duplicate_field_annotation");
   builder
       .property("value", &duplicate_field_annotation_actor::value, caors::serialization::field{},
                 caors::serialization::field{})
@@ -155,52 +159,174 @@ TEST_CASE("registration - type builder rejects repeated field annotations before
 
   CHECK(builder.validate() == caors::meta::registration_errc::duplicate_component);
   CHECK(builder.commit() == caors::meta::registration_errc::duplicate_component);
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   CHECK_FALSE(test_registry.find_type<duplicate_field_annotation_actor>());
 }
 
 TEST_CASE("registration - type builder validate reports frozen registry", "[registration]") {
-  caors::meta::registry registry;
-  REQUIRE(registry.freeze() == caors::error{});
+  caors::meta::registry_builder registry_builder;
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
+  REQUIRE(registry.frozen());
 
-  auto builder = caors::meta::registration::type_<registration_frozen_validate_type>(
-      registry, "caors.test.registration.frozen_validate");
+  auto builder = registry_builder.type<registration_frozen_validate_type>(
+      "caors.test.registration.frozen_validate");
   builder.property("value", &registration_frozen_validate_type::value);
 
   const caors::error status = builder.validate();
   REQUIRE(status.failed());
   CHECK(status.code().category() == caors::meta::error_category());
-  CHECK(status == caors::meta::registration_errc::frozen);
+  CHECK(status == caors::meta::registration_errc::invalid_argument);
   CHECK_FALSE(registry.find_type<registration_frozen_validate_type>());
 }
 
 #if CAORS_HAS_EXCEPTIONS
-TEST_CASE("Schema 注册分配失败时撤销所有索引，再次注册可成功", "[registration]") {
-  using namespace caors;
-  constexpr auto id = guid::literal("370adbad-d465-4b21-b676-3be2568837e0");
-  constexpr auto name = "test.schema.atomic";
-  for (std::size_t attempt = 1;; ++attempt) {
-    tests::failing_resource resource;
-    meta::registry registry{meta::registry_options{.internal_resource = &resource}};
-    auto make = [&] {
-      auto builder = meta::registration::type_<registration_validate_type>(registry, name);
-      builder.guid(id)
-          .property("value", &registration_validate_type::value, caors::serialization::field{})
-          .metadata(caors::serialization::record{});
-      return builder;
-    };
-    auto builder = make();
-    resource.fail_at = resource.allocations + attempt;
-    try {
-      const auto status = builder.commit();
-      REQUIRE(status.ok());
-      break;
-    } catch (const std::bad_alloc&) {
-      CHECK_FALSE(registry.find_type(name));
-      CHECK_FALSE(registry.find_type(id));
-      CHECK_FALSE(registry.find_type(type_id_of<registration_validate_type>()));
-      REQUIRE(make().commit().ok());
-      REQUIRE(registry.find_type(name).metadata().find<serialization::record>());
+namespace {
+using namespace caors;
+using meta::detail::type_access;
+using meta::detail::type_record;
+using meta::detail::type_record_ptr;
+
+static_assert(std::is_trivially_destructible_v<type_record>);
+static_assert(std::is_trivially_destructible_v<meta::detail::type_descriptor>);
+static_assert(!std::is_move_constructible_v<type_record>);
+static_assert(!std::is_copy_constructible_v<type_record>);
+static_assert(std::is_nothrow_move_constructible_v<type_record_ptr>);
+static_assert(std::is_nothrow_move_assignable_v<type_record_ptr>);
+static_assert(sizeof(meta::type) == 2 * sizeof(void*));
+
+TEST_CASE("草稿创建失败、丢弃和构建器失效都归还原资源", "[registration][record]") {
+  tests::failing_resource resource;
+  {
+    meta::registry_builder builder{{&resource}};
+    const auto baseline = resource.bytes_in_use;
+    const auto before = resource.allocations;
+    CHECK(builder.type<int>("").validate().failed());
+    CHECK(resource.allocations == before);
+    resource.fail_at = before + 1;
+    REQUIRE_THROWS_AS(builder.type<int>(), std::bad_alloc);
+    CHECK(resource.bytes_in_use == baseline);
+    {
+      auto draft = builder.type<int>();
+      REQUIRE(draft.validate().ok());
+      CHECK(resource.bytes_in_use == baseline + sizeof(type_record));
     }
+    CHECK(resource.bytes_in_use == baseline);
+    {
+      auto draft = builder.type<int>();
+      resource.fail_at = resource.allocations + 1;
+      REQUIRE_THROWS_AS(draft.metadata(3), std::bad_alloc);
+      draft.metadata(4);
+      REQUIRE(draft.validate().ok());
+      CHECK(resource.bytes_in_use > baseline + sizeof(type_record));
+    }
+    CHECK(resource.bytes_in_use == baseline);
+  }
+  CHECK(resource.bytes_in_use == 0);
+  {
+    auto expired = [&] {
+      meta::registry_builder builder{{&resource}};
+      auto draft = builder.type<int>();
+      draft.metadata(7);
+      return draft;
+    }();
+    CHECK(expired.validate().failed());
+    CHECK(expired.commit().failed());
+  }
+  CHECK(resource.bytes_in_use == 0);
+}
+
+TEST_CASE("移动或提交后的代理不能更改已经移交的记录", "[registration][record]") {
+  meta::registry_builder builder;
+  auto source = builder.type<registration_actor>();
+  auto old = source.property<&registration_actor::value>("value");
+  auto target = std::move(source);
+  old(7);
+  CHECK(source.validate().failed());
+  CHECK(source.commit().failed());
+  auto proxy = target.method<&registration_actor::set_value>("set");
+  REQUIRE(target.commit().ok());
+  proxy(9);
+  CHECK(target.commit().failed());
+  const auto owner = builder.build().value();
+  const auto type = owner.resolve<registration_actor>();
+  REQUIRE(type.find_property("value"));
+  CHECK_FALSE(type.find_property("value").metadata().find<int>());
+}
+
+TEST_CASE("索引分配失败保留草稿地址、编辑能力和已有声明", "[registration][record]") {
+  constexpr stable_type_id id{guid::literal("370adbad-d465-4b21-b676-3be2568837e0")};
+  constexpr auto name = "test.schema.atomic";
+  std::size_t count = 0;
+  for (std::size_t attempt = 0; attempt <= count; ++attempt) {
+    tests::failing_resource resource;
+    {
+      meta::registry_builder builder{{&resource}};
+      auto draft = builder.type<registration_validate_type>(id, name);
+      const auto* address = resource.last_allocation;
+      draft.property("value", &registration_validate_type::value, serialization::field{})
+          .metadata(serialization::record{});
+      const auto before = resource.allocations;
+      if (attempt) {
+        resource.fail_at = before + attempt;
+        REQUIRE_THROWS_AS(draft.commit(), std::bad_alloc);
+        REQUIRE(draft.validate().ok());
+        draft.metadata(42);
+      }
+      REQUIRE(draft.commit().ok());
+      if (!attempt) {
+        count = resource.allocations - before;
+        REQUIRE(count >= 3);
+      }
+      CHECK(draft.validate().failed());
+      CHECK(draft.commit().failed());
+      CHECK(builder.type<registration_actor>(id, "conflict").commit() ==
+            meta::registration_errc::duplicate_guid);
+      CHECK(builder.type<duplicate_field_annotation_actor>(name).commit() ==
+            meta::registration_errc::duplicate_name);
+      CHECK(builder.type<registration_validate_type>(name).commit() ==
+            meta::registration_errc::duplicate_id);
+      // 扩表不能改变已提交节点的地址。
+      auto append = [&]<typename... T>() { return (builder.type<T>().commit().ok() && ...); };
+      REQUIRE((append.operator()<int, long, short, float, double, unsigned, bool, char>()));
+      const auto owner = builder.build().value();
+      const auto value = owner.resolve(id);
+      REQUIRE(type_access::registered_record_of(value) == address);
+      CHECK(type_access::registered_record_of(owner.resolve(name)) == address);
+      CHECK(type_access::registered_record_of(owner.resolve<registration_validate_type>()) ==
+            address);
+      CHECK(type_access::registered_record_of(
+                owner.resolve(type_id_of<registration_validate_type>())) == address);
+      REQUIRE(value.metadata().find<serialization::record>());
+      REQUIRE(value.find_property("value").metadata().find<serialization::field>());
+      if (attempt) {
+        REQUIRE(value.metadata().find<int>());
+        CHECK(*value.metadata().find<int>() == 42);
+      }
+    }
+    CHECK(resource.bytes_in_use == 0);
   }
 }
+TEST_CASE("隐式登记无法提交时释放详情并恢复先前扩展", "[registration][record]") {
+  tests::failing_resource resource;
+  {
+    meta::registry_builder builder{{&resource}};
+    REQUIRE(builder.extend<registration_actor>().metadata(17).commit().ok());
+    REQUIRE(builder.extend<registration_actor>().property("value", 23).commit().ok());
+    REQUIRE_FALSE(builder.build());
+    auto draft = builder.type<registration_actor>();
+    draft.property("value", &registration_actor::value);
+    REQUIRE(draft.commit().ok());
+    const auto generation = builder.build().value();
+    const auto type = generation.resolve<registration_actor>();
+    REQUIRE(type.metadata().find<int>());
+    CHECK(*type.metadata().find<int>() == 17);
+    const auto property = type.find_property("value");
+    REQUIRE(property.metadata().find<int>());
+    CHECK(*property.metadata().find<int>() == 23);
+  }
+  CHECK(resource.bytes_in_use == 0);
+}
+} // namespace
 #endif

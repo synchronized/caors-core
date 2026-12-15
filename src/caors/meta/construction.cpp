@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/construction.h"
-#include "caors/meta/detail/construction_data.h"
+#include "caors/meta/detail/construction_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/registry_ref.h"
@@ -14,7 +14,7 @@ namespace caors::meta {
 namespace {
 // 冻结后，签名查找和借用实参调用都要求实参与目标属于同一注册代。
 bool arguments_belong_to(const registry* registry, std::span<const argument> args) noexcept {
-  if (!registry || !registry->frozen())
+  if (!registry)
     return true;
   for (const auto& arg : args) {
     if (detail::type_access::registry_of(arg.get_type()) != registry)
@@ -24,17 +24,18 @@ bool arguments_belong_to(const registry* registry, std::span<const argument> arg
 }
 } // namespace
 
-construction detail::member_projection<construction, detail::construction_data>::operator()(
+construction detail::member_projection<construction, detail::construction_record>::operator()(
     std::size_t index) const noexcept {
   return construction{first[index]};
 }
 
 construction_range::construction_range(const registry* context,
-                                       std::span<const detail::construction_data> records) noexcept
+                                       std::span<const detail::construction_record> records) noexcept
     : base(records.size(), {records.data()}), registry_(context) {}
 
 construction_range type::constructions() const noexcept {
-  return data_ ? construction_range{registry_, data_->construction_records()} : construction_range{};
+  const auto* data = detail::type_access::registered_record_of(*this);
+  return data ? construction_range{registry_, data->construction_records()} : construction_range{};
 }
 
 construction_match_result construction_range::match(construction_source source,
@@ -84,8 +85,7 @@ result<any> construction::invoke(type target, std::span<const argument> args,
 }
 
 result<any> construction::invoke(const registry_ref& registry, type target,
-                                 std::span<any> arguments,
-                                 caors::memory_resource* resource) const {
+                                 std::span<any> arguments, caors::memory_resource* resource) const {
   if (!registry.owns(target) || !belongs_to(target) ||
       arguments.size() != data_->parameters_.size())
     return unexpected{error{registration_errc::invalid_argument}};

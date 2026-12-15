@@ -3,15 +3,15 @@
 
 #include "caors/base/assert.h"
 #include "caors/base/clock.h"
-#include "caors/identity/compiler_type_name.h"
-#include "caors/identity/guid.h"
 #include "caors/base/sha256.h"
-#include "caors/identity/string_name.h"
-#include "caors/identity/type_id.h"
 #include "caors/containers/containers.h"
 #include "caors/containers/small_vector.h"
 #include "caors/core/storage_ops.h"
-#include "caors/identity/type_guid.h"
+#include "caors/identity/compiler_type_name.h"
+#include "caors/identity/guid.h"
+#include "caors/identity/string_name.h"
+#include "caors/identity/stable_type_id.h"
+#include "caors/identity/type_id.h"
 #include "caors/identity/type_name.h"
 #include "caors/math/constants.h"
 #include "caors/math/geometry/intersection.h"
@@ -19,8 +19,8 @@
 #include "caors/math/transform.h"
 #include "caors/math/vector.h"
 #include "caors/memory/heap.h"
-#include "caors/memory/memory_tag.h"
 #include "caors/memory/memory_block.h"
+#include "caors/memory/memory_tag.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/argument_conversion.h"
@@ -39,6 +39,10 @@
 #include "caors/version.h"
 #include "removed_io_api.h"
 #include <glm/glm.hpp>
+
+#if __has_include(<caors/identity/type_guid.h>)
+#error "安装包不应包含已移除的类型 GUID 转发头"
+#endif
 
 #if __has_include(<caors/registration.h>) || __has_include(<caors/registration/type_builder.h>) || \
     __has_include(<caors/registration/enum_builder.h>) || __has_include(<caors/registration/batch.h>)
@@ -67,7 +71,8 @@
 #error "安装包仍包含改名前的能力基类或固有绑定头"
 #endif
 
-#if __has_include(<caors/meta/identity_id.h>) || __has_include(<caors/meta/detail/canonical_type_name.h>)
+#if __has_include(                                                                                 \
+    <caors/meta/identity_id.h>) || __has_include(<caors/meta/detail/canonical_type_name.h>)
 #error "安装包仍包含迁移到 Base 的类型身份头"
 #endif
 
@@ -163,16 +168,19 @@ using vector_model = cap::model<cap::sequence, cap::sequence_traits<std::vector<
 static_assert(std::is_same_v<decltype(vector_model::make()), cap::binding<cap::sequence>>);
 static_assert(std::is_same_v<decltype(cap::contract_info_of<cap::sequence>()), cap::contract_info>);
 
-static_assert(std::is_same_v<decltype(caors::meta::type{}.storage_ops()), const caors::storage_ops*>);
-static_assert(std::is_same_v<decltype(caors::meta::type{}.native_ops()), const caors::meta::native_type_ops*>);
+static_assert(
+    std::is_same_v<decltype(caors::meta::type{}.storage_ops()), const caors::storage_ops*>);
+static_assert(std::is_same_v<decltype(caors::meta::type{}.native_ops()),
+                             const caors::meta::native_type_ops*>);
 
 template <typename R>
-concept replaceable_default_resource = requires(R* resource) { set_default_memory_resource(resource); };
+concept replaceable_default_resource =
+    requires(R* resource) { set_default_memory_resource(resource); };
 static_assert(!replaceable_default_resource<caors::callback_memory_resource>);
-static_assert(
-    std::is_same_v<caors::vector<int, std::allocator<int>>, std::vector<int>>);
-static_assert(caors::type_name_traits<caors::string>::value == "caors.string");
-static_assert(caors::declared_type_guid<const int&>().is_nil());
+static_assert(std::is_same_v<caors::vector<int, std::allocator<int>>, std::vector<int>>);
+static_assert(caors::declared_type_name<caors::string>() == "caors.string");
+static_assert(caors::declared_stable_type_id<const std::int32_t&>() ==
+              caors::stable_type_id::literal("705f4179-7f85-481c-96f4-af6cdc5bc9db"));
 static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);
 
 struct consumer_record {
@@ -192,8 +200,10 @@ template <class... Args>
 concept reads_json = requires(Args&... args) { caors::serialization::json::restore_into(args...); };
 namespace text_api {
 using namespace caors::serialization;
-template <class... Args> concept makes_text = requires(Args&... args) { to_text(args...); };
-template <class... Args> concept fills_text = requires(Args&... args) { write_text_to(args...); };
+template <class... Args>
+concept makes_text = requires(Args&... args) { to_text(args...); };
+template <class... Args>
+concept fills_text = requires(Args&... args) { write_text_to(args...); };
 static_assert(!makes_text<consumer_record> && !makes_text<execution_options, consumer_record>);
 static_assert(!fills_text<consumer_record, caors::string> &&
               !fills_text<execution_options, consumer_record, caors::string>);
@@ -228,11 +238,13 @@ static_assert(reads_json<caors::serialization::plan, consumer_record, std::strin
 static_assert(!writes_json<consumer_record>);
 static_assert(!writes_json<consumer_record, caors::serialization::json::options>);
 static_assert(!writes_json<execution_options, consumer_record>);
-static_assert(!writes_json<execution_options, consumer_record, caors::serialization::json::options>);
+static_assert(
+    !writes_json<execution_options, consumer_record, caors::serialization::json::options>);
 static_assert(!reads_json<consumer_record, std::string_view>);
 static_assert(!reads_json<consumer_record, std::string_view, caors::serialization::json::options>);
 static_assert(!reads_json<execution_options, consumer_record, std::string_view>);
-static_assert(!reads_json<execution_options, consumer_record, std::string_view, caors::serialization::json::options>);
+static_assert(!reads_json<execution_options, consumer_record, std::string_view,
+                          caors::serialization::json::options>);
 static_assert(!writes_messagepack<consumer_record>);
 static_assert(!writes_messagepack<caors::serialization::execution_options, consumer_record>);
 static_assert(!reads_messagepack<consumer_record, std::span<const std::byte>>);
@@ -301,15 +313,12 @@ int main() {
     return 1;
   }
   const auto name = caors::string_name::intern("caors.test.installed.name");
-  caors::unordered_set<caors::string_name, caors::string_name::hash,
-                                   std::equal_to<>>
-      names{name};
+  caors::unordered_set<caors::string_name, caors::string_name::hash, std::equal_to<>> names{name};
   if (!names.contains(name.view()) || caors::string_name::find(name.view()) != name) {
     return 1;
   }
   const auto native = caors::type_id_of<const int&>();
-  static_assert(caors::compiler_type_name<int>() !=
-                caors::compiler_type_name<const int&>());
+  static_assert(caors::compiler_type_name<int>() != caors::compiler_type_name<const int&>());
   if (!native || native != caors::meta::resolve<int>().id()) {
     return 1;
   }
@@ -318,17 +327,16 @@ int main() {
   auto* owned = caors::heap_create<consumer_record>(tag, 42, 7);
   caors::heap_destroy(owned);
   {
-    caors::small_vector<caors::string, 1> words(
-        caors::resource(tag));
+    caors::small_vector<caors::string, 1> words(caors::resource(tag));
     words.emplace_back("inline");
     words.emplace_back(256, 's');
-    if (words.uses_inline_storage() || words.back().get_allocator().resource() != words.resource()) {
+    if (words.uses_inline_storage() ||
+        words.back().get_allocator().resource() != words.resource()) {
       return 1;
     }
     using alloc = caors::allocator<int>;
     caors::vector<int> values{{1, 2}, alloc{caors::resource(tag)}};
-    if (*values.get_allocator().resource() != caors::default_resource() ||
-        values.back() != 2) {
+    if (*values.get_allocator().resource() != caors::default_resource() || values.back() != 2) {
       return 1;
     }
   }
@@ -342,22 +350,26 @@ int main() {
     return 1;
   }
 
-  caors::meta::registry direct_registry;
-  if (caors::meta::registration::type_<consumer_record>(direct_registry, "consumer.record")
+  caors::meta::registry_builder direct_registry;
+  if (direct_registry.type<consumer_record>("consumer.record")
           .property("id", &consumer_record::id)
-          .commit().failed() ||
-      !direct_registry.find_type<consumer_record>().find_property("id"))
+          .commit()
+          .failed())
+    return 1;
+  const auto direct_owner = direct_registry.build();
+  if (!direct_owner || !direct_owner->resolve<consumer_record>().find_property("id"))
     return 1;
 
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  if (!check(
-          types.type<consumer_record>(caors::guid::literal("789c5e26-9be0-4f5f-90d2-7da47cc07edb"))
-              .property<&consumer_record::id>("id")(ser::field{.required = true})
-              .property<&consumer_record::count>("count")(ser::field{.required = true})
-              .metadata(ser::record{})
-              .commit(),
-          "注册 consumer_record"))
+  if (!check(types
+                 .type<consumer_record>(
+                     caors::stable_type_id::literal("789c5e26-9be0-4f5f-90d2-7da47cc07edb"))
+                 .property<&consumer_record::id>("id")(ser::field{.required = true})
+                 .property<&consumer_record::count>("count")(ser::field{.required = true})
+                 .metadata(ser::record{})
+                 .commit(),
+             "注册 consumer_record"))
     return 1;
   const auto registry = types.build();
   if (!registry)

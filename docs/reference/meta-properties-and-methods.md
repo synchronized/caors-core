@@ -11,7 +11,7 @@
 
 属性/方法第一阶段解决几件事：
 
-- 直接使用 `meta::type`、`type_id` 和 `guid` 表达类型身份。
+- 直接使用 `meta::type`、`type_id` 和 `stable_type_id` 表达类型身份。
 - 在 `meta::registry` 的类型记录上保存属性和成员方法数据。
 - 通过 RTTR 风格 builder 描述属性和成员方法。
 - 游戏通过冻结代的 `registry_ref::resolve` 按类型 ID、名称或稳定 GUID 查询已登记的类型。
@@ -41,7 +41,7 @@
 
 ### 属性注册
 
-推荐使用 `meta::registration::type_<T>(registry, name)` builder 注册类型、属性和成员方法。builder 通过成员指针推导偏移、
+推荐使用 `builder.type<T>(name)` 注册类型、属性和成员方法。builder 通过成员指针推导偏移、
 属性类型和可写性，底层属性数据只保存在注册表内部，对外通过 `meta::property` 视图查询。
 
 ```cpp
@@ -50,7 +50,7 @@ struct actor {
   float health = 100.0F;
 };
 
-caors::meta::registration::type_<actor>(registry, "game.actor")
+builder.type<actor>("game.actor")
     .property("id", &actor::id)
     .property("health", &actor::health)
     .commit();
@@ -67,7 +67,7 @@ private:
   int health_ = 100;
 };
 
-caors::meta::registration::type_<actor>(registry, "game.actor")
+builder.type<actor>("game.actor")
     .property("health", &actor::health, &actor::set_health)
     .commit();
 ```
@@ -75,7 +75,7 @@ caors::meta::registration::type_<actor>(registry, "game.actor")
 属性类型推导规则：
 
 - 普通业务属性如果需要稳定名称、GUID、对象工厂、反射身份或多态序列化身份，应先通过
-  `meta::registration::type_<Field>(registry, "name")` 显式注册。未注册属性不会拥有这些元信息，但只要能生成有效
+  `builder.type<Field>("name")` 显式注册。未注册属性不会拥有这些元信息，但只要能生成有效
   `meta::type`，仍可作为属性注册，并通过 `any_ref` 使用布局、值操作和运行期视图能力。
 - 对内置基础类型和能由 traits 推导名称的结构类型，`property::get_type().name()` 会在没有 meta 注册时
   回退到默认显示名；这只是调试/展示名称，不等价于该类型已经注册到 meta。
@@ -108,7 +108,7 @@ caors::meta::registration::type_<actor>(registry, "game.actor")
 
 ### 方法注册
 
-`meta::registration::type_<T>(registry, name)` 也可以注册成员函数指针：
+`builder.type<T>(name)` 也可以注册成员函数指针：
 
 ```cpp
 struct actor {
@@ -118,7 +118,7 @@ struct actor {
   int score() const { return health * 2; }
 };
 
-caors::meta::registration::type_<actor>(registry, "game.actor")
+builder.type<actor>("game.actor")
     .property("health", &actor::health)
     .method("damage", &actor::damage)
     .method("score", &actor::score)
@@ -131,7 +131,7 @@ caors::meta::registration::type_<actor>(registry, "game.actor")
 ```cpp
 struct editor_action {};
 caors::meta::registry_builder builder;
-auto registration = builder.type<actor>(caors::guid::literal("34395c0b-cb4a-452d-859b-8e7b1fd7c88f"));
+auto registration = builder.type<actor>(caors::stable_type_id{caors::guid::literal("34395c0b-cb4a-452d-859b-8e7b1fd7c88f")});
 auto damage = registration.method<&actor::damage>("damage");
 registration.method<&actor::score>("score");
 damage(caors::meta::registration::parameter_name("amount"), editor_action{});
@@ -190,17 +190,18 @@ struct actor {
   int add(int left, int right) { return left + right; }
 };
 
-caors::meta::registration::type_<actor>(registry, "game.actor")
+builder.type<actor>("game.actor")
     .method("add", &actor::add,
             caors::meta::registration::parameter_name("left"),
             caors::meta::registration::parameter_name("right"),
             caors::meta::registration::default_argument(8))
     .commit();
 
+auto registry = builder.build().value();
 actor instance{};
 int left = 5;
 std::array<caors::meta::named_argument, 1> args{
-    caors::meta::narg("left", left),
+    caors::meta::narg("left", caors::meta::make_any_ref(registry.resolve<int>(), left)),
 };
 
 caors::meta::argument_match_options options{};
@@ -208,7 +209,7 @@ options.allow_default_arguments = true;
 options.allow_named_arguments = true;
 options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
 
-auto reflected = registry.find_type<actor>();
+auto reflected = registry.resolve<actor>();
 auto result = reflected.find_method("add")
                   .invoke(caors::meta::make_any_ref(reflected, instance), args, options);
 ```
@@ -485,7 +486,7 @@ ref.try_set(9);
 `single()` 取得具体 `meta::method`，否则使用 `resolve(args)` 或直接在集合上 `invoke()`：
 
 ```cpp
-auto reflected = registry.find_type("game.actor");
+auto reflected = registry.resolve("game.actor");
 auto field = reflected.find_property("health");
 
 actor instance{};
@@ -493,7 +494,7 @@ field.try_set<float>(caors::meta::make_any_ref(reflected, instance), 75.0F);
 
 auto damage = reflected.find_method("damage");
 int amount = 10;
-std::array<caors::meta::argument, 1> args{caors::meta::arg(amount)};
+std::array<caors::meta::argument, 1> args{caors::meta::arg(caors::meta::make_any_ref(registry.resolve<int>(), amount))};
 damage.invoke(caors::meta::make_any_ref(reflected, instance), args);
 ```
 
@@ -503,7 +504,7 @@ damage.invoke(caors::meta::make_any_ref(reflected, instance), args);
 int input = 42;
 auto take = reflected.find_method("take").single();
 std::array<caors::meta::argument, 1> args{
-    caors::meta::move_arg(input),
+    caors::meta::argument::move(caors::meta::make_any_ref(registry.resolve<int>(), input)),
 };
 take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 ```
@@ -513,7 +514,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 `meta::type` 当前提供：
 
 - `valid()`：判断视图是否仍有效。
-- `info()` / `id()` / `name()` / `guid()`：查询类型身份。
+- `info()` / `id()` / `name()` / `stable_id()`：查询类型身份。
 - `properties()` 返回 `property_range`，按声明顺序遍历本地属性。
 - `find_property(name, search)`：按属性名查询属性视图；未命中时返回无效 `meta::property`。
   `search` 默认是 `meta::member_search::local_only`，只查当前类型；传入
@@ -635,17 +636,18 @@ if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
 
 ### 注册表的所有权
 
-宿主持有 `meta::registry`，向同一实例登记类型并查询属性或方法。返回的类型、属性、方法视图借用该注册表。
+宿主持有 `meta::registry_ref`，在发布后查询属性或方法。返回的类型、属性、方法视图借用该注册表。
 
 ```cpp
-caors::meta::registry registry;
-caors::meta::registration::type_<actor>(registry, "game.actor")
+caors::meta::registry_builder builder;
+builder.type<actor>("game.actor")
     .property("id", &actor::id)
     .commit();
-auto reflected = registry.find_type<actor>();
+auto registry = builder.build().value();
+auto reflected = registry.resolve<actor>();
 ```
 
-宿主可以用 `registry.validate()` 校验已登记的数据，用 `registry.freeze()` 进入只读阶段。
+宿主应检查提交和构建结果，见[注册失败处理](../guides/type-registration.md#注册失败处理)。
 
 注册失败返回 `caors::error`，可直接与 Meta 注册错误枚举比较。
 
@@ -670,8 +672,8 @@ auto reflected = registry.find_type<actor>();
 - `cap::sequence_view` / `cap::set_view` / `cap::associative_view` / `cap::tuple_view` / `cap::variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
 - 属性声明类型的布局、值操作、类型语义和固定运行期能力集合通过 `meta::type` 提供。
 - `meta::type` / `meta::property` / `meta::method`：全局属性和方法数据的推荐查询入口。
-- `meta::registration::type_<T>(registry, "name")`：推荐的跨模块链式注册入口，属性和方法通过构建器直接登记。
-- `meta::registry`：宿主持有的类型注册表。
+- `builder.type<T>("name")`：推荐的跨模块链式注册入口，属性和方法通过构建器直接登记。
+- `meta::registry`：通过 `registry_ref` 借用的只读注册表。
 - `registry.find_type(id)` / `registry.contains(id)`：类型查询入口。
 
 ## 相关入口
@@ -679,7 +681,7 @@ auto reflected = registry.find_type<actor>();
 - 推荐公共头文件位于 `include/caors/meta/`：
   - `property.h`：属性元信息和属性访问。
   - `method.h`：成员方法元信息和运行期调用。
-  - `meta/registration/type_builder.h`：`meta::registration::type_<T>(registry, "name")` 的属性和方法注册接口。
+  - `meta/registry_builder.h`：`builder.type<T>("name")` 的属性和方法注册接口。
 - `include/caors/meta.h` 是推荐 umbrella 头，包含属性和方法注册、查询入口。
 - 类型名称和稳定 GUID 的静态声明见[类型定制点](traits.md#类型名称与稳定-guid)。
 - `include/caors/meta/cap/intrinsic_traits.h` 提供 `std::vector`、`std::deque`、`std::list`、`std::forward_list`、`std::array`、`std::span`、

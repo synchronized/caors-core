@@ -2,14 +2,14 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/property.h"
-#include "caors/meta/detail/property_data.h"
+#include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/any_ref.h"
 
 #include "caors/meta/native_type_ops.h"
-#include "detail/member_address.h"
+#include "detail/query/member_address.h"
 
 #include <optional>
 #include <utility>
@@ -22,7 +22,7 @@ namespace {
          options.allow_custom_conversions;
 }
 
-[[nodiscard]] bool write_property(const detail::property_data& record, meta::type expected,
+[[nodiscard]] bool write_property(const detail::property_record& record, meta::type expected,
                                   void* object, const any& source, property_write_options options) {
   if (!source || (!object && record.kind != detail::property_storage_kind::global))
     return false;
@@ -38,23 +38,26 @@ namespace {
 
 } // namespace
 
-property::property(const detail::property_data* property, meta::type owner,
+property::property(const detail::property_record* property, meta::type owner,
                    const detail::member_path* path) noexcept
     : property_(property), owner_(owner), path_(path) {
   const auto* registry = detail::type_access::registry_of(owner);
-  if (property && registry && registry->frozen())
+  if (property && registry)
     frozen_value_type_ = property->ops->value(registry);
 }
 
-bool property::valid() const noexcept { return property_ != nullptr && property_->valid(); }
+bool property::valid() const noexcept {
+  // 登记属性在发布前已验证，构造视图时也已解析本代值类型。全局属性仍走原校验。
+  return property_ && (frozen_value_type_ || property_->valid());
+}
 
 caors::string_name property::name() const noexcept {
-  const detail::property_data* property = info();
+  const detail::property_record* property = info();
   return property != nullptr ? property->name : caors::string_name{};
 }
 
 meta::type property::get_owner_type() const noexcept {
-  const detail::property_data* property = info();
+  const detail::property_record* property = info();
   if (!property)
     return {};
   if (owner_)
@@ -65,13 +68,13 @@ meta::type property::get_owner_type() const noexcept {
 meta::type property::get_type() const noexcept {
   if (frozen_value_type_)
     return frozen_value_type_;
-  const detail::property_data* property = info();
+  const detail::property_record* property = info();
   return property ? property->ops->value(detail::type_access::registry_of(owner_))
                   : meta::type{};
 }
 
 bool property::writable() const noexcept {
-  const detail::property_data* property = info();
+  const detail::property_record* property = info();
   return property != nullptr && property->writable();
 }
 
@@ -81,7 +84,7 @@ const metadata_set& property::metadata() const noexcept {
 }
 
 std::size_t property::offset() const noexcept {
-  const detail::property_data* property = info();
+  const detail::property_record* property = info();
   return property != nullptr ? property->offset : 0;
 }
 
@@ -95,7 +98,7 @@ std::size_t property::alignment() const noexcept {
   return meta.alignment();
 }
 
-const detail::property_data* property::info() const noexcept {
+const detail::property_record* property::info() const noexcept {
   if (!valid()) {
     return nullptr;
   }
@@ -104,7 +107,7 @@ const detail::property_data* property::info() const noexcept {
 }
 
 any property::get_any(const const_any_ref& object) const {
-  const detail::property_data* property = info();
+  const detail::property_record* property = info();
   const void* address = detail::member_address(owner_, object, path_);
   if (!property || !address) {
     return {};
@@ -114,7 +117,7 @@ any property::get_any(const const_any_ref& object) const {
 }
 
 any property::get_any() const {
-  const detail::property_data* property = info();
+  const detail::property_record* property = info();
   if (property == nullptr) {
     return {};
   }
@@ -137,7 +140,7 @@ const_any_ref property::get_ref(const const_any_ref& object) const {
 }
 
 const_any_ref property::get_ref() const {
-  const detail::property_data* property = info();
+  const detail::property_record* property = info();
   if (property == nullptr) {
     return {};
   }
@@ -147,7 +150,7 @@ const_any_ref property::get_ref() const {
 
 bool property::try_set_any(const any_ref& object, const any& source,
                            property_write_options options) const {
-  const detail::property_data* property = info();
+  const detail::property_record* property = info();
   void* address = detail::member_address(owner_, object, path_);
   if (!property || !address) {
     return false;
@@ -157,7 +160,7 @@ bool property::try_set_any(const any_ref& object, const any& source,
 }
 
 bool property::try_set_any(const any& source, property_write_options options) const {
-  const detail::property_data* property = info();
+  const detail::property_record* property = info();
   if (property == nullptr) {
     return false;
   }

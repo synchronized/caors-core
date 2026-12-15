@@ -28,11 +28,7 @@ if(MSVC)
   set_target_properties(caors_meta_module_lifetime_test ${module_targets}
     PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 endif()
-if(WIN32)
-  add_custom_command(TARGET caors_meta_module_lifetime_test POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:caors>
-            $<TARGET_FILE_DIR:caors_meta_module_lifetime_test>)
-endif()
+caors_sync_test_runtime(caors_meta_module_lifetime_test)
 add_test(NAME caors.meta.module_lifetime COMMAND caors_meta_module_lifetime_test
   $<TARGET_FILE:caors_meta_lifetime_reflected_module>
   $<TARGET_FILE:caors_meta_lifetime_codec_module>

@@ -60,7 +60,7 @@ TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta
   const caors::meta::type type = caors::meta::resolve<small_type>();
 
   CHECK(type.capability<caors::meta::cap::sequence>());
-  CHECK(type.name() == "caors.small_vector<int,4>");
+  CHECK(type.name() == "caors.small_vector<i32,4>");
   CHECK(type.id() != caors::meta::resolve<caors::small_vector<int, 8>>().id());
 
   small_type values{1, 2};
@@ -74,23 +74,25 @@ TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta
 }
 
 TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(caors::meta::registration::type_<custom_sequence_holder>(
-              test_registry, "caors.test.meta.custom_sequence_holder")
-              .property("values", &custom_sequence_holder::values)
-              .commit()
-              .ok());
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(
+      test_registry_builder.type<custom_sequence_holder>("caors.test.meta.custom_sequence_holder")
+          .property("values", &custom_sequence_holder::values)
+          .commit()
+          .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.custom_sequence_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
-  CHECK(values.get_type().name() == "test.custom_sequence<int>");
+  CHECK(values.get_type().name() == "test.custom_sequence<i32>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id(test_registry, "int"));
-  CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().name() == "int");
+        registered_type_id(test_registry, "i32"));
+  CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().name() == "i32");
 
   custom_sequence_holder instance{};
   auto sequence =
@@ -126,22 +128,23 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(caors::meta::registration::type_<fixed_span_holder>(test_registry,
-                                                        "caors.test.meta.fixed_span_holder")
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<fixed_span_holder>("caors.test.meta.fixed_span_holder")
               .property("values", &fixed_span_holder::values)
               .commit()
               .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.fixed_span_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
-  CHECK(values.get_type().name() == "std.span<int,3>");
+  CHECK(values.get_type().name() == "std.span<i32,3>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id(test_registry, "int"));
+        registered_type_id(test_registry, "i32"));
 }
 
 // 原测试文件：meta_sequence_list_view_uses_sequence_traits_test.cpp
@@ -151,21 +154,23 @@ TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(caors::meta::registration::type_<list_holder>(test_registry, "caors.test.meta.list_holder")
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<list_holder>("caors.test.meta.list_holder")
               .property("values", &list_holder::values)
               .commit()
               .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.list_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
-  CHECK(values.get_type().name() == "caors.list<int>");
+  CHECK(values.get_type().name() == "caors.list<i32>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id(test_registry, "int"));
+        registered_type_id(test_registry, "i32"));
 
   list_holder instance{};
   instance.values.push_back(3);
@@ -199,12 +204,14 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(caors::meta::registration::type_<vector_holder>(test_registry, "caors.test.meta.vector_holder")
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<vector_holder>("caors.test.meta.vector_holder")
               .property("values", &vector_holder::values)
               .commit()
               .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.vector_holder");
   REQUIRE(reflected);
 
@@ -212,8 +219,8 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id(test_registry, "int"));
-  CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().name() == "int");
+        registered_type_id(test_registry, "i32"));
+  CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().name() == "i32");
 
   vector_holder instance{};
   instance.values.push_back(3);
@@ -227,8 +234,8 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   CHECK(sequence.is_mutable());
   const auto element_type =
       sequence.get_type().capability<caors::meta::cap::sequence>().element_type();
-  CHECK(element_type.id() == registered_type_id(test_registry, "int"));
-  CHECK(element_type.name() == "int");
+  CHECK(element_type.id() == registered_type_id(test_registry, "i32"));
+  CHECK(element_type.name() == "i32");
 
   int sequence_sum = 0;
   for (std::size_t i = 0; i < sequence.size(); ++i) {
@@ -286,21 +293,23 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(caors::meta::registration::type_<array_holder>(test_registry, "caors.test.meta.array_holder")
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<array_holder>("caors.test.meta.array_holder")
               .property("values", &array_holder::values)
               .commit()
               .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.array_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
-  CHECK(values.get_type().name() == "std.array<int,3>");
+  CHECK(values.get_type().name() == "std.array<i32,3>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id(test_registry, "int"));
+        registered_type_id(test_registry, "i32"));
 
   array_holder instance{{1, 2, 3}};
   auto sequence =
@@ -330,21 +339,23 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
 using namespace test_meta;
 
 TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(caors::meta::registration::type_<span_holder>(test_registry, "caors.test.meta.span_holder")
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<span_holder>("caors.test.meta.span_holder")
               .property("values", &span_holder::values)
               .commit()
               .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.span_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
-  CHECK(values.get_type().name() == "std.span<int>");
+  CHECK(values.get_type().name() == "std.span<i32>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id(test_registry, "int"));
+        registered_type_id(test_registry, "i32"));
 
   std::array<int, 3> storage{1, 2, 3};
   span_holder instance{std::span<int>{storage}};
@@ -384,7 +395,10 @@ TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][c
   binding.ops.mutable_element = nullptr;
   constexpr auto id = caors::guid::literal("65993271-36be-4bcf-991d-6078c3aca623");
   caors::meta::registry_builder builder;
-  REQUIRE(builder.type<native>(id).capability<cap::sequence>(binding).commit().ok());
+  REQUIRE(builder.type<native>(caors::stable_type_id{id})
+              .capability<cap::sequence>(binding)
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<native>();
   native values{11, 22};
@@ -591,9 +605,11 @@ TEST_CASE("显式身份绑定限制普通序列视图插入元素", "[meta][capa
     return std::nullopt;
   };
   registry_builder builder;
-  REQUIRE(builder.type<native>(caors::guid::literal("65993271-36be-4bcf-991d-6078c3aca623"))
-                    .capability<cap::sequence_identity>(binding)
-                    .commit().ok());
+  REQUIRE(
+      builder.type<native>(caors::stable_type_id::literal("65993271-36be-4bcf-991d-6078c3aca623"))
+          .capability<cap::sequence_identity>(binding)
+          .commit()
+          .ok());
   auto registry = builder.build().value();
   native values{1};
   auto host = caors::meta::make_any_ref(registry.resolve<native>(), values);

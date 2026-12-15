@@ -87,8 +87,8 @@ class FoundationIncludesTest(unittest.TestCase):
         self.write("include/caors/integration/math_meta.h",
                    '#include "detail/math_types.h"\n')
         self.write("include/caors/integration/detail/math_types.h",
-                   '#include "caors/integration/math_identity.h"\n')
-        self.write("include/caors/integration/math_identity.h", '#include "caors/math/types.h"\n')
+                   '#include "caors/integration/math_type_declaration.h"\n')
+        self.write("include/caors/integration/math_type_declaration.h", '#include "caors/math/types.h"\n')
         self.write("src/caors/integration/events_async.cpp", '#include "caors/async/task.h"\n')
         self.assertEqual(check(self.root), [])
         self.write("src/caors/integration/events_async.cpp",

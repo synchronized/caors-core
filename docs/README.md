@@ -25,7 +25,7 @@
 | reference | 当前 API、格式、配置与行为契约 | [模块与政策参考](reference/README.md) |
 | concepts | runtime、模块协作和 ABI 原理 | [架构与原理](concepts/README.md) |
 | checklists | 如何重复执行检查，哪些条件必须满足 | [验收清单](checklists/README.md) |
-| design | 未来模块需要满足哪些契约 | [目标设计](design/README.md) |
+| design | 未来模块需要满足哪些契约 | [目标设计](design/README.md) · [Identity 与 Meta 重构](design/meta-identity-refactor.md) |
 | versions | 单次版本的范围、依赖与验收证据 | [版本与验收](versions/README.md) |
 | templates | 创建版本与验收文档需要哪些字段 | [文档模板](templates/README.md) |
 

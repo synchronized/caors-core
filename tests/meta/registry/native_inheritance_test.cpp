@@ -19,9 +19,7 @@ struct player : first_base, actor {};
 struct virtual_player : virtual actor {};
 struct ranked_player : first_base, virtual_player {};
 
-void* create_player(caors::memory_resource* resource) {
-  return caors::make<player>(resource);
-}
+void* create_player(caors::memory_resource* resource) { return caors::make<player>(resource); }
 
 void destroy_player(caors::memory_resource* resource, void* object) noexcept {
   caors::destroy(static_cast<player*>(object), resource);
@@ -30,13 +28,18 @@ void destroy_player(caors::memory_resource* resource, void* object) noexcept {
 
 TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调整地址", "[meta][registry]") {
   using namespace caors;
-  meta::registry registry;
+  meta::registry_builder registry_builder;
   constexpr auto id = guid::literal("b728d8f3-f03b-4178-a972-adcbc7459350");
-  REQUIRE(meta::registration::type_<actor>(registry, "test.actor").guid(id).commit().ok());
-  REQUIRE(meta::registration::type_<player>(registry, "test.player")
-                    .parent<actor>()
-                    .factory(&create_player, &destroy_player)
-                    .commit().ok());
+  REQUIRE(registry_builder.type<actor>(caors::stable_type_id{id}, "test.actor").commit().ok());
+  REQUIRE(registry_builder.type<player>("test.player")
+              .base<actor>()
+              .factory(&create_player, &destroy_player)
+              .commit()
+              .ok());
+  CHECK(registry_builder.type<first_base>(caors::stable_type_id{id}, "test.unrelated").commit() ==
+        meta::registration_errc::duplicate_guid);
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   auto type = registry.find_type("test.player");
   REQUIRE(registry.is_a(type.id(), type_id_of<actor>()));
   tracking_resource resource{&caors::default_resource()};
@@ -51,30 +54,25 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
     CHECK(resource.statistics().bytes_in_use > 0);
   }
   CHECK(resource.statistics().bytes_in_use == 0);
-  CHECK(meta::registration::type_<first_base>(registry, "test.unrelated").guid(id).commit() ==
-        meta::registration_errc::duplicate_guid);
-  CHECK(registry.find_type(id).id() == type_id_of<actor>());
+  CHECK(registry.find_type(caors::stable_type_id{id}).id() == type_id_of<actor>());
 }
 
 TEST_CASE("只读和可写地址沿同一条登记路径转换到虚基类", "[meta][registry]") {
   using namespace caors;
-  meta::registry registry;
+  meta::registry_builder registry_builder;
   const auto ranked = type_id_of<ranked_player>();
   const auto parent = type_id_of<actor>();
-  REQUIRE(meta::registration::type_<actor>(registry, "test.actor").commit().ok());
-  REQUIRE(meta::registration::type_<virtual_player>(registry, "test.virtual_player")
-                    .parent<actor>()
-                    .commit().ok());
-  REQUIRE(meta::registration::type_<ranked_player>(registry, "test.ranked_player")
-                    .parent<virtual_player>()
-                    .commit().ok());
-  REQUIRE(
-      meta::registration::type_<player>(registry, "test.logical_player").parent(parent).commit().ok());
+  REQUIRE(registry_builder.type<actor>("test.actor").commit().ok());
+  REQUIRE(registry_builder.type<virtual_player>("test.virtual_player").base<actor>().commit().ok());
+  REQUIRE(registry_builder.type<ranked_player>("test.ranked_player")
+              .base<virtual_player>()
+              .commit()
+              .ok());
+  REQUIRE(registry_builder.type<player>("test.logical_player").base(parent).commit().ok());
 
-  const bool frozen = GENERATE(false, true);
-  CAPTURE(frozen);
-  if (frozen)
-    REQUIRE(registry.freeze().ok());
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
+  REQUIRE(registry.frozen());
 
   ranked_player object;
   player logical;

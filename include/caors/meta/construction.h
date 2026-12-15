@@ -11,7 +11,7 @@
 
 namespace caors::meta {
 namespace detail {
-struct construction_data;
+struct construction_record;
 }
 
 /** @brief 类型选择的原生构造入口。 */
@@ -47,15 +47,15 @@ public:
 
 private:
   friend class construction_range;
-  friend struct detail::member_projection<construction, detail::construction_data>;
-  explicit construction(const detail::construction_data& data) noexcept : data_(&data) {}
+  friend struct detail::member_projection<construction, detail::construction_record>;
+  explicit construction(const detail::construction_record& data) noexcept : data_(&data) {}
 
   [[nodiscard]] bool belongs_to(type target) const noexcept;
   [[nodiscard]] bool matches(std::span<const argument> args) const noexcept;
   [[nodiscard]] result<any> call_resource_factory(type target,
                                                   caors::memory_resource* resource) const;
 
-  const detail::construction_data* data_;
+  const detail::construction_record* data_;
 };
 
 /** @brief 借用唯一匹配的构造签名，或报告无匹配、歧义。 */
@@ -78,15 +78,15 @@ private:
 };
 
 namespace detail {
-template <> struct member_projection<construction, construction_data> {
-  const construction_data* first{};
+template <> struct member_projection<construction, construction_record> {
+  const construction_record* first{};
   CAORS_API construction operator()(std::size_t index) const noexcept;
 };
 } // namespace detail
 
 /** @brief 按登记顺序遍历和匹配构造及工厂签名。所属注册代须活过视图和签名。 */
-class construction_range final : public detail::member_range<construction, detail::construction_data> {
-  using base = detail::member_range<construction, detail::construction_data>;
+class construction_range final : public detail::member_range<construction, detail::construction_record> {
+  using base = detail::member_range<construction, detail::construction_record>;
 
 public:
   construction_range() noexcept = default;
@@ -96,7 +96,7 @@ public:
 
 private:
   friend class type;
-  construction_range(const registry* context, std::span<const detail::construction_data> records) noexcept;
+  construction_range(const registry* context, std::span<const detail::construction_record> records) noexcept;
   const registry* registry_{};
 };
 } // namespace caors::meta

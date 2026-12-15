@@ -8,9 +8,8 @@ namespace {
 struct failed_draft_type {};
 }
 
-extern "C" bool register_fixture_types(caors::meta::registry& draft, module_observation&) {
-  (void)caors::meta::registration::type_<failed_draft_type>(draft, "caors.test.plugin.failed_draft")
-      .commit();
+extern "C" bool register_fixture_types(caors::meta::registry_builder& draft, module_observation&) {
+  (void)draft.type<failed_draft_type>("caors.test.plugin.failed_draft").commit();
   // 模拟成功写入一项后，模块的后续初始化失败。
   return false;
 }

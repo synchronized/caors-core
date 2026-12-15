@@ -20,7 +20,7 @@
 | caors::value_patch | Caors | accepted | CNP / [Naming](namespace-policy.md) |
 | caors::value_step | Caors | accepted | CNP / [Naming](namespace-policy.md) |
 | caors::value_tag | Caors | accepted | CNP / [Naming](namespace-policy.md) |
-| caors::meta::stable_type_id | Caors | accepted | CNP / [Naming](namespace-policy.md) |
+| caors::stable_type_id | Caors | accepted | [Identity 与 Meta 重构规格](meta-identity-refactor.md) |
 
 ## B02 公共术语与后缀（Accepted）
 

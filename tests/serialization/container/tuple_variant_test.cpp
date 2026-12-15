@@ -15,15 +15,18 @@ TEST_CASE("冻结计划将异质 pair 字段按具名记录往返", "[serializat
   using entry = decltype(pair_actor::entry);
   constexpr auto entry_id = caors::guid::literal("a7d5df81-0e0b-4b3a-b0b6-06d55b49bb1b");
   caors::meta::registry_builder types;
-  REQUIRE(types.type<entry>(entry_id)
-                    .property<&entry::first>("number")
-                    .property<&entry::second>("name")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
-  REQUIRE(types.type<pair_actor>(caors::guid::literal("f7d643eb-47cd-48f9-af67-c606c93da003"))
-                    .property<&pair_actor::entry>("entry")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+  REQUIRE(types.type<entry>(caors::stable_type_id{entry_id})
+              .property<&entry::first>("number")
+              .property<&entry::second>("name")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
+  REQUIRE(
+      types.type<pair_actor>(caors::stable_type_id::literal("f7d643eb-47cd-48f9-af67-c606c93da003"))
+          .property<&pair_actor::entry>("entry")
+          .metadata(ser::record{ser::record_policy::all})
+          .commit()
+          .ok());
   auto [plans, type] = record_plans<pair_actor>(types);
   const auto plan = plans.find(type).value();
   const pair_actor actor{{7, caors::string{"seven"}}};
@@ -31,9 +34,8 @@ TEST_CASE("冻结计划将异质 pair 字段按具名记录往返", "[serializat
   REQUIRE(captured);
   const auto* field = captured->find_field("entry");
   REQUIRE(field);
-  const std::array fields{
-      caors::record_field{"number", caors::value{7}},
-      caors::record_field{"name", caors::value::text("seven").value()}};
+  const std::array fields{caors::record_field{"number", caors::value{7}},
+                          caors::record_field{"name", caors::value::text("seven").value()}};
   CHECK(field->content == caors::value::record(entry_id, fields).value());
   pair_actor decoded{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *captured));
@@ -83,23 +85,29 @@ struct coordinates {
 TEST_CASE("异质 tuple 字段使用显式具名表达，失败时保留目标", "[serialization]") {
   caors::meta::registry_builder types;
   using contract = caors::meta::cap::representation;
+  REQUIRE(types
+              .type<entry_fields>(
+                  caors::stable_type_id::literal("9261cf5f-a5c4-4005-a152-f45e0e2127e8"))
+              .property<&entry_fields::number>("number")(ser::field{.required = true})
+              .property<&entry_fields::name>("name")(ser::field{.required = true})
+              .property<&entry_fields::weight>("weight")(ser::field{.required = true})
+              .metadata(ser::record{})
+              .commit()
+              .ok());
   REQUIRE(
-      types.type<entry_fields>(caors::guid::literal("9261cf5f-a5c4-4005-a152-f45e0e2127e8"))
-          .property<&entry_fields::number>("number")(ser::field{.required = true})
-          .property<&entry_fields::name>("name")(ser::field{.required = true})
-          .property<&entry_fields::weight>("weight")(ser::field{.required = true})
-          .metadata(ser::record{})
-          .commit().ok());
-  REQUIRE(
-      types.type<tuple_entry>(caors::guid::literal("8613bcfb-7d69-4933-8800-888257020286"))
+      types
+          .type<tuple_entry>(caors::stable_type_id::literal("8613bcfb-7d69-4933-8800-888257020286"))
           .capability(caors::meta::cap::model<contract, entry_representation>::make())
           .metadata(ser::use_capability<contract>{})
-          .commit().ok());
+          .commit()
+          .ok());
   REQUIRE(
-      types.type<tuple_actor>(caors::guid::literal("de56c991-f960-4179-860c-9aedbfaeaba8"))
+      types
+          .type<tuple_actor>(caors::stable_type_id::literal("de56c991-f960-4179-860c-9aedbfaeaba8"))
           .property<&tuple_actor::entry>("entry")(ser::field{})
           .metadata(ser::record{})
-          .commit().ok());
+          .commit()
+          .ok());
   auto [plans, type] = record_plans<tuple_actor>(types);
   auto plan = plans.find(type).value();
   const tuple_actor source{{7, "seven", 1.5F}};
@@ -120,15 +128,18 @@ TEST_CASE("记录中的 variant 按稳定标签采集和恢复异质分支", "[s
   constexpr auto domain = caors::guid::literal("baa3a517-e409-4d4b-b806-bdf9f4781130");
   caors::meta::registry_builder types;
   REQUIRE(types
-                    .type<decltype(variant_actor::entry)>(
-                        caors::guid::literal("d934e8ab-dbda-42a1-80be-bad5332838a3"))
-                    .metadata(ser::variant_schema{domain, {10, 20, 30}})
-                    .commit().ok());
-  REQUIRE(
-      types.type<variant_actor>(caors::guid::literal("074b1223-6c61-4caf-9143-ebdaba885239"))
-          .property<&variant_actor::entry>("entry")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
+              .type<decltype(variant_actor::entry)>(
+                  caors::stable_type_id::literal("d934e8ab-dbda-42a1-80be-bad5332838a3"))
+              .metadata(ser::variant_schema{domain, {10, 20, 30}})
+              .commit()
+              .ok());
+  REQUIRE(types
+              .type<variant_actor>(
+                  caors::stable_type_id::literal("074b1223-6c61-4caf-9143-ebdaba885239"))
+              .property<&variant_actor::entry>("entry")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto [plans, type] = record_plans<variant_actor>(types);
   const auto plan = plans.find(type).value();
   const variant_actor actor{caors::string{"seven"}};
@@ -136,9 +147,9 @@ TEST_CASE("记录中的 variant 按稳定标签采集和恢复异质分支", "[s
   REQUIRE(value);
   const auto* entry = value->find_field("entry");
   REQUIRE(entry);
-  CHECK(entry->content == caors::value::tagged(caors::scoped_tag{domain, 20},
-                                                     caors::value::text("seven").value())
-                              .value());
+  CHECK(entry->content ==
+        caors::value::tagged(caors::scoped_tag{domain, 20}, caors::value::text("seven").value())
+            .value());
   variant_actor decoded{2.5F};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
   CHECK(decoded.entry == actor.entry);
@@ -165,17 +176,19 @@ TEST_CASE("只移动宿主按稳定标签恢复同类型的不同分支", "[seri
   caors::meta::registry_builder types;
   REQUIRE(register_owned_int(types).ok());
   REQUIRE(types
-                    .type<decltype(repeated_variant_actor::entry)>(
-                        caors::guid::literal("1ba2486e-dc4e-4139-abde-4be6edfcaba0"))
-                    .metadata(ser::variant_schema{
-                        caors::guid::literal("3e319834-f68a-4258-b102-a0e61374da2e"), {90, 40, 70}})
-                    .commit().ok());
+              .type<decltype(repeated_variant_actor::entry)>(
+                  caors::stable_type_id::literal("1ba2486e-dc4e-4139-abde-4be6edfcaba0"))
+              .metadata(ser::variant_schema{
+                  caors::guid::literal("3e319834-f68a-4258-b102-a0e61374da2e"), {90, 40, 70}})
+              .commit()
+              .ok());
   REQUIRE(types
-                    .type<repeated_variant_actor>(
-                        caors::guid::literal("8c5f860d-e704-4f65-abbc-bf48dece9106"))
-                    .property<&repeated_variant_actor::entry>("entry")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+              .type<repeated_variant_actor>(
+                  caors::stable_type_id::literal("8c5f860d-e704-4f65-abbc-bf48dece9106"))
+              .property<&repeated_variant_actor::entry>("entry")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto [plans, type] = record_plans<repeated_variant_actor>(types);
   const auto plan = plans.find(type).value();
   repeated_variant_actor actor;
@@ -204,10 +217,11 @@ TEST_CASE("显式二元素数组表达保留位置格式，长度或元素无效
   using point = coordinates::value_type;
   using contract = caors::meta::cap::representation;
   caors::meta::registry_builder types;
-  REQUIRE(types.type<point>(caors::guid::literal("ed433d65-b317-4cd1-8669-4f5bd8aa29e8"))
-                    .capability(caors::meta::cap::model<contract, coordinates>::make())
-                    .metadata(ser::use_capability<contract>{})
-                    .commit().ok());
+  REQUIRE(types.type<point>(caors::stable_type_id::literal("ed433d65-b317-4cd1-8669-4f5bd8aa29e8"))
+              .capability(caors::meta::cap::model<contract, coordinates>::make())
+              .metadata(ser::use_capability<contract>{})
+              .commit()
+              .ok());
   auto [plans, type] = record_plans<point>(types);
   const auto plan = plans.find(type).value();
   point value{3, 4};
@@ -224,18 +238,20 @@ TEST_CASE("空 tuple 可显式登记为空记录，只读 pair 字段只允许�
   using empty = std::tuple<>;
   using mixed = std::pair<int, const int>;
   caors::meta::registry_builder types;
-  REQUIRE(types.type<empty>(caors::guid::literal("10b3b870-ccef-41ee-ab41-b94fd4688432"))
-                    .metadata(ser::record{})
-                    .commit().ok());
-  REQUIRE(types.type<mixed>(caors::guid::literal("8a804e26-f907-47ee-9970-f2aa8e48a103"))
-                    .property<&mixed::first>("left")
-                    .property<&mixed::second>("right")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+  REQUIRE(types.type<empty>(caors::stable_type_id::literal("10b3b870-ccef-41ee-ab41-b94fd4688432"))
+              .metadata(ser::record{})
+              .commit()
+              .ok());
+  REQUIRE(types.type<mixed>(caors::stable_type_id::literal("8a804e26-f907-47ee-9970-f2aa8e48a103"))
+              .property<&mixed::first>("left")
+              .property<&mixed::second>("right")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   const auto registry = types.build().value();
   ser::plan_set_builder builder{registry};
-  REQUIRE(
-      builder.add_root<empty>(ser::plan_operation::capture | ser::plan_operation::restore_into).ok());
+  REQUIRE(builder.add_root<empty>(ser::plan_operation::capture | ser::plan_operation::restore_into)
+              .ok());
   REQUIRE(builder.add_root<mixed>(ser::plan_operation::capture).ok());
   const auto plans = builder.build().value();
   const auto empty_plan = plans.find(registry.resolve<empty>()).value();

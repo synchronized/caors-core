@@ -38,20 +38,22 @@ caors::value record_value(guid id, std::initializer_list<caors::record_field> fi
 
 meta::registry_ref types_for_documents() {
   meta::registry_builder types;
-  REQUIRE(types.type<token>(token_id)
-                    .metadata(record{record_policy::all})
-                    .property<&token::number>("number")
-                    .constructor<int>()(constructor_binding{"number"})
-                    .commit().ok());
-  REQUIRE(types.type<document>(doc_id)
-                    .metadata(record{record_policy::all})
-                    .property<&document::id>("token")(field{"id"})
-                    .property<&document::title>("title")
-                    .property<&document::version>("version")
-                    .property<&document::enabled>("enabled")
-                    .constructor<token, caors::string&&, const int&>()(
-                        constructor_binding{"id", "title", "version"})
-                    .commit().ok());
+  REQUIRE(types.type<token>(caors::stable_type_id{token_id})
+              .metadata(record{record_policy::all})
+              .property<&token::number>("number")
+              .constructor<int>()(constructor_binding{"number"})
+              .commit()
+              .ok());
+  REQUIRE(types.type<document>(caors::stable_type_id{doc_id})
+              .metadata(record{record_policy::all})
+              .property<&document::id>("token")(field{"id"})
+              .property<&document::title>("title")
+              .property<&document::version>("version")
+              .property<&document::enabled>("enabled")
+              .constructor<token, caors::string&&, const int&>()(
+                  constructor_binding{"id", "title", "version"})
+              .commit()
+              .ok());
   return types.build().value();
 }
 

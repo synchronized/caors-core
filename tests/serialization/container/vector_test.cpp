@@ -33,8 +33,9 @@ TEST_CASE("serialization - deserializes vector fields from arrays", "[serializat
   });
 
   vector_actor actor{};
-  const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
-                                        caors::value::record(type.guid(), members).value());
+  const auto result =
+      plan.restore_into(caors::meta::make_any_ref(type, actor),
+                        caors::value::record(type.stable_id().value(), members).value());
 
   REQUIRE(result.ok());
   REQUIRE(actor.scores.size() == 2);
@@ -167,19 +168,23 @@ TEST_CASE("serialization - recursively serializes vector struct elements", "[ser
   constexpr auto stats_id = caors::guid::literal("c8703a10-37f6-4732-9c7d-3852a79002ca");
   constexpr auto actor_id = caors::guid::literal("9bb7bb1b-65e2-4b86-95b4-faf7f457437a");
   caors::meta::registry_builder types;
-  REQUIRE(types.type<nested_stats>(stats_id)
-                    .property<&nested_stats::level>("level")
-                    .property<&nested_stats::score>("score")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
-  REQUIRE(types.type<nested_vector_actor>(actor_id)
-                    .property<&nested_vector_actor::stats>("stats")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+  REQUIRE(types.type<nested_stats>(caors::stable_type_id{stats_id})
+              .property<&nested_stats::level>("level")
+              .property<&nested_stats::score>("score")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
+  REQUIRE(types.type<nested_vector_actor>(caors::stable_type_id{actor_id})
+              .property<&nested_vector_actor::stats>("stats")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto registry = types.build().value();
   ser::plan_set_builder builder{registry};
-  REQUIRE(builder.add_root<nested_vector_actor>(ser::plan_operation::capture |
-                                                      ser::plan_operation::restore_into).ok());
+  REQUIRE(builder
+              .add_root<nested_vector_actor>(ser::plan_operation::capture |
+                                             ser::plan_operation::restore_into)
+              .ok());
   auto plans = builder.build().value();
   const auto type = registry.resolve<nested_vector_actor>();
   const auto plan = plans.find(type).value();
@@ -231,11 +236,12 @@ TEST_CASE("指针向量字段必须显式声明元素的持久化表示", "[seri
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
   REQUIRE(types
-                    .type<unique_ptr_vector_actor>(
-                        caors::guid::literal("e4ca2fda-4b98-4666-ae66-2f6a53c979d8"))
-                    .property<&unique_ptr_vector_actor::values>("values")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+              .type<unique_ptr_vector_actor>(
+                  caors::stable_type_id::literal("e4ca2fda-4b98-4666-ae66-2f6a53c979d8"))
+              .property<&unique_ptr_vector_actor::values>("values")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   const auto registry = types.build().value();
   for (auto op : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
     ser::plan_set_builder builder{registry};
@@ -253,11 +259,12 @@ TEST_CASE("显式选择可空整数表示后独占指针向量可以读写", "[s
   caors::meta::registry_builder types;
   REQUIRE(register_owned_int(types).ok());
   REQUIRE(types
-                    .type<unique_ptr_vector_actor>(
-                        caors::guid::literal("e4ca2fda-4b98-4666-ae66-2f6a53c979d8"))
-                    .property<&unique_ptr_vector_actor::values>("values")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+              .type<unique_ptr_vector_actor>(
+                  caors::stable_type_id::literal("e4ca2fda-4b98-4666-ae66-2f6a53c979d8"))
+              .property<&unique_ptr_vector_actor::values>("values")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto [plans, type] = record_plans<unique_ptr_vector_actor>(types);
   const auto plan = plans.find(type).value();
   unique_ptr_vector_actor actor{};

@@ -7,33 +7,54 @@
 
 ## 头文件边界
 
-- 游戏公共头可只包含 `caors/identity/type_declaration.h`，为自己的类型声明并读取名称与 GUID。该入口只依赖 Identity 的 GUID 和 Base。
-- 查询内建名称（含 `caors::string`）或对任意未声明类型作空名称查询时，包含完整的名称头。`caors/identity/type_name.h` 提供 `type_name_traits<T>` 和名称查询，`caors/identity/type_guid.h` 提供 `type_guid_traits<T>` 和 GUID 查询。
+- 游戏公共头可只包含 `caors/identity/type_declaration.h`，为自己的类型声明并读取名称与 GUID。该入口只依赖 Identity 的值类型和 Base。
+- `caors/identity/stable_type_id.h` 提供持久身份值类型、解析和散列。`caors/identity/type_name.h` 提供常用库类型的声明。数学类型使用 [数学声明头](math.md#只读取数学类型的名称与-guid)。
 - `caors/meta/cap/sequence.h` 提供顺序容器的 Facade 和 View。
 - 各能力子目录的 `traits.h` 定义适配主模板，`std.h` 提供相应的标准库特化。例如顺序容器使用 `caors/meta/cap/sequence/traits.h` 和 `caors/meta/cap/sequence/std.h`。
 - `caors/meta/cap/intrinsic_traits.h` 汇集描述符装配使用的内置适配。
 
 ## 类型名称与稳定 GUID
 
-早期 `object_base<Derived>` 通过 `static_type_name()` 读取派生类的 `object_type_name`，并由对象适配器读取 `Derived::static_type_guid`。v0.9.0 已采用独立的名称和 GUID traits；迁移旧对象时，将原名称文本和原 GUID 填入下列特化，普通结构体和第三方类型也使用同一入口。
-
-两个 trait 可以独立特化。把特化放在使用该类型的翻译单元都能看见的公共头中，位于首次查询或实例化原生描述之前。名称文本须具有静态存储期。
+每个类型只特化一次 `caors::type_declaration_traits<T>`。将特化放入公共头，确保所有翻译单元在首次查询任一字段或实例化原生描述前看到相同的声明。名称文本须具有静态存储期。
 
 ```cpp
 #include "caors/identity/type_declaration.h"
 
-template <> struct caors::type_name_traits<game::actor> {
-  static constexpr std::string_view value = "game.actor";
-};
-
-template <> struct caors::type_guid_traits<game::actor> {
-  static constexpr auto value = caors::guid::literal("e4902927-4f7a-469d-a177-5fe63ae767dc");
+template <> struct caors::type_declaration_traits<game::actor> {
+  static constexpr caors::type_declaration value{
+      .stable_id = caors::stable_type_id::literal("e4902927-4f7a-469d-a177-5fe63ae767dc"),
+      .name = "game.actor"};
 };
 ```
 
-通过 `caors::declared_type_name<T>()` 和 `caors::declared_type_guid<T>()` 读取声明。查询忽略顶层 cv/ref。未声明 GUID 时返回 nil；用完整名称头查询未声明名称时返回空视图。Meta 可以组合出 `std.vector<int>` 等容器名称，Identity 查询仅返回 trait 的声明值。
+`caors::declared_type<T>()` 按值返回完整声明。只需一个字段时使用 `caors::declared_type_name<T>()` 或 `caors::declared_stable_type_id<T>()`。三种查询都忽略顶层 cv/ref，保留指针层级。可省略任一字段，名称默认为空视图，持久身份默认为 nil。未特化的类型也使用这两个默认值。Meta 可组合出 `std.vector<i32>` 等名称，Identity 仅读取声明。
+
+迁移时将 `type_name_traits<T>` 的文本和 `stable_type_id_traits<T>` 或 `type_guid_traits<T>` 的身份合并到同一特化，保持原名称和 GUID 字面量。原 `declared_type_guid<T>()` 调用改用 `caors::declared_stable_type_id<T>().value()` 取得原始 GUID。
+`stable_type_id::parse` 在格式错误时返回空 optional，合法的全零文本返回有值的 nil。
 
 注册时可以补充缺少的名称或 GUID。注册代对组合名称的处理见[反射类型模型](meta.md)。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
+
+## 规范标量名称与持久身份
+
+`caors/identity/type_declaration.h` 提供下表中的静态声明。查询声明无需注册。通过 Meta 注册这些类型时可省略名称和 GUID，显式指定的值须与声明一致。
+
+| C++ 类型 | 默认名称 | 固定 GUID |
+| --- | --- | --- |
+| `bool` | `bool` | `15792a12-3790-4f06-8a13-eeba9368bd7f` |
+| `std::int8_t` | `i8` | `2d64f3d4-eb81-4e16-878b-e9865ef2a884` |
+| `std::uint8_t` | `u8` | `8a38543f-d295-43b3-a7bc-a8ac12c95f0b` |
+| `std::int16_t` | `i16` | `169a1782-7ac0-483a-88de-584995f2cab3` |
+| `std::uint16_t` | `u16` | `057d9136-4790-4e50-be54-bcca60bd8415` |
+| `std::int32_t` | `i32` | `705f4179-7f85-481c-96f4-af6cdc5bc9db` |
+| `std::uint32_t` | `u32` | `8b38e160-f171-4b93-88a5-1e40ad1af0db` |
+| `std::int64_t` | `i64` | `6f47282e-802d-42cf-b6c2-e77946c26cf0` |
+| `std::uint64_t` | `u64` | `8a25cbd8-466b-4840-81fa-99dbbde33e6b` |
+| `float` | `f32` | `a15a5fa2-80d9-4686-a171-b991a736c80a` |
+| `double` | `f64` | `cfccc004-4262-41e0-8342-0d23238a0d7e` |
+
+整数按 C++ 类型匹配。若 `std::int32_t` 是 `int` 的别名，两者共享 `i32` 和同一个 GUID，`std::vector<int>` 的默认组合名为 `std.vector<i32>`。跨平台数据应显式使用定宽类型。
+
+在 MSVC x64 上，`long` 与 `int` 同为 32 位，但 `long` 保留名称 `long`，默认 GUID 为 nil。在 `std::int64_t` 是 `long` 别名的平台上，`long` 使用 `i64`，独立的 `long long` 保留 `long_long`。`char` 和 `long double` 也没有默认持久身份。运行时 `type_id_of<T>()` 的规则不变。
 
 ## 对象引用适配
 

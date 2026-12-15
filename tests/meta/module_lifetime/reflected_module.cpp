@@ -88,7 +88,7 @@ struct reflected_codec {
 
 } // namespace
 
-extern "C" bool register_fixture_types(caors::meta::registry& draft,
+extern "C" bool register_fixture_types(caors::meta::registry_builder& draft,
                                        module_observation& observation) {
   using namespace caors;
   if (bind_shared_type(observation.category) != type_binding::added ||
@@ -96,35 +96,36 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
       bind_shared_type(observation.proxy) != type_binding::added)
     return false;
   observed = &observation;
-  if (caors::meta::registration::type_<plugin_object>(draft, plugin_object::object_type_name)
+  if (draft.type<plugin_object>(plugin_object::object_type_name)
           .factory(&create_plugin_object, &destroy_plugin_object)
-          .commit().failed() ||
-      caors::meta::registration::enum_<plugin_enum>(draft, "caors.test.plugin.enum")
+          .commit()
+          .failed() ||
+      draft.type<plugin_enum>("caors.test.plugin.enum")
           .value("value", plugin_enum::value)
-          .commit().failed() ||
-      caors::meta::registration::type_<plugin_nested_type>(draft, "caors.test.plugin.nested").commit().failed()) {
+          .commit()
+          .failed() ||
+      draft.type<plugin_nested_type>("caors.test.plugin.nested").commit().failed()) {
     return false;
   }
-  auto reflected =
-      caors::meta::registration::type_<plugin_reflected_type>(draft, "caors.test.plugin.reflected");
+  auto reflected = draft.type<plugin_reflected_type>("caors.test.plugin.reflected");
   return reflected.metadata(module_category{"fixture"})
-              .property("value", &plugin_reflected_type::value, caors::serialization::field{})
-              .property("values", &plugin_reflected_type::values)
-              .property("tags", &plugin_reflected_type::tags)
-              .property("lookup", &plugin_reflected_type::lookup)
-              .property("pair", &plugin_reflected_type::pair_value)
-              .property("tuple", &plugin_reflected_type::tuple_value)
-              .property("variant", &plugin_reflected_type::variant_value)
-              .property("optional", &plugin_reflected_type::optional_value)
-              .property("enum", &plugin_reflected_type::enum_value)
-              .nested<plugin_nested_type>("nested")
-              .method("block", &plugin_reflected_type::block)
-              .metadata(test_capability)
-              .capability(
-                  caors::serialization::cap::codec::of<plugin_reflected_type, reflected_codec>())
-              .capability(module_proxy_capability::model<plugin_reflected_type>::make())
-              .constructor<>()
-              .constructor<int>()
-              .metadata(caors::serialization::record{})
-              .commit().ok();
+      .property("value", &plugin_reflected_type::value, caors::serialization::field{})
+      .property("values", &plugin_reflected_type::values)
+      .property("tags", &plugin_reflected_type::tags)
+      .property("lookup", &plugin_reflected_type::lookup)
+      .property("pair", &plugin_reflected_type::pair_value)
+      .property("tuple", &plugin_reflected_type::tuple_value)
+      .property("variant", &plugin_reflected_type::variant_value)
+      .property("optional", &plugin_reflected_type::optional_value)
+      .property("enum", &plugin_reflected_type::enum_value)
+      .nested<plugin_nested_type>("nested")
+      .method("block", &plugin_reflected_type::block)
+      .metadata(test_capability)
+      .capability(caors::serialization::cap::codec::of<plugin_reflected_type, reflected_codec>())
+      .capability(module_proxy_capability::model<plugin_reflected_type>::make())
+      .constructor<>()
+      .constructor<int>()
+      .metadata(caors::serialization::record{})
+      .commit()
+      .ok();
 }

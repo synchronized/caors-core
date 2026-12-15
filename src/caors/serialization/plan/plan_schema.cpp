@@ -37,8 +37,7 @@ template <typename F> void remap_children(schema_node& shape, F map) {
 }
 
 // 只将 Codec 根可达的节点接入计划。根本身使用已为原生类型预留的下标。
-void import_codec(const data_schema& schema, std::size_t root,
-                  caors::vector<schema_node>& output) {
+void import_codec(const data_schema& schema, std::size_t root, caors::vector<schema_node>& output) {
   caors::map<std::size_t, std::size_t> indices{{schema.root(), root}};
   caors::vector<std::size_t> pending{schema.root()};
   for (std::size_t i = 0; i < pending.size(); ++i) {
@@ -146,13 +145,13 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
     else if (n.owner) {
       schema_tagged branches;
       for (const auto& c : n.candidates)
-        branches.cases.push_back({caors::global_tag{c.tag}, link(c.child)});
+        branches.cases.push_back({caors::global_tag{c.tag.value()}, link(c.child)});
       shape = schema_optional{nodes.size()};
       nodes.emplace_back(std::move(branches));
     } else if (n.variant) {
       schema_tagged branches;
       for (const auto& c : n.alternatives)
-        branches.cases.push_back({caors::scoped_tag{n.guid, c.id}, link(c.child)});
+        branches.cases.push_back({caors::scoped_tag{n.variant_domain, c.id}, link(c.child)});
       shape = std::move(branches);
     } else if (n.optional)
       shape = schema_optional{link(n.element_node)};
@@ -184,7 +183,7 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
         nodes.emplace_back(caors::value_kind::null);
       shape = schema_map{key, mapped};
     } else {
-      schema_record record{n.guid, n.record_version};
+      schema_record record{n.record_id.value(), n.record_version};
       for (const auto& f : n.fields)
         record.fields.push_back({f.name, link(f.child), f.required});
       shape = std::move(record);

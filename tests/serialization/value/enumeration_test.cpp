@@ -31,7 +31,7 @@ constexpr auto state_id = guid::literal("498d4ecb-daa9-4698-bfad-3b66a5ccfed9");
 TEST_CASE("枚举按首名输出、接受别名并保留完整无符号数值", "[meta][serialization]") {
   using namespace caors::serialization;
   meta::registry_builder builder;
-  auto registration = builder.type<state>(state_id);
+  auto registration = builder.type<state>(caors::stable_type_id{state_id});
   registration.value("idle", state::idle);
   auto active = registration.value("active", state::active);
   registration.value("on", state::active)(editor_hidden{}, label{20});
@@ -79,9 +79,10 @@ TEST_CASE("非作用域枚举拒绝未声明值、符号错误及越界值", "[m
   meta::registry_builder builder;
   auto type_id = guid::literal("45a7023b-2212-45d9-8700-d28712521639");
   REQUIRE(
-      builder.type<flag>(type_id)
+      builder.type<flag>(caors::stable_type_id{type_id})
           .capability<contract>(model<flag>::make({{"disabled", disabled}, {"enabled", enabled}}))
-          .commit().ok());
+          .commit()
+          .ok());
   auto registry = builder.build().value();
   flag current = enabled;
   auto view = meta::make_any_ref(registry.resolve<flag>(), current)
@@ -94,25 +95,31 @@ TEST_CASE("非作用域枚举拒绝未声明值、符号错误及越界值", "[m
   REQUIRE(view->write(std::int64_t{-1}));
   CHECK(current == disabled);
   meta::registry_builder invalid;
-  CHECK(invalid.type<state>(state_id)
+  CHECK(invalid.type<state>(caors::stable_type_id{state_id})
             .capability<contract>(
                 model<state>::make({{"same", state::idle}, {"same", state::active}}))
-            .commit().failed());
+            .commit()
+            .failed());
 }
 
 TEST_CASE("重复枚举注解拒绝整项注册，不可移动注解可原位构造", "[meta]") {
   meta::registry_builder builder;
-  auto candidate = builder.type<state>(state_id);
+  auto candidate = builder.type<state>(caors::stable_type_id{state_id});
   candidate.value("active", state::active)(label{1}, label{2});
   CHECK(candidate.commit() == meta::registration_errc::duplicate_component);
-  REQUIRE_FALSE(builder.build().value().resolve(caors::type_id_of<state>()));
+  const auto published = builder.build();
+  REQUIRE(published);
+  REQUIRE_FALSE(published->resolve(caors::type_id_of<state>()));
 
   auto binding = model<state>::make({{"active", state::active}});
   auto& metadata = binding.data.entries.front().metadata();
   REQUIRE(metadata.emplace<immovable>(37).ok());
   CHECK(metadata.emplace<const immovable>(99) == meta::registration_errc::duplicate_component);
   meta::registry_builder retry;
-  REQUIRE(retry.type<state>(state_id).capability<contract>(std::move(binding)).commit().ok());
+  REQUIRE(retry.type<state>(caors::stable_type_id{state_id})
+              .capability<contract>(std::move(binding))
+              .commit()
+              .ok());
   auto registry = retry.build().value();
   auto facade = registry.resolve<state>().capability<contract>();
   REQUIRE(facade.find("active"));

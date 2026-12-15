@@ -5,7 +5,6 @@
 
 #include "caors/base/export.h"
 #include "caors/identity/guid.h"
-#include "caors/meta/stable_type_id.h"
 #include "caors/identity/string_name.h"
 #include "caors/identity/type_id.h"
 #include "caors/memory/memory_resource.h"
@@ -13,6 +12,7 @@
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/native_type_ops.h"
+#include "caors/identity/stable_type_id.h"
 #include "caors/meta/value/any_ref_fwd.h"
 
 #include <cstddef>
@@ -41,14 +41,14 @@ template <typename T> [[nodiscard]] type resolve();
 
 namespace detail {
 
-struct type_data;
+struct type_record;
 struct type_descriptor;
 class type_access;
-struct construction_data;
+struct construction_record;
 struct parent_cast_ops;
-struct property_data;
-class overload_set_data;
-struct nested_type_data;
+struct property_record;
+class overload_set_record;
+struct nested_type_record;
 template <typename Member, typename Record> class member_range;
 
 } // namespace detail
@@ -57,12 +57,12 @@ template <typename Member, typename Record> class member_range;
 using base_range = detail::member_range<type, detail::parent_cast_ops>;
 
 /** @brief 按声明顺序遍历属性的借用视图。 */
-using property_range = detail::member_range<property, detail::property_data>;
+using property_range = detail::member_range<property, detail::property_record>;
 /** @brief 按声明顺序遍历同名方法重载组的借用视图。 */
-using method_range = detail::member_range<overload_set, detail::overload_set_data>;
+using method_range = detail::member_range<overload_set, detail::overload_set_record>;
 
 /** @brief 按声明顺序遍历本地嵌套类型关系的借用视图。 */
-using nested_type_range = detail::member_range<nested_type, detail::nested_type_data>;
+using nested_type_range = detail::member_range<nested_type, detail::nested_type_record>;
 
 /** @brief 类型成员查询范围。 */
 enum class member_search {
@@ -90,9 +90,8 @@ public:
   }
   /** @brief 取得登记名或原生名称。首次驻留原生名称遇到额度限制时返回空，可稍后重试。 */
   [[nodiscard]] string_name name() const noexcept;
-  [[nodiscard]] caors::guid guid() const noexcept;
   /** @brief 当前登记或原生声明的持久身份，无声明返回空身份。 */
-  [[nodiscard]] stable_type_id stable_id() const noexcept { return stable_type_id{guid()}; }
+  [[nodiscard]] stable_type_id stable_id() const noexcept;
   /** @brief 按登记顺序借用所有直接基类；没有登记基类时范围为空。 */
   [[nodiscard]] base_range bases() const noexcept;
   /** @brief 查询本代绑定的标量分类；缺少绑定时返回 none。 */
@@ -116,9 +115,9 @@ public:
   /** @brief 按登记顺序借用本类型声明的方法重载组，须保持注册代有效。 */
   [[nodiscard]] method_range methods() const noexcept;
   [[nodiscard]] overload_set find_method(string_name name,
-                                       member_search search = member_search::local_only) const;
+                                         member_search search = member_search::local_only) const;
   [[nodiscard]] overload_set find_method(std::string_view name,
-                                       member_search search = member_search::local_only) const;
+                                         member_search search = member_search::local_only) const;
   /** @brief 按名同步调用本地成员方法。直接传入位置实参，精确匹配；使用时包含 method.h。 */
   template <cap::access A, typename... Args>
   [[nodiscard]] invoke_result invoke(std::string_view name, basic_any_ref<A> host,
@@ -143,13 +142,11 @@ public:
 private:
   friend class detail::type_access;
 
-  type(const registry* registry, const detail::type_descriptor* native,
-       const detail::type_data* data) noexcept
-      : registry_(registry), native_(native), data_(data) {}
+  type(const registry* registry, const detail::type_record* record) noexcept
+      : registry_(registry), record_(record) {}
 
   const registry* registry_ = nullptr;
-  const detail::type_descriptor* native_ = nullptr;
-  const detail::type_data* data_ = nullptr;
+  const detail::type_record* record_ = nullptr;
 };
 
 /** @brief 一条本地嵌套声明，包含声明内的短名和同一注册代中的目标类型。 */

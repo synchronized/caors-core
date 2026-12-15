@@ -64,11 +64,12 @@ caors::value data(int x) {
 
 TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE(types.type<key>(key_id)
-                    .metadata(record{record_policy::all})
-                    .property<&key::value>("v")
-                    .factory<&make_key>()(factory_binding{"v"})
-                    .commit().ok());
+  REQUIRE(types.type<key>(caors::stable_type_id{key_id})
+              .metadata(record{record_policy::all})
+              .property<&key::value>("v")
+              .factory<&make_key>()(factory_binding{"v"})
+              .commit()
+              .ok());
   const auto registry = types.build().value();
   plan_set_builder builder{registry};
   REQUIRE(builder.add_root<key>(plan_operation::construct).ok());
@@ -94,11 +95,12 @@ TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serializat
 
 TEST_CASE("失败工厂保留错误分类，成功工厂只消费一次参数", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE(types.type<quantity>(key_id)
-                    .metadata(record{record_policy::all})
-                    .property<&quantity::value>("v")
-                    .factory<&make_quantity>()(factory_binding{"v"})
-                    .commit().ok());
+  REQUIRE(types.type<quantity>(caors::stable_type_id{key_id})
+              .metadata(record{record_policy::all})
+              .property<&quantity::value>("v")
+              .factory<&make_quantity>()(factory_binding{"v"})
+              .commit()
+              .ok());
   const auto registry = types.build().value();
   plan_set_builder builder{registry};
   REQUIRE(
@@ -120,7 +122,7 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
     int value;
   };
   meta::registry_builder builder;
-  auto candidate = builder.type<quantity>(key_id);
+  auto candidate = builder.type<quantity>(caors::stable_type_id{key_id});
   auto zero = candidate.metadata(record{record_policy::all})
                   .property<&quantity::value>("v")
                   .constructor<>();
@@ -157,7 +159,7 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   CHECK(restored->try_cast<const quantity>()->value == -2);
 
   meta::registry_builder next;
-  REQUIRE(next.type<quantity>(key_id).constructor<>().commit().ok());
+  REQUIRE(next.type<quantity>(caors::stable_type_id{key_id}).constructor<>().commit().ok());
   const auto other = next.build().value();
   CHECK_FALSE(copied.invoke(other, other.resolve<quantity>(), {}, nullptr));
   CHECK_FALSE(copied.invoke(other.resolve<quantity>()));
@@ -180,7 +182,7 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
 
 TEST_CASE("重复构造声明和同一签名上的重复注解拒绝整份候选", "[meta]") {
   meta::registry_builder builder;
-  auto candidate = builder.type<quantity>(key_id);
+  auto candidate = builder.type<quantity>(caors::stable_type_id{key_id});
   SECTION("同一构造签名") { candidate.constructor<int>().constructor<int>(); }
   SECTION("同一工厂") { candidate.factory<&make_quantity>().factory<&make_quantity>(); }
   SECTION("同一签名上的同类型注解") {
@@ -189,21 +191,25 @@ TEST_CASE("重复构造声明和同一签名上的重复注解拒绝整份候选
     constructor(constructor_binding{"v"});
   }
   CHECK(candidate.commit() == meta::registration_errc::duplicate_component);
-  CHECK_FALSE(builder.build().value().resolve(caors::type_id_of<quantity>()));
+  const auto published = builder.build();
+  REQUIRE(published);
+  CHECK_FALSE(published->resolve(caors::type_id_of<quantity>()));
 }
 
 TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[serialization]") {
   constexpr auto slot_id = guid::literal("9cc915a1-762f-4e96-bb78-af2621d904c5");
   factory_calls = 0;
   meta::registry_builder types;
-  REQUIRE(types.type<quantity>(key_id)
-                    .metadata(record{record_policy::all})
-                    .property<&quantity::value>("v")
-                    .factory<&make_counted_quantity>()(factory_binding{"v"})
-                    .commit().ok());
-  REQUIRE(types.type<quantity_slot>(slot_id)
-                    .property<&quantity_slot::get, &quantity_slot::install>("stored")
-                    .commit().ok());
+  REQUIRE(types.type<quantity>(caors::stable_type_id{key_id})
+              .metadata(record{record_policy::all})
+              .property<&quantity::value>("v")
+              .factory<&make_counted_quantity>()(factory_binding{"v"})
+              .commit()
+              .ok());
+  REQUIRE(types.type<quantity_slot>(caors::stable_type_id{slot_id})
+              .property<&quantity_slot::get, &quantity_slot::install>("stored")
+              .commit()
+              .ok());
   auto registry = types.build().value();
   const auto native = registry.resolve<quantity>();
   plan_set_builder builder{registry};
@@ -283,7 +289,7 @@ TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费
 
 TEST_CASE("构造签名与选中字段在计划发布前完整校验", "[serialization]") {
   meta::registry_builder types;
-  auto entry = types.type<quantity>(key_id);
+  auto entry = types.type<quantity>(caors::stable_type_id{key_id});
   entry.metadata(record{record_policy::all}).property<&quantity::value>("v");
   SECTION("同一类型同时选择构造和工厂") {
     entry.constructor<int>(constructor_binding{"v"})
@@ -307,10 +313,11 @@ TEST_CASE("构造签名与选中字段在计划发布前完整校验", "[seriali
 key make_default_key() { return key{91}; }
 TEST_CASE("零参数工厂在没有逻辑字段时仍可生成对象", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE(types.type<key>(key_id)
-                    .metadata(record{})
-                    .factory<&make_default_key>()(factory_binding{})
-                    .commit().ok());
+  REQUIRE(types.type<key>(caors::stable_type_id{key_id})
+              .metadata(record{})
+              .factory<&make_default_key>()(factory_binding{})
+              .commit()
+              .ok());
   auto registry = types.build().value();
   plan_set_builder builder{registry};
   REQUIRE(builder.add_root<key>(plan_operation::construct).ok());
@@ -330,11 +337,12 @@ key make_nonnegative_key(int input) {
 
 TEST_CASE("工厂抛异常后释放临时参数与最终对象分配", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE(types.type<key>(key_id)
-                    .metadata(record{record_policy::all})
-                    .property<&key::value>("v")
-                    .factory<&make_nonnegative_key>()(factory_binding{"v"})
-                    .commit().ok());
+  REQUIRE(types.type<key>(caors::stable_type_id{key_id})
+              .metadata(record{record_policy::all})
+              .property<&key::value>("v")
+              .factory<&make_nonnegative_key>()(factory_binding{"v"})
+              .commit()
+              .ok());
   auto registry = types.build().value();
   plan_set_builder builder{registry};
   REQUIRE(builder.add_root<key>(plan_operation::construct).ok());

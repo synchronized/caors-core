@@ -25,8 +25,9 @@ TEST_CASE("serialization - deserializes list fields from arrays", "[serializatio
   });
 
   list_actor actor{};
-  const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
-                                        caors::value::record(type.guid(), members).value());
+  const auto result =
+      plan.restore_into(caors::meta::make_any_ref(type, actor),
+                        caors::value::record(type.stable_id().value(), members).value());
 
   REQUIRE(result.ok());
   REQUIRE(actor.scores.size() == 2);
@@ -67,8 +68,9 @@ TEST_CASE("serialization - generic sequence traits work without type registratio
   });
 
   custom_sequence_actor decoded{};
-  const auto result = plan.restore_into(caors::meta::make_any_ref(type, decoded),
-                                        caors::value::record(type.guid(), members).value());
+  const auto result =
+      plan.restore_into(caors::meta::make_any_ref(type, decoded),
+                        caors::value::record(type.stable_id().value(), members).value());
 
   REQUIRE(result.ok());
   REQUIRE(decoded.scores.values.size() == 2);
@@ -102,14 +104,19 @@ TEST_CASE("借用序列字段不能通过内建 Sequence 获得持久化资格",
   meta::registry_builder types;
   SECTION("默认策略") {}
   SECTION("显式选择 Sequence") {
-    REQUIRE(types.type<std::span<int>>(guid::literal("c6943dc5-6625-4418-bf18-cf682e062ad4"))
-                      .metadata(ser::use_capability<meta::cap::sequence>{})
-                      .commit().ok());
+    REQUIRE(types
+                .type<std::span<int>>(
+                    caors::stable_type_id::literal("c6943dc5-6625-4418-bf18-cf682e062ad4"))
+                .metadata(ser::use_capability<meta::cap::sequence>{})
+                .commit()
+                .ok());
   }
-  REQUIRE(types.type<span_actor>(guid::literal("b5bdd469-0406-4a89-905f-e2135122dc33"))
-                    .property<&span_actor::scores>("scores")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+  REQUIRE(
+      types.type<span_actor>(caors::stable_type_id::literal("b5bdd469-0406-4a89-905f-e2135122dc33"))
+          .property<&span_actor::scores>("scores")
+          .metadata(ser::record{ser::record_policy::all})
+          .commit()
+          .ok());
   auto registry = types.build().value();
   for (auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
     ser::plan_set_builder plans{registry};

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/base/error.h"
+#include "caors/identity/stable_type_id.h"
 #include "caors/identity/type_id.h"
 
 #include <array>
@@ -19,6 +20,10 @@ namespace caors::tests::plugin_identity {
 struct shared_plugin_type final {
   int value = 0;
 };
+
+// 只在插件 A 的注册代提供，不能经原生描述泄漏到 B 或宿主。
+inline constexpr auto plugin_a_stable_id =
+    caors::stable_type_id::literal("f134a890-22c5-4e26-a68f-16b44e562a5e");
 
 struct marker_contract;
 struct late_shared_type {};

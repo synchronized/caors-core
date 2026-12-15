@@ -2,11 +2,13 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/identity/type_name.h"
-#include "caors/integration/math_identity.h"
+#include "caors/integration/math_type_declaration.h"
 #include "caors/math/transform.h"
 #include "caors/platform/abi_config.h"
 
-caors::guid peer_guid() noexcept { return caors::declared_type_guid<glm::vec3>(); }
+caors::stable_type_id peer_stable_id() noexcept {
+  return caors::declared_stable_type_id<glm::vec3>();
+}
 
 extern "C" bool peer_matches(const std::uint32_t* words, std::size_t count, int glm_version,
                              int clip_control) noexcept {

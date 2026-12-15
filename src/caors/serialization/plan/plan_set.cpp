@@ -6,6 +6,8 @@
 #include "caors/containers/set.h"
 #include "caors/containers/small_vector.h"
 
+#include "../../base/utf8.h"
+#include "../io/write_value.h"
 #include "caors/data/builder.h"
 #include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/sequence/visit.h"
@@ -14,8 +16,6 @@
 #include "caors/serialization/detail/field_writer.h"
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"
-#include "../io/write_value.h"
-#include "../../base/utf8.h"
 
 #include <algorithm>
 #include <array>
@@ -67,8 +67,8 @@ result<void, plan_error> freeze_codec_references(const cap::codec_data& codec,
 
 template <typename T, auto Convert>
 result<caors::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
-                                            const meta::const_any_ref& input,
-                                            const execution_options& options) {
+                                             const meta::const_any_ref& input,
+                                             const execution_options& options) {
   T value{};
   if (!ops || !(ops->*Convert) || !(ops->*Convert)(input.data(), value))
     return failure(errc::invalid_type);
@@ -85,8 +85,8 @@ result<caors::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
 }
 
 result<caors::value, plan_error> read_guid(const meta::cap::scalar_ops*,
-                                          const meta::const_any_ref& input,
-                                          const execution_options&) {
+                                           const meta::const_any_ref& input,
+                                           const execution_options&) {
   return caors::value{*static_cast<const caors::guid*>(input.data())};
 }
 
@@ -154,8 +154,8 @@ strategy_candidate candidate(const meta::type& type, bool available, bool implic
 }
 
 // 空协议 ID 表示 Record。默认候选没有先后顺序；诊断同时保留所有冲突项及外层字段路径。
-result<type_id, plan_error>
-select_strategy(std::span<const strategy_candidate> options, bool registered_codec) {
+result<type_id, plan_error> select_strategy(std::span<const strategy_candidate> options,
+                                            bool registered_codec) {
   const bool explicit_choice = std::ranges::any_of(options, &strategy_candidate::requested);
   if (!explicit_choice && registered_codec)
     return meta::cap::contract_id<cap::codec>();
@@ -219,7 +219,7 @@ private:
       bound_fields = ctor ? ctor->fields : factory->fields;
     }
     const auto* schema = type.metadata().find<variant_schema>();
-    const auto* local = meta::detail::type_access::registered_data_of(type);
+    const auto* local = meta::detail::type_access::registered_record_of(type);
     const auto* codec = local ? static_cast<const meta::cap::binding<cap::codec>*>(
                                     local->find_capability(meta::cap::contract_id<cap::codec>()))
                               : nullptr;
@@ -277,7 +277,7 @@ private:
         if (!child)
           return child;
         plans_.nodes[index].codec_children.push_back(
-            {*child, plans_.registry.resolve(native.id()).guid()});
+            {*child, plans_.registry.resolve(native.id()).stable_id()});
       }
       auto references = freeze_codec_references(codec->data, plans_, plans_.nodes[index]);
       if (!references)
@@ -294,7 +294,7 @@ private:
       if (candidates.empty())
         return failure(errc::unsupported);
       for (const auto& actual : candidates) {
-        const auto tag = actual.guid();
+        const auto tag = actual.stable_id();
         const auto* factory =
             meta::cap::detail::candidate_for(type, actual, owner->data.candidate_key);
         if (!tag || !factory || !factory->create)
@@ -345,7 +345,7 @@ private:
       caors::set<std::uint32_t> ids;
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].variant = &variant->ops;
-      plans_.nodes[index].guid = schema->domain;
+      plans_.nodes[index].variant_domain = schema->domain;
       plans_.nodes[index].alternatives.reserve(variant->data.count);
       for (std::size_t i = 0; i < variant->data.count; ++i) {
         const auto id = schema->alternative_ids[i];
@@ -423,11 +423,11 @@ private:
       return index;
     }
     // Record 由本代显式授权；借用视图和间接值须使用对应的持久化策略。
-    if (!local || !policy || policy->target != type.id() || !type.guid() || type.is_scalar() ||
+    if (!local || !policy || policy->target != type.id() || !type.stable_id() || type.is_scalar() ||
         enumeration || (seq && !seq->data.owns_elements))
       return failure(errc::unsupported);
     plans_.nodes[index].nullability = detail::plan_nullability::never_null;
-    plans_.nodes[index].guid = type.guid();
+    plans_.nodes[index].record_id = type.stable_id();
     plans_.nodes[index].record_version = policy->version;
 
     caors::set<std::string_view> names;
@@ -449,9 +449,10 @@ private:
           return at_field(plan_error{errc::invalid_field}, name);
         if (!names.insert(name).second)
           return at_field(plan_error{errc::duplicate_name}, name);
-        const auto member = type.same_context_type(declaring)
-                                ? property
-                                : type.find_property(property.name(), meta::member_search::include_bases);
+        const auto member =
+            type.same_context_type(declaring)
+                ? property
+                : type.find_property(property.name(), meta::member_search::include_bases);
         auto access = member.permissions();
         if (!access)
           return at_field(plan_error{access.error()}, name);
@@ -501,7 +502,8 @@ result<void, plan_error> resolve_nullability(detail::plan_set_data& plans) {
     auto at = i;
     while (plans.nodes[at].nullability == state::unknown) {
       if (!plans.nodes[at].representation || path.size() >= plans.nodes.size())
-        return detail::diagnostic_context{plans.nodes[at].native, plan_phase::build}.fail(errc::invalid_type);
+        return detail::diagnostic_context{plans.nodes[at].native, plan_phase::build}.fail(
+            errc::invalid_type);
       path.push_back(at);
       at = plans.nodes[at].element_node;
     }
@@ -558,9 +560,9 @@ visit_elements(const detail::plan_set_data& plans, const detail::plan_node& node
 }
 
 template <typename Visit>
-result<void, plan_error>
-visit_fields(const detail::plan_node& node, const meta::const_any_ref& source,
-             caors::memory_resource* scratch_resource, Visit&& visit) {
+result<void, plan_error> visit_fields(const detail::plan_node& node,
+                                      const meta::const_any_ref& source,
+                                      caors::memory_resource* scratch_resource, Visit&& visit) {
   for (const auto& field : node.fields) {
     meta::any owned;
     meta::const_any_ref child;
@@ -586,9 +588,9 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
                                       std::size_t depth, execution_options& budget);
 
 result<caors::value, plan_error> capture_subtree(const detail::plan_set_data& plans,
-                                                std::size_t index,
-                                                const meta::const_any_ref& source,
-                                                std::size_t depth, execution_options& budget) {
+                                                 std::size_t index,
+                                                 const meta::const_any_ref& source,
+                                                 std::size_t depth, execution_options& budget) {
   // 父节点已预留此根；收集器独立校验事件，原生遍历继续消耗同一份执行预算。
   auto limits = budget;
   ++limits.max_nodes;
@@ -601,10 +603,10 @@ result<caors::value, plan_error> capture_subtree(const detail::plan_set_data& pl
 }
 
 result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_data& plans,
-                                                      std::size_t index,
-                                                      const meta::const_any_ref& source,
-                                                      std::size_t depth,
-                                                      execution_options& budget) {
+                                                       std::size_t index,
+                                                       const meta::const_any_ref& source,
+                                                       std::size_t depth,
+                                                       execution_options& budget) {
   if (!source)
     return failure(errc::invalid_field);
   const auto& node = plans.nodes[index];
@@ -629,7 +631,8 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
     auto content = capture_subtree(plans, candidate->child, ref, depth + 1, budget);
     if (!content)
       return content;
-    auto tagged = caors::value::tagged(caors::global_tag{candidate->tag}, std::move(*content));
+    auto tagged =
+        caors::value::tagged(caors::global_tag{candidate->tag.value()}, std::move(*content));
     if (!tagged)
       return failure(tagged.error());
     return std::move(*tagged);
@@ -651,8 +654,8 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
     auto child = capture_subtree(plans, alternative.child, ref, depth + 1, budget);
     if (!child)
       return detail::at_index(std::move(child).error(), alternative.id);
-    auto tagged =
-        caors::value::tagged(caors::scoped_tag{node.guid, alternative.id}, std::move(*child));
+    auto tagged = caors::value::tagged(caors::scoped_tag{node.variant_domain, alternative.id},
+                                       std::move(*child));
     if (!tagged)
       return failure(tagged.error());
     return std::move(*tagged);
@@ -660,7 +663,8 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
   if (node.enumeration) {
     const auto& b = *node.enumeration;
     const auto* e = b.data.find(b.ops.read(source.data()));
-    if (!e) return failure(errc::not_found);
+    if (!e)
+      return failure(errc::not_found);
     if (e->name.view().size() > budget.max_string_bytes)
       return failure(std::make_error_code(std::errc::value_too_large));
     auto text = caors::value::text(e->name.view());
@@ -743,7 +747,8 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
         });
     if (!status)
       return unexpected{std::move(status).error()};
-    const auto mode = identity ? caors::sequence_mode::identified : caors::sequence_mode::positional;
+    const auto mode =
+        identity ? caors::sequence_mode::identified : caors::sequence_mode::positional;
     auto published = caors::value::sequence(mode, result);
     if (!published)
       return failure(published.error());
@@ -802,7 +807,7 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
     if (auto cause = out.end_sequence(); cause.failed())
       return failure(cause);
   } else {
-    if (auto cause = out.begin_record(node.guid, count); cause.failed())
+    if (auto cause = out.begin_record(node.record_id.value(), count); cause.failed())
       return failure(cause);
     auto status =
         visit_fields(node, source, budget.scratch_resource,
@@ -823,9 +828,9 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
 } // namespace
 
 result<caors::value, plan_error> detail::capture_codec_child(const plan_set_data& plans,
-                                                            std::size_t index, const void* source,
-                                                            std::size_t depth,
-                                                            execution_options& budget) {
+                                                             std::size_t index, const void* source,
+                                                             std::size_t depth,
+                                                             execution_options& budget) {
   auto ref = meta::detail::any_ref_access::from_erased(plans.nodes[index].native, source);
   return capture_subtree(plans, index, ref, depth, budget);
 }
@@ -921,7 +926,7 @@ result<void, plan_error> plan::write(writer& output, meta::const_any_ref root,
 }
 
 result<caors::value, plan_error> plan::capture(meta::const_any_ref root,
-                                              execution_options limits) const {
+                                               execution_options limits) const {
   const detail::diagnostic_context context{root_type(), plan_phase::capture};
   value_writer output{limits};
   auto status = write(output.events(), root, limits);

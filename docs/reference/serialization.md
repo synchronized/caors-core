@@ -97,7 +97,7 @@ auto mapped = step->migrate_path(override_path);
 
 在类型注册上调用 `.metadata(serialization::use_capability<C>{})`，可以为同时支持多种协议的类型固定存档形状。例如用 `C = meta::cap::sequence` 按顺序保存，用 `C = meta::cap::associative` 按键值关系保存。选中序列时，已有的 `sequence_identity` 继续提供元素身份。显式 Record 或带 `variant_schema` 的 Variant 也参与选择。
 
-若未指定，Plan 先使用本注册代为类型登记的 `serialization::cap::codec`，再尝试推导唯一的默认表示。多项选择冲突时，`plan_error::candidates` 列出相关名称，嵌套字段可结合 `path` 定位。构建时会分别检查根请求的操作，缺少任一方向就返回失败。计划诊断的 `phase` 标识出错阶段，`native_type` 标识原生类型，已登记持久身份时同时提供 `type_guid`。构建递归子计划时保留出错子类型，执行边界可用根类型定位对应计划。
+若未指定，Plan 先使用本注册代为类型登记的 `serialization::cap::codec`，再尝试推导唯一的默认表示。多项选择冲突时，`plan_error::candidates` 列出相关名称，嵌套字段可结合 `path` 定位。构建时会分别检查根请求的操作，缺少任一方向就返回失败。计划诊断的 `phase` 标识出错阶段，`native_type` 标识原生类型，已登记持久身份时同时提供 `stable_id`。构建递归子计划时保留出错子类型，执行边界可用根类型定位对应计划。
 
 ## Plan 中的原生表达
 
@@ -151,7 +151,7 @@ struct distance_codec {
     return caors::unexpected{caors::error{caors::serialization::errc::invalid_type}};
   }
 };
-auto status = types.type<distance>(distance_guid)
+auto status = types.type<distance>(caors::stable_type_id{distance_guid})
     .capability(caors::serialization::cap::codec::of<distance, distance_codec>())
     .commit();
 ```
@@ -591,7 +591,7 @@ if (root) {
 
 ```cpp
 caors::error status =
-    caors::meta::registration::type_<actor>(registry, "game.actor")
+    builder.type<actor>("game.actor")
         .property("id", &actor::id, caors::serialization::field{})
         .property("health", &actor::health, caors::serialization::field{})
         .metadata(caors::serialization::record{})
@@ -601,14 +601,14 @@ if (status.failed()) {
   // 处理重复注册、缺失类型等错误。
 }
 
-caors::meta::type type = registry.find_type<actor>();
+auto registry = builder.build().value();
+caors::meta::type type = registry.resolve<actor>();
 const auto* policy = type.metadata().find<caors::serialization::record>();
 ```
 
 记录策略和字段元数据指针借用所属注册代。重复注册同一个
 类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式字段注解随属性一同登记，查询使用 `property.metadata().find<serialization::field>()`。序列化字段元数据推荐在启动期或
-模块加载期完成。进入只读运行期前调用 `registry.freeze()` 校验并冻结注册表，之后新的 schema 注册会返回
-`meta::registration_errc::frozen`；模块应在冻结前向候选 Registry 注册。
+模块加载期完成。各模块向同一个构建器提交声明，宿主在 `builder.build()` 成功后创建 Plan。
 
 ## 验证入口
 

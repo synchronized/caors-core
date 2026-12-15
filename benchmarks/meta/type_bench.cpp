@@ -8,6 +8,8 @@
 
 #include <ctrack.hpp>
 
+#include <cstdlib>
+
 namespace {
 
 struct registry_lookup_primary_type {
@@ -20,11 +22,13 @@ struct registry_lookup_frozen_type {
   [[nodiscard]] int get_value() const noexcept { return value; }
 };
 
+struct registry_lookup_derived : registry_lookup_frozen_type {};
+
 } // namespace
 
 namespace caors::benchmarks {
 
-void benchmark_meta_lookup(caors::meta::registry& registry, std::size_t iterations) {
+void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t iterations) {
   {
     CTRACK_NAME("meta.resolve");
     for (std::size_t index = 0; index < iterations; ++index) {
@@ -41,39 +45,44 @@ void benchmark_meta_lookup(caors::meta::registry& registry, std::size_t iteratio
     }
   }
 
-  caors::meta::registry primary_registry{};
-  if (caors::meta::registration::type_<registry_lookup_primary_type>(primary_registry,
-                                                               "caors.benchmark.registry.primary")
+  caors::meta::registry_builder primary_registry_builder{};
+  if (primary_registry_builder
+          .type<registry_lookup_primary_type>("caors.benchmark.registry.primary")
           .property("value", &registry_lookup_primary_type::value, caors::serialization::field{})
           .method("get_value", &registry_lookup_primary_type::get_value)
           .metadata(caors::serialization::record{})
           .commit()
           .failed()) {
-    return;
+    std::abort();
   }
-  const caors::meta::type primary_type =
-      primary_registry.find_type<registry_lookup_primary_type>();
+  const auto primary_registry_owner = primary_registry_builder.build().value();
+  const auto& primary_registry = *primary_registry_owner;
+  const caors::meta::type primary_type = primary_registry.find_type<registry_lookup_primary_type>();
   const caors::type_id primary_id = primary_type.id();
 
-  caors::meta::registry frozen_registry;
-  if (caors::meta::registration::type_<registry_lookup_frozen_type>(frozen_registry,
-                                                              "caors.benchmark.registry.frozen")
+  caors::meta::registry_builder frozen_registry_builder;
+  if (frozen_registry_builder.type<registry_lookup_frozen_type>("caors.benchmark.registry.frozen")
           .property("value", &registry_lookup_frozen_type::value, caors::serialization::field{})
           .method("get_value", &registry_lookup_frozen_type::get_value)
           .metadata(caors::serialization::record{})
           .commit()
-          .failed() ||
-      frozen_registry.freeze().failed()) {
-    return;
+          .failed()) {
+    std::abort();
   }
-  const caors::meta::type frozen_type =
-      frozen_registry.find_type<registry_lookup_frozen_type>();
+  if (frozen_registry_builder.type<registry_lookup_derived>("caors.benchmark.registry.derived")
+          .base<registry_lookup_frozen_type>()
+          .commit()
+          .failed())
+    std::abort();
+  const auto frozen_registry_owner = frozen_registry_builder.build().value();
+  const auto& frozen_registry = *frozen_registry_owner;
+  const caors::meta::type frozen_type = frozen_registry.find_type<registry_lookup_frozen_type>();
   const caors::type_id frozen_id = frozen_type.id();
   const caors::string_name frozen_property_name{"value"};
   const caors::string_name frozen_method_name{"get_value"};
 
   {
-    CTRACK_NAME("meta.registry.locked_find_type_id");
+    CTRACK_NAME("meta.registry.primary_find_type_id");
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::type type = primary_registry.find_type(primary_id);
       consume(type.valid() ? 1U : 0U);
@@ -111,8 +120,54 @@ void benchmark_meta_lookup(caors::meta::registry& registry, std::size_t iteratio
     }
   }
 
+  // 名称驻留和结果核验放在计时区间外，避免未命中误测成字符串查找。
+  const auto derived = frozen_registry.find_type<registry_lookup_derived>();
+  constexpr auto inherited = caors::meta::member_search::include_bases;
+  const caors::string_name missing{"absent"};
+  if (!derived.find_property(frozen_property_name, inherited) ||
+      !derived.find_method(frozen_method_name, inherited) ||
+      derived.find_property(missing, inherited) || derived.find_method(missing, inherited) ||
+      frozen_type.find_property(missing) || frozen_type.find_method(missing))
+    std::abort();
+
   {
-    CTRACK_NAME("meta.registry.locked_record_metadata_lookup");
+    CTRACK_NAME("meta.registry.property_local_miss");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(frozen_type.find_property(missing) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.property_inherited_hit");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(derived.find_property(frozen_property_name, inherited) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.property_inherited_miss");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(derived.find_property(missing, inherited) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.method_local_miss");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(frozen_type.find_method(missing) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.method_inherited_hit");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(derived.find_method(frozen_method_name, inherited) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.method_inherited_miss");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(derived.find_method(missing, inherited) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.primary_record_metadata_lookup");
     for (std::size_t index = 0; index < iterations; ++index) {
       const auto* record = primary_type.metadata().find<caors::serialization::record>();
       consume(record ? 1U : 0U);

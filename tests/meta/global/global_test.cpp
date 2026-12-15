@@ -5,10 +5,12 @@
 
 using namespace caors::tests::meta_registry;
 TEST_CASE("meta - global registry stores base type information", "[meta]") {
-  caors::meta::registry registry;
-  CHECK(caors::meta::registration::type_<base_actor_type>(registry, "caors.test.meta.base_actor")
-            .commit() == caors::error{});
+  caors::meta::registry_builder registry_builder;
+  CHECK(registry_builder.type<base_actor_type>("caors.test.meta.base_actor").commit() ==
+        caors::error{});
 
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   auto type = registry.find_type("caors.test.meta.base_actor");
   REQUIRE(type);
   CHECK(type.name() == "caors.test.meta.base_actor");

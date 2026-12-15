@@ -8,7 +8,7 @@ namespace caors::meta::cap::detail {
 const void* find_contract_binding(const meta::type& owner, type_id id) noexcept {
   if (!id)
     return nullptr;
-  if (const auto* record = meta::detail::type_access::registered_data_of(owner))
+  if (const auto* record = meta::detail::type_access::registered_record_of(owner))
     if (const auto* binding = record->find_capability(id))
       return binding;
   const auto* native = meta::detail::type_access::native_of(owner);

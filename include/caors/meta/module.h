@@ -20,9 +20,9 @@ class registry_ref;
 class registry;
 
 namespace detail {
-struct method_data;
-class module_data;
-struct property_data;
+struct method_record;
+class module_record;
+struct property_record;
 } // namespace detail
 
 /** @brief 冻结注册代中的 module 借用视图。调用方须保持该代有效。 */
@@ -52,12 +52,12 @@ public:
 
 private:
   friend class registry_ref;
-  module(const registry* registry, const detail::module_data* data) noexcept;
+  module(const registry* registry, const detail::module_record* data) noexcept;
 
   // 全局成员没有声明类型，但仍在本代解析参数和结果。
   meta::type scope_{};
 
-  const detail::module_data* data_ = nullptr;
+  const detail::module_record* data_ = nullptr;
 };
 
 /**
@@ -82,14 +82,14 @@ public:
   [[nodiscard]] bool succeeded() const noexcept { return status_.ok(); }
 
 private:
-  [[nodiscard]] error add_property(detail::property_data property);
-  [[nodiscard]] error add_method(detail::method_data method);
+  [[nodiscard]] error add_property(detail::property_record property);
+  [[nodiscard]] error add_method(detail::method_record method);
   friend class registry_builder;
   module_builder(const std::shared_ptr<registry>& target, std::string_view text);
   [[nodiscard]] std::shared_ptr<registry> writable_registry();
 
   std::weak_ptr<registry> registry_;
-  detail::module_data* module_ = nullptr;
+  detail::module_record* module_ = nullptr;
   error status_{};
 };
 

@@ -29,22 +29,27 @@ TEST_CASE("摄像机与几何字段通过同一数学记录计划往返", "[seri
   namespace ser = caors::serialization;
   meta::registry_builder types;
   REQUIRE(integration::register_math_records(types).ok());
-  REQUIRE(types.type<math_codec_actor>(guid::literal("3fba0310-2f19-4284-b14c-1bcd3f1dfa19"))
-                    .metadata(ser::record{ser::record_policy::all})
-                    .property<&math_codec_actor::position>("position")
-                    .property<&math_codec_actor::rotation>("rotation")
-                    .property<&math_codec_actor::viewport>("viewport")
-                    .property<&math_codec_actor::bounds>("bounds")
-                    .property<&math_codec_actor::transform>("transform")
-                    .property<&math_codec_actor::ray>("ray")
-                    .property<&math_codec_actor::sphere>("sphere")
-                    .property<&math_codec_actor::plane>("plane")
-                    .property<&math_codec_actor::frustum>("frustum")
-                    .commit().ok());
+  REQUIRE(types
+              .type<math_codec_actor>(
+                  caors::stable_type_id::literal("3fba0310-2f19-4284-b14c-1bcd3f1dfa19"))
+              .metadata(ser::record{ser::record_policy::all})
+              .property<&math_codec_actor::position>("position")
+              .property<&math_codec_actor::rotation>("rotation")
+              .property<&math_codec_actor::viewport>("viewport")
+              .property<&math_codec_actor::bounds>("bounds")
+              .property<&math_codec_actor::transform>("transform")
+              .property<&math_codec_actor::ray>("ray")
+              .property<&math_codec_actor::sphere>("sphere")
+              .property<&math_codec_actor::plane>("plane")
+              .property<&math_codec_actor::frustum>("frustum")
+              .commit()
+              .ok());
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
-  REQUIRE(plans.add_root<math_codec_actor>(ser::plan_operation::capture |
-                                                 ser::plan_operation::restore_into).ok());
+  REQUIRE(plans
+              .add_root<math_codec_actor>(ser::plan_operation::capture |
+                                          ser::plan_operation::restore_into)
+              .ok());
   auto frozen = plans.build().value();
   auto compiled = frozen.find(registry.resolve<math_codec_actor>()).value();
   math_codec_actor actor{};

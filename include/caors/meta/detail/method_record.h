@@ -28,17 +28,17 @@ namespace caors::meta::detail {
  * 方法调用支持成员函数指针、全局函数指针和 module 级 callable。参数通过 `argument` 传入，
  * 返回值通过 `invoke_result` 区分失败、`void` 成功、拥有值返回和引用返回。
  */
-struct method_data final {
+struct method_record final {
   string_name name{};
   const method_ops* ops = nullptr;
   method_parameters parameters{};
   caors::unique_ptr<metadata_set> metadata{};
   caors::erased_storage state{};
 
-  method_data() noexcept = default;
+  method_record() noexcept = default;
 
   template <typename Callable>
-  method_data(string_name method_name, const method_ops& operations, Callable&& callable,
+  method_record(string_name method_name, const method_ops& operations, Callable&& callable,
               caors::memory_resource* resource = nullptr)
       : name(method_name), ops(&operations),
         parameters(resource ? *resource : caors::default_resource()),
@@ -46,17 +46,17 @@ struct method_data final {
     state.emplace<std::decay_t<Callable>>(std::forward<Callable>(callable));
   }
 
-  method_data(const method_data&) = delete;
-  method_data& operator=(const method_data&) = delete;
-  method_data(method_data&&) noexcept = default;
-  method_data& operator=(method_data&& other) noexcept {
+  method_record(const method_record&) = delete;
+  method_record& operator=(const method_record&) = delete;
+  method_record(method_record&&) noexcept = default;
+  method_record& operator=(method_record&& other) noexcept {
     if (this != &other) {
       std::destroy_at(this);
       std::construct_at(this, std::move(other));
     }
     return *this;
   }
-  ~method_data() = default;
+  ~method_record() = default;
 
   [[nodiscard]] bool valid() const noexcept { return !name.empty() && state.data() != nullptr; }
 
@@ -96,7 +96,7 @@ struct method_data final {
   match_rank(std::span<const named_argument> arguments,
              argument_resolution_options options = {}) const;
 
-  [[nodiscard]] bool same_signature(const method_data& other) const noexcept {
+  [[nodiscard]] bool same_signature(const method_record& other) const noexcept {
     return valid() && other.valid() && name == other.name &&
            signature().const_method == other.signature().const_method &&
            std::ranges::equal(signature().parameters, other.signature().parameters);

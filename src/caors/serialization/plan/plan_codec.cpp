@@ -287,7 +287,7 @@ private:
       return issue->cause;
     const auto type = source.get_type();
     if (!source || !plans_.registry.owns(type) || !plans_.registry.resolve(type.id()) ||
-        !type.guid()) {
+        !type.stable_id()) {
       issue = plan_error{errc::invalid_type};
       issue->path.emplace_back(name);
       return issue->cause;
@@ -316,8 +316,8 @@ private:
 } // namespace
 
 result<caors::value, plan_error> capture_codec(const plan_set_data& plans, std::size_t index,
-                                              const meta::const_any_ref& source, std::size_t depth,
-                                              execution_options& options) {
+                                               const meta::const_any_ref& source, std::size_t depth,
+                                               execution_options& options) {
   const auto& codec = plans.nodes[index].codec;
   auto limits = format_limits(options);
   // 根已在调用方计入节点预算。
@@ -375,7 +375,7 @@ result<void, plan_error> check_codec_input(reader_node value, const execution_op
           return unexpected{std::move(issue)};
         }
         return value.kind() == caors::value_kind::map ? at_entry(std::move(issue), i, false)
-                                                     : at_index(std::move(issue), i);
+                                                      : at_index(std::move(issue), i);
       }
     }
   } else if (auto child = value.content()) {

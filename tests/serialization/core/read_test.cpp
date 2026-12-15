@@ -3,8 +3,8 @@
 
 // 原测试文件：serialization_read_parses_json_and_deserializes_reflected_struct_fields_test.cpp
 
-#include "caors/memory/arena_resource.h"
 #include "actor_plan_test_support.h"
+#include "caors/memory/arena_resource.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/record_migration.h"
 #include "immutable_value_test_support.h"
@@ -168,8 +168,8 @@ TEST_CASE("旧 JSON DOM 读取保留整数符号、指数和数值边界", "[ser
   CHECK(*negative.get_if<std::int64_t>() == (std::numeric_limits<std::int64_t>::min)());
   CHECK(*positive.get_if<std::uint64_t>() == (std::numeric_limits<std::uint64_t>::max)());
   CHECK(*exponent.get_if<double>() == -1.25);
-  for (auto text : {"01", "-.5", "1.", "1e+", "1e999", "18446744073709551616",
-                    "-9223372036854775809"}) {
+  for (auto text :
+       {"01", "-.5", "1.", "1e+", "1e999", "18446744073709551616", "-9223372036854775809"}) {
     CAPTURE(text);
     const auto parsed = caors::serialization::json::parse(text);
     REQUIRE_FALSE(parsed);
@@ -208,33 +208,34 @@ using namespace caors::tests::serialization;
 TEST_CASE("冻结记录按字符和登记的枚举名称往返", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  auto colors =
-      types.type<scalar_color>(caors::guid::literal("499d7504-15b9-46c5-9ed9-608d8f0f26ed"));
+  auto colors = types.type<scalar_color>(
+      caors::stable_type_id::literal("499d7504-15b9-46c5-9ed9-608d8f0f26ed"));
   colors.value("red", scalar_color::red);
   colors.value("blue", scalar_color::blue);
   REQUIRE(colors.commit().ok());
-  auto states =
-      types.type<scalar_state>(caors::guid::literal("0ba23490-b65a-4ede-87f1-c2afdb04b38f"));
+  auto states = types.type<scalar_state>(
+      caors::stable_type_id::literal("0ba23490-b65a-4ede-87f1-c2afdb04b38f"));
   states.value("disabled", scalar_state::disabled);
   states.value("enabled", scalar_state::enabled);
   REQUIRE(states.commit().ok());
-  REQUIRE(
-      types.type<scalar_actor>(caors::guid::literal("53788049-1771-49d8-88a1-0ec246e59334"))
-          .property<&scalar_actor::code>("code")
-          .property<&scalar_actor::color>("color")
-          .property<&scalar_actor::state>("state")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
+  REQUIRE(types
+              .type<scalar_actor>(
+                  caors::stable_type_id::literal("53788049-1771-49d8-88a1-0ec246e59334"))
+              .property<&scalar_actor::code>("code")
+              .property<&scalar_actor::color>("color")
+              .property<&scalar_actor::state>("state")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto [plans, type] = record_plans<scalar_actor>(types);
   const auto plan = plans.find(type).value();
   const scalar_actor actor{'A', scalar_color::blue, scalar_state::enabled};
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value);
-  const std::array fields{
-      caors::record_field{"code", caors::value::text("A").value()},
-      caors::record_field{"color", caors::value::text("blue").value()},
-      caors::record_field{"state", caors::value::text("enabled").value()}};
-  CHECK(*value == caors::value::record(type.guid(), fields).value());
+  const std::array fields{caors::record_field{"code", caors::value::text("A").value()},
+                          caors::record_field{"color", caors::value::text("blue").value()},
+                          caors::record_field{"state", caors::value::text("enabled").value()}};
+  CHECK(*value == caors::value::record(type.stable_id().value(), fields).value());
   scalar_actor decoded{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
   CHECK(decoded.code == actor.code);
@@ -282,7 +283,7 @@ TEST_CASE("serialization - variant reader deserializes reflected struct fields",
   });
 
   reader_actor actor{};
-  const auto input = caors::value::record(type.guid(), members).value();
+  const auto input = caors::value::record(type.stable_id().value(), members).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input);
 
   REQUIRE(result.ok());
@@ -298,7 +299,7 @@ constexpr auto versioned_id = caors::guid::literal("88646b3b-3c17-43d3-82ef-aeb1
 auto versioned_plans(std::uint32_t version) {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  auto actor = types.type<versioned_actor>(versioned_id);
+  auto actor = types.type<versioned_actor>(caors::stable_type_id{versioned_id});
   actor.property<&versioned_actor::id>("id")(ser::field{});
   actor.property<&versioned_actor::legacy>("legacy");
   actor.property<&versioned_actor::current>("current")(ser::field{});
@@ -335,7 +336,9 @@ TEST_CASE("冻结版本决定字段集合，新必填字段由相邻版本迁移
   CHECK(target.future == 33);
 
   const std::array snapshots{old_plan.export_schema().value(), new_plan.export_schema().value()};
-  const ser::record_revision revision{.type = versioned_id, .from_version = 2, .to_version = 3,
+  const ser::record_revision revision{.type = versioned_id,
+                                      .from_version = 2,
+                                      .to_version = 3,
                                       .insertions = {{"future", caors::value{30}}}};
   const auto migration = ser::record_migration::build(snapshots, std::span{&revision, 1U}).value();
   const auto upgraded = migration.migrate(old);
@@ -366,13 +369,14 @@ auto field_policy_plans() {
   namespace ser = caors::serialization;
   using actor = reader_field_policy_actor;
   caors::meta::registry_builder types;
-  REQUIRE(types.type<actor>(caors::guid::literal("9aca2aa8-5c27-42bb-a729-623926b8da7b"))
-                    .property<&actor::id>("id")(ser::field{})
-                    .property<&actor::optional>("optional")(ser::field{})
-                    .property<&actor::required>("required")(ser::field{.required = true})
-                    .property<&actor::skipped>("skipped")
-                    .metadata(ser::record{})
-                    .commit().ok());
+  REQUIRE(types.type<actor>(caors::stable_type_id::literal("9aca2aa8-5c27-42bb-a729-623926b8da7b"))
+              .property<&actor::id>("id")(ser::field{})
+              .property<&actor::optional>("optional")(ser::field{})
+              .property<&actor::required>("required")(ser::field{.required = true})
+              .property<&actor::skipped>("skipped")
+              .metadata(ser::record{})
+              .commit()
+              .ok());
   return record_plans<actor>(types);
 }
 } // namespace
@@ -397,7 +401,7 @@ TEST_CASE("serialization - variant reader applies required optional and skipped 
   });
 
   reader_field_policy_actor actor{};
-  const auto input = caors::value::record(type.guid(), members).value();
+  const auto input = caors::value::record(type.stable_id().value(), members).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input,
                                         {.ignore_unknown_fields = true});
 
@@ -431,7 +435,7 @@ TEST_CASE("冻结计划可显式跳过未知记录字段", "[serialization]") {
   });
 
   reader_unknown_field_actor actor{};
-  const auto input = caors::value::record(type.guid(), members).value();
+  const auto input = caors::value::record(type.stable_id().value(), members).value();
   const auto host = caors::meta::make_any_ref(type, actor);
   const auto rejected = plan.restore_into(host, input);
   REQUIRE_FALSE(rejected);
@@ -446,13 +450,15 @@ TEST_CASE("冻结计划可显式跳过未知记录字段", "[serialization]") {
 TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[serialization][plan-io]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE(
-      types.type<schema_partial_actor>(caors::guid::literal("94c43df1-ee5d-4766-9526-886db1fcd95f"))
-          .property<&schema_partial_actor::format>("format")
-          .property<&schema_partial_actor::priority>("priority")
-          .property<&schema_partial_actor::enabled>("enabled")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
+  REQUIRE(types
+              .type<schema_partial_actor>(
+                  caors::stable_type_id::literal("94c43df1-ee5d-4766-9526-886db1fcd95f"))
+              .property<&schema_partial_actor::format>("format")
+              .property<&schema_partial_actor::priority>("priority")
+              .property<&schema_partial_actor::enabled>("enabled")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
   REQUIRE(plans.add_root<schema_partial_actor>(ser::plan_operation::restore_into).ok());
@@ -493,7 +499,7 @@ TEST_CASE("serialization - variant reader reports missing required fields", "[se
   const auto plan = plans.find(type).value();
 
   reader_field_policy_actor actor{};
-  const auto input = caors::value::record(type.guid(), {}).value();
+  const auto input = caors::value::record(type.stable_id().value(), {}).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input);
 
   REQUIRE_FALSE(result);

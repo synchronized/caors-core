@@ -81,8 +81,7 @@ template <class Owner> struct player_codec {
       return std::allocate_shared<player>(caors::allocator<player>{r}, level, r);
     } else {
       const auto destroy = [](void* state, void* object) noexcept {
-        caors::destroy(static_cast<player*>(object),
-                        static_cast<caors::memory_resource*>(state));
+        caors::destroy(static_cast<player*>(object), static_cast<caors::memory_resource*>(state));
       };
       return unique_actor{caors::make<player>(r, level, r),
                           caors::erased_deleter<actor>{r, destroy}};
@@ -93,13 +92,15 @@ template <class Owner> struct player_codec {
 template <class Holder, auto Member> void check_player_factory(guid holder_id, guid pointer_id) {
   using pointer = std::remove_cvref_t<decltype(std::declval<Holder&>().*Member)>;
   meta::registry_builder types;
-  REQUIRE(types.type<pointer>(pointer_id)
-                    .capability(ser::cap::codec::of<pointer, player_codec<pointer>>())
-                    .commit().ok());
-  REQUIRE(types.type<Holder>(holder_id)
-                    .template property<Member>("actor")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+  REQUIRE(types.type<pointer>(caors::stable_type_id{pointer_id})
+              .capability(ser::cap::codec::of<pointer, player_codec<pointer>>())
+              .commit()
+              .ok());
+  REQUIRE(types.type<Holder>(caors::stable_type_id{holder_id})
+              .template property<Member>("actor")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto [plans, type] = record_plans<Holder>(types);
   const auto plan = plans.find(type).value();
   tracking_resource tracking{&caors::default_resource()};

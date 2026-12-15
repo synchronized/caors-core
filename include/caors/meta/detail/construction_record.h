@@ -8,30 +8,30 @@
 namespace caors::meta::detail {
 
 /** @brief 注册表持有的构造记录。参数描述借用原生模块的静态签名，注解随记录销毁。 */
-struct construction_data {
+struct construction_record {
   template <typename T>
-  static construction_data make_resource_factory(caors::memory_resource& record_resource,
+  static construction_record make_resource_factory(caors::memory_resource& record_resource,
                                                  construction::resource_factory_fn create,
                                                  construction::resource_destroy_fn destroy);
 
   using invoker = result<any> (*)(meta::type, std::span<any>, caors::memory_resource*);
-  construction_data(type_id owner, std::span<const parameter_descriptor> parameters, invoker call,
+  construction_record(type_id owner, std::span<const parameter_descriptor> parameters, invoker call,
                     construction_source source, caors::memory_resource& resource)
       : owner_(owner), parameters_(parameters), invoke_(call), source_(source),
         metadata_(resource) {}
 
   template <typename T, typename... Parameters, typename Call>
-  static construction_data describe(caors::memory_resource& resource, Call call,
+  static construction_record describe(caors::memory_resource& resource, Call call,
                                     construction_source source = construction_source::constructor);
 
   template <typename T, typename... Parameters>
-  static construction_data make(caors::memory_resource& record_resource);
+  static construction_record make(caors::memory_resource& record_resource);
 
   template <typename T, typename... Parameters>
-  static construction_data make_constructor(caors::memory_resource& record_resource);
+  static construction_record make_constructor(caors::memory_resource& record_resource);
 
   template <typename T, auto Factory, typename R, typename... Parameters>
-  static construction_data make_factory(caors::memory_resource& record_resource,
+  static construction_record make_factory(caors::memory_resource& record_resource,
                                         R (*)(Parameters...));
 
   type_id owner_;

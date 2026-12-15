@@ -7,6 +7,25 @@
 #include <catch2/catch_all.hpp>
 #include <cstdint>
 
+namespace {
+struct game_type {};
+template <typename T>
+concept accepts_math_registration = requires(caors::meta::registry_builder& builder) {
+  caors::integration::register_math_type<T>(builder);
+};
+} // namespace
+
+template <> struct caors::type_declaration_traits<game_type> {
+  static constexpr caors::type_declaration value{
+      .stable_id = caors::stable_type_id::literal("49b6e949-c0a9-4509-874d-440ca9ce6107"),
+      .name = "test.game"};
+};
+
+static_assert(accepts_math_registration<caors::math::vec3>);
+static_assert(caors::declared_type_name<game_type>() == "test.game");
+static_assert(caors::declared_stable_type_id<game_type>());
+static_assert(!accepts_math_registration<game_type>);
+
 TEST_CASE("math - meta registration helper registers built in math types", "[math][meta]") {
   caors::meta::registry_builder first, second;
   REQUIRE(caors::integration::register_math_types(first).ok());
@@ -18,12 +37,12 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   REQUIRE(caors::integration::register_math_types(another).ok());
   auto other = another.build().value();
   CHECK_FALSE(registry.resolve<glm::vec3>().same_context_type(other.resolve<glm::vec3>()));
-  CHECK(registry.resolve<glm::vec3>().same_context_type(
-      registry.resolve(caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"))));
+  CHECK(registry.resolve<glm::vec3>().same_context_type(registry.resolve(
+      caors::stable_type_id{caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56")})));
 
   const caors::meta::type vec3_type = registry.resolve<caors::math::vec3>();
   REQUIRE(vec3_type);
-  constexpr caors::meta::stable_type_id stable{
+  constexpr caors::stable_type_id stable{
       caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56")};
   CHECK(vec3_type.same_context_type(registry.resolve(stable)));
   CHECK(other.resolve(stable).same_context_type(other.resolve<glm::vec3>()));
@@ -38,9 +57,9 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   REQUIRE(x);
   REQUIRE(y);
   REQUIRE(z);
-  CHECK(x.get_type().name() == "float");
-  CHECK(y.get_type().name() == "float");
-  CHECK(z.get_type().name() == "float");
+  CHECK(x.get_type().name() == "f32");
+  CHECK(y.get_type().name() == "f32");
+  CHECK(z.get_type().name() == "f32");
 
   caors::math::vec3 value{1.0F, 2.0F, 3.0F};
   REQUIRE(x.try_get<float>(caors::meta::make_any_ref(vec3_type, value)).has_value());
@@ -88,8 +107,7 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   REQUIRE(ray_type);
   CHECK(ray_type.name() == "caors.math.ray");
   CHECK(ray_type.properties().size() == 2);
-  CHECK(ray_type.find_property("origin").get_type().id() ==
-        caors::type_id_of<caors::math::vec3>());
+  CHECK(ray_type.find_property("origin").get_type().id() == caors::type_id_of<caors::math::vec3>());
   CHECK(ray_type.find_property("direction").get_type().id() ==
         caors::type_id_of<caors::math::vec3>());
 
@@ -97,13 +115,13 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   REQUIRE(sphere_type);
   CHECK(sphere_type.find_property("center").get_type().id() ==
         caors::type_id_of<caors::math::vec3>());
-  CHECK(sphere_type.find_property("radius").get_type().name() == "float");
+  CHECK(sphere_type.find_property("radius").get_type().name() == "f32");
 
   const caors::meta::type plane_type = registry.resolve<caors::math::plane>();
   REQUIRE(plane_type);
   CHECK(plane_type.find_property("normal").get_type().id() ==
         caors::type_id_of<caors::math::vec3>());
-  CHECK(plane_type.find_property("distance").get_type().name() == "float");
+  CHECK(plane_type.find_property("distance").get_type().name() == "f32");
 
   const caors::meta::type frustum_type = registry.resolve<caors::math::frustum>();
   REQUIRE(frustum_type);
@@ -121,7 +139,7 @@ TEST_CASE("数学类型重复或与已有 GUID 冲突时返回错误", "[math][m
   struct other_type {};
   caors::meta::registry_builder conflict;
   auto other = conflict.type<other_type>(
-      caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"), "other");
+      caors::stable_type_id::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"), "other");
   REQUIRE(other.commit().ok());
   CHECK(caors::integration::register_math_types(conflict).failed());
 }

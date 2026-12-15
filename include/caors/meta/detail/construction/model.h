@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/meta/detail/call/exact_argument.h"
-#include "caors/meta/detail/construction_data.h"
+#include "caors/meta/detail/construction_record.h"
 #include "caors/meta/value/detail/any_construction.h"
 #include <array>
 
@@ -19,11 +19,11 @@ concept construction_input_parameter = !std::is_volatile_v<std::remove_reference
                                         !std::is_const_v<std::remove_reference_t<Parameter>>);
 
 template <typename T>
-construction_data
-construction_data::make_resource_factory(caors::memory_resource& record_resource,
+construction_record
+construction_record::make_resource_factory(caors::memory_resource& record_resource,
                                          construction::resource_factory_fn create,
                                          construction::resource_destroy_fn destroy) {
-  construction_data signature{
+  construction_record signature{
       type_id_of<T>(), {}, nullptr, construction_source::factory, record_resource};
   signature.resource_factory_ = create;
   signature.destroy_ = destroy;
@@ -31,13 +31,13 @@ construction_data::make_resource_factory(caors::memory_resource& record_resource
 }
 
 template <typename T, typename... Parameters, typename Call>
-construction_data construction_data::describe(caors::memory_resource& resource, Call call,
+construction_record construction_record::describe(caors::memory_resource& resource, Call call,
                                               construction_source source) {
   static_assert(std::is_nothrow_destructible_v<T>);
   static const std::array<parameter_descriptor, sizeof...(Parameters)> parameters{
       {{type_id_of<std::remove_cvref_t<Parameters>>(),
         detail::parameter_mode_of<Parameters>()}...}};
-  construction_data signature{type_id_of<T>(), parameters, call, source, resource};
+  construction_record signature{type_id_of<T>(), parameters, call, source, resource};
   signature.invoke_borrowed_ = call;
   signature.matches_ = [](std::span<const argument> args) {
     [[maybe_unused]] std::size_t index = 0;
@@ -48,14 +48,14 @@ construction_data construction_data::describe(caors::memory_resource& resource, 
 }
 
 template <typename T, typename... Parameters>
-construction_data construction_data::make(caors::memory_resource& record_resource) {
+construction_record construction_record::make(caors::memory_resource& record_resource) {
   static_assert((detail::construction_input_parameter<Parameters> && ...));
   return make_constructor<T, Parameters...>(record_resource);
 }
 
 template <typename T, typename... Parameters>
-construction_data
-construction_data::make_constructor(caors::memory_resource& record_resource) {
+construction_record
+construction_record::make_constructor(caors::memory_resource& record_resource) {
   return describe<T, Parameters...>(
       record_resource,
       [](meta::type type, auto args, caors::memory_resource* resource) -> result<any> {
@@ -67,7 +67,7 @@ construction_data::make_constructor(caors::memory_resource& record_resource) {
 }
 
 template <typename T, auto Factory, typename R, typename... Parameters>
-construction_data construction_data::make_factory(caors::memory_resource& record_resource,
+construction_record construction_record::make_factory(caors::memory_resource& record_resource,
                                                   R (*)(Parameters...)) {
   static_assert(Factory != nullptr);
   static_assert((detail::construction_input_parameter<Parameters> && ...));

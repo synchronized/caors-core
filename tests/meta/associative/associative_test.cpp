@@ -14,27 +14,28 @@
 using namespace test_meta;
 
 TEST_CASE("meta - associative property view exposes key and value metadata", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(
-      caors::meta::registration::type_<hash_map_holder>(test_registry, "caors.test.meta.hash_map_holder")
-          .property("values", &hash_map_holder::values)
-          .commit()
-          .ok());
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<hash_map_holder>("caors.test.meta.hash_map_holder")
+              .property("values", &hash_map_holder::values)
+              .commit()
+              .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.hash_map_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::associative>());
-  CHECK(values.get_type().name() == "caors.unordered_map<int,int>");
+  CHECK(values.get_type().name() == "caors.unordered_map<i32,i32>");
   CHECK(values.get_type().capability<caors::meta::cap::associative>().key_type().id() ==
-        registered_type_id(test_registry, "int"));
-  CHECK(values.get_type().capability<caors::meta::cap::associative>().key_type().name() == "int");
+        registered_type_id(test_registry, "i32"));
+  CHECK(values.get_type().capability<caors::meta::cap::associative>().key_type().name() == "i32");
   CHECK(values.get_type().capability<caors::meta::cap::associative>().mapped_type().id() ==
-        registered_type_id(test_registry, "int"));
+        registered_type_id(test_registry, "i32"));
   CHECK(values.get_type().capability<caors::meta::cap::associative>().mapped_type().name() ==
-        "int");
+        "i32");
 }
 
 // 原测试文件：meta_associative_associative_view_supports_dynamic_operations_test.cpp
@@ -44,13 +45,14 @@ TEST_CASE("meta - associative property view exposes key and value metadata", "[m
 using namespace test_meta;
 
 TEST_CASE("meta - associative property view supports dynamic operations", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(caors::meta::registration::type_<hash_map_ops_holder>(test_registry,
-                                                          "caors.test.meta.hash_map_ops_holder")
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<hash_map_ops_holder>("caors.test.meta.hash_map_ops_holder")
               .property("values", &hash_map_ops_holder::values)
               .commit()
               .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.hash_map_ops_holder");
   REQUIRE(reflected);
 
@@ -62,8 +64,8 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
   auto host = values.get_ref(caors::meta::make_any_ref(reflected, instance));
   auto facade = host.get_type().capability<cap::associative>();
   REQUIRE(facade);
-  CHECK(facade.key_type().id() == registered_type_id(test_registry, "int"));
-  CHECK(facade.mapped_type().name() == "int");
+  CHECK(facade.key_type().id() == registered_type_id(test_registry, "i32"));
+  CHECK(facade.mapped_type().name() == "i32");
   auto map = facade.bind<cap::access::read_write>(host);
   REQUIRE(map);
   int k = 7;
@@ -103,30 +105,31 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
 using namespace test_meta;
 
 TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(
-      caors::meta::registration::type_<hash_set_holder>(test_registry, "caors.test.meta.hash_set_holder")
-          .property("values", &hash_set_holder::values)
-          .commit()
-          .ok());
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<hash_set_holder>("caors.test.meta.hash_set_holder")
+              .property("values", &hash_set_holder::values)
+              .commit()
+              .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.hash_set_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::set>());
-  CHECK(values.get_type().name() == "caors.unordered_set<int>");
+  CHECK(values.get_type().name() == "caors.unordered_set<i32>");
   CHECK(values.get_type().capability<caors::meta::cap::set>().key_type().id() ==
-        registered_type_id(test_registry, "int"));
-  CHECK(values.get_type().capability<caors::meta::cap::set>().key_type().name() == "int");
+        registered_type_id(test_registry, "i32"));
+  CHECK(values.get_type().capability<caors::meta::cap::set>().key_type().name() == "i32");
 
   hash_set_holder instance{};
   namespace cap = caors::meta::cap;
   auto host = values.get_ref(caors::meta::make_any_ref(reflected, instance));
   auto facade = host.get_type().capability<cap::set>();
   REQUIRE(facade);
-  CHECK(facade.key_type().name() == "int");
+  CHECK(facade.key_type().name() == "i32");
   auto set = facade.bind<cap::access::read_write>(host);
   REQUIRE(set);
   int k = 11;

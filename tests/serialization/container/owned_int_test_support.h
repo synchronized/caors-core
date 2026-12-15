@@ -27,7 +27,9 @@ struct owned_int_representation {
 
 inline error register_owned_int(meta::registry_builder& types) {
   using contract = meta::cap::representation;
-  return types.type<std::unique_ptr<int>>(guid::literal("94a44689-bd7f-48c1-93b8-c3e43bd79b7b"))
+  return types
+      .type<std::unique_ptr<int>>(
+          caors::stable_type_id::literal("94a44689-bd7f-48c1-93b8-c3e43bd79b7b"))
       .capability(meta::cap::model<contract, owned_int_representation>::make())
       .metadata(caors::serialization::use_capability<contract>{})
       .commit();

@@ -189,8 +189,7 @@ status qualify(const plan_set_data& plans, std::size_t index, caors::vector<unsi
       child_operation = plan_operation::construct;
     } else if (access.has_setter || !access.mutable_borrow) {
       if ((!access.copy_write && !access.move_write) || !storage ||
-          (child.complete_value() ? !can_construct(child)
-                                  : !access.readable))
+          (child.complete_value() ? !can_construct(child) : !access.readable))
         return at_field(plan_error{errc::unsupported}, field.name);
     }
     auto checked = qualify(plans, field.child, seen, depth + 1, child_operation);
@@ -306,7 +305,7 @@ result<std::size_t, plan_error> tagged_index(const plan_node& node,
   if (!tagged)
     return failure(errc::invalid_type);
   const auto* tag = std::get_if<caors::scoped_tag>(&*tagged);
-  if (!tag || tag->domain != node.guid)
+  if (!tag || tag->domain != node.variant_domain)
     return failure(errc::invalid_type);
   const auto at = std::ranges::find(node.alternatives, tag->id, &detail::plan_alternative::id);
   if (at == node.alternatives.end())
@@ -321,8 +320,8 @@ const detail::plan_owned_candidate* owned_candidate(const plan_node& node,
   const auto* tag = std::get_if<caors::global_tag>(&*tagged);
   if (!tag)
     return nullptr;
-  const auto found =
-      std::ranges::find(node.candidates, tag->id, &detail::plan_owned_candidate::tag);
+  const auto found = std::ranges::find(node.candidates, stable_type_id{tag->id},
+                                       &detail::plan_owned_candidate::tag);
   return found == node.candidates.end() ? nullptr : &*found;
 }
 
@@ -489,8 +488,8 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     return {};
   }
   if (node.sequence) {
-    const auto mode =
-        node.sequence_identity ? caors::sequence_mode::identified : caors::sequence_mode::positional;
+    const auto mode = node.sequence_identity ? caors::sequence_mode::identified
+                                             : caors::sequence_mode::positional;
     if (input.sequence_mode() != mode)
       return failure(errc::invalid_type);
     const auto count = *input.size();
@@ -506,7 +505,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     }
     return {};
   }
-  if (input.record_type() != node.guid)
+  if (input.record_type() != node.record_id.value())
     return failure(errc::invalid_type);
   if (*input.size() > options.max_container_items)
     return failure(std::make_error_code(std::errc::value_too_large));
@@ -556,7 +555,7 @@ private:
       return unexpected{issue->cause};
     if (type) {
       for (const auto& dep : node_.codec_children) {
-        if (dep.registered_guid == type)
+        if (dep.registered_id.value() == type)
           return construct_selected(name, dep.child);
       }
     }
@@ -710,7 +709,8 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.enumeration) {
-    if (auto cause = assign_enumeration(*node.enumeration, input, target.data(), options); cause.failed())
+    if (auto cause = assign_enumeration(*node.enumeration, input, target.data(), options);
+        cause.failed())
       return failure(cause);
     return {};
   }
@@ -801,8 +801,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
   }
   std::size_t incoming = 0;
   const auto size = *input.size();
-  const std::size_t count =
-      after_constructor ? node.remaining_fields.size() : node.fields.size();
+  const std::size_t count = after_constructor ? node.remaining_fields.size() : node.fields.size();
   for (std::size_t i = 0; i < count; ++i) {
     const auto& field = node.fields[after_constructor ? node.remaining_fields[i] : i];
     while (incoming < size && *input.field_name(incoming) < field.name)

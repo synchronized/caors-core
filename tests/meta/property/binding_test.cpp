@@ -32,12 +32,13 @@ struct checked_property {
 
 TEST_CASE("属性权限查询不求值，显式可写借用仍通过正式 setter 执行 set", "[meta][property]") {
   meta::registry_builder builder;
-  REQUIRE(builder.type<checked_property>(derived_id)
-                    .property<&checked_property::get, &checked_property::set>("checked")
-                    .property<&checked_property::get, &checked_property::set>("editable")(
-                        meta::allow_mutable_borrow{})
-                    .property<&checked_property::snapshot>("snapshot")
-                    .commit().ok());
+  REQUIRE(builder.type<checked_property>(caors::stable_type_id{derived_id})
+              .property<&checked_property::get, &checked_property::set>("checked")
+              .property<&checked_property::get, &checked_property::set>("editable")(
+                  meta::allow_mutable_borrow{})
+              .property<&checked_property::snapshot>("snapshot")
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   checked_property object;
   auto host = meta::make_any_ref(registry.resolve<checked_property>(), object);
@@ -66,7 +67,7 @@ TEST_CASE("属性权限查询不求值，显式可写借用仍通过正式 sette
 
 TEST_CASE("可写借用选项拒绝按值 getter", "[meta][property]") {
   meta::registry_builder builder;
-  CHECK(builder.type<checked_property>(derived_id)
+  CHECK(builder.type<checked_property>(caors::stable_type_id{derived_id})
             .property<&checked_property::snapshot>("snapshot")(meta::allow_mutable_borrow{})
             .commit() == meta::registration_errc::invalid_field);
 }
@@ -77,13 +78,15 @@ struct derived_property : checked_property {
 
 TEST_CASE("冻结拒绝派生类型重复声明继承属性，返回冲突字段", "[meta][property]") {
   meta::registry_builder builder;
-  REQUIRE(builder.type<checked_property>(base_id)
-                    .property<&checked_property::number>("number")
-                    .commit().ok());
-  REQUIRE(builder.type<derived_property>(derived_id)
-                    .base<checked_property>()
-                    .property<&derived_property::other>("number")
-                    .commit().ok());
+  REQUIRE(builder.type<checked_property>(caors::stable_type_id{base_id})
+              .property<&checked_property::number>("number")
+              .commit()
+              .ok());
+  REQUIRE(builder.type<derived_property>(caors::stable_type_id{derived_id})
+              .base<checked_property>()
+              .property<&derived_property::other>("number")
+              .commit()
+              .ok());
   for (int attempt = 0; attempt < 2; ++attempt) {
     const auto result = builder.build();
     REQUIRE_FALSE(result);

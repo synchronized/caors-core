@@ -3,7 +3,7 @@
 
 #include "caors/meta/module.h"
 #include "caors/meta/registry_builder.h"
-#include "detail/registry_state.h"
+#include "detail/registry/registry_state.h"
 
 namespace caors::meta {
 
@@ -31,11 +31,11 @@ std::shared_ptr<registry> module_builder::writable_registry() {
   return target;
 }
 
-error module_builder::add_property(detail::property_data property) {
+error module_builder::add_property(detail::property_record property) {
   return module_->add_property(std::move(property));
 }
 
-error module_builder::add_method(detail::method_data method) {
+error module_builder::add_method(detail::method_record method) {
   return module_->add_method(std::move(method));
 }
 

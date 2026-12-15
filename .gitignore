@@ -2,6 +2,7 @@
 # Copyright (c) 2026 CAORS contributors
 
 build/
+!/src/caors/meta/detail/build/
 out/
 
 /.worktrees/

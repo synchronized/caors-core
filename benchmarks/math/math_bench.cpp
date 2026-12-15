@@ -3,8 +3,8 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/math.h"
 #include "caors/integration/math_meta.h"
+#include "caors/math.h"
 #include "caors/meta.h"
 
 #include <ctrack.hpp>
@@ -83,13 +83,15 @@ struct math_benchmark_actor {
 
 caors::meta::registry_ref make_math_benchmark_registry() {
   caors::meta::registry_builder builder;
-  if (const caors::error status = caors::integration::register_math_types(builder); status.failed()) {
+  if (const caors::error status = caors::integration::register_math_types(builder);
+      status.failed()) {
     std::cerr << "注册 math meta 类型失败\n";
     std::exit(EXIT_FAILURE);
   }
 
   auto actor = builder.type<math_benchmark_actor>(
-      caors::guid::literal("1cfd4429-524b-485b-a670-4919ee742915"), "caors.benchmark.math_actor");
+      caors::stable_type_id::literal("1cfd4429-524b-485b-a670-4919ee742915"),
+      "caors.benchmark.math_actor");
   actor.property<&math_benchmark_actor::position>("position");
   actor.property<&math_benchmark_actor::rotation>("rotation");
   actor.property<&math_benchmark_actor::transform>("transform");
@@ -299,7 +301,6 @@ void benchmark_math(std::size_t iterations) {
     }
   }
 
-
   {
     CTRACK_NAME("math.meta.property_vec3_any");
     math_benchmark_actor actor{};
@@ -347,7 +348,6 @@ void benchmark_math(std::size_t iterations) {
     }
   }
 
-
   {
     CTRACK_NAME("math.meta.method_vec3_any");
     math_benchmark_actor actor{};
@@ -358,12 +358,13 @@ void benchmark_math(std::size_t iterations) {
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 31U) * 0.01F;
       caors::math::vec3 delta{step, step, step};
-      const std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(vector, delta))};
+      const std::array<caors::argument, 1> arguments{
+          caors::arg(caors::meta::make_any_ref(vector, delta))};
       const caors::meta::invoke_result result = offset.invoke(instance, arguments);
       const auto* value = result.try_get<caors::math::vec3>();
       if (!value) {
-        std::cerr << "调用 offset 未取得 vec3，失败原因 " << static_cast<int>(result.failure_reason())
-                  << '\n';
+        std::cerr << "调用 offset 未取得 vec3，失败原因 "
+                  << static_cast<int>(result.failure_reason()) << '\n';
         std::exit(EXIT_FAILURE);
       }
       consume_vec3(*value);

@@ -10,7 +10,7 @@
 
 ## 只读取数学类型的名称与 GUID
 
-游戏可单独请求并链接 `caors::math_identity`，包含 `caors/integration/math_identity.h`。例如，`caors::declared_type_name<math::vec3>()` 返回 `caors.math.vec3`，`caors::declared_type_guid<math::vec3>()` 可在编译期读取已有的持久化 GUID。相同原生类型的别名（包括 `glm::vec3`）共享身份，单精度和双精度类型各有自己的 GUID。
+游戏可单独请求并链接 `caors::math_identity`，包含 `caors/integration/math_type_declaration.h`。例如，`caors::declared_type_name<math::vec3>()` 返回 `caors.math.vec3`，`caors::declared_stable_type_id<math::vec3>()` 可在编译期读取已有的持久类型身份。相同原生类型的别名（包括 `glm::vec3`）共享身份，单精度和双精度类型各有自己的 GUID。
 
 使用这些类型做身份查询或原生反射的翻译单元、宿主和插件，要在首次实例化前包含同一声明头。数学反射及数学存档适配已包含它；宿主和插件交换原生对象仍应遵守类型键绑定约定。[独立消费用例](../../tests/installed_package/math_identity_component/game.cpp)
 

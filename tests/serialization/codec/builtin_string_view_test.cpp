@@ -15,7 +15,8 @@ struct text_snapshot {
 
 struct scores_snapshot {
   static error write(ser::writer& out, const std::span<int>& scores) {
-    if (auto status = out.begin_sequence(caors::sequence_mode::positional, scores.size()); status.failed())
+    if (auto status = out.begin_sequence(caors::sequence_mode::positional, scores.size());
+        status.failed())
       return status;
     for (auto score : scores)
       if (auto status = out.write_i64(score); status.failed())
@@ -30,9 +31,10 @@ TEST_CASE("借用文本不能通过内建 Scalar 获得持久化资格", "[seria
   meta::registry_builder types;
   SECTION("默认策略") {}
   SECTION("显式选择 Scalar") {
-    REQUIRE(types.type<std::string_view>(text_id)
-                      .metadata(ser::use_capability<meta::cap::scalar>{})
-                      .commit().ok());
+    REQUIRE(types.type<std::string_view>(caors::stable_type_id{text_id})
+                .metadata(ser::use_capability<meta::cap::scalar>{})
+                .commit()
+                .ok());
   }
   auto registry = types.build().value();
   for (auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
@@ -46,12 +48,16 @@ TEST_CASE("借用文本不能通过内建 Scalar 获得持久化资格", "[seria
 
 TEST_CASE("显式只写 Codec 生成独立的文本和序列快照", "[serialization][codec]") {
   meta::registry_builder types;
-  REQUIRE(types.type<std::string_view>(text_id)
-                    .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
-                    .commit().ok());
-  REQUIRE(types.type<std::span<int>>(guid::literal("c6943dc5-6625-4418-bf18-cf682e062ad4"))
-                    .capability(ser::cap::codec::of<std::span<int>, scores_snapshot>())
-                    .commit().ok());
+  REQUIRE(types.type<std::string_view>(caors::stable_type_id{text_id})
+              .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
+              .commit()
+              .ok());
+  REQUIRE(types
+              .type<std::span<int>>(
+                  caors::stable_type_id::literal("c6943dc5-6625-4418-bf18-cf682e062ad4"))
+              .capability(ser::cap::codec::of<std::span<int>, scores_snapshot>())
+              .commit()
+              .ok());
   auto registry = types.build().value();
   const auto text_type = registry.resolve<std::string_view>();
   const auto scores_type = registry.resolve<std::span<int>>();
@@ -103,13 +109,15 @@ TEST_CASE("借用文本作为记录字段可采集，恢复时在冻结阶段报
     std::string_view name;
   };
   meta::registry_builder types;
-  REQUIRE(types.type<std::string_view>(text_id)
-                    .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
-                    .commit().ok());
-  REQUIRE(types.type<label>(guid::literal("2d94082c-c7af-45a4-86e4-2e774e6e95c7"))
-                    .property<&label::name>("name")(ser::field{})
-                    .metadata(ser::record{})
-                    .commit().ok());
+  REQUIRE(types.type<std::string_view>(caors::stable_type_id{text_id})
+              .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
+              .commit()
+              .ok());
+  REQUIRE(types.type<label>(caors::stable_type_id::literal("2d94082c-c7af-45a4-86e4-2e774e6e95c7"))
+              .property<&label::name>("name")(ser::field{})
+              .metadata(ser::record{})
+              .commit()
+              .ok());
   auto registry = types.build().value();
   const auto type = registry.resolve<label>();
   ser::plan_set_builder writer{registry};
