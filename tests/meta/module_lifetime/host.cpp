@@ -15,7 +15,6 @@
 #include "caors/meta/cap/variant.h"
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
-#include "caors/meta/property_accessor.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/value/any.h"
@@ -100,7 +99,6 @@ int main(int argc, char** argv) {
   {
     auto reflected = registry.find_type("caors.test.plugin.reflected");
     auto reflected_property = reflected.find_property("value");
-    auto reflected_accessor = caors::meta::compile_property_accessor(reflected_property);
     auto reflected_method = reflected.find_method("block");
     auto reflected_overload = reflected_method.single();
     auto reflected_nested = reflected.find_nested("nested");
@@ -200,13 +198,16 @@ int main(int argc, char** argv) {
       return fail("本代构造参数未能创建模块对象");
     const int* constructed_value =
         reflected_property.get_ref(constructor_owned->borrow()).try_get<int>();
+    if (reflected_property.get_ref_unchecked(constructor_owned->borrow().data()).data() !=
+        constructed_value)
+      return fail("直接借用与校验宿主后借用的插件属性地址不一致");
     auto codec = reflected.capability<caors::serialization::cap::codec>();
     auto codec_view = owned.borrow().capability<caors::serialization::cap::codec>();
     caors::serialization::value_writer encoded{};
     if (!codec_view || codec_view->write(encoded.events()).failed())
       return fail("插件 Codec 写出整数失败");
     const auto codec_value = encoded.finish();
-    if (!reflected || !reflected_property || !reflected_accessor || !reflected_method ||
+    if (!reflected || !reflected_property || !reflected_method ||
         !reflected_overload || reflected_method.overloads().size() != 1 || !reflected_nested ||
         reflected_nested.name() != "caors.test.plugin.nested" || reflected_capability == nullptr ||
         reflected_capability->value != 73 || !owned || !object ||

@@ -108,7 +108,7 @@ build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
   名称预先驻留，基类各含一个属性和方法，派生类无本地声明。结果不代表大型继承图。
 - Registry 资源基准使用相同的注册类型，测量 system、monotonic 和 pool 的注册、查询和销毁。`meta.registry.resource.<system|monotonic|pool>.<register|query|destroy>` 输出对应阶段耗时。`destroyed` 记录 Registry 析构后池或单调资源保留的内存，`released` 记录资源释放后的余额。
 - `meta::property` / `meta::any_ref`：成员属性、readonly 属性和 getter/setter 属性的 typed、
-  `value`、`any`、compiled accessor 与直接成员访问路径。返回值 getter 使用装箱路径，返回引用的
+  `value`、`any`、`get_ref_unchecked` 与直接成员访问路径。返回值 getter 使用装箱路径，返回引用的
   accessor 才参与 typed 原地读写。
 - `meta::method` / `meta::overload_set::invoke()`：直接 C++ 调用、const/non-const member、
   `invoke()`、`call()`、`call_any()`、精确重载、默认参数和安全数值转换的
@@ -123,9 +123,9 @@ build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
 
 冻结属性的四组样本对同一个可写整数成员执行相同的读写。`frozen_bind` 每次调用
 `property.bind(host).try_borrow()`，`frozen_bound` 复用同一宿主的逻辑位置；
-`frozen_get_ref` 使用类型化宿主直接借用，`frozen_compiled` 将属性声明类的子对象地址传给已编译的
-`property_accessor`。常规反射和序列化 Plan 使用 `property.bind(host)` 校验宿主及继承路径。
-已知宿主类型且需要反复借用时可以缓存 accessor，调用方负责地址调整和生命周期。[本机测量结果](../../benchmarks/results/2026-12-05-windows-msvc-property-borrow.md)
+`frozen_get_ref` 使用类型化宿主直接借用，`frozen_unchecked` 将属性声明类的子对象地址传给
+`property.get_ref_unchecked`。调用方负责地址调整和生命周期。常规反射和序列化 Plan 使用
+`property.bind(host)` 校验宿主及继承路径。[旧版独立访问器的测量结果](../../benchmarks/results/2026-12-05-windows-msvc-property-borrow.md)
 
 - `math`：`vec3` 点积/叉积/归一化、`mat4` 乘法、`mat4 * vec4`、四元数旋转、TRS 构造、
   透视投影矩阵构造、frustum 粗略裁剪和 project/unproject。

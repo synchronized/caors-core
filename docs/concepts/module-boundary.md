@@ -50,7 +50,7 @@ GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据
 以下类型是轻量运行期视图，不拥有完整数据，适合函数调用期间使用，不适合作为稳定 ABI 或长期缓存：
 
 - `meta::type`；
-- `meta::property`、`meta::method`、`meta::overload_set`、`property_accessor`；
+- `meta::property`、`meta::method`、`meta::overload_set`；
 - `meta::any_ref`；
 - `sequence_view`、`cap::set_view`、`cap::associative_view`、`pair_view`、`tuple_view`、`cap::variant_view`、
   `cap::optional_view`、`cap::enumeration_view`；

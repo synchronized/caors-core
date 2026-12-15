@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/cap/scalar.h"
-#include "caors/meta/property_accessor.h"
+#include "caors/meta/property.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/meta/value/value_path.h"
 #include <catch2/catch_all.hpp>
@@ -63,11 +63,11 @@ TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", 
     CHECK(object.current == expected);
     auto copy = field.get_any(host_ref);
     REQUIRE(registry.owns(copy.get_type()));
-    auto view = meta::compile_property_accessor(field).get_ref(&object);
+    auto view = field.get_ref_unchecked(&object);
     CHECK(registry.owns(view.get_type()));
     CHECK(view.try_get_mutable<mode>() == &object.current);
     const auto getter = type.find_property("read");
-    auto read_only = meta::compile_property_accessor(getter).get_ref(&std::as_const(object));
+    auto read_only = getter.get_ref_unchecked(&std::as_const(object));
     CHECK(registry.owns(read_only.get_type()));
     CHECK_FALSE(read_only.writable());
     CHECK(getter.get_ref(host_ref.as_const()).try_get<mode>() == &object.current);

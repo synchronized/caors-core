@@ -173,6 +173,9 @@ TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", 
   CHECK_FALSE(ma.find_property("late"));
   CHECK_FALSE(mb.find_method("add"));
   CHECK(ma.properties().at(0).get_ref().data() == &first);
+  const auto version = ma.find_property("version");
+  CHECK(version.get_ref_unchecked(static_cast<const void*>(nullptr)).data() == &first);
+  CHECK(version.get_ref_unchecked(static_cast<void*>(nullptr)).try_get_mutable<int>() == &first);
   CHECK(mb.properties().at(0).get_ref().data() == &second);
   CHECK(ra.owns(ma.find_property("version").get_type()));
   CHECK(rb.owns(mb.find_property("version").get_any().get_type()));

@@ -26,14 +26,8 @@ struct property_permissions {
   bool has_setter{};
 };
 
-class property;
-class property_accessor;
-
 /** @brief 显式允许从可写宿主借用 getter 返回的可写左值引用。 */
 struct allow_mutable_borrow {};
-
-[[nodiscard]] CAORS_API property_accessor
-compile_property_accessor(const property& source) noexcept;
 
 namespace detail {
 struct property_record;
@@ -98,6 +92,17 @@ public:
   /** @brief 从只读宿主读取属性。 */
   [[nodiscard]] const_any_ref get_ref(const const_any_ref& object) const;
 
+  /**
+   * @brief 直接从属性声明类的子对象地址借用属性，跳过宿主类型检查和继承转换。
+   *
+   * 调用方须保证地址正确，并在借用期间保持对象、注册代和登记代码有效。
+   * 全局属性可传入空地址。属性无效或不支持对应借用时返回空引用。
+   */
+  [[nodiscard]] const_any_ref get_ref_unchecked(const void* object) const;
+
+  /** @brief 同只读重载，仅在属性允许可写借用时返回有效引用。 */
+  [[nodiscard]] any_ref get_ref_unchecked(void* object) const;
+
   /** @brief 获取全局属性值的只读运行期引用。成员属性会返回无效引用。 */
   [[nodiscard]] const_any_ref get_ref() const;
 
@@ -154,7 +159,6 @@ public:
 
 private:
   friend class detail::property_access;
-  friend CAORS_API property_accessor compile_property_accessor(const property& source) noexcept;
 
   property(const detail::property_record* reflected_property, meta::type owner,
            const detail::member_path* path) noexcept;

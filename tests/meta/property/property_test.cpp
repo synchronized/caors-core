@@ -11,7 +11,7 @@
 #include "caors/meta/cap/tuple.h"
 #include "caors/meta/cap/variant.h"
 #include "caors/meta/error.h"
-#include "caors/meta/property_accessor.h"
+#include "caors/meta/property.h"
 #include "caors/serialization/metadata.h"
 #include "meta_property_test_support.h"
 
@@ -21,50 +21,50 @@ using namespace test_meta;
 
 namespace {
 
-struct compiled_property_actor {
+struct unchecked_property_actor {
   int value = 7;
   const int readonly_value = 11;
 };
 
 } // namespace
 
-TEST_CASE("meta - compiled property accessor hides node storage", "[meta]") {
+TEST_CASE("属性直接借用保留只读限制并拒绝空宿主", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(
-      test_registry_builder.type<compiled_property_actor>("caors.test.meta.compiled_property_actor")
-          .property<&compiled_property_actor::value>("value")
-          .property<&compiled_property_actor::readonly_value>("readonly_value")
+      test_registry_builder.type<unchecked_property_actor>("caors.test.meta.unchecked_property_actor")
+          .property<&unchecked_property_actor::value>("value")
+          .property<&unchecked_property_actor::readonly_value>("readonly_value")
           .commit() == caors::error{});
 
   const auto test_registry_owner = test_registry_builder.build().value();
   const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
-      require_reflected(test_registry, "caors.test.meta.compiled_property_actor");
-  const caors::meta::property_accessor value =
-      caors::meta::compile_property_accessor(require_property(reflected, "value"));
-  const caors::meta::property_accessor readonly_value =
-      caors::meta::compile_property_accessor(require_property(reflected, "readonly_value"));
+      require_reflected(test_registry, "caors.test.meta.unchecked_property_actor");
+  const auto value = require_property(reflected, "value");
+  const auto readonly_value = require_property(reflected, "readonly_value");
 
   REQUIRE(value);
   REQUIRE(readonly_value);
-  CHECK_FALSE(caors::meta::compile_property_accessor(caors::meta::property{}));
 
-  compiled_property_actor object{};
-  const caors::meta::any_ref mutable_ref = value.get_ref(&object);
+  unchecked_property_actor object{};
+  CHECK_FALSE(caors::meta::property{}.get_ref_unchecked(&object));
+  CHECK_FALSE(value.get_ref_unchecked(static_cast<void*>(nullptr)));
+  CHECK_FALSE(value.get_ref_unchecked(static_cast<const void*>(nullptr)));
+  const caors::meta::any_ref mutable_ref = value.get_ref_unchecked(&object);
   REQUIRE(mutable_ref);
   REQUIRE(mutable_ref.try_get<int>() != nullptr);
   CHECK(mutable_ref.try_set(42));
   CHECK(object.value == 42);
 
-  const compiled_property_actor& const_object = object;
-  const caors::meta::const_any_ref const_ref = value.get_ref(&const_object);
+  const unchecked_property_actor& const_object = object;
+  const caors::meta::const_any_ref const_ref = value.get_ref_unchecked(&const_object);
   REQUIRE(const_ref);
   REQUIRE(const_ref.try_get<int>() != nullptr);
   CHECK(*const_ref.try_get<int>() == 42);
   static_assert(std::same_as<decltype(const_ref.data()), const void*>);
 
-  CHECK_FALSE(readonly_value.get_ref(&object));
-  const auto readonly_ref = readonly_value.get_ref(&const_object);
+  CHECK_FALSE(readonly_value.get_ref_unchecked(&object));
+  const auto readonly_ref = readonly_value.get_ref_unchecked(&const_object);
   REQUIRE(readonly_ref);
   REQUIRE(readonly_ref.try_get<int>() != nullptr);
   CHECK(*readonly_ref.try_get<int>() == 11);
@@ -138,7 +138,7 @@ TEST_CASE("含动态初始化容器的聚合无需构造宿主即可登记成员
   REQUIRE(field);
   CHECK(field.offset() == 0);
   host object;
-  REQUIRE(caors::meta::compile_property_accessor(field).get_ref(&object).try_set(42));
+  REQUIRE(field.get_ref_unchecked(&object).try_set(42));
   CHECK(object.count == 42);
   CHECK(object.items.size() == 3);
 }
@@ -156,9 +156,8 @@ TEST_CASE("非默认构造的宿主通过成员指针访问非首字段", "[meta
   const auto field = owner.resolve<host>().find_property("health");
   REQUIRE(field);
   CHECK(field.offset() == 0);
-  const auto accessor = caors::meta::compile_property_accessor(field);
   host object{42};
-  REQUIRE(accessor.get_ref(&object).try_set(99));
+  REQUIRE(field.get_ref_unchecked(&object).try_set(99));
   CHECK(object.id == 7);
   CHECK(object.health == 99);
 }
@@ -376,6 +375,7 @@ TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
   REQUIRE(health_value.try_cast<const int>() != nullptr);
   CHECK(*health_value.try_cast<const int>() == 10);
   CHECK_FALSE(health.get_ref(caors::meta::make_any_ref(reflected, instance)));
+  CHECK_FALSE(health.get_ref_unchecked(&instance));
 
   CHECK(health.try_set_any(caors::meta::make_any_ref(reflected, instance),
                            caors::meta::make_any<int>(42)));

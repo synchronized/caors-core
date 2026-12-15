@@ -6,7 +6,7 @@
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type/descriptor_model.h"
-#include "caors/meta/property_accessor.h"
+#include "caors/meta/property.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 
@@ -185,8 +185,6 @@ void print_meta_wrapper_layout_samples() {
                alignof(meta::detail::method_record));
   print_layout("meta.property", sizeof(meta::property), alignof(meta::property));
   print_layout("meta.method", sizeof(meta::method), alignof(meta::method));
-  print_layout("meta.property_accessor", sizeof(meta::property_accessor),
-               alignof(meta::property_accessor));
 }
 
 void print_meta_wrapper_registration_samples() {

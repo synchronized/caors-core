@@ -40,6 +40,9 @@
 #include "removed_io_api.h"
 #include <glm/glm.hpp>
 
+#if __has_include(<caors/meta/property_accessor.h>)
+#error "obsolete property_accessor.h"
+#endif
 #if __has_include(<caors/identity/type_name.h>)
 #error "obsolete type_name.h"
 #endif
