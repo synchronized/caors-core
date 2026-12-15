@@ -148,6 +148,11 @@ git worktree add -b feature/example .worktrees/example origin/main
 git worktree list
 ```
 
+清理实验分支前，先将实验提交与目标分支的实现、测试和基准逐项对照。在 PR 或交接消息中说明
+已采纳的内容及依据、否决方案及原因、仍待移植的内容和恢复入口。变基或压缩合并后要核对实际差异。
+独有成果应先移植或归档。使用 Git bundle 时，用 `git bundle verify` 和 `git bundle list-heads`
+核实依赖与分支提交，另行保存未跟踪和被忽略的重要文件。仅存在于本机的备份需注明位置和可用范围。
+
 验收后确认改动已提交、需要保留的本地产物已归档，再从主检出执行 `git worktree remove .worktrees/example`。若检出的是固定提交，先确认分支、标签或归档引用能找回它。移除工作树会释放检出目录，分支和提交可继续使用。
 
 ## 开发到发布
