@@ -352,7 +352,7 @@ int main() {
 
   caors::meta::registry_builder direct_registry;
   if (direct_registry.type<consumer_record>("consumer.record")
-          .property("id", &consumer_record::id)
+          .property<&consumer_record::id>("id")
           .commit()
           .failed())
     return 1;

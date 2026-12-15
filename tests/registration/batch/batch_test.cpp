@@ -89,7 +89,7 @@ TEST_CASE("registration batch - commits type and enum in order", "[registration]
   auto batch = test_registry_builder.batch();
 
   batch.type<batch_actor>("caors.test.registration.batch.actor")
-      .property("id", &batch_actor::id, caors::serialization::field{})
+      .property<&batch_actor::id>("id")(caors::serialization::field{})
       .metadata(caors::serialization::record{});
 
   batch.type<batch_state>("caors.test.registration.batch.state")
@@ -192,7 +192,7 @@ TEST_CASE("registration batch - explicit context registers into local registry",
   auto batch = registry_builder.batch();
 
   batch.type<batch_context_type>("caors.test.registration.batch.context_type")
-      .property("value", &batch_context_type::value);
+      .property<&batch_context_type::value>("value");
   batch.type<batch_context_enum>("caors.test.registration.batch.context_enum")
       .value("first", batch_context_enum::first);
 
@@ -213,14 +213,14 @@ TEST_CASE("registration batch - keeps prior commits when a later item fails", "[
   REQUIRE(
       test_registry_builder
           .type<batch_lifecycle_duplicate_type>("caors.test.registration.batch.lifecycle_duplicate")
-          .property("old_value", &batch_lifecycle_duplicate_type::old_value)
+          .property<&batch_lifecycle_duplicate_type::old_value>("old_value")
           .commit() == caors::error{});
 
   auto batch = test_registry_builder.batch();
   batch.type<batch_lifecycle_first_type>("caors.test.registration.batch.lifecycle_first")
-      .property("value", &batch_lifecycle_first_type::value);
+      .property<&batch_lifecycle_first_type::value>("value");
   batch.type<batch_lifecycle_duplicate_type>("caors.test.registration.batch.lifecycle_duplicate")
-      .property("new_value", &batch_lifecycle_duplicate_type::new_value);
+      .property<&batch_lifecycle_duplicate_type::new_value>("new_value");
   batch.type<batch_lifecycle_after_type>("caors.test.registration.batch.lifecycle_after");
 
   const caors::error status = batch.commit();

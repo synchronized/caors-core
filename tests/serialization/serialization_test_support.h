@@ -272,24 +272,13 @@ struct nested_vector_actor {
   return result.ok() || result == caors::meta::registration_errc::duplicate_id;
 }
 
-template <typename T, typename Member>
-void require_serializable_property_type(caors::meta::registry_builder& registry,
-                                        std::string_view type_name, std::string_view property_name,
-                                        Member member) {
-  REQUIRE(registration_result_ok(
-      registry.type<T>(type_name)
-          .property(property_name, member)
-          .metadata(caors::serialization::record{caors::serialization::record_policy::all})
-          .commit()));
-}
-
 inline void require_serializable_actor_metadata(caors::meta::registry_builder& registry) {
   REQUIRE(registration_result_ok(
       registry.type<serializable_actor>("caors.test.serialization.actor")
-          .property("id", &serializable_actor::id)
-          .property("health", &serializable_actor::health)
-          .property("active", &serializable_actor::active)
-          .property("name", &serializable_actor::name)
+          .property<&serializable_actor::id>("id")
+          .property<&serializable_actor::health>("health")
+          .property<&serializable_actor::active>("active")
+          .property<&serializable_actor::name>("name")
           .metadata(caors::serialization::record{caors::serialization::record_policy::all})
           .commit()));
 }

@@ -222,8 +222,8 @@ TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态"
     const caors::memory_statistics baseline = tracking.statistics();
 
     REQUIRE(registry_builder.type<overlay_reflected_type>("caors.test.meta.memory_domain_baseline")
-                .property("value", &overlay_reflected_type::value)
-                .method("get_value", &overlay_reflected_type::get_value)
+                .property<&overlay_reflected_type::value>("value")
+                .method<&overlay_reflected_type::get_value>("get_value")
                 .commit()
                 .ok());
 

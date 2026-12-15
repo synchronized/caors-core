@@ -121,8 +121,8 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   auto builder =
       test_registry_builder.type<reflected_meta_actor>("caors.test.meta.reflected_actor");
   builder.metadata(category{"gameplay"}).metadata(display_name{"Actor"});
-  builder.property("health", &reflected_meta_actor::health, display_name{"Health"})
-      .method("add_health", &reflected_meta_actor::add_health, scriptable{});
+  builder.property<&reflected_meta_actor::health>("health")(display_name{"Health"})
+      .method<&reflected_meta_actor::add_health>("add_health")(scriptable{});
 
   REQUIRE(builder.commit() == caors::error{});
 
@@ -177,8 +177,8 @@ TEST_CASE("重复的具名注解使登记失败并保留第一个错误", "[meta
   auto builder = registry_builder.type<sample>("test.duplicate_annotation");
   SECTION("类型") { builder.metadata(category{"first"}).metadata(category{"second"}); }
   SECTION("方法与参数选项混合") {
-    builder.method("action", &sample::action, scriptable{}, scriptable{},
-                   meta::registration::parameter_name("amount"));
+    builder.method<&sample::action>("action")(scriptable{}, scriptable{},
+                                              meta::registration::parameter_name("amount"));
   }
   CHECK(builder.commit() == meta::registration_errc::duplicate_component);
   const auto registry_owner = registry_builder.build().value();

@@ -54,10 +54,16 @@ struct method_model {
     });
   }
 
+  template <auto Method>
   static invoke_result invoke(const void* state, const registry* context, const void* object,
                               std::span<const argument> arguments) {
-    const auto& callable = *static_cast<const Callable*>(state);
-    if constexpr (std::is_pointer_v<Callable> || std::is_member_pointer_v<Callable>) {
+    const auto& callable = [&]() -> decltype(auto) {
+      if constexpr (std::is_void_v<Owner>)
+        return *static_cast<const Callable*>(state);
+      else
+        return Method;
+    }();
+    if constexpr (std::is_pointer_v<Callable>) {
       if (callable == nullptr)
         return invoke_result::failed(invoke_failure_reason::invocation_failed);
     }
@@ -86,7 +92,7 @@ struct method_model {
       return invoke_result_kind::reference;
   }
 
-  static const method_ops& operations() noexcept {
+  template <auto Method = nullptr> static const method_ops& operations() noexcept {
     static const std::array<parameter_descriptor, sizeof...(Parameters)> parameters{
         {{type_id_of<Parameters>(), parameter_mode_of<Parameters>()}...}};
     static constexpr std::array<method_signature::resolve_type, sizeof...(Parameters)> types{
@@ -95,24 +101,20 @@ struct method_model {
         {resolver<Owner>(), resolver<Return>(), return_kind(), IsConst, parameters, types},
         &method_arguments<Parameters...>::rank,
         &method_arguments<Parameters...>::prepare,
-        &invoke};
+        &invoke<Method>};
     return ops;
   }
 };
 
-template <typename Class, typename Return, typename... Parameters>
-[[nodiscard]] method_record make_method_record(string_name name, Return (Class::*member)(Parameters...),
-                                           caors::memory_resource* resource = nullptr) {
-  using model = method_model<Class, false, decltype(member), Return, Parameters...>;
-  return {name, model::operations(), member, resource};
-}
-
-template <typename Class, typename Return, typename... Parameters>
-[[nodiscard]] method_record make_method_record(string_name name,
-                                           Return (Class::*member)(Parameters...) const,
-                                           caors::memory_resource* resource = nullptr) {
-  using model = method_model<Class, true, decltype(member), Return, Parameters...>;
-  return {name, model::operations(), member, resource};
+template <auto Method>
+[[nodiscard]] method_record make_method_record(string_name name, caors::memory_resource* resource) {
+  using signature = callable_signature<decltype(Method)>;
+  using owner = typename signature::class_type;
+  return [&]<typename R, typename... Args>(function_signature<R, Args...>) {
+    constexpr bool is_const = std::is_invocable_v<decltype(Method), const owner&, Args...>;
+    using model = method_model<owner, is_const, decltype(Method), R, Args...>;
+    return method_record{name, model::template operations<Method>(), resource};
+  }(typename signature::type{});
 }
 
 template <typename Return, typename... Parameters>

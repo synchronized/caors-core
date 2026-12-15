@@ -22,7 +22,7 @@ struct logical_codec {
 
 extern "C" bool register_fixture_types(caors::meta::registry_builder& draft, module_observation&) {
   return draft.type<second_plugin_type>("caors.test.plugin.second")
-      .property("value", &second_plugin_type::value, caors::serialization::field{})
+      .property<&second_plugin_type::value>("value")(caors::serialization::field{})
       .capability(caors::serialization::cap::codec::of<second_plugin_type, logical_codec>())
       .metadata(caors::serialization::record{})
       .commit()

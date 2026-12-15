@@ -36,15 +36,15 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   caors::meta::registry_builder registry_builder;
   REQUIRE(type_result_ok(
       registry_builder.type<runtime_value_actor>("caors.test.meta.runtime_value_actor")
-          .property("hp", &runtime_value_actor::hp)
-          .property("speed", &runtime_value_actor::speed)
-          .property("label", &runtime_value_actor::label)
-          .property("tag", &runtime_value_actor::tag)
-          .method("add", &runtime_value_actor::add)
-          .method("multiply", &runtime_value_actor::multiply)
-          .method("append_label", &runtime_value_actor::append_label)
-          .method("tag_name", &runtime_value_actor::tag_name)
-          .method("ref", &runtime_value_actor::ref)
+          .property<&runtime_value_actor::hp>("hp")
+          .property<&runtime_value_actor::speed>("speed")
+          .property<&runtime_value_actor::label>("label")
+          .property<&runtime_value_actor::tag>("tag")
+          .method<&runtime_value_actor::add>("add")
+          .method<&runtime_value_actor::multiply>("multiply")
+          .method<&runtime_value_actor::append_label>("append_label")
+          .method<&runtime_value_actor::tag_name>("tag_name")
+          .method<&runtime_value_actor::ref>("ref")
           .commit()));
 
   const auto registry_owner = registry_builder.build().value();

@@ -57,8 +57,8 @@ TEST_CASE("meta - field handles remain valid after later registrations", "[meta]
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(meta_property_result_ok(
       test_registry_builder.type<cross_module_actor>("caors.test.meta.cross_module_actor")
-          .property("id", &cross_module_actor::id)
-          .property("health", &cross_module_actor::health)
+          .property<&cross_module_actor::id>("id")
+          .property<&cross_module_actor::health>("health")
           .commit()));
 
   const auto test_registry_owner = test_registry_builder.build().value();
@@ -73,7 +73,7 @@ TEST_CASE("meta - field handles remain valid after later registrations", "[meta]
   caors::meta::registry_builder next;
   REQUIRE(meta_property_result_ok(
       next.type<cross_module_late_registered>("caors.test.meta.cross_module_late_registered")
-          .property("value", &cross_module_late_registered::value)
+          .property<&cross_module_late_registered::value>("value")
           .commit()));
 
   const auto other = next.build().value();

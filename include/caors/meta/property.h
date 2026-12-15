@@ -72,6 +72,7 @@ public:
   [[nodiscard]] bool writable() const noexcept;
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;
+  /** @brief 可常量初始化的标准布局、平凡可复制聚合的数据成员偏移。其他情况返回 0。 */
   [[nodiscard]] std::size_t offset() const noexcept;
   [[nodiscard]] std::size_t size() const noexcept;
   [[nodiscard]] std::size_t alignment() const noexcept;

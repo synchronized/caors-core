@@ -32,8 +32,8 @@ template <std::size_t Index>
   using value_type = registry_resource_type<Index>;
   const std::string name = "caors.benchmark.registry.resource." + std::to_string(Index);
   return registry.type<value_type>(name)
-      .property("value", &value_type::value, caors::serialization::field{})
-      .method("get_value", &value_type::get_value)
+      .template property<&value_type::value>("value")(caors::serialization::field{})
+      .template method<&value_type::get_value>("get_value")
       .metadata(caors::serialization::record{})
       .commit()
       .ok();

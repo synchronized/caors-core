@@ -224,8 +224,8 @@ struct actor {
 };
 
 auto status = builder.type<actor>("game.actor")
-    .property("health", &actor::health)
-    .method("add_health", &actor::add_health)
+    .property<&actor::health>("health")
+    .method<&actor::add_health>("add_health")
     .commit();
 if (status.failed())
   return;
@@ -531,7 +531,7 @@ struct object_factory_meta {
 };
 
 auto status = builder.type<actor>("game.actor")
-    .property("id", &actor::id, caors::serialization::field{})
+    .property<&actor::id>("id")(caors::serialization::field{})
     .metadata(caors::serialization::record{})
     .commit();
 if (status.failed())

@@ -36,7 +36,7 @@ caors::error register_game(caors::meta::registry_builder& builder) {
 }
 ```
 
-需要运行期成员指针时，可以写 `.property("health", &Player::health)` 或 `.method("heal", &Player::heal)`。构造签名用 `.constructor<Args...>()`，配对的分配与销毁用 `.factory(construct, destroy)`。
+成员指针在编译期绑定，登记名称仍可在运行期提供。构造签名用 `.constructor<Args...>()`，配对的分配与销毁用 `.factory(construct, destroy)`。
 
 ## 构建和移交注册代
 
@@ -99,6 +99,9 @@ caors::error register_batch(caors::meta::registry_builder& builder) {
 
 ## 从旧版迁移
 
+- 将 `.property("health", &Player::health)` 改为 `.property<&Player::health>("health")`，省略原先可选的属性类型名。属性类型由成员指针推导。
+- 将 `.method("heal", &Player::heal, annotation)` 改为 `.method<&Player::heal>("heal")(annotation)`。重载函数用 `static_cast` 指定签名。
+- 只读属性改用 `.property<&Player::get_health>("health")`，读写属性用 `.property<&Player::get_health, &Player::set_health>("health")`。运行期选择成员时，可在分支中分别调用已绑定的登记代码。模块级全局变量、函数及捕获 lambda 的登记方式不变。
 - 自定义类型的名称和持久身份统一声明在 `caors::type_declaration_traits<T>::value`。包含 `caors/identity/type_declaration.h`，数学类型的声明由 `caors/integration/math_type_declaration.h` 提供。
 - 迁移按名称查找的代码时也要检查组合名，例如 `std.vector<i32>`。对照[规范标量表](../reference/traits.md#规范标量名称与持久身份)检查已有标量 GUID。若存档将旧自定义 GUID 用作类型标签，读取时需要由应用按已知类型显式映射，不能按字节宽度猜测身份。
 - 将模块登记函数的参数改为 `registry_builder&`，类型和枚举统一使用 `builder.type<T>(name)`。批次改用 `builder.batch()`，基类改用 `.base<Base>()`。

@@ -592,8 +592,8 @@ if (root) {
 ```cpp
 caors::error status =
     builder.type<actor>("game.actor")
-        .property("id", &actor::id, caors::serialization::field{})
-        .property("health", &actor::health, caors::serialization::field{})
+        .property<&actor::id>("id")(caors::serialization::field{})
+        .property<&actor::health>("health")(caors::serialization::field{})
         .metadata(caors::serialization::record{})
         .commit();
 

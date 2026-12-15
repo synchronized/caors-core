@@ -49,7 +49,7 @@ TEST_CASE("meta - native fallback and registered lookup on a frozen generation",
 TEST_CASE("meta - registration builder requires a name", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   const caors::error status = test_registry_builder.type<invalid_field_owner>("")
-                                  .property("id", &invalid_field_owner::id)
+                                  .property<&invalid_field_owner::id>("id")
                                   .commit();
 
   CHECK(status.failed());
@@ -94,13 +94,13 @@ TEST_CASE("meta - registry registers child type with parent", "[meta]") {
   };
 
   REQUIRE(registration_ok(test_registry_builder.type<parent_actor>("caors.test.meta.parent_actor")
-                              .property("id", &parent_actor::id)
-                              .method("base_score", &parent_actor::base_score)
+                              .property<&parent_actor::id>("id")
+                              .method<&parent_actor::base_score>("base_score")
                               .commit()));
   REQUIRE(registration_ok(test_registry_builder.type<child_player>("caors.test.meta.child_player")
                               .base<parent_actor>()
-                              .property("level", &child_player::level)
-                              .method("child_score", &child_player::child_score)
+                              .property<&child_player::level>("level")
+                              .method<&child_player::child_score>("child_score")
                               .commit()));
 
   const auto test_registry_owner = test_registry_builder.build().value();
@@ -122,13 +122,13 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
   };
 
   REQUIRE(registration_ok(test_registry_builder.type<parent_actor>("caors.test.meta.parent_actor")
-                              .property("id", &parent_actor::id)
-                              .method("base_score", &parent_actor::base_score)
+                              .property<&parent_actor::id>("id")
+                              .method<&parent_actor::base_score>("base_score")
                               .commit()));
   REQUIRE(registration_ok(test_registry_builder.type<child_player>("caors.test.meta.child_player")
                               .base<parent_actor>()
-                              .property("level", &child_player::level)
-                              .method("child_score", &child_player::child_score)
+                              .property<&child_player::level>("level")
+                              .method<&child_player::child_score>("child_score")
                               .commit()));
 
   const auto test_registry_owner = test_registry_builder.build().value();
@@ -177,10 +177,10 @@ using namespace test_meta;
 TEST_CASE("meta - registry reports duplicate field", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<duplicate_actor>("caors.test.meta.duplicate_actor")
-              .property("id", &duplicate_actor::id)
+              .property<&duplicate_actor::id>("id")
               .commit() == caors::error{});
   CHECK(test_registry_builder.type<duplicate_actor>("caors.test.meta.duplicate_actor")
-            .property("id", &duplicate_actor::id)
+            .property<&duplicate_actor::id>("id")
             .commit() == caors::meta::registration_errc::duplicate_id);
 }
 
@@ -248,8 +248,8 @@ using namespace test_meta;
 TEST_CASE("meta - registry validates duplicate fields", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   CHECK(test_registry_builder.type<duplicate_field_owner>("caors.test.meta.duplicate_field")
-            .property("id", &duplicate_field_owner::id)
-            .property("id", &duplicate_field_owner::health)
+            .property<&duplicate_field_owner::id>("id")
+            .property<&duplicate_field_owner::health>("id")
             .commit() == caors::meta::registration_errc::duplicate_field);
 }
 

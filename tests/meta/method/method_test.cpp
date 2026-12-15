@@ -23,7 +23,7 @@ TEST_CASE("方法匹配失败可查询，已调用的游戏方法原样传播异
     void run() { throw game_error{}; }
   };
   meta::registry_builder registry_builder;
-  REQUIRE(registry_builder.type<actor>("game.actor").method("run", &actor::run).commit().ok());
+  REQUIRE(registry_builder.type<actor>("game.actor").method<&actor::run>("run").commit().ok());
   const auto registry_owner = registry_builder.build().value();
   const auto& registry = *registry_owner;
   const auto type = registry.find_type<actor>();
@@ -69,8 +69,8 @@ TEST_CASE("方法记录移动后仍拥有大捕获，签名查询不调用目标
 TEST_CASE("meta - class builder rejects duplicate method signatures", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   CHECK(test_registry_builder.type<duplicate_method_actor>("caors.test.meta.duplicate_method_actor")
-            .method("update", &duplicate_method_actor::first)
-            .method("update", &duplicate_method_actor::second)
+            .method<&duplicate_method_actor::first>("update")
+            .method<&duplicate_method_actor::second>("update")
             .commit() == caors::meta::registration_errc::duplicate_method);
 }
 
@@ -121,7 +121,7 @@ TEST_CASE("方法签名按声明顺序区分值、可写引用、只读引用和
   };
   meta::registry_builder registry_builder;
   REQUIRE(registry_builder.type<sample>("local.method_signature")
-              .method("update", &sample::update)
+              .method<&sample::update>("update")
               .commit()
               .ok());
   const auto registry_owner = registry_builder.build().value();
@@ -143,12 +143,12 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   const caors::error result =
       test_registry_builder.type<overloaded_method_actor>("caors.test.meta.overloaded_method_actor")
-          .method("update", static_cast<void (overloaded_method_actor::*)(int)>(
-                                &overloaded_method_actor::update))
-          .method("update", static_cast<void (overloaded_method_actor::*)(float)>(
-                                &overloaded_method_actor::update))
-          .method("update", static_cast<int (overloaded_method_actor::*)() const>(
-                                &overloaded_method_actor::update))
+          .method<static_cast<void (overloaded_method_actor::*)(int)>(
+              &overloaded_method_actor::update)>("update")
+          .method<static_cast<void (overloaded_method_actor::*)(float)>(
+              &overloaded_method_actor::update)>("update")
+          .method<static_cast<int (overloaded_method_actor::*)() const>(
+              &overloaded_method_actor::update)>("update")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_method));
 
@@ -214,10 +214,10 @@ TEST_CASE("meta - method set uses const context during invoke overload resolutio
   const caors::error result =
       test_registry_builder
           .type<const_context_overload_actor>("caors.test.meta.const_context_overload_actor")
-          .method("read", static_cast<int (const_context_overload_actor::*)()>(
-                              &const_context_overload_actor::read))
-          .method("read", static_cast<int (const_context_overload_actor::*)() const>(
-                              &const_context_overload_actor::read))
+          .method<static_cast<int (const_context_overload_actor::*)()>(
+              &const_context_overload_actor::read)>("read")
+          .method<static_cast<int (const_context_overload_actor::*)() const>(
+              &const_context_overload_actor::read)>("read")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -285,7 +285,7 @@ TEST_CASE("meta - method view invokes rvalue reference parameters through argume
   caors::meta::registry_builder test_registry_builder;
   const caors::error result =
       test_registry_builder.type<rvalue_method_actor>("caors.test.meta.rvalue_method_actor")
-          .method("take", &rvalue_method_actor::take)
+          .method<&rvalue_method_actor::take>("take")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_method));
 
@@ -319,10 +319,10 @@ TEST_CASE("meta - method invoke result preserves void value and reference return
   caors::meta::registry_builder test_registry_builder;
   const caors::error result =
       test_registry_builder.type<invoke_result_actor>("caors.test.meta.invoke_result_actor")
-          .method("set", &invoke_result_actor::set)
-          .method("score", &invoke_result_actor::score)
-          .method("ref", &invoke_result_actor::ref)
-          .method("cref", &invoke_result_actor::cref)
+          .method<&invoke_result_actor::set>("set")
+          .method<&invoke_result_actor::score>("score")
+          .method<&invoke_result_actor::ref>("ref")
+          .method<&invoke_result_actor::cref>("cref")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -379,8 +379,8 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
   caors::meta::registry_builder test_registry_builder;
   const caors::error result =
       test_registry_builder.type<default_argument_actor>("caors.test.meta.default_argument_actor")
-          .method("add", &default_argument_actor::add,
-                  caors::meta::registration::default_argument(8))
+          .method<&default_argument_actor::add>("add")(
+              caors::meta::registration::default_argument(8))
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -430,8 +430,8 @@ TEST_CASE("meta - method default arguments reject mismatched values", "[meta]") 
   const caors::error result =
       test_registry_builder
           .type<default_argument_mismatch_actor>("caors.test.meta.default_argument_mismatch_actor")
-          .method("add", &default_argument_mismatch_actor::add,
-                  caors::meta::registration::default_argument(1.0F))
+          .method<&default_argument_mismatch_actor::add>("add")(
+              caors::meta::registration::default_argument(1.0F))
           .commit();
 
   CHECK(result == caors::meta::registration_errc::invalid_field);
@@ -441,9 +441,9 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
   caors::meta::registry_builder test_registry_builder;
   const caors::error result =
       test_registry_builder.type<named_argument_actor>("caors.test.meta.named_argument_actor")
-          .method("add", &named_argument_actor::add,
-                  caors::meta::registration::parameter_name("left"),
-                  caors::meta::registration::parameter_name("right"))
+          .method<&named_argument_actor::add>("add")(
+              caors::meta::registration::parameter_name("left"),
+              caors::meta::registration::parameter_name("right"))
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -505,11 +505,11 @@ TEST_CASE("meta - method named arguments can use registered defaults", "[meta]")
   const caors::error result =
       test_registry_builder
           .type<named_default_argument_actor>("caors.test.meta.named_default_argument_actor")
-          .method("add", &named_default_argument_actor::add,
-                  caors::meta::registration::parameter_name("left"),
-                  caors::meta::registration::parameter_name("right"),
-                  caors::meta::registration::parameter_name("scale"),
-                  caors::meta::registration::default_argument(2))
+          .method<&named_default_argument_actor::add>("add")(
+              caors::meta::registration::parameter_name("left"),
+              caors::meta::registration::parameter_name("right"),
+              caors::meta::registration::parameter_name("scale"),
+              caors::meta::registration::default_argument(2))
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -551,11 +551,11 @@ TEST_CASE("meta - method named defaults and string conversion compose explicitly
   const caors::error result =
       test_registry_builder
           .type<named_default_conversion_actor>("caors.test.meta.named_default_conversion_actor")
-          .method("add", &named_default_conversion_actor::add,
-                  caors::meta::registration::parameter_name("left"),
-                  caors::meta::registration::parameter_name("right"),
-                  caors::meta::registration::parameter_name("scale"),
-                  caors::meta::registration::default_argument(2))
+          .method<&named_default_conversion_actor::add>("add")(
+              caors::meta::registration::parameter_name("left"),
+              caors::meta::registration::parameter_name("right"),
+              caors::meta::registration::parameter_name("scale"),
+              caors::meta::registration::default_argument(2))
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -603,12 +603,11 @@ TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[
   const caors::error result =
       test_registry_builder
           .type<default_argument_overload_actor>("caors.test.meta.default_argument_overload_actor")
-          .method("choose", static_cast<int (default_argument_overload_actor::*)(int)>(
-                                &default_argument_overload_actor::choose))
-          .method("choose",
-                  static_cast<int (default_argument_overload_actor::*)(int, int)>(
-                      &default_argument_overload_actor::choose),
-                  caors::meta::registration::default_argument(1))
+          .method<static_cast<int (default_argument_overload_actor::*)(int)>(
+              &default_argument_overload_actor::choose)>("choose")
+          .method<static_cast<int (default_argument_overload_actor::*)(int, int)>(
+              &default_argument_overload_actor::choose)>("choose")(
+              caors::meta::registration::default_argument(1))
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -636,7 +635,7 @@ TEST_CASE("meta - method invoke result owns move-only by-value returns", "[meta]
   caors::meta::registry_builder test_registry_builder;
   const caors::error result =
       test_registry_builder.type<move_only_return_actor>("caors.test.meta.move_only_return_actor")
-          .method("make", &move_only_return_actor::make)
+          .method<&move_only_return_actor::make>("make")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -664,7 +663,7 @@ TEST_CASE("meta - method invoke result diagnoses unsupported by-value returns", 
   caors::meta::registry_builder test_registry_builder;
   const caors::error result =
       test_registry_builder.type<immovable_return_actor>("caors.test.meta.immovable_return_actor")
-          .method("make", &immovable_return_actor::make)
+          .method<&immovable_return_actor::make>("make")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -692,8 +691,8 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
   const caors::error result =
       test_registry_builder
           .type<numeric_conversion_actor>("caors.test.meta.numeric_conversion_actor")
-          .method("take_i64", &numeric_conversion_actor::take_i64)
-          .method("take_double", &numeric_conversion_actor::take_double)
+          .method<&numeric_conversion_actor::take_i64>("take_i64")
+          .method<&numeric_conversion_actor::take_double>("take_double")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -740,7 +739,7 @@ TEST_CASE("meta - method numeric safe conversion rejects narrowing", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   const caors::error result =
       test_registry_builder.type<numeric_narrowing_actor>("caors.test.meta.numeric_narrowing_actor")
-          .method("take_i64", &numeric_narrowing_actor::take_i64)
+          .method<&numeric_narrowing_actor::take_i64>("take_i64")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -766,10 +765,10 @@ TEST_CASE("meta - method numeric safe conversion keeps exact overload priority",
       test_registry_builder
           .type<numeric_conversion_overload_actor>(
               "caors.test.meta.numeric_conversion_overload_actor")
-          .method("select", static_cast<int (numeric_conversion_overload_actor::*)(int)>(
-                                &numeric_conversion_overload_actor::select))
-          .method("select", static_cast<int (numeric_conversion_overload_actor::*)(long long)>(
-                                &numeric_conversion_overload_actor::select))
+          .method<static_cast<int (numeric_conversion_overload_actor::*)(int)>(
+              &numeric_conversion_overload_actor::select)>("select")
+          .method<static_cast<int (numeric_conversion_overload_actor::*)(long long)>(
+              &numeric_conversion_overload_actor::select)>("select")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -802,10 +801,10 @@ TEST_CASE("meta - method numeric safe conversion reports overload ambiguity", "[
       test_registry_builder
           .type<numeric_conversion_ambiguous_actor>(
               "caors.test.meta.numeric_conversion_ambiguous_actor")
-          .method("select", static_cast<int (numeric_conversion_ambiguous_actor::*)(long long)>(
-                                &numeric_conversion_ambiguous_actor::select))
-          .method("select", static_cast<int (numeric_conversion_ambiguous_actor::*)(double)>(
-                                &numeric_conversion_ambiguous_actor::select))
+          .method<static_cast<int (numeric_conversion_ambiguous_actor::*)(long long)>(
+              &numeric_conversion_ambiguous_actor::select)>("select")
+          .method<static_cast<int (numeric_conversion_ambiguous_actor::*)(double)>(
+              &numeric_conversion_ambiguous_actor::select)>("select")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -839,9 +838,9 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   const caors::error result =
       test_registry_builder
           .type<string_parse_conversion_actor>("caors.test.meta.string_parse_conversion_actor")
-          .method("take_int", &string_parse_conversion_actor::take_int)
-          .method("take_bool", &string_parse_conversion_actor::take_bool)
-          .method("take_double", &string_parse_conversion_actor::take_double)
+          .method<&string_parse_conversion_actor::take_int>("take_int")
+          .method<&string_parse_conversion_actor::take_bool>("take_bool")
+          .method<&string_parse_conversion_actor::take_double>("take_double")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -899,9 +898,9 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
   const caors::error result =
       test_registry_builder
           .type<string_parse_conversion_actor>("caors.test.meta.string_parse_conversion_actor")
-          .method("take_int", &string_parse_conversion_actor::take_int)
-          .method("take_bool", &string_parse_conversion_actor::take_bool)
-          .method("take_double", &string_parse_conversion_actor::take_double)
+          .method<&string_parse_conversion_actor::take_int>("take_int")
+          .method<&string_parse_conversion_actor::take_bool>("take_bool")
+          .method<&string_parse_conversion_actor::take_double>("take_double")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -940,9 +939,9 @@ TEST_CASE("meta - method string parse conversion rejects invalid text", "[meta]"
   const caors::error result =
       test_registry_builder
           .type<string_parse_conversion_actor>("caors.test.meta.string_parse_conversion_actor")
-          .method("take_int", &string_parse_conversion_actor::take_int)
-          .method("take_bool", &string_parse_conversion_actor::take_bool)
-          .method("take_double", &string_parse_conversion_actor::take_double)
+          .method<&string_parse_conversion_actor::take_int>("take_int")
+          .method<&string_parse_conversion_actor::take_bool>("take_bool")
+          .method<&string_parse_conversion_actor::take_double>("take_double")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -973,10 +972,10 @@ TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[
   const caors::error result =
       test_registry_builder
           .type<string_parse_ambiguous_actor>("caors.test.meta.string_parse_ambiguous_actor")
-          .method("select", static_cast<int (string_parse_ambiguous_actor::*)(int)>(
-                                &string_parse_ambiguous_actor::select))
-          .method("select", static_cast<int (string_parse_ambiguous_actor::*)(bool)>(
-                                &string_parse_ambiguous_actor::select))
+          .method<static_cast<int (string_parse_ambiguous_actor::*)(int)>(
+              &string_parse_ambiguous_actor::select)>("select")
+          .method<static_cast<int (string_parse_ambiguous_actor::*)(bool)>(
+              &string_parse_ambiguous_actor::select)>("select")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -1010,9 +1009,9 @@ TEST_CASE("meta - method string parse conversion works through value arguments",
   const caors::error result =
       test_registry_builder
           .type<string_parse_conversion_actor>("caors.test.meta.string_parse_conversion_actor")
-          .method("take_int", &string_parse_conversion_actor::take_int)
-          .method("take_bool", &string_parse_conversion_actor::take_bool)
-          .method("take_double", &string_parse_conversion_actor::take_double)
+          .method<&string_parse_conversion_actor::take_int>("take_int")
+          .method<&string_parse_conversion_actor::take_bool>("take_bool")
+          .method<&string_parse_conversion_actor::take_double>("take_double")
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
@@ -1053,10 +1052,10 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   const caors::error actor_result =
       test_registry_builder
           .type<string_parse_extended_actor>("caors.test.meta.string_parse_extended_actor")
-          .method("take_label", &string_parse_extended_actor::take_label)
-          .method("take_guid", &string_parse_extended_actor::take_guid)
-          .method("take_type_guid", &string_parse_extended_actor::take_type_guid)
-          .method("take_state", &string_parse_extended_actor::take_state)
+          .method<&string_parse_extended_actor::take_label>("take_label")
+          .method<&string_parse_extended_actor::take_guid>("take_guid")
+          .method<&string_parse_extended_actor::take_type_guid>("take_type_guid")
+          .method<&string_parse_extended_actor::take_state>("take_state")
           .commit();
   REQUIRE((actor_result == caors::error{} ||
            actor_result == caors::meta::registration_errc::duplicate_id));
@@ -1128,7 +1127,7 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
   const caors::error actor_result = test_registry_builder
                                         .type<custom_argument_conversion_actor>(
                                             "caors.test.meta.custom_argument_conversion_actor")
-                                        .method("take", &custom_argument_conversion_actor::take)
+                                        .method<&custom_argument_conversion_actor::take>("take")
                                         .commit();
   REQUIRE((actor_result == caors::error{} ||
            actor_result == caors::meta::registration_errc::duplicate_id));
@@ -1299,9 +1298,9 @@ TEST_CASE("借用实参保留移动来源且转换临时不能逃逸", "[meta][m
   };
   caors::meta::registry_builder registry_builder;
   REQUIRE(registry_builder.type<host>("local.argument_frame")
-              .method("remember", &host::remember)
-              .method("current", &host::current)
-              .method("take", &host::take)
+              .method<&host::remember>("remember")
+              .method<&host::current>("current")
+              .method<&host::take>("take")
               .commit()
               .ok());
   const auto registry_owner = registry_builder.build().value();
@@ -1396,32 +1395,32 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
     meta::registry_builder registry_builder;
     auto builder = registry_builder.type<sample>("local.overload_order");
     if (reverse) {
-      builder.method("edit", &sample::consume)
-          .method("edit", &sample::inspect)
-          .method("edit", &sample::mutate)
-          .method("read", &sample::read_const)
-          .method("read", &sample::read)
-          .method("number", &sample::exact)
-          .method("number", &sample::real)
-          .method("number", &sample::wide);
+      builder.method<&sample::consume>("edit")
+          .method<&sample::inspect>("edit")
+          .method<&sample::mutate>("edit")
+          .method<&sample::read_const>("read")
+          .method<&sample::read>("read")
+          .method<&sample::exact>("number")
+          .method<&sample::real>("number")
+          .method<&sample::wide>("number");
     } else {
-      builder.method("edit", &sample::mutate)
-          .method("edit", &sample::inspect)
-          .method("edit", &sample::consume)
-          .method("read", &sample::read)
-          .method("read", &sample::read_const)
-          .method("number", &sample::wide)
-          .method("number", &sample::real)
-          .method("number", &sample::exact);
+      builder.method<&sample::mutate>("edit")
+          .method<&sample::inspect>("edit")
+          .method<&sample::consume>("edit")
+          .method<&sample::read>("read")
+          .method<&sample::read_const>("read")
+          .method<&sample::wide>("number")
+          .method<&sample::real>("number")
+          .method<&sample::exact>("number");
     }
     using meta::registration::parameter_name;
-    builder.method("cross", &sample::first, parameter_name("left"), parameter_name("right"))
-        .method("cross", &sample::second, parameter_name("left"), parameter_name("right"))
-        .method("named", &sample::first, parameter_name("left"), parameter_name("right"))
-        .method("named", &sample::second, parameter_name("right"), parameter_name("left"));
+    builder.method<&sample::first>("cross")(parameter_name("left"), parameter_name("right"))
+        .method<&sample::second>("cross")(parameter_name("left"), parameter_name("right"))
+        .method<&sample::first>("named")(parameter_name("left"), parameter_name("right"))
+        .method<&sample::second>("named")(parameter_name("right"), parameter_name("left"));
     builder
-        .method("reorder", &sample::mutable_left, parameter_name("left"), parameter_name("right"))
-        .method("reorder", &sample::readonly_left, parameter_name("right"), parameter_name("left"));
+        .method<&sample::mutable_left>("reorder")(parameter_name("left"), parameter_name("right"))
+        .method<&sample::readonly_left>("reorder")(parameter_name("right"), parameter_name("left"));
     REQUIRE(builder.commit().ok());
     const auto owner = registry_builder.build().value();
     const auto type = owner.resolve<sample>();

@@ -50,13 +50,15 @@ struct actor {
   float health = 100.0F;
 };
 
-builder.type<actor>("game.actor")
-    .property("id", &actor::id)
-    .property("health", &actor::health)
+auto status = builder.type<actor>("game.actor")
+    .property<&actor::id>("id")
+    .property<&actor::health>("health")
     .commit();
+if (status.failed())
+  return;
 ```
 
-getter / setter 属性使用成员函数指针注册。只提供 getter 时使用 `property_readonly()`：
+使用成员函数指针绑定 getter 和 setter。只读属性只传 getter，例如 `.property<&actor::health>("health")`。下面是读写属性的登记方式。
 
 ```cpp
 struct actor {
@@ -67,9 +69,11 @@ private:
   int health_ = 100;
 };
 
-builder.type<actor>("game.actor")
-    .property("health", &actor::health, &actor::set_health)
+auto status = builder.type<actor>("game.actor")
+    .property<&actor::health, &actor::set_health>("health")
     .commit();
+if (status.failed())
+  return;
 ```
 
 属性类型推导规则：
@@ -118,11 +122,13 @@ struct actor {
   int score() const { return health * 2; }
 };
 
-builder.type<actor>("game.actor")
-    .property("health", &actor::health)
-    .method("damage", &actor::damage)
-    .method("score", &actor::score)
+auto status = builder.type<actor>("game.actor")
+    .property<&actor::health>("health")
+    .method<&actor::damage>("damage")
+    .method<&actor::score>("score")
     .commit();
+if (status.failed())
+  return;
 ```
 
 使用 `meta::registry_builder` 时，`.method<&actor::damage>("damage")` 返回该声明的代理。
@@ -190,12 +196,13 @@ struct actor {
   int add(int left, int right) { return left + right; }
 };
 
-builder.type<actor>("game.actor")
-    .method("add", &actor::add,
-            caors::meta::registration::parameter_name("left"),
+auto status = builder.type<actor>("game.actor")
+    .method<&actor::add>("add")(caors::meta::registration::parameter_name("left"),
             caors::meta::registration::parameter_name("right"),
             caors::meta::registration::default_argument(8))
     .commit();
+if (status.failed())
+  return;
 
 auto registry = builder.build().value();
 actor instance{};
@@ -535,7 +542,8 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `valid()`：判断视图是否仍有效。
 - `name()` / `get_type()`：查询属性声明类型信息。`get_type()` 返回 `meta::type`。
 - `get_type().capability<C>()` 查询声明类型的能力，例如通过 `cap::sequence` 的 `element_type()` 查询元素。
-- `offset()` / `size()` / `alignment()` / `writable()`：查询属性布局和可写性。
+- `size()`、`alignment()` 和 `writable()` 分别查询属性类型大小、对齐和可写性。
+- `offset()` 提供数据成员相对声明类的字节偏移。仅当宿主是可用 `T{}` 常量初始化且平凡可复制的标准布局聚合时计算，其他情况返回 0。首个成员的偏移也可能为 0，访问属性应使用属性接口。
 - 配置校验、编辑器提示和导入管线通过 `metadata().find<T>()` 查询各自的属性注解。
 - `try_get<T>()` / `try_set<T>()`：按静态类型读写属性。
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
@@ -640,9 +648,11 @@ if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
 
 ```cpp
 caors::meta::registry_builder builder;
-builder.type<actor>("game.actor")
-    .property("id", &actor::id)
+auto status = builder.type<actor>("game.actor")
+    .property<&actor::id>("id")
     .commit();
+if (status.failed())
+  return;
 auto registry = builder.build().value();
 auto reflected = registry.resolve<actor>();
 ```

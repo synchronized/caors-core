@@ -16,7 +16,6 @@
 
 #include <catch2/catch_all.hpp>
 
-#include <string_view>
 #include <type_traits>
 #include <typeinfo>
 
@@ -32,18 +31,33 @@ static_assert(!registry_lookup_key<std::type_info>);
 struct registration_actor final {
   int value = 0;
 
+  int get_value() const { return value; }
   void set_value(int next) { value = next; }
 };
 
-template <typename Entry>
-concept accepts_property_entry =
-    requires(caors::meta::registry_builder& builder, const Entry& entry) {
-      builder.type<registration_actor>().property("value", &registration_actor::value, entry);
-    };
+template <typename Draft>
+concept runtime_property =
+    requires(Draft& draft, int registration_actor::* member) { draft.property("value", member); };
 
-static_assert(!accepts_property_entry<std::string_view>);
-static_assert(!accepts_property_entry<char[4]>);
-static_assert(accepts_property_entry<caors::serialization::field>);
+template <typename Draft>
+concept runtime_method = requires(Draft& draft, void (registration_actor::*method)(int)) {
+  draft.method("set_value", method);
+};
+
+template <typename Draft>
+concept runtime_readonly =
+    requires(Draft& draft) { draft.property_readonly("value", &registration_actor::get_value); };
+
+template <typename Draft>
+concept runtime_accessors = requires(Draft& draft) {
+  draft.property("value", &registration_actor::get_value, &registration_actor::set_value);
+};
+
+using actor_draft = caors::meta::registry_builder::type_registration<registration_actor>;
+static_assert(!runtime_property<actor_draft>);
+static_assert(!runtime_method<actor_draft>);
+static_assert(!runtime_readonly<actor_draft>);
+static_assert(!runtime_accessors<actor_draft>);
 
 struct registration_validate_type {
   int value = 0;
@@ -70,8 +84,8 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
 
   const caors::error status =
       test_registry_builder.type<registration_actor>("caors.test.registration.actor")
-          .property("value", &registration_actor::value, caors::serialization::field{})
-          .method("set_value", &registration_actor::set_value)
+          .property<&registration_actor::value>("value")(caors::serialization::field{})
+          .method<&registration_actor::set_value>("set_value")
           .metadata(caors::serialization::record{})
           .commit();
 
@@ -109,13 +123,13 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
   };
 
   REQUIRE(test_registry_builder.type<duplicate_actor>("caors.test.registration.duplicate")
-              .property("first", &duplicate_actor::first, caors::serialization::field{})
+              .property<&duplicate_actor::first>("first")(caors::serialization::field{})
               .metadata(caors::serialization::record{})
               .commit() == caors::error{});
 
   const caors::error duplicate_status =
       test_registry_builder.type<duplicate_actor>("caors.test.registration.duplicate")
-          .property("second", &duplicate_actor::second, caors::serialization::field{})
+          .property<&duplicate_actor::second>("second")(caors::serialization::field{})
           .metadata(caors::serialization::record{})
           .commit();
   REQUIRE(duplicate_status.failed());
@@ -147,7 +161,7 @@ TEST_CASE("registration - type builder validate does not publish type", "[regist
   caors::meta::registry_builder test_registry_builder;
   auto builder = test_registry_builder.type<registration_validate_type>(
       "caors.test.registration.validate_type");
-  builder.property("value", &registration_validate_type::value, caors::serialization::field{})
+  builder.property<&registration_validate_type::value>("value")(caors::serialization::field{})
       .metadata(caors::serialization::record{});
 
   REQUIRE(builder.validate().ok());
@@ -164,8 +178,8 @@ TEST_CASE("registration - type builder rejects repeated field annotations before
   auto builder = test_registry_builder.type<duplicate_field_annotation_actor>(
       "caors.test.registration.duplicate_field_annotation");
   builder
-      .property("value", &duplicate_field_annotation_actor::value, caors::serialization::field{},
-                caors::serialization::field{})
+      .property<&duplicate_field_annotation_actor::value>("value")(caors::serialization::field{},
+                                                                   caors::serialization::field{})
       .metadata(caors::serialization::record{});
 
   CHECK(builder.validate() == caors::meta::registration_errc::duplicate_component);
@@ -183,7 +197,7 @@ TEST_CASE("registration - type builder validate reports frozen registry", "[regi
 
   auto builder = registry_builder.type<registration_frozen_validate_type>(
       "caors.test.registration.frozen_validate");
-  builder.property("value", &registration_frozen_validate_type::value);
+  builder.property<&registration_frozen_validate_type::value>("value");
 
   const caors::error status = builder.validate();
   REQUIRE(status.failed());
@@ -276,7 +290,7 @@ TEST_CASE("索引分配失败保留草稿地址、编辑能力和已有声明", 
       meta::registry_builder builder{{&resource}};
       auto draft = builder.type<registration_validate_type>(id, name);
       const auto* address = resource.last_allocation;
-      draft.property("value", &registration_validate_type::value, serialization::field{})
+      draft.property<&registration_validate_type::value>("value")(serialization::field{})
           .metadata(serialization::record{});
       const auto before = resource.allocations;
       if (attempt) {
@@ -327,7 +341,7 @@ TEST_CASE("隐式登记无法提交时释放详情并恢复先前扩展", "[regi
     REQUIRE(builder.extend<registration_actor>().property("value", 23).commit().ok());
     REQUIRE_FALSE(builder.build());
     auto draft = builder.type<registration_actor>();
-    draft.property("value", &registration_actor::value);
+    draft.property<&registration_actor::value>("value");
     REQUIRE(draft.commit().ok());
     const auto generation = builder.build().value();
     const auto type = generation.resolve<registration_actor>();

@@ -83,9 +83,9 @@ template <std::size_t Index>
   const std::string_view type_name =
       make_type_name(name, "caors.benchmark.wrapper.property.", Index);
   return registry.type<sample_type>(type_name)
-      .property("member", &sample_type::member)
-      .property("accessor", &sample_type::get_accessor, &sample_type::set_accessor)
-      .property_readonly("readonly", &sample_type::get_readonly)
+      .template property<&sample_type::member>("member")
+      .template property<&sample_type::get_accessor, &sample_type::set_accessor>("accessor")
+      .template property<&sample_type::get_readonly>("readonly")
       .commit();
 }
 
@@ -97,9 +97,9 @@ template <std::size_t Index>
   std::array<char, 64> name{};
   const std::string_view type_name = make_type_name(name, "caors.benchmark.wrapper.method.", Index);
   return registry.type<sample_type>(type_name)
-      .method("add", static_cast<unary_method>(&sample_type::add))
-      .method("add", static_cast<binary_const_method>(&sample_type::add))
-      .method("reset", &sample_type::reset)
+      .template method<static_cast<unary_method>(&sample_type::add)>("add")
+      .template method<static_cast<binary_const_method>(&sample_type::add)>("add")
+      .template method<&sample_type::reset>("reset")
       .commit();
 }
 

@@ -17,24 +17,12 @@
 #include "caors/meta/property.h"
 #include "caors/meta/registration/detail/binding.h"
 #include "caors/meta/registration/detail/method_entry.h"
-#include "caors/meta/registration/detail/property.h"
 #include "caors/meta/registration/detail/proxy.h"
 #include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registration/extension_builder.h"
 #include "caors/meta/registry_ref.h"
 
 #include <type_traits>
-
-namespace caors::meta::registration::detail {
-template <typename Member> struct member_object_pointer_traits;
-
-template <typename Class, typename Property>
-struct member_object_pointer_traits<Property Class::*> {
-  using class_type = Class;
-  using property_type = Property;
-};
-
-} // namespace caors::meta::registration::detail
 
 namespace caors::meta {
 class registry_builder;
@@ -60,41 +48,6 @@ public:
       detail::registration_proxy<type_draft, detail::proxy_target::construction>;
   using enum_value_proxy = detail::registration_proxy<type_draft, detail::proxy_target::enum_value>;
 
-  /** @brief 登记数据成员。 */
-  template <typename Member> type_draft& property(std::string_view name, Member member) {
-    (void)add_property(name, member);
-    return *this;
-  }
-
-  /** @brief 将注解绑定到本次声明的成员。 */
-  template <typename Member, typename... Entries>
-    requires(std::is_member_object_pointer_v<Member> && sizeof...(Entries) > 0 &&
-             (!std::is_convertible_v<Entries, std::string_view> && ...))
-  type_draft& property(std::string_view name, Member member, Entries&&... entries) {
-    return add_property(name, member)(std::forward<Entries>(entries)...);
-  }
-
-  /** @brief 将读取和写入成员函数绑定为同一属性。 */
-  template <typename Getter, typename Setter>
-  type_draft& property(std::string_view name, Getter getter, Setter setter)
-    requires(std::is_member_function_pointer_v<Getter> && std::is_member_function_pointer_v<Setter>)
-  {
-    (void)declare_property(name, [&](string_name stored) {
-      return registration::detail::make_accessor_property_record<T>(stored, getter, setter,
-                                                                    pending_->resource());
-    });
-    return *this;
-  }
-
-  /** @brief 将读取成员函数绑定为只读属性。 */
-  template <typename Getter> type_draft& property_readonly(std::string_view name, Getter getter) {
-    (void)declare_property(name, [&](string_name stored) {
-      return registration::detail::make_readonly_property_record<T>(stored, getter,
-                                                                    pending_->resource());
-    });
-    return *this;
-  }
-
   /** @brief 注册自定义 factory。 */
   type_draft& factory(meta::construction::resource_factory_fn construct,
                       meta::construction::resource_destroy_fn destroy) {
@@ -107,24 +60,6 @@ public:
           *pending_->resource(), construct, destroy));
     }
     return *this;
-  }
-
-  /** @brief 运行时方法指针与模板绑定共用签名和注解校验。 */
-  template <typename Member, typename... Entries>
-    requires std::is_member_function_pointer_v<Member>
-  type_draft& method(std::string_view name, Member member, Entries&&... entries) {
-    if (!can_edit())
-      return *this;
-    auto stored = string_name::try_intern(name, status_);
-    if (status_.failed())
-      return *this;
-    auto record = detail::make_method_record<T>(stored, member, pending_->resource());
-    auto position = pending_->add_method_overload(std::move(record));
-    if (!position) {
-      status_ = position.error();
-      return *this;
-    }
-    return method_proxy{*this, *position}(std::forward<Entries>(entries)...);
   }
 
   /** @brief 预检本地声明及当前候选表的唯一性，不提前解析跨类型依赖。 */
@@ -193,7 +128,7 @@ public:
     const auto stored = string_name::try_intern(name, status_);
     if (status_.failed())
       return {*this, {}};
-    auto record = detail::make_method_record<T>(stored, Method, pending_->resource());
+    auto record = detail::make_method_record<Method>(stored, pending_->resource());
     const auto position = pending_->add_method_overload(std::move(record));
     if (!position) {
       status_ = position.error();
@@ -343,7 +278,7 @@ private:
   }
   template <typename, detail::proxy_target, typename> friend class detail::registration_proxy;
 
-  // 静态和运行期成员指针共用插入与注解路径，代理只记录本次插入的下标。
+  // 代理只记录本次插入的下标。
   template <typename Make> property_proxy declare_property(std::string_view name, Make&& make) {
     if (!can_edit())
       return {*this, 0};
@@ -356,16 +291,6 @@ private:
       return {*this, 0};
     }
     return {*this, *index};
-  }
-
-  template <typename Member>
-  property_proxy add_property(std::string_view name, Member member) {
-    using traits = registration::detail::member_object_pointer_traits<Member>;
-    static_assert(std::is_same_v<typename traits::class_type, T>,
-                  "Property member pointer owner must match builder type");
-    return declare_property(name, [&](string_name stored) {
-      return registration::detail::make_property_record(stored, member, pending_->resource());
-    });
   }
 
   template <typename Data> Data* install_data(type_id key, Data data) {

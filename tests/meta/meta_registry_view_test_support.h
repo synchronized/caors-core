@@ -12,16 +12,16 @@ namespace test_meta {
   return registry
       .type<registry_actor>(caors::stable_type_id{registry_actor_guid},
                             "caors.test.meta.registry_actor")
-      .property("id", &registry_actor::id)
-      .property("health", &registry_actor::health)
+      .property<&registry_actor::id>("id")
+      .property<&registry_actor::health>("health")
       .commit();
 }
 
 [[nodiscard]] inline caors::error register_view_actor(caors::meta::registry_builder& registry) {
   return registry
       .type<view_actor>(caors::stable_type_id{view_actor_guid}, "caors.test.meta.view_actor")
-      .property("id", &view_actor::id)
-      .property("health", &view_actor::health)
+      .property<&view_actor::id>("id")
+      .property<&view_actor::health>("health")
       .commit();
 }
 

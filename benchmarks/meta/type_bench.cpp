@@ -48,8 +48,8 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
   caors::meta::registry_builder primary_registry_builder{};
   if (primary_registry_builder
           .type<registry_lookup_primary_type>("caors.benchmark.registry.primary")
-          .property("value", &registry_lookup_primary_type::value, caors::serialization::field{})
-          .method("get_value", &registry_lookup_primary_type::get_value)
+          .property<&registry_lookup_primary_type::value>("value")(caors::serialization::field{})
+          .method<&registry_lookup_primary_type::get_value>("get_value")
           .metadata(caors::serialization::record{})
           .commit()
           .failed()) {
@@ -62,8 +62,8 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
 
   caors::meta::registry_builder frozen_registry_builder;
   if (frozen_registry_builder.type<registry_lookup_frozen_type>("caors.benchmark.registry.frozen")
-          .property("value", &registry_lookup_frozen_type::value, caors::serialization::field{})
-          .method("get_value", &registry_lookup_frozen_type::get_value)
+          .property<&registry_lookup_frozen_type::value>("value")(caors::serialization::field{})
+          .method<&registry_lookup_frozen_type::get_value>("get_value")
           .metadata(caors::serialization::record{})
           .commit()
           .failed()) {
