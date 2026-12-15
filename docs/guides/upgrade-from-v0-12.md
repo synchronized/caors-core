@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 
-# 从 v0.12.0 升级到开发版
+# 从 v0.12.0 升级到 v0.13.0
 
-适用于使用 v0.12.0 头文件、二进制或插件的宿主。当前工程版本号不能区分这些改动。
+适用于使用 v0.12.0 头文件、二进制或插件的宿主。请按 v0.13.0 的头文件和运行库一起升级。
 先固定同一个源码提交，清空独立构建目录中的旧包引用，再重编译全部调用方、运行时和插件。
 保留旧前缀以便整套回退。不可将新头文件和旧运行时混用。
 
@@ -12,7 +12,7 @@
 C++ 限定名变化不改变头文件路径或 CMake 目标。以 `caors::events` 为例，仍用该目标链接，
 源文件中的 `caors::events::connection` 改为 `caors::connection`。
 
-| v0.12.0 的 C++ 名称 | 开发版 |
+| v0.12.0 的 C++ 名称 | v0.13.0 |
 |---|---|
 | `caors::base::steady_clock`、`caors::base::error` | `caors::steady_clock`、`caors::error` |
 | `caors::core::byte_buffer`、`caors::memory::allocator<T>` | `caors::byte_buffer`、`caors::allocator<T>` |

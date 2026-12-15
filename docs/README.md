@@ -10,7 +10,7 @@
 
 - 初次接入：[构建安装](guides/build.md) → [运行示例](../examples/README.md) →
   [模块参考](reference/README.md) → [稳定性政策](reference/api-stability.md)。
-- 从已发布版本迁移到开发版请参阅[v0.12.0 升级指南](guides/upgrade-from-v0-12.md)。
+- 从 v0.12.0 迁移到 v0.13.0请参阅[v0.12.0 升级指南](guides/upgrade-from-v0-12.md)。
 - 升级现有游戏或插件可查阅[v0.10.0 至 v0.11 的 Jobs 升级指南](guides/upgrade-v0-11.md)或[v0.9.0 至 v0.10 的迁移对照](guides/upgrade-v0-10.md)。
 - 参与开发：[开发规范](guides/development.md) → [文档规范](../DOCUMENTATION_GUIDE.md) →
   [路线图](roadmap.md) → [相关计划](plans/README.md) → [测试组织](../tests/README.md)。
@@ -60,6 +60,8 @@ Math 的仓内实现与本机验证已完成，范围和结果见 [Math 仓内�
 按旧 API 查找仓内消费者和迁移条件，见[M00 逐声明审计](records/foundation-m00-api.md)。
 
 ## 当前版本
+
+[v0.13.0 基础库契约与诊断](versions/v0.13.0.md)正在进行[发布验收](records/2026-12-15-v0-13-0-acceptance.md)。
 
 当前发布 [v0.12.0 Jobs 扩展](versions/v0.12.0.md)，源码及公开复核证据见[验收记录](records/2026-12-13-v0-12-0-acceptance.md)。
 
