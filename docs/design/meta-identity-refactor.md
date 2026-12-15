@@ -128,7 +128,8 @@ builder.type<Player>(stable_id, "Player");
 | 统一声明、成员代理和批次 | [registry_builder](../../include/caors/meta/registry_builder.h)、[type_draft](../../include/caors/meta/registration/detail/type_draft.h) |
 | 原生描述与可选登记详情 | [type_record](../../include/caors/meta/detail/type/descriptor.h)、[type_details](../../src/caors/meta/detail/type/type_details.h) |
 | 记录所有权与三类键 | [type_store](../../src/caors/meta/detail/registry/type_store.cpp) |
-| 扩展应用、失败撤销、校验与发布 | [publish](../../src/caors/meta/detail/build/publish.cpp)、[registry_state](../../src/caors/meta/detail/registry/registry_state.cpp) |
+| 受限编辑、扩展应用与失败撤销 | [type_edit](../../src/caors/meta/detail/registration/type_edit.cpp)、[extension_transaction](../../src/caors/meta/detail/registration/extension_transaction.cpp) |
+| 发布顺序、跨记录校验与成员索引构建 | [publish](../../src/caors/meta/detail/build/publish.cpp)、[validation](../../src/caors/meta/detail/build/validation.cpp)、[member_index](../../src/caors/meta/detail/build/member_index.cpp) |
 | 派生索引和只读查询 | [runtime_index](../../src/caors/meta/detail/index/runtime_index.cpp)、[registry_query](../../src/caors/meta/detail/query/registry_query.cpp) |
 
 ### 运行结果

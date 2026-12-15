@@ -3,10 +3,13 @@
 
 #pragma once
 
-#include "../registry/type_store.h"
 #include "caors/containers/vector.h"
+#include "caors/meta/build_diagnostic.h"
+#include "caors/meta/detail/type_data.h"
 
 namespace caors::meta::detail {
+
+class type_store;
 
 struct indexed_owned_candidate {
   std::uint64_t owner_key;

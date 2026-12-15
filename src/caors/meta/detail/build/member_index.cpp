@@ -2,14 +2,14 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "../index/keys.h"
+#include "../registry/type_store.h"
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/detail/overload_set_data.h"
 #include "caors/meta/detail/property_data.h"
-#include "caors/meta/error.h"
-#include <algorithm>
-
 #include "caors/meta/detail/type/access.h"
+#include "caors/meta/error.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace caors::meta::detail {

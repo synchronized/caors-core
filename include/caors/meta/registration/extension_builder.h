@@ -8,6 +8,7 @@
 #include "caors/meta/cap/model.h"
 #include "caors/meta/detail/type_data.h"
 
+#include "caors/meta/registration/detail/binding.h"
 #include <memory>
 #include <variant>
 
@@ -72,16 +73,14 @@ public:
         return *this;
       }
     }
-    if constexpr (requires { C::validate(binding); }) {
-      if (!C::validate(binding)) {
-        status_ = registration_errc::invalid_argument;
-        return *this;
-      }
+    if (!registration::detail::valid_binding<C>(binding)) {
+      status_ = registration_errc::invalid_argument;
+      return *this;
     }
     auto owned = cap::detail::make_owned_capability(std::move(binding), resource_);
     const void* data = owned->data();
-    batch_->entries.emplace_back(
-        string_name{}, cap::detail::capability_data{key, data, std::move(owned)});
+    batch_->entries.emplace_back(string_name{},
+                                 cap::detail::capability_data{key, data, std::move(owned)});
     return *this;
   }
   /** @brief 由指定 Traits 或协议对 T 的默认 Traits 生成绑定。 */
@@ -103,8 +102,7 @@ public:
 private:
   friend class registry_builder;
   extension_builder(const std::shared_ptr<detail::extension_queue>& queue,
-                    const detail::type_descriptor& native,
-                    result<string_name> name,
+                    const detail::type_descriptor& native, result<string_name> name,
                     caors::memory_resource& resource)
       : queue_(queue), resource_(&resource),
         batch_(caors::make_unique<detail::extension_batch>(

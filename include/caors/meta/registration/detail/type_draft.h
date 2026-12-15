@@ -109,9 +109,9 @@ public:
       return *this;
     if (!construct || !destroy || !std::is_nothrow_destructible_v<T>) {
       status_ = {meta::registration_errc::invalid_type};
-    } else if (!pending_.add_construction(meta::detail::construction_data::make_resource_factory<T>(
-                   *pending_.resource(), construct, destroy))) {
-      status_ = {meta::registration_errc::duplicate_component};
+    } else {
+      (void)add_construction(meta::detail::construction_data::make_resource_factory<T>(
+          *pending_.resource(), construct, destroy));
     }
     return *this;
   }
@@ -260,8 +260,12 @@ public:
   }
   /** @brief 为本代安装完整协议绑定，覆盖固有绑定。重复登记同一协议返回错误。 */
   template <typename C> type_draft& capability(cap::binding<C> binding) {
-    if (can_edit())
-      status_ = registration::detail::add_binding(pending_, std::move(binding));
+    if (!can_edit())
+      return *this;
+    if (!registration::detail::valid_binding<C>(binding))
+      status_ = registration_errc::invalid_argument;
+    else
+      install_data(cap::contract_id<C>(), std::move(binding));
     return *this;
   }
   /** @brief 使用协议对 T 的默认适配或指定 Traits 构造完整绑定。 */
@@ -380,7 +384,7 @@ private:
   construction_proxy add_construction(detail::construction_data signature) {
     const auto index = pending_.add_construction(std::move(signature));
     if (!index) {
-      status_ = registration_errc::duplicate_component;
+      status_ = index.error();
       return {*this, 0};
     }
     return {*this, *index};

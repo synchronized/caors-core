@@ -25,6 +25,16 @@ TEST_CASE("meta type - zero argument constructor rejects non-default-constructib
 #include "meta_type_factory_test_support.h"
 
 using namespace caors::tests::meta_type_factory;
+TEST_CASE("meta type - duplicate resource factory rejects the whole draft", "[meta]") {
+  caors::meta::registry_builder registry;
+  auto draft = registry.type<custom_factory_type>("caors.test.type.duplicate_factory");
+  draft.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
+  draft.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
+  CHECK(draft.commit() == caors::meta::registration_errc::duplicate_component);
+  const auto owner = registry.build().value();
+  CHECK_FALSE((*owner).find_type<custom_factory_type>());
+}
+
 TEST_CASE("meta type - factory registers custom construction strategy", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   auto builder = test_registry_builder.type<custom_factory_type>("caors.test.type.factory_custom");
