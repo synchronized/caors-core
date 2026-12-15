@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <limits>
 #include <numeric>
+#include <type_traits>
+#include <utility>
 
 namespace caors::meta::detail {
 
@@ -33,11 +35,12 @@ result<method_position> method_store::add(method_record method) {
   // 所有可能失败的扩容都先于逻辑写入。代理用组号和组内序号，扩容后仍有效。
   const bool link = !next_.empty() || (!fresh && tail + 1 != pos);
   if (fresh && groups_.size() == groups_.capacity())
-    groups_.reserve(std::max<std::size_t>(1, groups_.size() * 2));
+    groups_.reserve(std::max<std::size_t>(2, groups_.size() * 2));
   if (link && next_.capacity() <= pos)
     next_.reserve(static_cast<std::size_t>(pos) + pos / 2 + 1);
+  // 小集合先精确增长，避免三个方法的常见布局在提交时再次收缩。
   if (records_.capacity() == pos)
-    records_.reserve(std::max<std::size_t>(1, records_.size() * 2));
+    records_.reserve(pos < 4 ? records_.size() + 1 : records_.size() * 2);
   records_.push_back(std::move(method));
   if (link && next_.empty()) {
     next_.resize(pos);
@@ -72,23 +75,42 @@ bool method_store::valid() const noexcept {
 }
 
 void method_store::finish() {
-  groups_.shrink_to_fit();
+  if (groups_.capacity() > 2)
+    groups_.shrink_to_fit();
   if (next_.empty()) {
     records_.shrink_to_fit();
   } else {
-    // 先备齐空间，再按组首次出现顺序和组内登记顺序移动。分配失败时草稿可重试。
-    caors::vector<method_record> ordered(records_.get_allocator());
+    // 所有分配先于下标改写，失败时草稿和代理仍可重试。
     caors::vector<std::uint32_t> empty_links(next_.get_allocator());
-    ordered.reserve(records_.size());
+    const bool compact = records_.size() < records_.capacity();
+    caors::vector<method_record> ordered(records_.get_allocator());
+    if (compact)
+      ordered.reserve(records_.size());
+
+    std::uint32_t dest = 0;
     for (auto& group : groups_) {
       auto i = group.first_;
-      group.first_ = static_cast<std::uint32_t>(ordered.size());
+      group.first_ = dest;
       for (std::uint32_t n = 0; n < group.count_; ++n) {
-        ordered.push_back(std::move(records_[i]));
-        i = next_[i];
+        // 需要收缩时直接按最终顺序搬入新空间，避免先收缩再重排。
+        if (compact)
+          ordered.push_back(std::move(records_[i]));
+        i = std::exchange(next_[i], dest++);
       }
     }
-    records_.swap(ordered);
+    if (compact) {
+      records_.swap(ordered);
+    } else {
+      // 容量恰好时，临时链已转成“原下标 → 目标下标”，逐环归位即可。
+      static_assert(std::is_nothrow_swappable_v<method_record>);
+      for (std::size_t i = 0; i < next_.size(); ++i) {
+        while (next_[i] != i) {
+          const auto target = next_[i];
+          std::swap(records_[i], records_[target]);
+          std::swap(next_[i], next_[target]);
+        }
+      }
+    }
     next_.swap(empty_links);
   }
   for (auto& group : groups_)

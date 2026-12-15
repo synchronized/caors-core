@@ -141,6 +141,34 @@ TEST_CASE("登记代理转发多条注解且保留声明归属", "[registration]
   CHECK_FALSE(values.find("idle")->metadata().find<int>());
 }
 
+TEST_CASE("交错的多个重载组按登记顺序归位且保留注解", "[registration]") {
+  caors::meta::registry_builder builder;
+  auto draft = builder.type<registration_actor>("test.cycles");
+  // 原顺序 a0 b0 c0 d0 a1 b1 c1 d1，整理时包含两个长度为三的置换环。
+  for (const auto name : {"a", "b", "c", "d"})
+    draft.method<&registration_actor::get_value>(name, static_cast<int>(name[0]));
+  for (const auto name : {"a", "b", "c", "d"})
+    draft.method<&registration_actor::set_value>(name, static_cast<int>(name[0]) + 1);
+  REQUIRE(draft.commit().ok());
+  auto registry = builder.build().value();
+  const auto groups = registry.resolve<registration_actor>().methods();
+  REQUIRE(groups.size() == 4);
+  for (std::size_t i = 0; i < groups.size(); ++i) {
+    const auto group = groups.at(i);
+    REQUIRE(group.name().view().size() == 1);
+    CHECK(group.name().view().front() == static_cast<char>('a' + i));
+    REQUIRE(group.overloads().size() == 2);
+    for (std::size_t j = 0; j < 2; ++j) {
+      const auto method = group.overloads().at(j);
+      CHECK(method.name() == group.name());
+      CHECK(method.parameter_count() == j);
+      const auto* label = method.metadata().find<int>();
+      REQUIRE(label);
+      CHECK(*label == 'a' + static_cast<int>(i + j));
+    }
+  }
+}
+
 TEST_CASE("registration - type builder registers reflected fields and serialization together",
           "[registration]") {
   caors::meta::registry_builder test_registry_builder;
@@ -359,6 +387,8 @@ TEST_CASE("交错重载整理失败可继续编辑并通过原代理添加注解
       auto set = draft.method<&registration_actor::set_value>("b");
       auto later = draft.method<&registration_actor::set_value>("a");
       draft.method<&registration_actor::get_value>("b");
+      draft.method<&registration_actor::get_value>("c");
+      draft.method<&registration_actor::get_value>("d");
       const auto before = resource.allocations;
       if (attempt) {
         resource.fail_at = before + attempt;
@@ -378,6 +408,8 @@ TEST_CASE("交错重载整理失败可继续编辑并通过原代理添加注解
       auto b = type.find_overloads("b");
       REQUIRE(a.overloads().size() == 2);
       REQUIRE(b.overloads().size() == 2);
+      CHECK(type.find_method("c"));
+      CHECK(type.find_method("d"));
       CHECK_FALSE(a.single());
       CHECK_FALSE(type.find_overloads("missing").single());
       CHECK(a.overloads().at(0).parameter_count() == 0);
