@@ -2,6 +2,8 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/type.h"
+#include "caors/meta/detail/overload_set_data.h"
+#include "caors/meta/detail/property_data.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/detail/type/resolve_native_type.h"
 #include "caors/meta/detail/type_data.h"
@@ -11,7 +13,7 @@
 #include "caors/meta/registry.h"
 #include "detail/method/access.h"
 #include "detail/property/access.h"
-#include "detail/registry/registry_state.h"
+#include "detail/query/member_query.h"
 
 namespace caors::meta {
 bool type::valid() const noexcept { return record_ != nullptr; }
@@ -98,8 +100,7 @@ property type::find_property(caors::string_name property_name, member_search sea
     return {};
 
   if (registry_) {
-    const auto* field =
-        detail::registry_access::state(*registry_)->index.find_property(id(), property_name);
+    const auto* field = detail::member_index(*registry_).find_property(id(), property_name);
     return field ? detail::property_access::make(
                        field->member, detail::type_access::make(registry_, field->declaring), field)
                  : property{};
@@ -133,8 +134,7 @@ overload_set type::find_method(caors::string_name method_name, member_search sea
   }
 
   if (search == member_search::include_bases && registry_ && !bases().empty()) {
-    const auto* entry =
-        detail::registry_access::state(*registry_)->index.find_method(id(), method_name);
+    const auto* entry = detail::member_index(*registry_).find_method(id(), method_name);
     return entry ? detail::method_access::make_set(
                        entry->member, detail::type_access::make(registry_, entry->declaring), entry)
                  : overload_set{};

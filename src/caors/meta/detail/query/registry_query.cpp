@@ -2,6 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "../registry/registry_state.h"
+#include "caors/meta/module.h"
+#include "caors/meta/registry_ref.h"
+#include "member_query.h"
 
 #include "caors/meta/cap/owned_object.h"
 #include "caors/meta/detail/type/access.h"
@@ -12,6 +15,35 @@
 #include <type_traits>
 
 namespace caors::meta {
+
+const detail::runtime_index& detail::member_index(const registry& owner) noexcept {
+  return registry_access::state(owner)->index;
+}
+
+caors::vector<type> registry_ref::types() const& {
+  caors::vector<type> result;
+  if (registry_) {
+    const auto& records = detail::registry_access::state(*registry_)->types;
+    result.reserve(records.size());
+    for (const auto& entry : records)
+      result.push_back(detail::type_access::make(registry_.get(), entry.second.get()));
+  }
+  return result;
+}
+
+meta::module registry_ref::find_module(std::string_view name) const& {
+  const auto key = string_name::find(name);
+  return key ? find_module(*key) : module{};
+}
+
+meta::module registry_ref::find_module(string_name name) const& {
+  if (!registry_ || !name)
+    return {};
+  const auto& modules = detail::registry_access::state(*registry_)->modules;
+  const auto found = modules.find(name);
+  return found == modules.end() ? module{} : module{registry_.get(), &found->second};
+}
+
 namespace {
 
 template <typename T>
@@ -31,7 +63,7 @@ caors::vector<type> cap::detail::owned_candidates(const type& owner, type_id key
   const auto* registry = meta::detail::type_access::registry_of(owner);
   if (!registry || !key)
     return result;
-  const auto& index = meta::detail::registry_access::state(*registry)->index;
+  const auto& index = meta::detail::member_index(*registry);
   auto matches = std::ranges::equal_range(index.candidates(), key.value(), {},
                                           &meta::detail::indexed_owned_candidate::owner_key);
   for (const auto& entry : matches)

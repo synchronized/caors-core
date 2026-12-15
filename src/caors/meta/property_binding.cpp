@@ -77,8 +77,8 @@ property::bind_host(typename basic_value_ref<Mutable>::host_ref host) const {
   if (!owner_.same_context_type(host_type)) {
     const auto* path = path_;
     if (!path || path->host != host_type.id()) {
-      const auto* state = detail::registry_access::state(*registry);
-      const auto* field = state->index.find_property(host_type.id(), name());
+
+      const auto* field = detail::member_index(*registry).find_property(host_type.id(), name());
       if (!field || field->member != property_)
         return {};
       path = field;
