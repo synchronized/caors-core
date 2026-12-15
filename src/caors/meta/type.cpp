@@ -11,7 +11,7 @@
 #include "caors/meta/registry.h"
 #include "detail/method/access.h"
 #include "detail/property/access.h"
-#include "detail/registry_state.h"
+#include "detail/registry/registry_state.h"
 
 namespace caors::meta {
 bool type::valid() const noexcept { return record_ != nullptr; }

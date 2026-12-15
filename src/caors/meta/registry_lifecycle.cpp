@@ -4,7 +4,7 @@
 #include "caors/memory/resource.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
-#include "detail/registry_state.h"
+#include "detail/registry/registry_state.h"
 
 namespace caors::meta {
 

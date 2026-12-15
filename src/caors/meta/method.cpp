@@ -6,7 +6,7 @@
 #include "caors/meta/detail/overload_set_data.h"
 #include "detail/method/access.h"
 #include "caors/meta/detail/type/access.h"
-#include "detail/member_address.h"
+#include "detail/query/member_address.h"
 
 #include <optional>
 #include <utility>

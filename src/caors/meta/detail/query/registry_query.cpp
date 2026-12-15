@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "detail/registry_state.h"
+#include "../registry/registry_state.h"
 
 #include "caors/meta/cap/owned_object.h"
 #include "caors/meta/detail/type/access.h"

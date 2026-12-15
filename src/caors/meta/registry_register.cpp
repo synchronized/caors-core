@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/error.h"
-#include "detail/registry_state.h"
+#include "detail/registry/registry_state.h"
 
 #include "caors/meta/detail/type_data.h"
 #include "caors/meta/registry.h"

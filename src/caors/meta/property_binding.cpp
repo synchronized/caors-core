@@ -5,7 +5,7 @@
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/property.h"
 
-#include "detail/member_address.h"
+#include "detail/query/member_address.h"
 
 namespace caors::meta {
 namespace {

@@ -4,7 +4,7 @@
 #include "module_data.h"
 
 #include "caors/meta/error.h"
-#include "method/registration.h"
+#include "../method/registration.h"
 
 #include <algorithm>
 #include <utility>

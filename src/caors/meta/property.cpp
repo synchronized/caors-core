@@ -9,7 +9,7 @@
 #include "caors/meta/value/any_ref.h"
 
 #include "caors/meta/native_type_ops.h"
-#include "detail/member_address.h"
+#include "detail/query/member_address.h"
 
 #include <optional>
 #include <utility>

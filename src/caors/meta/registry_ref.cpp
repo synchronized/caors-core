@@ -5,7 +5,7 @@
 
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/module.h"
-#include "detail/registry_state.h"
+#include "detail/registry/registry_state.h"
 
 namespace caors::meta {
 type registry_ref::resolve(type source) const& {

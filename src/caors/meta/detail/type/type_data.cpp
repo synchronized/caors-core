@@ -8,8 +8,8 @@
 
 #include "caors/memory/resource.h"
 #include "caors/meta/detail/property_data.h"
-#include "method/registration.h"
-#include "type/type_details.h"
+#include "../method/registration.h"
+#include "type_details.h"
 
 #include <algorithm>
 #include <iterator>

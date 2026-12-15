@@ -3,7 +3,7 @@
 
 #include "caors/meta/module.h"
 #include "caors/meta/registry_builder.h"
-#include "detail/registry_state.h"
+#include "detail/registry/registry_state.h"
 
 namespace caors::meta {
 

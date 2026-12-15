@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/registry_builder.h"
-#include "detail/registry_state.h"
+#include "detail/registry/registry_state.h"
 
 namespace caors::meta {
 

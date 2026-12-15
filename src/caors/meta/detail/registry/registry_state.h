@@ -10,8 +10,8 @@
 #include "caors/meta/build_diagnostic.h"
 #include "caors/meta/detail/type_data.h"
 #include "caors/meta/registry.h"
-#include "index/runtime_index.h"
-#include "module_data.h"
+#include "../index/runtime_index.h"
+#include "../module/module_data.h"
 
 #include <atomic>
 #include <functional>
