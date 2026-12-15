@@ -41,11 +41,12 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   using namespace caors;
   using namespace caors::serialization;
   meta::registry_builder builder;
-  REQUIRE(builder.type<player>(player_id)
-                    .polymorphic_as<base_part>()
-                    .property<&player::level, &player::set_level>("level")
-                    .metadata(record{record_policy::all})
-                    .commit().ok());
+  REQUIRE(builder.type<player>(caors::stable_type_id{player_id})
+              .polymorphic_as<base_part>()
+              .property<&player::level, &player::set_level>("level")
+              .metadata(record{record_policy::all})
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<owner>();
   auto facade = type.capability<contract>();

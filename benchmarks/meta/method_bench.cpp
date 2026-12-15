@@ -11,7 +11,7 @@
 
 namespace caors::benchmarks {
 
-void benchmark_method_calls(caors::meta::registry& registry, std::size_t iterations) {
+void benchmark_method_calls(const caors::meta::registry& registry, std::size_t iterations) {
   benchmark_actor actor{7, 95.5F, true, "Ada"};
   const caors::meta::type type = registry.find_type<benchmark_actor>();
   const auto instance = caors::meta::make_any_ref(type, actor);
@@ -27,9 +27,13 @@ void benchmark_method_calls(caors::meta::registry& registry, std::size_t iterati
 
   int left = 3;
   int right = 5;
-  const std::array<caors::argument, 2> argument_refs{caors::arg(left), caors::arg(right)};
+  const std::array<caors::argument, 2> argument_refs{
+      caors::arg(caors::meta::make_any_ref(caors::meta::resolve<decltype(left)>(registry), left)),
+      caors::arg(
+          caors::meta::make_any_ref(caors::meta::resolve<decltype(right)>(registry), right))};
   int unary = 3;
-  const std::array<caors::argument, 1> unary_arguments{caors::arg(unary)};
+  const std::array<caors::argument, 1> unary_arguments{caors::arg(
+      caors::meta::make_any_ref(caors::meta::resolve<decltype(unary)>(registry), unary))};
   caors::meta::argument_match_options default_options{};
   default_options.allow_default_arguments = true;
   caors::meta::argument_match_options conversion_options{};
@@ -125,12 +129,14 @@ void benchmark_method_calls(caors::meta::registry& registry, std::size_t iterati
     }
   }
 
-
   {
     CTRACK_NAME("meta.method.lookup_pack_arguments");
     for (std::size_t index = 0; index < iterations; ++index) {
       const auto result = instance.get_type().find_method("sum").invoke(
-          instance, std::array{caors::arg(left), caors::arg(right)});
+          instance, std::array{caors::arg(caors::meta::make_any_ref(
+                                   caors::meta::resolve<decltype(left)>(registry), left)),
+                               caors::arg(caors::meta::make_any_ref(
+                                   caors::meta::resolve<decltype(right)>(registry), right))});
       const int* value = result.try_get<int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }

@@ -8,9 +8,9 @@
 #include "caors/identity/type_id.h"
 #include "caors/memory/default_resource.h"
 #include "caors/meta/cap/detail/capability_storage.h"
-#include "caors/meta/detail/type/parent_cast_ops.h"
 #include "caors/meta/detail/type/descriptor.h"
 #include "caors/meta/detail/type/descriptor_fwd.h"
+#include "caors/meta/detail/type/parent_cast_ops.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 
@@ -48,13 +48,12 @@ struct nested_type_data {
  * 类型注册 builder 会在调用模块中构造临时记录，因此共享库构建必须导出其非模板操作。记录最终
  * 仍由 CAORS runtime 接管，调用方不应直接依赖该 detail 类型。
  */
-struct CAORS_API type_data {
+struct CAORS_API type_data : type_record {
   type_id id{};
   string_name name{};
-  caors::guid guid{};
-  const type_descriptor* descriptor{};
+  stable_type_id stable_id{};
 
-  type_data() = default;
+  type_data() noexcept : type_record{nullptr, this} {}
   type_data(type_id type_key, string_name type_name, caors::memory_resource* resource = nullptr);
   type_data(const type_data& other) = delete;
   type_data& operator=(const type_data& other) = delete;
@@ -64,17 +63,12 @@ struct CAORS_API type_data {
 
   [[nodiscard]] std::span<const parent_cast_ops> bases() const noexcept;
   [[nodiscard]] error add_base(parent_cast_ops base);
-  [[nodiscard]] type_id parent_id() const noexcept;
-  [[nodiscard]] const parent_cast_ops* parent_cast() const noexcept;
 
   [[nodiscard]] constexpr bool valid() const noexcept { return static_cast<bool>(id); }
   [[nodiscard]] constexpr caors::memory_resource* resource() const noexcept { return resource_; }
 
   /** @brief 将记录拥有的动态存储迁移到指定注册表资源。 */
   void rebind_resource(caors::memory_resource* resource);
-
-  void set_parent_id(type_id parent_id);
-  void set_parent_cast(parent_cast_ops cast);
 
   [[nodiscard]] bool members_valid() const noexcept;
   [[nodiscard]] error set_static_data(const type_descriptor* fallback) noexcept;
@@ -93,9 +87,10 @@ struct CAORS_API type_data {
   [[nodiscard]] std::span<const overload_set_data> methods() const noexcept;
   [[nodiscard]] const overload_set_data* find_method_ptr(string_name method_name) const noexcept;
   [[nodiscard]] method_data& method_at(method_position position);
-  [[nodiscard]] std::optional<method_position> add_method_overload(method_data method);
+  [[nodiscard]] result<method_position> add_method_overload(method_data method);
   [[nodiscard]] std::span<const nested_type_data> nested_types() const noexcept;
-  [[nodiscard]] const nested_type_data* find_nested_type_ptr(string_name nested_name) const noexcept;
+  [[nodiscard]] const nested_type_data*
+  find_nested_type_ptr(string_name nested_name) const noexcept;
   [[nodiscard]] bool contains_nested_type(type_id nested_id) const noexcept;
   [[nodiscard]] error add_nested_type(nested_type_data nested_type);
   [[nodiscard]] const void* find_capability(type_id key) const noexcept;

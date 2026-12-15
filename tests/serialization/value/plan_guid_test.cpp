@@ -16,12 +16,14 @@ namespace {
 auto guid_actor_plans() {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE(
-      types.type<codec_guid_actor>(caors::guid::literal("ec84573f-7cec-450b-af6f-747aed014cd7"))
-          .property<&codec_guid_actor::id>("id")
-          .property<&codec_guid_actor::type>("type")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
+  REQUIRE(types
+              .type<codec_guid_actor>(
+                  caors::stable_type_id::literal("ec84573f-7cec-450b-af6f-747aed014cd7"))
+              .property<&codec_guid_actor::id>("id")
+              .property<&codec_guid_actor::type>("type")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   return record_plans<codec_guid_actor>(types);
 }
 
@@ -114,8 +116,8 @@ TEST_CASE("持久类型身份沿用声明值，改名后在新注册代重新绑
   static_assert(id > persistent_id{});
   CHECK(std::hash<persistent_id>{}(id) == caors::guid_hash{}(actor_guid));
   registry_builder first, second, conflict;
-  REQUIRE(first.stable_type<persistent_actor>(id, "previous").commit().ok());
-  REQUIRE(second.stable_type<persistent_actor>(id, "current").commit().ok());
+  REQUIRE(first.type<persistent_actor>(id, "previous").commit().ok());
+  REQUIRE(second.type<persistent_actor>(id, "current").commit().ok());
   auto old = first.build().value();
   auto current = second.build().value();
   auto original = old.resolve(id);
@@ -127,8 +129,8 @@ TEST_CASE("持久类型身份沿用声明值，改名后在新注册代重新绑
   CHECK(current.owns(rebound));
   CHECK(rebound.stable_id() == id);
   CHECK(rebound.name() != original.name());
-  REQUIRE(conflict.stable_type<persistent_actor>(id).commit().ok());
-  CHECK(conflict.stable_type<competing_actor>(id).commit() == registration_errc::duplicate_guid);
+  REQUIRE(conflict.type<persistent_actor>(id).commit().ok());
+  CHECK(conflict.type<competing_actor>(id).commit() == registration_errc::duplicate_guid);
 }
 
 TEST_CASE("持久身份 Codec 使用原 GUID 标量且失败保留目标", "[serialization][stable]") {

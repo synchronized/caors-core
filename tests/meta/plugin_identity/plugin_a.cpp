@@ -9,16 +9,14 @@
 #include "caors/meta/registry_builder.h"
 
 CAORS_TEST_PLUGIN_EXPORT std::uint64_t caors_test_plugin_a_type_id() noexcept {
-  return caors::type_id_of<
-             caors::tests::plugin_identity::shared_plugin_type>()
-      .value();
+  return caors::type_id_of<caors::tests::plugin_identity::shared_plugin_type>().value();
 }
 
 CAORS_TEST_PLUGIN_EXPORT void
 caors_test_plugin_a_register_type(caors::meta::registry_builder* builder,
                                   caors::error* status) noexcept {
   using namespace caors::tests::plugin_identity;
-  *status = builder->type<shared_plugin_type>({}).commit();
+  *status = builder->type<shared_plugin_type>().commit();
   if (status->failed())
     return;
   *status = builder->extend<shared_plugin_type>()

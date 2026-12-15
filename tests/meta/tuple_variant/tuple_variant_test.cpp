@@ -11,12 +11,14 @@
 using namespace test_meta;
 
 TEST_CASE("meta - std pair property view exposes first and second values", "[meta]") {
-  caors::meta::registry registry;
-  REQUIRE(caors::meta::registration::type_<pair_holder>(registry, "caors.test.meta.pair_holder")
+  caors::meta::registry_builder registry_builder;
+  REQUIRE(registry_builder.type<pair_holder>("caors.test.meta.pair_holder")
               .property("value", &pair_holder::value)
               .commit()
               .ok());
 
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   auto reflected = registry.find_type("caors.test.meta.pair_holder");
   REQUIRE(reflected);
 
@@ -66,12 +68,14 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
 using namespace test_meta;
 
 TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
-  caors::meta::registry registry;
-  REQUIRE(caors::meta::registration::type_<tuple_holder>(registry, "caors.test.meta.tuple_holder")
+  caors::meta::registry_builder registry_builder;
+  REQUIRE(registry_builder.type<tuple_holder>("caors.test.meta.tuple_holder")
               .property("value", &tuple_holder::value)
               .commit()
               .ok());
 
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   auto reflected = registry.find_type("caors.test.meta.tuple_holder");
   REQUIRE(reflected);
 
@@ -80,8 +84,7 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
   CHECK(value.get_type().capability<caors::meta::cap::tuple>());
   CHECK(value.get_type().name() == "std.tuple<int,caors.string,float>");
 
-  tuple_holder instance{std::tuple<int, caors::string, float>{
-      7, caors::string{"seven"}, 1.5F}};
+  tuple_holder instance{std::tuple<int, caors::string, float>{7, caors::string{"seven"}, 1.5F}};
   auto tuple = value.get_ref(caors::meta::make_any_ref(reflected, instance))
                    .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
                    .value();
@@ -126,12 +129,14 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - std variant property view exposes active alternative", "[meta]") {
-  caors::meta::registry registry;
-  REQUIRE(caors::meta::registration::type_<variant_holder>(registry, "caors.test.meta.variant_holder")
+  caors::meta::registry_builder registry_builder;
+  REQUIRE(registry_builder.type<variant_holder>("caors.test.meta.variant_holder")
               .property("value", &variant_holder::value)
               .commit()
               .ok());
 
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   auto reflected = registry.find_type("caors.test.meta.variant_holder");
   REQUIRE(reflected);
 

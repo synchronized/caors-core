@@ -60,13 +60,19 @@ struct root {
 
 meta::registry_ref types() {
   meta::registry_builder b;
-  REQUIRE(b.type<root>(root_id).property<&root::get, &root::install>("branch").commit().ok());
-  REQUIRE(
-      b.type<branch>(branch_id).property<&branch::get, &branch::install>("leaf").commit().ok());
-  REQUIRE(b.type<leaf>(leaf_id)
-                    .property<&leaf::number>("number")
-                    .property<nullptr, &leaf::install>("write")
-                    .commit().ok());
+  REQUIRE(b.type<root>(caors::stable_type_id{root_id})
+              .property<&root::get, &root::install>("branch")
+              .commit()
+              .ok());
+  REQUIRE(b.type<branch>(caors::stable_type_id{branch_id})
+              .property<&branch::get, &branch::install>("leaf")
+              .commit()
+              .ok());
+  REQUIRE(b.type<leaf>(caors::stable_type_id{leaf_id})
+              .property<&leaf::number>("number")
+              .property<nullptr, &leaf::install>("write")
+              .commit()
+              .ok());
   return b.build().value();
 }
 
@@ -81,11 +87,12 @@ struct derived_leaf : first_base, leaf {};
 
 TEST_CASE("派生宿主按名定位非首基类的属性并调用只写 setter", "[meta][path]") {
   meta::registry_builder builder;
-  REQUIRE(builder.type<leaf>(leaf_id)
-                    .property<&leaf::number>("number")
-                    .property<nullptr, &leaf::install>("write")
-                    .commit().ok());
-  REQUIRE(builder.type<derived_leaf>(root_id).base<leaf>().commit().ok());
+  REQUIRE(builder.type<leaf>(caors::stable_type_id{leaf_id})
+              .property<&leaf::number>("number")
+              .property<nullptr, &leaf::install>("write")
+              .commit()
+              .ok());
+  REQUIRE(builder.type<derived_leaf>(caors::stable_type_id{root_id}).base<leaf>().commit().ok());
   const auto registry = builder.build().value();
   std::string log;
   derived_leaf object{{}, {4, &log}};
@@ -194,13 +201,18 @@ struct temporary_root {
 
 TEST_CASE("多级不可复制 getter 在读取和定位失败时都先析构子对象", "[meta][path]") {
   meta::registry_builder builder;
-  REQUIRE(
-      builder.type<temporary_root>(root_id).property<&temporary_root::parent>("parent").commit().ok());
-  REQUIRE(builder.type<temporary_parent>(branch_id)
-                    .property<&temporary_parent::child>("child")
-                    .commit().ok());
-  REQUIRE(
-      builder.type<temporary_child>(leaf_id).property<&temporary_child::get>("n").commit().ok());
+  REQUIRE(builder.type<temporary_root>(caors::stable_type_id{root_id})
+              .property<&temporary_root::parent>("parent")
+              .commit()
+              .ok());
+  REQUIRE(builder.type<temporary_parent>(caors::stable_type_id{branch_id})
+              .property<&temporary_parent::child>("child")
+              .commit()
+              .ok());
+  REQUIRE(builder.type<temporary_child>(caors::stable_type_id{leaf_id})
+              .property<&temporary_child::get>("n")
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   lifetime_state state;
   temporary_root root{&state};

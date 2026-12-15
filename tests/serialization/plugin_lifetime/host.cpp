@@ -51,7 +51,7 @@ bool schedule_load(caors::thread_pool& pool, decltype(&register_save) setup, loa
     std::cerr << "冻结注册代失败\n";
     return false;
   }
-  const auto player = registry->resolve(save_guid);
+  const auto player = registry->resolve(caors::stable_type_id{save_guid});
   ser::plan_set_builder builder{*registry};
   if (builder.add_root(player, ser::plan_operation::restore_into).failed())
     return false;

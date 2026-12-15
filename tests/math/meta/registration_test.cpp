@@ -18,8 +18,8 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   REQUIRE(caors::integration::register_math_types(another).ok());
   auto other = another.build().value();
   CHECK_FALSE(registry.resolve<glm::vec3>().same_context_type(other.resolve<glm::vec3>()));
-  CHECK(registry.resolve<glm::vec3>().same_context_type(
-      registry.resolve(caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"))));
+  CHECK(registry.resolve<glm::vec3>().same_context_type(registry.resolve(
+      caors::stable_type_id{caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56")})));
 
   const caors::meta::type vec3_type = registry.resolve<caors::math::vec3>();
   REQUIRE(vec3_type);
@@ -88,8 +88,7 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   REQUIRE(ray_type);
   CHECK(ray_type.name() == "caors.math.ray");
   CHECK(ray_type.properties().size() == 2);
-  CHECK(ray_type.find_property("origin").get_type().id() ==
-        caors::type_id_of<caors::math::vec3>());
+  CHECK(ray_type.find_property("origin").get_type().id() == caors::type_id_of<caors::math::vec3>());
   CHECK(ray_type.find_property("direction").get_type().id() ==
         caors::type_id_of<caors::math::vec3>());
 
@@ -121,7 +120,7 @@ TEST_CASE("数学类型重复或与已有 GUID 冲突时返回错误", "[math][m
   struct other_type {};
   caors::meta::registry_builder conflict;
   auto other = conflict.type<other_type>(
-      caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"), "other");
+      caors::stable_type_id::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"), "other");
   REQUIRE(other.commit().ok());
   CHECK(caors::integration::register_math_types(conflict).failed());
 }

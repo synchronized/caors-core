@@ -4,10 +4,11 @@
 #pragma once
 
 #include "caors/base/result.h"
-#include "caors/identity/type_id.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
 #include "caors/data/value.h"
+#include "caors/identity/stable_type_id.h"
+#include "caors/identity/type_id.h"
 #include "caors/memory/resource.h"
 
 #include <cstddef>
@@ -37,7 +38,7 @@ struct plan_error {
   std::optional<std::size_t> offset{};
   /** @brief 已知的原生类型及持久身份；未注册 GUID 的类型仍有原生 ID。 */
   caors::type_id native_type{};
-  caors::guid type_guid{};
+  caors::stable_type_id stable_id{};
   std::optional<plan_phase> phase{};
 };
 

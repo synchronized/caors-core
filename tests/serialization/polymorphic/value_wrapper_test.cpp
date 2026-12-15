@@ -22,17 +22,20 @@ TEST_CASE("冻结记录按获准派生类型的 GUID 采集并恢复独占字段
   namespace ser = caors::serialization;
   using player = polymorphic_value_player;
   caors::meta::registry_builder types;
-  REQUIRE(types.type<player>(player_guid)
-                    .polymorphic_as<polymorphic_value_actor>()
-                    .property<&player::level>("level")
-                    .property<&player::name>("name")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
-  REQUIRE(
-      types.type<owned_player_record>(caors::guid::literal("28e214af-82e0-4885-ad8b-220404bdc431"))
-          .property<&owned_player_record::owner>("owner")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
+  REQUIRE(types.type<player>(caors::stable_type_id{player_guid})
+              .polymorphic_as<polymorphic_value_actor>()
+              .property<&player::level>("level")
+              .property<&player::name>("name")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
+  REQUIRE(types
+              .type<owned_player_record>(
+                  caors::stable_type_id::literal("28e214af-82e0-4885-ad8b-220404bdc431"))
+              .property<&owned_player_record::owner>("owner")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto [plans, type] = record_plans<owned_player_record>(types);
   const auto plan = plans.find(type).value();
   owned_player_record source{caors::make_owned_as<polymorphic_value_actor, player>()};
@@ -69,17 +72,20 @@ TEST_CASE("不同注册代独立授权多态候选，拒绝载荷时保留原对
   using player = polymorphic_value_player;
   using owner = caors::owned_object<base>;
   caors::meta::registry_builder first, second;
-  REQUIRE(
-      first.type<isolated_player>(caors::guid::literal("c1244390-ac7e-4f40-bd43-641a81cc18d6"))
-          .polymorphic_as<base>()
-          .property<&isolated_player::score>("score")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
-  REQUIRE(second.type<player>(player_guid)
-                    .polymorphic_as<base>()
-                    .property<&player::level>("level")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+  REQUIRE(first
+              .type<isolated_player>(
+                  caors::stable_type_id::literal("c1244390-ac7e-4f40-bd43-641a81cc18d6"))
+              .polymorphic_as<base>()
+              .property<&isolated_player::score>("score")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
+  REQUIRE(second.type<player>(caors::stable_type_id{player_guid})
+              .polymorphic_as<base>()
+              .property<&player::level>("level")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto [first_plans, first_type] = record_plans<owner>(first);
   auto [second_plans, second_type] = record_plans<owner>(second);
   const auto plan = first_plans.find(first_type).value();

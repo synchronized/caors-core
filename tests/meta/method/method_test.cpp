@@ -22,10 +22,10 @@ TEST_CASE("方法匹配失败可查询，已调用的游戏方法原样传播异
   struct actor {
     void run() { throw game_error{}; }
   };
-  meta::registry registry;
-  REQUIRE(meta::registration::type_<actor>(registry, "game.actor")
-                    .method("run", &actor::run)
-                    .commit().ok());
+  meta::registry_builder registry_builder;
+  REQUIRE(registry_builder.type<actor>("game.actor").method("run", &actor::run).commit().ok());
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   const auto type = registry.find_type<actor>();
   actor object;
   const auto host = meta::make_any_ref(type, object);
@@ -33,8 +33,10 @@ TEST_CASE("方法匹配失败可查询，已调用的游戏方法原样传播异
   const auto method = group.single();
   REQUIRE(method);
   int extra{};
-  std::array args{meta::arg(extra)};
-  CHECK(method.invoke(host, args).failure_reason() == meta::invoke_failure_reason::argument_mismatch);
+  std::array args{caors::arg(
+      caors::meta::make_any_ref(caors::meta::resolve<decltype(extra)>(*registry_owner), extra))};
+  CHECK(method.invoke(host, args).failure_reason() ==
+        meta::invoke_failure_reason::argument_mismatch);
   CHECK_THROWS_AS(method.invoke(host), game_error);
   CHECK_THROWS_AS(group.invoke(host), game_error);
 }
@@ -65,9 +67,8 @@ TEST_CASE("方法记录移动后仍拥有大捕获，签名查询不调用目标
 }
 
 TEST_CASE("meta - class builder rejects duplicate method signatures", "[meta]") {
-  caors::meta::registry test_registry;
-  CHECK(caors::meta::registration::type_<duplicate_method_actor>(test_registry,
-                                                           "caors.test.meta.duplicate_method_actor")
+  caors::meta::registry_builder test_registry_builder;
+  CHECK(test_registry_builder.type<duplicate_method_actor>("caors.test.meta.duplicate_method_actor")
             .method("update", &duplicate_method_actor::first)
             .method("update", &duplicate_method_actor::second)
             .commit() == caors::meta::registration_errc::duplicate_method);
@@ -80,8 +81,11 @@ TEST_CASE("meta - class builder rejects duplicate method signatures", "[meta]") 
 using namespace test_meta;
 using namespace caors::tests::meta_method;
 TEST_CASE("meta - method view describes member function signatures", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::meta::type reflected = require_method_type(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  register_method_type(test_registry_builder);
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
+  const caors::meta::type reflected = test_registry.find_type("caors.test.meta.method_actor");
 
   CHECK(reflected.methods().size() == 3);
 
@@ -115,15 +119,19 @@ TEST_CASE("方法签名按声明顺序区分值、可写引用、只读引用和
   struct sample {
     void update(int, float&, const int&, int&&) {}
   };
-  meta::registry registry;
-  REQUIRE(caors::meta::registration::type_<sample>(registry, "local.method_signature")
-                    .method("update", &sample::update)
-                    .commit().ok());
+  meta::registry_builder registry_builder;
+  REQUIRE(registry_builder.type<sample>("local.method_signature")
+              .method("update", &sample::update)
+              .commit()
+              .ok());
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   const auto method = require_method(registry.find_type("local.method_signature"), "update");
   const auto parameters = method.parameters();
   const std::array expected{
       meta::parameter_descriptor{caors::type_id_of<int>(), meta::parameter_mode::value},
-      meta::parameter_descriptor{caors::type_id_of<float>(), meta::parameter_mode::mutable_reference},
+      meta::parameter_descriptor{caors::type_id_of<float>(),
+                                 meta::parameter_mode::mutable_reference},
       meta::parameter_descriptor{caors::type_id_of<int>(), meta::parameter_mode::const_reference},
       meta::parameter_descriptor{caors::type_id_of<int>(), meta::parameter_mode::rvalue_reference}};
   REQUIRE(parameters.size() == expected.size());
@@ -132,10 +140,9 @@ TEST_CASE("方法签名按声明顺序区分值、可写引用、只读引用和
 }
 
 TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<overloaded_method_actor>(test_registry,
-                                                          "caors.test.meta.overloaded_method_actor")
+      test_registry_builder.type<overloaded_method_actor>("caors.test.meta.overloaded_method_actor")
           .method("update", static_cast<void (overloaded_method_actor::*)(int)>(
                                 &overloaded_method_actor::update))
           .method("update", static_cast<void (overloaded_method_actor::*)(float)>(
@@ -145,6 +152,8 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_method));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.overloaded_method_actor");
   REQUIRE(reflected);
@@ -176,12 +185,14 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
   overloaded_method_actor instance{10};
   auto object = caors::meta::make_any_ref(reflected, instance);
   int int_amount = 4;
-  std::array<caors::argument, 1> int_arguments{caors::arg(int_amount)};
+  std::array<caors::argument, 1> int_arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(int_amount)>(*test_registry_owner), int_amount))};
   CHECK(update.invoke(object, int_arguments).kind() == caors::meta::invoke_result_kind::void_value);
   CHECK(instance.value == 14);
 
   float float_amount = 2.0F;
-  std::array<caors::argument, 1> float_arguments{caors::arg(float_amount)};
+  std::array<caors::argument, 1> float_arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(float_amount)>(*test_registry_owner), float_amount))};
   CHECK(update.invoke(object, float_arguments).kind() ==
         caors::meta::invoke_result_kind::void_value);
   CHECK(instance.value == 16);
@@ -199,10 +210,10 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
 }
 
 TEST_CASE("meta - method set uses const context during invoke overload resolution", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<const_context_overload_actor>(
-          test_registry, "caors.test.meta.const_context_overload_actor")
+      test_registry_builder
+          .type<const_context_overload_actor>("caors.test.meta.const_context_overload_actor")
           .method("read", static_cast<int (const_context_overload_actor::*)()>(
                               &const_context_overload_actor::read))
           .method("read", static_cast<int (const_context_overload_actor::*)() const>(
@@ -210,6 +221,8 @@ TEST_CASE("meta - method set uses const context during invoke overload resolutio
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.const_context_overload_actor");
   REQUIRE(reflected);
@@ -238,15 +251,19 @@ TEST_CASE("meta - method set uses const context during invoke overload resolutio
 using namespace test_meta;
 using namespace caors::tests::meta_method;
 TEST_CASE("meta - method view invokes mutable and const member functions", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::meta::type reflected = require_method_type(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  register_method_type(test_registry_builder);
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
+  const caors::meta::type reflected = test_registry.find_type("caors.test.meta.method_actor");
   const caors::meta::method add = require_method(reflected, "add");
   const caors::meta::method score = require_method(reflected, "score");
 
   method_actor instance{3};
   auto object = caors::meta::make_any_ref(reflected, instance);
   int amount = 4;
-  std::array<caors::argument, 1> arguments{caors::arg(amount)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(amount)>(*test_registry_owner), amount))};
 
   CHECK(add.invoke(object, arguments).kind() == caors::meta::invoke_result_kind::void_value);
   CHECK(instance.value == 7);
@@ -265,13 +282,15 @@ TEST_CASE("meta - method view invokes mutable and const member functions", "[met
 }
 
 TEST_CASE("meta - method view invokes rvalue reference parameters through arguments", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<rvalue_method_actor>(
-                                  test_registry, "caors.test.meta.rvalue_method_actor")
-                                  .method("take", &rvalue_method_actor::take)
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder.type<rvalue_method_actor>("caors.test.meta.rvalue_method_actor")
+          .method("take", &rvalue_method_actor::take)
+          .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_method));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.rvalue_method_actor");
   REQUIRE(reflected);
@@ -282,28 +301,33 @@ TEST_CASE("meta - method view invokes rvalue reference parameters through argume
   auto object = caors::meta::make_any_ref(reflected, instance);
 
   int lvalue = 12;
-  std::array<caors::meta::argument, 1> lvalue_arguments{caors::meta::arg(lvalue)};
+  std::array<caors::meta::argument, 1> lvalue_arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(lvalue)>(*test_registry_owner), lvalue))};
   CHECK_FALSE(take.invoke(object, lvalue_arguments));
   CHECK(instance.value == 0);
 
   auto movable = 21;
-  std::array<caors::meta::argument, 1> rvalue_arguments{caors::meta::move_arg(movable)};
+  std::array<caors::meta::argument, 1> rvalue_arguments{
+      caors::meta::argument::move(caors::meta::make_any_ref(
+          caors::meta::resolve<decltype(movable)>(*test_registry_owner), movable))};
   CHECK(take.invoke(object, rvalue_arguments).kind() ==
         caors::meta::invoke_result_kind::void_value);
   CHECK(instance.value == 21);
 }
 
 TEST_CASE("meta - method invoke result preserves void value and reference returns", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<invoke_result_actor>(
-                                  test_registry, "caors.test.meta.invoke_result_actor")
-                                  .method("set", &invoke_result_actor::set)
-                                  .method("score", &invoke_result_actor::score)
-                                  .method("ref", &invoke_result_actor::ref)
-                                  .method("cref", &invoke_result_actor::cref)
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder.type<invoke_result_actor>("caors.test.meta.invoke_result_actor")
+          .method("set", &invoke_result_actor::set)
+          .method("score", &invoke_result_actor::score)
+          .method("ref", &invoke_result_actor::ref)
+          .method("cref", &invoke_result_actor::cref)
+          .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.invoke_result_actor");
   REQUIRE(reflected);
@@ -318,7 +342,8 @@ TEST_CASE("meta - method invoke result preserves void value and reference return
   auto object = caors::meta::make_any_ref(reflected, instance);
 
   int next = 7;
-  std::array<caors::argument, 1> arguments{caors::arg(next)};
+  std::array<caors::argument, 1> arguments{caors::arg(
+      caors::meta::make_any_ref(caors::meta::resolve<decltype(next)>(*test_registry_owner), next))};
   const caors::meta::invoke_result set_result =
       reflected.find_method("set").invoke(object, arguments);
   REQUIRE(set_result);
@@ -351,14 +376,16 @@ TEST_CASE("meta - method invoke result preserves void value and reference return
 }
 
 TEST_CASE("meta - method default arguments require explicit match option", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<default_argument_actor>(
-                                  test_registry, "caors.test.meta.default_argument_actor")
-                                  .method("add", &default_argument_actor::add,
-                                          caors::meta::registration::default_argument(8))
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder.type<default_argument_actor>("caors.test.meta.default_argument_actor")
+          .method("add", &default_argument_actor::add,
+                  caors::meta::registration::default_argument(8))
+          .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.default_argument_actor");
   REQUIRE(reflected);
@@ -366,7 +393,8 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
   REQUIRE(add);
 
   int left = 5;
-  std::array<caors::argument, 1> arguments{caors::arg(left)};
+  std::array<caors::argument, 1> arguments{caors::arg(
+      caors::meta::make_any_ref(caors::meta::resolve<decltype(left)>(*test_registry_owner), left))};
   CHECK_FALSE(add.resolve(arguments));
   default_argument_actor instance{};
   CHECK_FALSE(add.invoke(caors::meta::make_any_ref(reflected, instance), arguments));
@@ -385,7 +413,8 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
   CHECK(instance.value == 13);
 
   default_argument_actor value_instance{};
-  std::array<caors::argument, 1> value_arguments{caors::arg(left)};
+  std::array<caors::argument, 1> value_arguments{caors::arg(
+      caors::meta::make_any_ref(caors::meta::resolve<decltype(left)>(*test_registry_owner), left))};
   CHECK_FALSE(add.invoke(caors::meta::make_any_ref(reflected, value_instance), value_arguments));
 
   const caors::meta::invoke_result value_result =
@@ -397,26 +426,29 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
 }
 
 TEST_CASE("meta - method default arguments reject mismatched values", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<default_argument_mismatch_actor>(
-                                  test_registry, "caors.test.meta.default_argument_mismatch_actor")
-                                  .method("add", &default_argument_mismatch_actor::add,
-                                          caors::meta::registration::default_argument(1.0F))
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder
+          .type<default_argument_mismatch_actor>("caors.test.meta.default_argument_mismatch_actor")
+          .method("add", &default_argument_mismatch_actor::add,
+                  caors::meta::registration::default_argument(1.0F))
+          .commit();
 
   CHECK(result == caors::meta::registration_errc::invalid_field);
 }
 
 TEST_CASE("meta - method named arguments require explicit match option", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<named_argument_actor>(
-                                  test_registry, "caors.test.meta.named_argument_actor")
-                                  .method("add", &named_argument_actor::add,
-                                          caors::meta::registration::parameter_name("left"),
-                                          caors::meta::registration::parameter_name("right"))
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder.type<named_argument_actor>("caors.test.meta.named_argument_actor")
+          .method("add", &named_argument_actor::add,
+                  caors::meta::registration::parameter_name("left"),
+                  caors::meta::registration::parameter_name("right"))
+          .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.named_argument_actor");
   REQUIRE(reflected);
@@ -426,8 +458,12 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
   int left = 5;
   int right = 8;
   std::array<caors::meta::named_argument, 2> arguments{
-      caors::meta::narg("right", right),
-      caors::meta::narg("left", left),
+      caors::meta::narg("right",
+                        caors::meta::make_any_ref(
+                            caors::meta::resolve<decltype(right)>(*test_registry_owner), right)),
+      caors::meta::narg("left",
+                        caors::meta::make_any_ref(
+                            caors::meta::resolve<decltype(left)>(*test_registry_owner), left)),
   };
   CHECK_FALSE(add.resolve(arguments));
 
@@ -449,7 +485,13 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
   const auto host = caors::meta::make_any_ref(reflected, instance);
   instance.value = -1;
   for (const char* bad_name : {"right", "missing"}) {
-    const std::array invalid{caors::meta::narg("right", right), caors::meta::narg(bad_name, left)};
+    const std::array invalid{
+        caors::meta::narg("right",
+                          caors::meta::make_any_ref(
+                              caors::meta::resolve<decltype(right)>(*test_registry_owner), right)),
+        caors::meta::narg(bad_name,
+                          caors::meta::make_any_ref(
+                              caors::meta::resolve<decltype(left)>(*test_registry_owner), left))};
     CHECK_FALSE(add.resolve(invalid, options));
     CHECK_FALSE(resolved.matches_arguments(invalid, options));
     CHECK(resolved.invoke(host, invalid, options).failure_reason() ==
@@ -459,17 +501,20 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
 }
 
 TEST_CASE("meta - method named arguments can use registered defaults", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<named_default_argument_actor>(
-                                  test_registry, "caors.test.meta.named_default_argument_actor")
-                                  .method("add", &named_default_argument_actor::add,
-                                          caors::meta::registration::parameter_name("left"),
-                                          caors::meta::registration::parameter_name("right"),
-                                          caors::meta::registration::parameter_name("scale"),
-                                          caors::meta::registration::default_argument(2))
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder
+          .type<named_default_argument_actor>("caors.test.meta.named_default_argument_actor")
+          .method("add", &named_default_argument_actor::add,
+                  caors::meta::registration::parameter_name("left"),
+                  caors::meta::registration::parameter_name("right"),
+                  caors::meta::registration::parameter_name("scale"),
+                  caors::meta::registration::default_argument(2))
+          .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.named_default_argument_actor");
   REQUIRE(reflected);
@@ -479,8 +524,12 @@ TEST_CASE("meta - method named arguments can use registered defaults", "[meta]")
   int left = 4;
   int right = 6;
   std::array<caors::meta::named_argument, 2> arguments{
-      caors::meta::narg("right", right),
-      caors::meta::narg("left", left),
+      caors::meta::narg("right",
+                        caors::meta::make_any_ref(
+                            caors::meta::resolve<decltype(right)>(*test_registry_owner), right)),
+      caors::meta::narg("left",
+                        caors::meta::make_any_ref(
+                            caors::meta::resolve<decltype(left)>(*test_registry_owner), left)),
   };
 
   caors::meta::argument_match_options options{};
@@ -498,17 +547,20 @@ TEST_CASE("meta - method named arguments can use registered defaults", "[meta]")
 }
 
 TEST_CASE("meta - method named defaults and string conversion compose explicitly", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<named_default_conversion_actor>(
-                                  test_registry, "caors.test.meta.named_default_conversion_actor")
-                                  .method("add", &named_default_conversion_actor::add,
-                                          caors::meta::registration::parameter_name("left"),
-                                          caors::meta::registration::parameter_name("right"),
-                                          caors::meta::registration::parameter_name("scale"),
-                                          caors::meta::registration::default_argument(2))
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder
+          .type<named_default_conversion_actor>("caors.test.meta.named_default_conversion_actor")
+          .method("add", &named_default_conversion_actor::add,
+                  caors::meta::registration::parameter_name("left"),
+                  caors::meta::registration::parameter_name("right"),
+                  caors::meta::registration::parameter_name("scale"),
+                  caors::meta::registration::default_argument(2))
+          .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.named_default_conversion_actor");
   REQUIRE(reflected);
@@ -518,8 +570,13 @@ TEST_CASE("meta - method named defaults and string conversion compose explicitly
   int left = 4;
   caors::string right{"6"};
   std::array<caors::meta::named_argument, 2> arguments{
-      caors::meta::move_narg("right", right),
-      caors::meta::narg("left", left),
+      caors::meta::named_argument{
+          caors::string_name::try_intern("right").value(),
+          caors::meta::argument::move(caors::meta::make_any_ref(
+              caors::meta::resolve<decltype(right)>(*test_registry_owner), right))},
+      caors::meta::narg("left",
+                        caors::meta::make_any_ref(
+                            caors::meta::resolve<decltype(left)>(*test_registry_owner), left)),
   };
 
   caors::meta::argument_match_options options{};
@@ -542,10 +599,10 @@ TEST_CASE("meta - method named defaults and string conversion compose explicitly
 }
 
 TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<default_argument_overload_actor>(
-          test_registry, "caors.test.meta.default_argument_overload_actor")
+      test_registry_builder
+          .type<default_argument_overload_actor>("caors.test.meta.default_argument_overload_actor")
           .method("choose", static_cast<int (default_argument_overload_actor::*)(int)>(
                                 &default_argument_overload_actor::choose))
           .method("choose",
@@ -555,6 +612,8 @@ TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.default_argument_overload_actor");
   REQUIRE(reflected);
@@ -562,7 +621,8 @@ TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[
   REQUIRE(choose);
 
   int value = 9;
-  std::array<caors::argument, 1> arguments{caors::arg(value)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(value)>(*test_registry_owner), value))};
   CHECK(choose.resolve(arguments));
 
   caors::meta::argument_match_options options{};
@@ -573,13 +633,15 @@ TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[
 }
 
 TEST_CASE("meta - method invoke result owns move-only by-value returns", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<move_only_return_actor>(
-                                  test_registry, "caors.test.meta.move_only_return_actor")
-                                  .method("make", &move_only_return_actor::make)
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder.type<move_only_return_actor>("caors.test.meta.move_only_return_actor")
+          .method("make", &move_only_return_actor::make)
+          .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.move_only_return_actor");
   REQUIRE(reflected);
@@ -587,7 +649,8 @@ TEST_CASE("meta - method invoke result owns move-only by-value returns", "[meta]
   REQUIRE(make);
 
   int value = 31;
-  std::array<caors::argument, 1> arguments{caors::arg(value)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(value)>(*test_registry_owner), value))};
   move_only_return_actor instance{};
   caors::meta::invoke_result invoke_result =
       make.invoke(caors::meta::make_any_ref(reflected, instance), arguments);
@@ -598,13 +661,15 @@ TEST_CASE("meta - method invoke result owns move-only by-value returns", "[meta]
 }
 
 TEST_CASE("meta - method invoke result diagnoses unsupported by-value returns", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<immovable_return_actor>(
-                                  test_registry, "caors.test.meta.immovable_return_actor")
-                                  .method("make", &immovable_return_actor::make)
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder.type<immovable_return_actor>("caors.test.meta.immovable_return_actor")
+          .method("make", &immovable_return_actor::make)
+          .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.immovable_return_actor");
   REQUIRE(reflected);
@@ -612,7 +677,8 @@ TEST_CASE("meta - method invoke result diagnoses unsupported by-value returns", 
   REQUIRE(make);
 
   int value = 41;
-  std::array<caors::argument, 1> arguments{caors::arg(value)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(value)>(*test_registry_owner), value))};
   immovable_return_actor instance{};
   const caors::meta::invoke_result invoke_result =
       make.invoke(caors::meta::make_any_ref(reflected, instance), arguments);
@@ -622,14 +688,17 @@ TEST_CASE("meta - method invoke result diagnoses unsupported by-value returns", 
 }
 
 TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<numeric_conversion_actor>(
-                                  test_registry, "caors.test.meta.numeric_conversion_actor")
-                                  .method("take_i64", &numeric_conversion_actor::take_i64)
-                                  .method("take_double", &numeric_conversion_actor::take_double)
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder
+          .type<numeric_conversion_actor>("caors.test.meta.numeric_conversion_actor")
+          .method("take_i64", &numeric_conversion_actor::take_i64)
+          .method("take_double", &numeric_conversion_actor::take_double)
+          .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.numeric_conversion_actor");
   REQUIRE(reflected);
@@ -637,7 +706,8 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
   REQUIRE(take_i64);
 
   int input = 17;
-  std::array<caors::argument, 1> arguments{caors::arg(input)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input)>(*test_registry_owner), input))};
   CHECK_FALSE(take_i64.resolve(arguments));
 
   caors::meta::argument_match_options options{};
@@ -656,7 +726,8 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
   const caors::meta::overload_set take_double = reflected.find_method("take_double");
   REQUIRE(take_double);
   float precise = 4.0F;
-  std::array<caors::argument, 1> floating_arguments{caors::arg(precise)};
+  std::array<caors::argument, 1> floating_arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(precise)>(*test_registry_owner), precise))};
   invoke_result = take_double.invoke(caors::meta::make_any_ref(reflected, instance),
                                      floating_arguments, options);
   REQUIRE(invoke_result.has_value());
@@ -666,13 +737,15 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
 }
 
 TEST_CASE("meta - method numeric safe conversion rejects narrowing", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::error result = caors::meta::registration::type_<numeric_narrowing_actor>(
-                                  test_registry, "caors.test.meta.numeric_narrowing_actor")
-                                  .method("take_i64", &numeric_narrowing_actor::take_i64)
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error result =
+      test_registry_builder.type<numeric_narrowing_actor>("caors.test.meta.numeric_narrowing_actor")
+          .method("take_i64", &numeric_narrowing_actor::take_i64)
+          .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.numeric_narrowing_actor");
   REQUIRE(reflected);
@@ -680,17 +753,19 @@ TEST_CASE("meta - method numeric safe conversion rejects narrowing", "[meta]") {
   REQUIRE(take_i64);
 
   double input = 17.0;
-  std::array<caors::argument, 1> arguments{caors::arg(input)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input)>(*test_registry_owner), input))};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
   CHECK_FALSE(take_i64.resolve(arguments, options));
 }
 
 TEST_CASE("meta - method numeric safe conversion keeps exact overload priority", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<numeric_conversion_overload_actor>(
-          test_registry, "caors.test.meta.numeric_conversion_overload_actor")
+      test_registry_builder
+          .type<numeric_conversion_overload_actor>(
+              "caors.test.meta.numeric_conversion_overload_actor")
           .method("select", static_cast<int (numeric_conversion_overload_actor::*)(int)>(
                                 &numeric_conversion_overload_actor::select))
           .method("select", static_cast<int (numeric_conversion_overload_actor::*)(long long)>(
@@ -698,6 +773,8 @@ TEST_CASE("meta - method numeric safe conversion keeps exact overload priority",
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.numeric_conversion_overload_actor");
   REQUIRE(reflected);
@@ -705,7 +782,8 @@ TEST_CASE("meta - method numeric safe conversion keeps exact overload priority",
   REQUIRE(select);
 
   int input = 7;
-  std::array<caors::argument, 1> arguments{caors::arg(input)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input)>(*test_registry_owner), input))};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
 
@@ -719,10 +797,11 @@ TEST_CASE("meta - method numeric safe conversion keeps exact overload priority",
 }
 
 TEST_CASE("meta - method numeric safe conversion reports overload ambiguity", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<numeric_conversion_ambiguous_actor>(
-          test_registry, "caors.test.meta.numeric_conversion_ambiguous_actor")
+      test_registry_builder
+          .type<numeric_conversion_ambiguous_actor>(
+              "caors.test.meta.numeric_conversion_ambiguous_actor")
           .method("select", static_cast<int (numeric_conversion_ambiguous_actor::*)(long long)>(
                                 &numeric_conversion_ambiguous_actor::select))
           .method("select", static_cast<int (numeric_conversion_ambiguous_actor::*)(double)>(
@@ -730,6 +809,8 @@ TEST_CASE("meta - method numeric safe conversion reports overload ambiguity", "[
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.numeric_conversion_ambiguous_actor");
   REQUIRE(reflected);
@@ -737,7 +818,8 @@ TEST_CASE("meta - method numeric safe conversion reports overload ambiguity", "[
   REQUIRE(select);
 
   int input = 7;
-  std::array<caors::argument, 1> arguments{caors::arg(input)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input)>(*test_registry_owner), input))};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
 
@@ -753,16 +835,18 @@ TEST_CASE("meta - method numeric safe conversion reports overload ambiguity", "[
 }
 
 TEST_CASE("meta - method string parse conversion requires explicit policy", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<string_parse_conversion_actor>(
-          test_registry, "caors.test.meta.string_parse_conversion_actor")
+      test_registry_builder
+          .type<string_parse_conversion_actor>("caors.test.meta.string_parse_conversion_actor")
           .method("take_int", &string_parse_conversion_actor::take_int)
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.string_parse_conversion_actor");
   REQUIRE(reflected);
@@ -770,7 +854,8 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   REQUIRE(take_int);
 
   caors::string input{"42"};
-  std::array<caors::argument, 1> arguments{caors::arg(input)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input)>(*test_registry_owner), input))};
   CHECK_FALSE(take_int.resolve(arguments));
 
   caors::meta::argument_match_options options{};
@@ -789,7 +874,8 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   const caors::meta::overload_set take_bool = reflected.find_method("take_bool");
   REQUIRE(take_bool);
   caors::string_name bool_input{"true"};
-  std::array<caors::argument, 1> bool_arguments{caors::arg(bool_input)};
+  std::array<caors::argument, 1> bool_arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(bool_input)>(*test_registry_owner), bool_input))};
   invoke_result =
       take_bool.invoke(caors::meta::make_any_ref(reflected, instance), bool_arguments, options);
   REQUIRE(invoke_result.has_value());
@@ -799,7 +885,8 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   const caors::meta::overload_set take_double = reflected.find_method("take_double");
   REQUIRE(take_double);
   std::string_view double_input{"3.5"};
-  std::array<caors::argument, 1> double_arguments{caors::arg(double_input)};
+  std::array<caors::argument, 1> double_arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(double_input)>(*test_registry_owner), double_input))};
   invoke_result =
       take_double.invoke(caors::meta::make_any_ref(reflected, instance), double_arguments, options);
   REQUIRE(invoke_result.has_value());
@@ -808,16 +895,18 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
 }
 
 TEST_CASE("meta - method temporary arguments use and rewind explicit scratch resource", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<string_parse_conversion_actor>(
-          test_registry, "caors.test.meta.string_parse_conversion_actor")
+      test_registry_builder
+          .type<string_parse_conversion_actor>("caors.test.meta.string_parse_conversion_actor")
           .method("take_int", &string_parse_conversion_actor::take_int)
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::overload_set take_int =
       test_registry.find_type("caors.test.meta.string_parse_conversion_actor")
           .find_method("take_int");
@@ -826,15 +915,16 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
   caors::tracking_resource upstream;
   caors::arena_resource scratch{64, &upstream};
   caors::string input{"42"};
-  std::array<caors::argument, 1> arguments{caors::arg(input)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input)>(*test_registry_owner), input))};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
   options.scratch_resource = &scratch;
 
   const std::size_t rewind_count = scratch.statistics().rewind_count;
   string_parse_conversion_actor instance{};
-  const auto host = caors::meta::make_any_ref(
-      test_registry.find_type<string_parse_conversion_actor>(), instance);
+  const auto host =
+      caors::meta::make_any_ref(test_registry.find_type<string_parse_conversion_actor>(), instance);
   REQUIRE(take_int.invoke(host, arguments, options).has_value());
   const auto warm = upstream.statistics();
   REQUIRE(take_int.invoke(host, arguments, options).has_value());
@@ -846,16 +936,18 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
 }
 
 TEST_CASE("meta - method string parse conversion rejects invalid text", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<string_parse_conversion_actor>(
-          test_registry, "caors.test.meta.string_parse_conversion_actor")
+      test_registry_builder
+          .type<string_parse_conversion_actor>("caors.test.meta.string_parse_conversion_actor")
           .method("take_int", &string_parse_conversion_actor::take_int)
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.string_parse_conversion_actor");
   REQUIRE(reflected);
@@ -863,7 +955,8 @@ TEST_CASE("meta - method string parse conversion rejects invalid text", "[meta]"
   REQUIRE(take_int);
 
   caors::string input{"not-number"};
-  std::array<caors::argument, 1> arguments{caors::arg(input)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input)>(*test_registry_owner), input))};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
   CHECK_FALSE(take_int.resolve(arguments, options));
@@ -876,10 +969,10 @@ TEST_CASE("meta - method string parse conversion rejects invalid text", "[meta]"
 }
 
 TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<string_parse_ambiguous_actor>(
-          test_registry, "caors.test.meta.string_parse_ambiguous_actor")
+      test_registry_builder
+          .type<string_parse_ambiguous_actor>("caors.test.meta.string_parse_ambiguous_actor")
           .method("select", static_cast<int (string_parse_ambiguous_actor::*)(int)>(
                                 &string_parse_ambiguous_actor::select))
           .method("select", static_cast<int (string_parse_ambiguous_actor::*)(bool)>(
@@ -887,6 +980,8 @@ TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.string_parse_ambiguous_actor");
   REQUIRE(reflected);
@@ -894,7 +989,8 @@ TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[
   REQUIRE(select);
 
   caors::string input{"1"};
-  std::array<caors::argument, 1> arguments{caors::arg(input)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input)>(*test_registry_owner), input))};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
 
@@ -910,16 +1006,18 @@ TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[
 }
 
 TEST_CASE("meta - method string parse conversion works through value arguments", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<string_parse_conversion_actor>(
-          test_registry, "caors.test.meta.string_parse_conversion_actor")
+      test_registry_builder
+          .type<string_parse_conversion_actor>("caors.test.meta.string_parse_conversion_actor")
           .method("take_int", &string_parse_conversion_actor::take_int)
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.string_parse_conversion_actor");
   REQUIRE(reflected);
@@ -927,7 +1025,8 @@ TEST_CASE("meta - method string parse conversion works through value arguments",
   REQUIRE(take_int);
 
   const auto input_1 = caors::string{"24"};
-  std::array<caors::argument, 1> arguments{caors::arg(input_1)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input_1)>(*test_registry_owner), input_1))};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
 
@@ -941,9 +1040,9 @@ TEST_CASE("meta - method string parse conversion works through value arguments",
 }
 
 TEST_CASE("meta - method string parse conversion supports named scalars and enum", "[meta]") {
-  caors::meta::registry test_registry;
-  auto enum_builder = caors::meta::registration::enum_<string_parse_state>(
-      test_registry, "caors.test.meta.string_parse_state");
+  caors::meta::registry_builder test_registry_builder;
+  auto enum_builder =
+      test_registry_builder.type<string_parse_state>("caors.test.meta.string_parse_state");
   enum_builder.value("idle", string_parse_state::idle)
       .value("running", string_parse_state::running)
       .value("on", string_parse_state::running);
@@ -952,8 +1051,8 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
            enum_result == caors::meta::registration_errc::duplicate_id));
 
   const caors::error actor_result =
-      caors::meta::registration::type_<string_parse_extended_actor>(
-          test_registry, "caors.test.meta.string_parse_extended_actor")
+      test_registry_builder
+          .type<string_parse_extended_actor>("caors.test.meta.string_parse_extended_actor")
           .method("take_label", &string_parse_extended_actor::take_label)
           .method("take_guid", &string_parse_extended_actor::take_guid)
           .method("take_type_guid", &string_parse_extended_actor::take_type_guid)
@@ -962,6 +1061,8 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   REQUIRE((actor_result == caors::error{} ||
            actor_result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.string_parse_extended_actor");
   REQUIRE(reflected);
@@ -973,7 +1074,9 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   caors::string label{"runtime.label"};
   const caors::meta::invoke_result label_result =
       reflected.find_method("take_label")
-          .invoke(caors::meta::make_any_ref(reflected, instance), std::array{caors::arg(label)},
+          .invoke(caors::meta::make_any_ref(reflected, instance),
+                  std::array{caors::arg(caors::meta::make_any_ref(
+                      caors::meta::resolve<decltype(label)>(*test_registry_owner), label))},
                   options);
   REQUIRE(label_result.has_value());
   REQUIRE(label_result.try_get<int>() != nullptr);
@@ -983,7 +1086,9 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   const caors::string guid_text{"2f6d1f64-7a3a-4db2-9a2d-123456789abc"};
   const caors::meta::invoke_result guid_result =
       reflected.find_method("take_guid")
-          .invoke(caors::meta::make_any_ref(reflected, instance), std::array{caors::arg(guid_text)},
+          .invoke(caors::meta::make_any_ref(reflected, instance),
+                  std::array{caors::arg(caors::meta::make_any_ref(
+                      caors::meta::resolve<decltype(guid_text)>(*test_registry_owner), guid_text))},
                   options);
   REQUIRE(guid_result.has_value());
   CHECK(instance.guid.string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
@@ -992,37 +1097,44 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   const caors::meta::invoke_result type_guid_result =
       reflected.find_method("take_type_guid")
           .invoke(caors::meta::make_any_ref(reflected, instance),
-                  std::array{caors::arg(type_guid_text)}, options);
+                  std::array{caors::arg(caors::meta::make_any_ref(
+                      caors::meta::resolve<decltype(type_guid_text)>(*test_registry_owner),
+                      type_guid_text))},
+                  options);
   REQUIRE(type_guid_result.has_value());
   CHECK(instance.type.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 
   const caors::string state_text{"on"};
   const caors::meta::invoke_result state_result =
       reflected.find_method("take_state")
-          .invoke(caors::meta::make_any_ref(reflected, instance),
-                  std::array{caors::arg(state_text)}, options);
+          .invoke(
+              caors::meta::make_any_ref(reflected, instance),
+              std::array{caors::arg(caors::meta::make_any_ref(
+                  caors::meta::resolve<decltype(state_text)>(*test_registry_owner), state_text))},
+              options);
   REQUIRE(state_result.has_value());
   CHECK(instance.state == string_parse_state::running);
 }
 
 TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error source_result =
-      caors::meta::registration::type_<custom_argument_value>(test_registry,
-                                                        "caors.test.meta.custom_argument_value")
+      test_registry_builder.type<custom_argument_value>("caors.test.meta.custom_argument_value")
           .capability<caors::meta::cap::argument_conversion>({custom_argument_value_conversion})
           .commit();
   REQUIRE((source_result == caors::error{} ||
            source_result == caors::meta::registration_errc::duplicate_id));
 
-  const caors::error actor_result =
-      caors::meta::registration::type_<custom_argument_conversion_actor>(
-          test_registry, "caors.test.meta.custom_argument_conversion_actor")
-          .method("take", &custom_argument_conversion_actor::take)
-          .commit();
+  const caors::error actor_result = test_registry_builder
+                                        .type<custom_argument_conversion_actor>(
+                                            "caors.test.meta.custom_argument_conversion_actor")
+                                        .method("take", &custom_argument_conversion_actor::take)
+                                        .commit();
   REQUIRE((actor_result == caors::error{} ||
            actor_result == caors::meta::registration_errc::duplicate_id));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.custom_argument_conversion_actor");
   REQUIRE(reflected);
@@ -1057,17 +1169,18 @@ TEST_CASE("实参转换绑定验证来源和转换结果的注册代", "[meta][m
   namespace meta = caors::meta;
   using contract = meta::cap::argument_conversion;
   meta::registry_builder first, second;
-  REQUIRE(first.type<custom_argument_value>({})
-                    .capability<contract>({custom_argument_value_conversion})
-                    .commit().ok());
+  REQUIRE(first.type<custom_argument_value>()
+              .capability<contract>({custom_argument_value_conversion})
+              .commit()
+              .ok());
   const meta::cap::argument_conversion_ops wrong_result{
       &custom_argument_value_can_convert,
       [](const meta::argument&, meta::type) { return meta::make_any<int>(23); }};
-  REQUIRE(
-      second.type<custom_argument_value>({}).capability<contract>({wrong_result}).commit().ok());
-  REQUIRE(second.type<custom_argument_conversion_actor>({})
-                    .method<&custom_argument_conversion_actor::take>("take")
-                    .commit().ok());
+  REQUIRE(second.type<custom_argument_value>().capability<contract>({wrong_result}).commit().ok());
+  REQUIRE(second.type<custom_argument_conversion_actor>()
+              .method<&custom_argument_conversion_actor::take>("take")
+              .commit()
+              .ok());
   auto a = first.build().value();
   auto b = second.build().value();
   auto source_a = a.resolve<custom_argument_value>();
@@ -1100,13 +1213,17 @@ TEST_CASE("实参转换绑定验证来源和转换结果的注册代", "[meta][m
 }
 
 TEST_CASE("meta - method invoke result reports direct call failures", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::meta::type reflected = require_method_type(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  register_method_type(test_registry_builder);
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
+  const caors::meta::type reflected = test_registry.find_type("caors.test.meta.method_actor");
   const caors::meta::method add = require_method(reflected, "add");
 
   method_actor instance{};
   float wrong = 1.0F;
-  std::array<caors::argument, 1> arguments{caors::arg(wrong)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(wrong)>(*test_registry_owner), wrong))};
   const caors::meta::invoke_result mismatch =
       add.invoke(caors::meta::make_any_ref(reflected, instance), arguments);
   CHECK_FALSE(mismatch);
@@ -1126,31 +1243,39 @@ TEST_CASE("meta - method invoke result reports direct call failures", "[meta]") 
 using namespace test_meta;
 using namespace caors::tests::meta_method;
 TEST_CASE("meta - method view rejects invalid calls", "[meta]") {
-  caors::meta::registry test_registry;
-  const caors::meta::type reflected = require_method_type(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  register_method_type(test_registry_builder);
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
+  const caors::meta::type reflected = test_registry.find_type("caors.test.meta.method_actor");
   const caors::meta::method add = require_method(reflected, "add");
   const caors::meta::method add_to = require_method(reflected, "add_to");
 
   method_actor instance{5};
   auto object = caors::meta::make_any_ref(reflected, instance);
   float wrong_argument = 2.0F;
-  std::array<caors::argument, 1> wrong_arguments{caors::arg(wrong_argument)};
+  std::array<caors::argument, 1> wrong_arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(wrong_argument)>(*test_registry_owner), wrong_argument))};
   CHECK_FALSE(add.invoke(object, wrong_arguments));
   CHECK(instance.value == 5);
 
   const method_actor& const_instance = instance;
   auto const_object = caors::meta::make_any_ref(reflected, std::as_const(const_instance));
   int amount = 3;
-  std::array<caors::argument, 1> arguments{caors::arg(amount)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(amount)>(*test_registry_owner), amount))};
   CHECK_FALSE(add.invoke(const_object, arguments));
   CHECK(instance.value == 5);
 
   const int readonly_target = 1;
-  std::array<caors::argument, 1> readonly_arguments{caors::carg(readonly_target)};
+  std::array<caors::argument, 1> readonly_arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(std::as_const(readonly_target))>(*test_registry_owner),
+      std::as_const(readonly_target)))};
   CHECK_FALSE(add_to.invoke(object, readonly_arguments));
 
   int target = 2;
-  std::array<caors::argument, 1> writable_arguments{caors::arg(target)};
+  std::array<caors::argument, 1> writable_arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(target)>(*test_registry_owner), target))};
   CHECK_FALSE(add_to.invoke(caors::meta::any_ref{}, writable_arguments));
   CHECK_FALSE(add_to.invoke(object, std::span<const caors::meta::argument>{}));
   CHECK_FALSE(add_to.invoke(object, wrong_arguments));
@@ -1172,19 +1297,26 @@ TEST_CASE("借用实参保留移动来源且转换临时不能逃逸", "[meta][m
     const int& current() const { return value; }
     int take(std::unique_ptr<int> item) { return *item; }
   };
-  caors::meta::registry registry;
-  REQUIRE(caors::meta::registration::type_<host>(registry, "local.argument_frame")
-                    .method("remember", &host::remember)
-                    .method("current", &host::current)
-                    .method("take", &host::take)
-                    .commit().ok());
+  caors::meta::registry_builder registry_builder;
+  REQUIRE(registry_builder.type<host>("local.argument_frame")
+              .method("remember", &host::remember)
+              .method("current", &host::current)
+              .method("take", &host::take)
+              .commit()
+              .ok());
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   const auto type = registry.find_type<host>();
   host object{};
   auto ref = caors::meta::make_any_ref(type, object);
   int small = 1;
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
-  auto rejected = type.find_method("remember").invoke(ref, std::array{caors::arg(small)}, options);
+  auto rejected = type.find_method("remember")
+                      .invoke(ref,
+                              std::array{caors::arg(caors::meta::make_any_ref(
+                                  caors::meta::resolve<decltype(small)>(*registry_owner), small))},
+                              options);
   CHECK(rejected.failure_reason() == caors::meta::invoke_failure_reason::unsupported_return_value);
   CHECK(object.calls == 0);
   auto read = type.find_method("current").invoke(ref);
@@ -1193,8 +1325,10 @@ TEST_CASE("借用实参保留移动来源且转换临时不能逃逸", "[meta][m
   CHECK_FALSE(read.ref());
   auto item = std::make_unique<int>(42);
   const auto take = type.find_method("take");
-  CHECK_FALSE(take.invoke(ref, std::array{caors::arg(item)}));
-  auto borrowed = caors::move_arg(item);
+  CHECK_FALSE(take.invoke(ref, std::array{caors::arg(caors::meta::make_any_ref(
+                                   caors::meta::resolve<decltype(item)>(*registry_owner), item))}));
+  auto borrowed = caors::meta::argument::move(
+      caors::meta::make_any_ref(caors::meta::resolve<decltype(item)>(*registry_owner), item));
   CHECK(item != nullptr);
   auto moved = take.invoke(ref, std::array{borrowed});
   REQUIRE(moved.try_get<int>());
@@ -1259,8 +1393,8 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
   };
   for (bool reverse : {false, true}) {
     CAPTURE(reverse);
-    meta::registry registry;
-    auto builder = caors::meta::registration::type_<sample>(registry, "local.overload_order");
+    meta::registry_builder registry_builder;
+    auto builder = registry_builder.type<sample>("local.overload_order");
     if (reverse) {
       builder.method("edit", &sample::consume)
           .method("edit", &sample::inspect)
@@ -1289,7 +1423,8 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
         .method("reorder", &sample::mutable_left, parameter_name("left"), parameter_name("right"))
         .method("reorder", &sample::readonly_left, parameter_name("right"), parameter_name("left"));
     REQUIRE(builder.commit().ok());
-    const auto type = builder.get();
+    const auto owner = registry_builder.build().value();
+    const auto type = owner.resolve<sample>();
     sample object;
     const auto host = meta::make_any_ref(type, object);
     auto invoke_as = [&](const meta::overload_set& methods, const auto& args, int expected,
@@ -1305,11 +1440,19 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
       CHECK(*dispatched.template try_get<int>() == expected);
     };
     int input = 0;
-    std::array writable{meta::arg(input)};
+    std::array writable{caors::arg(
+        caors::meta::make_any_ref(caors::meta::resolve<decltype(input)>(*owner), input))};
     const auto edit = type.find_method("edit");
     invoke_as(edit, writable, 1);
-    invoke_as(edit, std::array{meta::carg(input)}, 2);
-    invoke_as(edit, std::array{meta::move_arg(input)}, 3);
+    invoke_as(
+        edit,
+        std::array{caors::arg(caors::meta::make_any_ref(
+            caors::meta::resolve<decltype(std::as_const(input))>(*owner), std::as_const(input)))},
+        2);
+    invoke_as(edit,
+              std::array{caors::meta::argument::move(
+                  caors::meta::make_any_ref(caors::meta::resolve<decltype(input)>(*owner), input))},
+              3);
     meta::argument_match_options convert{};
     convert.conversion_policy = meta::argument_conversion_policy::numeric_safe;
     invoke_as(type.find_method("number"), writable, 6, convert);
@@ -1327,9 +1470,17 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
     meta::argument_match_options named{};
     named.allow_named_arguments = true;
     float right = 0;
-    const std::array reordered{meta::narg("right", right), meta::narg("left", input)};
+    const std::array reordered{
+        caors::meta::narg("right", caors::meta::make_any_ref(
+                                       caors::meta::resolve<decltype(right)>(*owner), right)),
+        caors::meta::narg("left", caors::meta::make_any_ref(
+                                      caors::meta::resolve<decltype(input)>(*owner), input))};
     invoke_as(type.find_method("reorder"), reordered, 9, named);
-    std::array both{meta::narg("right", input), meta::narg("left", input)};
+    std::array both{
+        caors::meta::narg("right", caors::meta::make_any_ref(
+                                       caors::meta::resolve<decltype(input)>(*owner), input)),
+        caors::meta::narg("left", caors::meta::make_any_ref(
+                                      caors::meta::resolve<decltype(input)>(*owner), input))};
     for (const auto key : {"cross", "named"}) {
       const auto methods = type.find_method(key);
       const auto before = object.calls;
@@ -1351,7 +1502,8 @@ TEST_CASE("冻结注册代按引用限定保留两个同名原生重载", "[meta
     int edit(const int& x) { return x; }
   };
   meta::registry_builder builder;
-  auto entry = builder.type<host>(caors::guid::literal("512f2ea5-7723-44ef-ac59-72581386051a"));
+  auto entry =
+      builder.type<host>(caors::stable_type_id::literal("512f2ea5-7723-44ef-ac59-72581386051a"));
   entry.method<static_cast<int (host::*)(const int&)>(&host::edit)>("edit");
   entry.method<static_cast<int (host::*)(int&)>(&host::edit)>("edit");
   REQUIRE(entry.commit().ok());
@@ -1384,7 +1536,8 @@ TEST_CASE("按名调用使用宿主权限和原生实参类别，在执行前检
   };
 
   meta::registry_builder types;
-  auto entry = types.type<actor>(caors::guid::literal("a5cb5e35-230c-4bbc-9306-d2f457cc23ec"));
+  auto entry =
+      types.type<actor>(caors::stable_type_id::literal("a5cb5e35-230c-4bbc-9306-d2f457cc23ec"));
   entry.method<static_cast<int (actor::*)(int&)>(&actor::edit)>("edit")
       .method<static_cast<int (actor::*)(int&&)>(&actor::edit)>("edit")
       .method<&actor::read>("read")

@@ -68,9 +68,10 @@ bool run_scene(decltype(&register_scene) setup, bool& unloaded) {
   auto registry = types.build();
   if (!registry)
     return failure("构建注册代失败");
-  auto player = registry->resolve(scene_player_guid);
+  auto player = registry->resolve(caors::stable_type_id{scene_player_guid});
   ser::plan_set_builder builder{*registry};
-  if (builder.add_root(player, ser::plan_operation::capture | ser::plan_operation::restore_into).failed())
+  if (builder.add_root(player, ser::plan_operation::capture | ser::plan_operation::restore_into)
+          .failed())
     return failure("登记存档根失败");
   auto plans = builder.build();
   if (!plans)
@@ -102,8 +103,7 @@ bool run_scene(decltype(&register_scene) setup, bool& unloaded) {
   auto run = scheduler.submit(*built);
   if (!run)
     return failure("提交作业图失败");
-  auto wait =
-      runtime.root_scope().spawn(integration::await_job(*run), caors::executor_ref{game});
+  auto wait = runtime.root_scope().spawn(integration::await_job(*run), caors::executor_ref{game});
   const bool waiting = game.poll() == 1 && wait && !wait->ready();
   game.close();
   jobs_queue.close();

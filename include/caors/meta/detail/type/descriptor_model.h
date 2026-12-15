@@ -5,10 +5,10 @@
 
 #include "caors/identity/stable_type_id.h"
 #include "caors/meta/cap/detail/intrinsic_bindings.h"
-#include "caors/meta/detail/type/native_ops_model.h"
-#include "caors/meta/detail/type/native_name.h"
 #include "caors/meta/detail/type/descriptor.h"
 #include "caors/meta/detail/type/descriptor_fwd.h"
+#include "caors/meta/detail/type/native_name.h"
+#include "caors/meta/detail/type/native_ops_model.h"
 
 #include <type_traits>
 
@@ -39,7 +39,7 @@ template <typename T> [[nodiscard]] const type_descriptor* type_descriptor_of() 
                                              value_move_assign_fn_of<type>()},
                                             cap::detail::intrinsic_bindings<type>(),
                                             &resolve_native_name<type>,
-                                            caors::declared_stable_type_id<type>().value(),
+                                            caors::declared_stable_type_id<type>(),
                                             borrowed_text_reader<type>()};
     return &descriptor;
   }

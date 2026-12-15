@@ -33,7 +33,8 @@ result<item> make_item(int n) {
   return item{n};
 }
 caors::value row(int n) {
-  return caors::value::record(item_id, std::array{caors::record_field{"n", caors::value{n}}}).value();
+  return caors::value::record(item_id, std::array{caors::record_field{"n", caors::value{n}}})
+      .value();
 }
 caors::value table(std::initializer_list<caors::map_entry> entries) {
   return caors::value::map({entries.begin(), entries.size()}).value();
@@ -46,17 +47,19 @@ struct by_group {
 TEST_CASE("映射预检使用目标比较器，键冲突不构造映射值", "[serialization]") {
   using container = std::pmr::map<int, item, by_group>;
   meta::registry_builder types;
-  REQUIRE(types.type<item>(item_id)
-                    .metadata(record{record_policy::all})
-                    .property<&item::n>("n")
-                    .factory<&make_item>(factory_binding{"n"})
-                    .commit().ok());
+  REQUIRE(types.type<item>(caors::stable_type_id{item_id})
+              .metadata(record{record_policy::all})
+              .property<&item::n>("n")
+              .factory<&make_item>(factory_binding{"n"})
+              .commit()
+              .ok());
   auto registry = types.build().value();
   auto native = registry.resolve<container>();
   plan_set_builder builder{registry};
-  REQUIRE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
-                                             plan_operation::restore_into |
-                                             plan_operation::replace).ok());
+  REQUIRE(builder
+              .add_root(native, plan_operation::capture | plan_operation::construct |
+                                    plan_operation::restore_into | plan_operation::replace)
+              .ok());
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   caors::tracking_resource arena, scratch, output;
@@ -65,8 +68,8 @@ TEST_CASE("映射预检使用目标比较器，键冲突不构造映射值", "[s
   auto ref = meta::make_any_ref(native, target);
   execution_options options{.scratch_resource = &scratch, .result_resource = &output};
   calls = 0;
-  auto bad =
-      root.restore_into(ref, table({{caors::value{1}, row(1)}, {caors::value{9}, row(2)}}), options);
+  auto bad = root.restore_into(ref, table({{caors::value{1}, row(1)}, {caors::value{9}, row(2)}}),
+                               options);
   REQUIRE_FALSE(bad);
   REQUIRE(bad.error().path.size() == 2);
   CHECK(bad.error().path[0] == "1");
@@ -167,7 +170,8 @@ TEST_CASE("集合计划使用整份注册绑定，写入操作缺失时拒绝构
   binding.ops.insert = nullptr;
   meta::registry_builder builder;
   constexpr auto id = guid::literal("87696e28-1d58-4031-9589-8b8cbb470abf");
-  REQUIRE(builder.type<native>(id).capability<cap::set>(binding).commit().ok());
+  REQUIRE(
+      builder.type<native>(caors::stable_type_id{id}).capability<cap::set>(binding).commit().ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<native>();
   plan_set_builder capture{registry};

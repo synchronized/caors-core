@@ -116,7 +116,7 @@ TEST_CASE("本代只读代理绑定保留读取能力并拒绝写回", "[meta][c
   auto binding = cap::model<cap::sequence, cap::sequence_traits<bits>>::make();
   binding.ops.write_proxy = nullptr;
   meta::registry_builder builder;
-  REQUIRE(builder.type<bits>(guid::literal("024b4651-2244-4934-85eb-f0f3639447ff"))
+  REQUIRE(builder.type<bits>(caors::stable_type_id::literal("024b4651-2244-4934-85eb-f0f3639447ff"))
               .capability<cap::sequence>(binding)
               .commit()
               .ok());

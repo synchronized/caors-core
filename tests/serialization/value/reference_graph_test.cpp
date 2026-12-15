@@ -67,7 +67,6 @@ struct item_codec {
 };
 } // namespace graph_test
 
-
 TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serialization][codec]") {
   using namespace caors;
   using namespace caors::serialization;
@@ -75,9 +74,12 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   using link_type = graph_test::link;
   using contract = meta::cap::identity_reference;
   meta::registry_builder builder;
-  REQUIRE(builder.type<link_type>(guid::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
-                    .capability<contract>(meta::cap::model<contract, graph_test::adapter>::make())
-                    .commit().ok());
+  REQUIRE(
+      builder
+          .type<link_type>(caors::stable_type_id::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
+          .capability<contract>(meta::cap::model<contract, graph_test::adapter>::make())
+          .commit()
+          .ok());
   auto binding = codec::of<graph_test::item, graph_test::item_codec, link_type>();
   caors::error expected;
   caors::string field = "target";
@@ -95,10 +97,12 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
     expected = serialization::errc::invalid_field;
     field = "missing";
   }
-  REQUIRE(
-      builder.type<graph_test::item>(guid::literal("b5379879-f7cd-4d25-af47-b91a14f74020"))
-          .capability(std::move(binding))
-          .commit().ok());
+  REQUIRE(builder
+              .type<graph_test::item>(
+                  caors::stable_type_id::literal("b5379879-f7cd-4d25-af47-b91a14f74020"))
+              .capability(std::move(binding))
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   plan_set_builder plans{registry};
   REQUIRE(plans.add_root<graph_test::item>().ok());
@@ -132,9 +136,9 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   auto absent =
       caors::value::record({}, std::array{caors::record_field{"id", caors::value{id}}}).value();
   REQUIRE(root.scan_references(absent).value().empty());
-  auto malformed =
-      caors::replace_path(input, caors::value_path{caors::property_step{"target"}}, caors::value{false})
-          .value();
+  auto malformed = caors::replace_path(input, caors::value_path{caors::property_step{"target"}},
+                                       caors::value{false})
+                       .value();
   auto bad = root.scan_references(malformed);
   REQUIRE_FALSE(bad);
   CHECK(bad.error().path == caors::vector<caors::string>{"target"});
@@ -146,16 +150,20 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   using graph = std::vector<graph_test::node>;
   using contract = meta::cap::identity_reference;
   meta::registry_builder builder;
-  REQUIRE(
-      builder.type<graph_test::link>(guid::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
-          .capability<contract>(meta::cap::model<contract, graph_test::adapter>::make())
-          .commit().ok());
-  REQUIRE(
-      builder.type<graph_test::node>(guid::literal("89616db3-7f3d-41cb-90ba-720bb120a44b"))
-          .property<&graph_test::node::id>("id")
-          .property<&graph_test::node::links>("links")
-          .metadata(record{record_policy::all})
-          .commit().ok());
+  REQUIRE(builder
+              .type<graph_test::link>(
+                  caors::stable_type_id::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
+              .capability<contract>(meta::cap::model<contract, graph_test::adapter>::make())
+              .commit()
+              .ok());
+  REQUIRE(builder
+              .type<graph_test::node>(
+                  caors::stable_type_id::literal("89616db3-7f3d-41cb-90ba-720bb120a44b"))
+              .property<&graph_test::node::id>("id")
+              .property<&graph_test::node::links>("links")
+              .metadata(record{record_policy::all})
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   plan_set_builder plans{registry};
   REQUIRE(plans.add_root<graph>(plan_operation::capture | plan_operation::construct).ok());
@@ -213,7 +221,7 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   CHECK(exhausted.error().cause == std::make_error_code(std::errc::value_too_large));
 
   const caors::value_path last_link{caors::index_step{1}, caors::property_step{"links"},
-                                   caors::index_step{1}};
+                                    caors::index_step{1}};
   auto corrupt = caors::replace_path(*decoded, last_link, caors::value{false});
   REQUIRE(corrupt);
   auto invalid = root.scan_references(*corrupt);

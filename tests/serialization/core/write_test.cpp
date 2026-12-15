@@ -31,10 +31,12 @@ struct scalar_text_actor {
 TEST_CASE("冻结计划按字段的持久化名称采集记录", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE(types.type<dom_actor>(caors::guid::literal("bc2906b4-1ea2-46ff-a399-0dd86236ba94"))
-                    .property<&dom_actor::id>("id")(ser::field{.name = "actor_id"})
-                    .metadata(ser::record{})
-                    .commit().ok());
+  REQUIRE(
+      types.type<dom_actor>(caors::stable_type_id::literal("bc2906b4-1ea2-46ff-a399-0dd86236ba94"))
+          .property<&dom_actor::id>("id")(ser::field{.name = "actor_id"})
+          .metadata(ser::record{})
+          .commit()
+          .ok());
   auto [plans, type] = record_plans<dom_actor>(types);
   const dom_actor actor{42};
   const auto result = plans.find(type).value().capture(caors::meta::make_any_ref(type, actor));
@@ -66,21 +68,27 @@ struct inherited_record : prefix_field, middle_field {
 TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE(types.type<prefix_field>({}).property<&prefix_field::sentinel>("sentinel").commit().ok());
-  REQUIRE(types.type<base_field>(caors::guid::literal("3e5c8f95-455a-4de7-baf9-2fd3bdac48e5"))
-                    .property<&base_field::number>("number")
-                    .property<&base_field::get_level, &base_field::set_level>("level")
-                    .commit().ok());
+  REQUIRE(types.type<prefix_field>().property<&prefix_field::sentinel>("sentinel").commit().ok());
   REQUIRE(
-      types.type<middle_field>(caors::guid::literal("74ec10eb-7865-46ce-83a8-62a8bfb9c0da"))
-          .base<base_field>()
-          .commit().ok());
-  REQUIRE(
-      types.type<inherited_record>(caors::guid::literal("847e7afa-74a0-44f2-8559-70bc27365534"))
-          .base<prefix_field>()
-          .base<middle_field>()
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
+      types.type<base_field>(caors::stable_type_id::literal("3e5c8f95-455a-4de7-baf9-2fd3bdac48e5"))
+          .property<&base_field::number>("number")
+          .property<&base_field::get_level, &base_field::set_level>("level")
+          .commit()
+          .ok());
+  REQUIRE(types
+              .type<middle_field>(
+                  caors::stable_type_id::literal("74ec10eb-7865-46ce-83a8-62a8bfb9c0da"))
+              .base<base_field>()
+              .commit()
+              .ok());
+  REQUIRE(types
+              .type<inherited_record>(
+                  caors::stable_type_id::literal("847e7afa-74a0-44f2-8559-70bc27365534"))
+              .base<prefix_field>()
+              .base<middle_field>()
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto [plans, type] = record_plans<inherited_record>(types);
   const auto plan = plans.find(type).value();
   inherited_record object;
@@ -95,8 +103,8 @@ TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization
   const auto* level = test_field_value(*value, "level");
   REQUIRE(level);
   CHECK(*level == caors::value{2});
-  REQUIRE(caors::serialization::json::restore_into(
-      plan, object, R"({"number":19,"level":5,"sentinel":42})"));
+  REQUIRE(caors::serialization::json::restore_into(plan, object,
+                                                   R"({"number":19,"level":5,"sentinel":42})"));
   CHECK(object.level == 5);
   CHECK(object.number == 19);
   CHECK(object.sentinel == 42);
@@ -105,14 +113,19 @@ TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization
 TEST_CASE("继承字段与本地字段的持久化名称冲突会阻止计划冻结", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE(types.type<base_field>(caors::guid::literal("3e5c8f95-455a-4de7-baf9-2fd3bdac48e5"))
-                    .property<&base_field::number>("number")
-                    .commit().ok());
-  REQUIRE(types.type<inherited_record>(caors::guid::literal("847e7afa-74a0-44f2-8559-70bc27365534"))
-                    .base<base_field>()
-                    .property<&inherited_record::own>("own")(ser::field{.name = "number"})
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+  REQUIRE(
+      types.type<base_field>(caors::stable_type_id::literal("3e5c8f95-455a-4de7-baf9-2fd3bdac48e5"))
+          .property<&base_field::number>("number")
+          .commit()
+          .ok());
+  REQUIRE(types
+              .type<inherited_record>(
+                  caors::stable_type_id::literal("847e7afa-74a0-44f2-8559-70bc27365534"))
+              .base<base_field>()
+              .property<&inherited_record::own>("own")(ser::field{.name = "number"})
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   const auto registry = types.build().value();
   ser::plan_set_builder builder{registry};
   REQUIRE(builder.add_root<inherited_record>(ser::plan_operation::capture).ok());
@@ -182,13 +195,15 @@ TEST_CASE("冻结计划采集只读借用和拥有型 Any", "[serialization]") {
 TEST_CASE("serialization - scalar strings keep concrete target types", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE(
-      types.type<scalar_text_actor>(caors::guid::literal("dcd432a6-23cc-4ba7-9ef4-b551279e1cf7"))
-          .property<&scalar_text_actor::standard_name>("standard_name")
-          .property<&scalar_text_actor::owned_name>("owned_name")
-          .property<&scalar_text_actor::token>("token")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
+  REQUIRE(types
+              .type<scalar_text_actor>(
+                  caors::stable_type_id::literal("dcd432a6-23cc-4ba7-9ef4-b551279e1cf7"))
+              .property<&scalar_text_actor::standard_name>("standard_name")
+              .property<&scalar_text_actor::owned_name>("owned_name")
+              .property<&scalar_text_actor::token>("token")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto [plans, type] = record_plans<scalar_text_actor>(types);
   const auto plan = plans.find(type).value();
 
@@ -328,8 +343,7 @@ TEST_CASE("普通 JSON 保留匿名记录及其数组的输出形状", "[seriali
 
   const std::array<ser::schema_node, 3> nodes{
       ser::schema_record{{}, 0, {{"items", 1, true}}},
-      ser::schema_sequence{2, caors::sequence_mode::positional},
-      caors::value_kind::int64};
+      ser::schema_sequence{2, caors::sequence_mode::positional}, caors::value_kind::int64};
   auto schema = ser::data_schema::build(nodes).value();
   const auto text = ser::json::encode(schema, caors::value::record({}, members).value());
   REQUIRE(text);

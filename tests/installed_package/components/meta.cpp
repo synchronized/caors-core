@@ -20,7 +20,10 @@ int main() {
   constexpr auto inventory_id = guid::literal("5c1b8486-0cb5-44b9-b43e-bb180de32a95");
   constexpr auto item_id = guid::literal("0a84d091-bfeb-46c4-841a-72b2cd489299");
   meta::registry_builder builder;
-  if (builder.type<inventory>(inventory_id).property<&inventory::counts>("counts").commit().failed())
+  if (builder.type<inventory>(caors::stable_type_id{inventory_id})
+          .property<&inventory::counts>("counts")
+          .commit()
+          .failed())
     return 1;
   const auto registry = builder.build();
   if (!registry)
@@ -28,7 +31,7 @@ int main() {
   const auto type = registry->resolve<inventory>();
   meta::registry_builder next;
   const meta::stable_type_id stable{inventory_id};
-  if (next.stable_type<inventory>(stable).property<&inventory::counts>("counts").commit().failed())
+  if (next.type<inventory>(stable).property<&inventory::counts>("counts").commit().failed())
     return 2;
   const auto foreign = next.build();
   if (!foreign || !foreign->resolve(stable) || type.same_context_type(foreign->resolve(stable)))

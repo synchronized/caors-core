@@ -20,7 +20,7 @@ const argument& parameter_of(const named_argument& value) noexcept { return valu
 template <typename Arg>
 bool arguments_in_context(const meta::type& owner, std::span<const Arg> args) noexcept {
   const auto* registry = detail::type_access::registry_of(owner);
-  if (!registry || !registry->frozen())
+  if (!registry)
     return true;
   for (const auto& item : args)
     if (detail::type_access::registry_of(parameter_of(item).get_type()) != registry)

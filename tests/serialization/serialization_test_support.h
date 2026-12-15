@@ -273,18 +273,19 @@ struct nested_vector_actor {
 }
 
 template <typename T, typename Member>
-void require_serializable_property_type(caors::meta::registry& registry, std::string_view type_name,
-                                        std::string_view property_name, Member member) {
+void require_serializable_property_type(caors::meta::registry_builder& registry,
+                                        std::string_view type_name, std::string_view property_name,
+                                        Member member) {
   REQUIRE(registration_result_ok(
-      caors::meta::registration::type_<T>(registry, type_name)
+      registry.type<T>(type_name)
           .property(property_name, member)
           .metadata(caors::serialization::record{caors::serialization::record_policy::all})
           .commit()));
 }
 
-inline void require_serializable_actor_metadata(caors::meta::registry& registry) {
+inline void require_serializable_actor_metadata(caors::meta::registry_builder& registry) {
   REQUIRE(registration_result_ok(
-      caors::meta::registration::type_<serializable_actor>(registry, "caors.test.serialization.actor")
+      registry.type<serializable_actor>("caors.test.serialization.actor")
           .property("id", &serializable_actor::id)
           .property("health", &serializable_actor::health)
           .property("active", &serializable_actor::active)
@@ -387,7 +388,8 @@ template <typename T> struct sequence_traits<caors::tests::serialization::custom
   }
 };
 
-template <typename K, typename V> struct associative_traits<caors::tests::serialization::custom_map<K, V>> {
+template <typename K, typename V>
+struct associative_traits<caors::tests::serialization::custom_map<K, V>> {
   static constexpr bool is_associative = true;
   using key_type = std::remove_cv_t<K>;
   using mapped_type = std::remove_cv_t<V>;

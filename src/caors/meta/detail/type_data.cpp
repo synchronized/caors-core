@@ -8,8 +8,8 @@
 
 #include "caors/memory/resource.h"
 #include "caors/meta/detail/property_data.h"
-#include "caors/meta/registration/extension_builder.h"
 #include "method/registration.h"
+#include "type/type_details.h"
 
 #include <algorithm>
 #include <iterator>
@@ -17,35 +17,14 @@
 
 namespace caors::meta::detail {
 
-struct type_details {
-  // 空区间构造允许调试迭代器分配失败抛出，并兼容没有默认构造函数的签名类型。
-  static constexpr std::move_iterator<construction_data*> empty_signatures{};
-  explicit type_details(caors::memory_resource* resource)
-      : bases(0, caors::allocator<parent_cast_ops>{resource}), annotations(*resource),
-        properties(0, caors::allocator<property_data>{resource}),
-        methods(0, caors::allocator<overload_set_data>{resource}),
-        construction_records(empty_signatures, empty_signatures,
-                             caors::allocator<construction_data>{resource}),
-        nested_types(0, caors::allocator<nested_type_data>{resource}),
-        capabilities(0, caors::allocator<cap::detail::capability_data>{resource}) {}
-
-  caors::vector<parent_cast_ops> bases;
-  metadata_set annotations;
-  caors::vector<property_data> properties{};
-  caors::vector<overload_set_data> methods{};
-  caors::vector<construction_data> construction_records;
-  caors::vector<nested_type_data> nested_types{};
-  caors::vector<cap::detail::capability_data> capabilities{};
-};
-
 type_data::type_data(type_id type_key, string_name type_name, caors::memory_resource* resource)
-    : id(type_key), name(type_name),
-      resource_(resource != nullptr ? resource : &caors::default_resource()),
-      details_(caors::make<type_details>(resource_, resource_)) {}
+    : type_record{nullptr, this}, id(type_key), name(type_name),
+      resource_(resource != nullptr ? resource : &caors::default_resource()) {}
 
 type_data::type_data(type_data&& other) noexcept
-    : id(other.id), name(other.name), guid(other.guid), descriptor(other.descriptor),
-      resource_(other.resource_), details_(std::exchange(other.details_, nullptr)) {}
+    : type_record{other.descriptor, this}, id(other.id), name(other.name),
+      stable_id(other.stable_id), resource_(other.resource_),
+      details_(std::exchange(other.details_, nullptr)) {}
 
 type_data& type_data::operator=(type_data&& other) noexcept {
   if (this != &other) {
@@ -54,7 +33,7 @@ type_data& type_data::operator=(type_data&& other) noexcept {
     }
     id = other.id;
     name = other.name;
-    guid = other.guid;
+    stable_id = other.stable_id;
     descriptor = other.descriptor;
     resource_ = other.resource_;
     details_ = std::exchange(other.details_, nullptr);
@@ -129,34 +108,13 @@ std::span<const parent_cast_ops> type_data::bases() const noexcept {
 }
 
 error type_data::add_base(parent_cast_ops base) {
-  if (!base.valid())
+  if (!base.parent)
     return registration_errc::invalid_type;
   auto& entries = ensure_details().bases;
   if (std::ranges::find(entries, base.parent, &parent_cast_ops::parent) != entries.end())
     return registration_errc::duplicate_component;
   entries.push_back(base);
   return {};
-}
-
-type_id type_data::parent_id() const noexcept {
-  const auto entries = bases();
-  return entries.size() == 1 ? entries.front().parent : type_id{};
-}
-
-const parent_cast_ops* type_data::parent_cast() const noexcept {
-  const auto entries = bases();
-  return entries.size() == 1 && entries.front().valid() ? &entries.front() : nullptr;
-}
-
-void type_data::set_parent_id(type_id parent_id) {
-  auto& entries = ensure_details().bases;
-  entries.clear();
-  if (parent_id)
-    entries.push_back({parent_id});
-}
-
-void type_data::set_parent_cast(parent_cast_ops cast) {
-  ensure_details().bases.front() = cast;
 }
 
 error type_data::set_static_data(const type_descriptor* fallback) noexcept {
@@ -169,11 +127,11 @@ error type_data::set_static_data(const type_descriptor* fallback) noexcept {
     return resolved.error();
   name = *resolved;
 
-  if (guid && fallback->guid && guid != fallback->guid) {
+  if (stable_id && fallback->stable_id && stable_id != fallback->stable_id) {
     return {registration_errc::inconsistent_type};
   }
-  if (!guid) {
-    guid = fallback->guid;
+  if (!stable_id) {
+    stable_id = fallback->stable_id;
   }
 
   descriptor = fallback;
@@ -332,11 +290,13 @@ method_data& type_data::method_at(method_position position) {
   return *details_->methods.at(position.group).mutable_overload_at(position.overload);
 }
 
-std::optional<method_position> type_data::add_method_overload(method_data method) {
+result<method_position> type_data::add_method_overload(method_data method) {
   if (!method.valid())
-    return std::nullopt;
-
-  return register_overload(ensure_details().methods, std::move(method));
+    return unexpected{error{registration_errc::invalid_field}};
+  auto position = register_overload(ensure_details().methods, std::move(method));
+  if (!position)
+    return unexpected{error{registration_errc::duplicate_method}};
+  return *position;
 }
 
 std::span<const nested_type_data> type_data::nested_types() const noexcept {
@@ -344,7 +304,8 @@ std::span<const nested_type_data> type_data::nested_types() const noexcept {
                   : std::span<const nested_type_data>{};
 }
 
-const nested_type_data* type_data::find_nested_type_ptr(caors::string_name nested_name) const noexcept {
+const nested_type_data*
+type_data::find_nested_type_ptr(caors::string_name nested_name) const noexcept {
   if (!nested_name) {
     return nullptr;
   }
@@ -437,38 +398,4 @@ error type_data::add_owned_capability(
   return {};
 }
 
-error extension_entry::apply(type_data& record, build_diagnostic& location) {
-  location.property = property;
-  if (auto* annotation = std::get_if<metadata_entry>(&payload)) {
-    location.annotation = annotation->id;
-    auto* member = property ? record.mutable_find_property_ptr(property) : nullptr;
-    if (property && !member)
-      return registration_errc::invalid_field;
-    auto& entries = (member ? member->mutable_metadata() : record.annotations()).entries_;
-    if (std::ranges::find(entries, annotation->id, &metadata_entry::id) != entries.end())
-      return registration_errc::duplicate_component;
-    entries.push_back(std::move(*annotation));
-  } else {
-    auto& binding = std::get<cap::detail::capability_data>(payload);
-    location.capability = binding.key;
-    if (record.contains_capability(binding.key))
-      return registration_errc::duplicate_component;
-    record.ensure_details().capabilities.push_back(std::move(binding));
-  }
-  return {};
-}
-
-void extension_entry::undo(type_data& record) noexcept {
-  if (auto* annotation = std::get_if<metadata_entry>(&payload)) {
-    auto& entries = (property ? record.mutable_find_property_ptr(property)->mutable_metadata()
-                              : record.annotations())
-                        .entries_;
-    *annotation = std::move(entries.back());
-    entries.pop_back();
-  } else {
-    auto& bindings = record.ensure_details().capabilities;
-    std::get<cap::detail::capability_data>(payload) = std::move(bindings.back());
-    bindings.pop_back();
-  }
-}
 } // namespace caors::meta::detail

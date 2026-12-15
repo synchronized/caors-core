@@ -52,12 +52,13 @@ int main() {
   namespace ser = serialization;
   meta::registry_builder types;
   constexpr auto id = guid::literal("0df39339-e981-4093-980d-a9afefdb0f48");
-  if (types.type<player_save>(id)
+  if (types.type<player_save>(caors::stable_type_id{id})
           .metadata(ser::record{ser::record_policy::all, 1})
           .constructor<>()
           .property<&player_save::level>("level")
           .property<&player_save::get_score, &player_save::set_score>("score")
-          .commit().failed())
+          .commit()
+          .failed())
     return 1;
   const auto registry = types.build();
   if (!registry)
@@ -72,8 +73,10 @@ int main() {
   if (!player || !player->try_cast<const player_save>())
     return 1;
   ser::plan_set_builder plans{*registry};
-  if (plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into |
-                               ser::plan_operation::replace).failed())
+  if (plans
+          .add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into |
+                              ser::plan_operation::replace)
+          .failed())
     return 1;
   const auto frozen = plans.build();
   if (!frozen)

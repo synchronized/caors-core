@@ -19,11 +19,9 @@ constexpr id_type identity{caors::guid::literal("78618fa3-3339-46df-a002-9324557
 
 std::optional<ser::data_schema> process(bool writing) {
   meta::registry_builder types, foreign;
-  if (types.stable_type<actor>(identity, writing ? "old_actor" : "renamed_actor")
-          .commit()
-          .failed() ||
+  if (types.type<actor>(identity, writing ? "old_actor" : "renamed_actor").commit().failed() ||
       types.extend<id_type>().capability(ser::cap::codec::of<id_type>()).commit().failed() ||
-      foreign.stable_type<actor>(identity).commit().failed())
+      foreign.type<actor>(identity).commit().failed())
     return {};
   auto registry = types.build();
   auto other = foreign.build();

@@ -11,8 +11,8 @@
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates pair views from static type data", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   std::pair<int, int> value{3, 5};
 
@@ -47,8 +47,8 @@ TEST_CASE("meta any_ref - creates pair views from static type data", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates sequence views from static span type data", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   std::array<int, 3> storage{3, 5, 8};
   std::span<int> value{storage};
@@ -81,8 +81,8 @@ TEST_CASE("meta any_ref - creates sequence views from static span type data", "[
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates tuple views from static type data", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   std::tuple<int, int, caors::string> value{3, 5, caors::string{"five"}};
 
@@ -122,8 +122,8 @@ TEST_CASE("meta any_ref - creates tuple views from static type data", "[meta]") 
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates variant views from static type data", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   std::variant<int, caors::string> value{3};
 
@@ -139,8 +139,7 @@ TEST_CASE("meta any_ref - creates variant views from static type data", "[meta]"
   REQUIRE(variant.index().has_value());
   CHECK(*variant.index() == 0);
   REQUIRE(facade.alternative_type(1));
-  CHECK(facade.alternative_type(1).id() ==
-        caors::meta::make_any<caors::string>().get_type().id());
+  CHECK(facade.alternative_type(1).id() == caors::meta::make_any<caors::string>().get_type().id());
 
   caors::any_ref active = variant.value().try_borrow();
   REQUIRE(active.valid());
@@ -150,8 +149,7 @@ TEST_CASE("meta any_ref - creates variant views from static type data", "[meta]"
   auto candidate = caors::meta::make_any(facade.alternative_type(1));
   REQUIRE(candidate);
   REQUIRE(variant.emplace(1, std::move(candidate)));
-  CHECK(variant.value().get_type().id() ==
-        caors::meta::make_any<caors::string>().get_type().id());
+  CHECK(variant.value().get_type().id() == caors::meta::make_any<caors::string>().get_type().id());
   CHECK(variant.value().get_type().name() == "caors.string");
   active = variant.value().try_borrow();
   REQUIRE(active.valid());
@@ -166,8 +164,8 @@ TEST_CASE("meta any_ref - creates variant views from static type data", "[meta]"
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - keeps readonly span views immutable", "[meta]") {
-  caors::meta::registry test_registry;
-  require_value_test_meta(test_registry);
+  caors::meta::registry_builder test_registry_builder;
+  require_value_test_meta(test_registry_builder);
 
   std::array<int, 3> storage{3, 5, 8};
   std::span<int> value{storage};
@@ -194,10 +192,11 @@ struct local_element {
 } // namespace
 
 TEST_CASE("显式位置视图保留局部注册表和只读元素", "[meta]") {
-  caors::meta::registry registry;
-  REQUIRE(
-      caors::meta::registration::type_<local_element>(registry, "local.position_element").commit().ok());
+  caors::meta::registry_builder registry_builder;
+  REQUIRE(registry_builder.type<local_element>("local.position_element").commit().ok());
   std::pair<const local_element, int> pair{{7}, 3};
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   auto pair_ref = caors::meta::make_any_ref(caors::meta::resolve<decltype(pair)>(registry), pair);
   auto pair_view =
       pair_ref.capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>().value();

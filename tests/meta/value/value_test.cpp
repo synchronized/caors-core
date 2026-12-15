@@ -33,22 +33,23 @@ struct runtime_value_actor {
 } // namespace
 
 TEST_CASE("meta value - integrates with property and method runtime APIs", "[meta]") {
-  caors::meta::registry registry;
-  REQUIRE(type_result_ok(caors::meta::registration::type_<runtime_value_actor>(
-                             registry, "caors.test.meta.runtime_value_actor")
-                             .property("hp", &runtime_value_actor::hp)
-                             .property("speed", &runtime_value_actor::speed)
-                             .property("label", &runtime_value_actor::label)
-                             .property("tag", &runtime_value_actor::tag)
-                             .method("add", &runtime_value_actor::add)
-                             .method("multiply", &runtime_value_actor::multiply)
-                             .method("append_label", &runtime_value_actor::append_label)
-                             .method("tag_name", &runtime_value_actor::tag_name)
-                             .method("ref", &runtime_value_actor::ref)
-                             .commit()));
+  caors::meta::registry_builder registry_builder;
+  REQUIRE(type_result_ok(
+      registry_builder.type<runtime_value_actor>("caors.test.meta.runtime_value_actor")
+          .property("hp", &runtime_value_actor::hp)
+          .property("speed", &runtime_value_actor::speed)
+          .property("label", &runtime_value_actor::label)
+          .property("tag", &runtime_value_actor::tag)
+          .method("add", &runtime_value_actor::add)
+          .method("multiply", &runtime_value_actor::multiply)
+          .method("append_label", &runtime_value_actor::append_label)
+          .method("tag_name", &runtime_value_actor::tag_name)
+          .method("ref", &runtime_value_actor::ref)
+          .commit()));
 
-  const caors::meta::type reflected =
-      registry.find_type("caors.test.meta.runtime_value_actor");
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
+  const caors::meta::type reflected = registry.find_type("caors.test.meta.runtime_value_actor");
   REQUIRE(reflected);
 
   runtime_value_actor actor{};
@@ -86,7 +87,8 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   CHECK(actor.hp == 14);
 
   const auto input_1 = 6;
-  std::array<caors::argument, 1> arguments{caors::arg(input_1)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(input_1)>(*registry_owner), input_1))};
   caors::meta::invoke_result add_result = reflected.find_method("add").invoke(instance, arguments);
   REQUIRE(add_result);
   REQUIRE(add_result.has_value());
@@ -97,16 +99,20 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   caors::meta::invoke_result multiply_result =
       instance.get_type()
           .find_method("multiply")
-          .invoke(instance, std::array{caors::arg(multiplier)});
+          .invoke(instance,
+                  std::array{caors::arg(caors::meta::make_any_ref(
+                      caors::meta::resolve<decltype(multiplier)>(*registry_owner), multiplier))});
   REQUIRE(multiply_result);
   REQUIRE(multiply_result.has_value());
   REQUIRE(multiply_result.try_get<double>() != nullptr);
   CHECK(*multiply_result.try_get<double>() == 10.0);
 
   const caors::string prefix = "runtime-";
-  caors::meta::invoke_result label_result = instance.get_type()
-                                                .find_method("append_label")
-                                                .invoke(instance, std::array{caors::arg(prefix)});
+  caors::meta::invoke_result label_result =
+      instance.get_type()
+          .find_method("append_label")
+          .invoke(instance, std::array{caors::arg(caors::meta::make_any_ref(
+                                caors::meta::resolve<decltype(prefix)>(*registry_owner), prefix))});
   REQUIRE(label_result);
   REQUIRE(label_result.has_value());
   REQUIRE(label_result.try_get<caors::string>() != nullptr);

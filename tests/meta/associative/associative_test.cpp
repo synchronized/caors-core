@@ -14,13 +14,14 @@
 using namespace test_meta;
 
 TEST_CASE("meta - associative property view exposes key and value metadata", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(
-      caors::meta::registration::type_<hash_map_holder>(test_registry, "caors.test.meta.hash_map_holder")
-          .property("values", &hash_map_holder::values)
-          .commit()
-          .ok());
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<hash_map_holder>("caors.test.meta.hash_map_holder")
+              .property("values", &hash_map_holder::values)
+              .commit()
+              .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.hash_map_holder");
   REQUIRE(reflected);
 
@@ -44,13 +45,14 @@ TEST_CASE("meta - associative property view exposes key and value metadata", "[m
 using namespace test_meta;
 
 TEST_CASE("meta - associative property view supports dynamic operations", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(caors::meta::registration::type_<hash_map_ops_holder>(test_registry,
-                                                          "caors.test.meta.hash_map_ops_holder")
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<hash_map_ops_holder>("caors.test.meta.hash_map_ops_holder")
               .property("values", &hash_map_ops_holder::values)
               .commit()
               .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.hash_map_ops_holder");
   REQUIRE(reflected);
 
@@ -103,13 +105,14 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
 using namespace test_meta;
 
 TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(
-      caors::meta::registration::type_<hash_set_holder>(test_registry, "caors.test.meta.hash_set_holder")
-          .property("values", &hash_set_holder::values)
-          .commit()
-          .ok());
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<hash_set_holder>("caors.test.meta.hash_set_holder")
+              .property("values", &hash_set_holder::values)
+              .commit()
+              .ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.hash_set_holder");
   REQUIRE(reflected);
 

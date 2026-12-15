@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/meta/cap/proxy.h"
+#include "caors/meta/registry_builder.h"
 
 #include <atomic>
 #include <string_view>
@@ -43,5 +44,5 @@ struct module_observation {
 #endif
 
 // 同一工具链和共享 Runtime 下的测试入口，由宿主拥有草稿与观察数据。
-extern "C" CAORS_TEST_MODULE_API bool register_fixture_types(caors::meta::registry& draft,
+extern "C" CAORS_TEST_MODULE_API bool register_fixture_types(caors::meta::registry_builder& draft,
                                                              module_observation& observation);

@@ -24,7 +24,8 @@ const void* scalar_binding_from_support_tu() noexcept {
 
 error register_schema_actor(meta::registry_builder& types) {
   return types
-      .type<cross_module_schema_actor>(guid::literal("d50cccab-8fc4-4302-b290-e00aa49023ff"))
+      .type<cross_module_schema_actor>(
+          caors::stable_type_id::literal("d50cccab-8fc4-4302-b290-e00aa49023ff"))
       .metadata(serialization::record{.version = 1})
       .property<&cross_module_schema_actor::id>("id")(serialization::field{.name = "actor_id"})
       .property<&cross_module_schema_actor::health>("health")(serialization::field{})

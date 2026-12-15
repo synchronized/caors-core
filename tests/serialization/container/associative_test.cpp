@@ -31,8 +31,9 @@ TEST_CASE("serialization - deserializes hash map fields from dictionaries", "[se
   });
 
   map_actor actor{};
-  const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
-                                        caors::value::record(type.guid(), members).value());
+  const auto result =
+      plan.restore_into(caors::meta::make_any_ref(type, actor),
+                        caors::value::record(type.stable_id().value(), members).value());
 
   REQUIRE(result.ok());
   REQUIRE(actor.labels.size() == 2);
@@ -82,8 +83,9 @@ TEST_CASE("serialization - deserializes hash set fields from arrays", "[serializ
   });
 
   set_actor actor{};
-  const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
-                                        caors::value::record(type.guid(), members).value());
+  const auto result =
+      plan.restore_into(caors::meta::make_any_ref(type, actor),
+                        caors::value::record(type.stable_id().value(), members).value());
 
   REQUIRE(result.ok());
   REQUIRE(actor.ids.size() == 2);
@@ -123,7 +125,7 @@ TEST_CASE("serialization - generic associative traits work without type registra
   });
 
   custom_map_actor decoded{};
-  const auto dom_value = caors::value::record(type.guid(), members).value();
+  const auto dom_value = caors::value::record(type.stable_id().value(), members).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, decoded), dom_value);
 
   REQUIRE(result.ok());

@@ -48,20 +48,21 @@ template <int Offset> struct offset_codec {
 constexpr auto record_id = guid::literal("bf3a36d5-6ff2-4c41-ae2d-a241721cd7cb");
 
 void register_actor(meta::registry_builder& types, std::uint32_t version) {
-  REQUIRE(types.type<policy_custom_codec_actor>(record_id)
-                    .property<&policy_custom_codec_actor::value>("value")(ser::field{})
-                    .metadata(ser::record{.version = version})
-                    .commit().ok());
+  REQUIRE(types.type<policy_custom_codec_actor>(caors::stable_type_id{record_id})
+              .property<&policy_custom_codec_actor::value>("value")(ser::field{})
+              .metadata(ser::record{.version = version})
+              .commit()
+              .ok());
 }
 
 template <int Offset> auto codec_record_plans(std::uint32_t version) {
   meta::registry_builder types;
   register_actor(types, version);
   const auto id = guid::literal("e2aa8aaa-7778-4189-a6fd-cd9cc7206902");
-  REQUIRE(
-      types.type<policy_custom_codec_value>(id)
-          .capability(ser::cap::codec::of<policy_custom_codec_value, offset_codec<Offset>>())
-          .commit().ok());
+  REQUIRE(types.type<policy_custom_codec_value>(caors::stable_type_id{id})
+              .capability(ser::cap::codec::of<policy_custom_codec_value, offset_codec<Offset>>())
+              .commit()
+              .ok());
   return record_plans<policy_custom_codec_actor>(types);
 }
 

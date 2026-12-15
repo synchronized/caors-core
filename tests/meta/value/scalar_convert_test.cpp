@@ -50,10 +50,11 @@ struct quantity_traits {
 TEST_CASE("标量转换经过正式 setter，预检和只写位置均不读旧值", "[meta][scalar]") {
   meta::registry_builder builder;
   constexpr auto id = guid::literal("ed3ce41f-e501-4355-9b65-043e433d6fa8");
-  REQUIRE(builder.type<meter>(id)
-                    .property<nullptr, &meter::install>("write")
-                    .property<&meter::get, &meter::install>("both")
-                    .commit().ok());
+  REQUIRE(builder.type<meter>(caors::stable_type_id{id})
+              .property<nullptr, &meter::install>("write")
+              .property<&meter::get, &meter::install>("both")
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   meter object;
   auto owner = registry.resolve<meter>();
@@ -110,9 +111,10 @@ TEST_CASE("本代标量构造操作支持无默认构造的目标", "[meta][scal
   using scalar = meta::cap::scalar;
   meta::registry_builder builder;
   constexpr auto id = guid::literal("351b91df-8f66-46b7-87de-bf1af35f39cf");
-  REQUIRE(builder.type<quantity>(id)
-                    .capability<scalar>(meta::cap::model<scalar, quantity_traits>::make())
-                    .commit().ok());
+  REQUIRE(builder.type<quantity>(caors::stable_type_id{id})
+              .capability<scalar>(meta::cap::model<scalar, quantity_traits>::make())
+              .commit()
+              .ok());
   auto registry = builder.build().value();
   quantity stored{5};
   auto target = meta::value_ref::direct(meta::make_any_ref(registry.resolve<quantity>(), stored));

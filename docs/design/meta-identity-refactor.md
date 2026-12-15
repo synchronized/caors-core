@@ -3,7 +3,7 @@
 
 # Identity 与 Meta 重构规格
 
-本文给实现者和评审者定义目标行为、迁移顺序及验收条件。基线为 main 的 `06f7622a217a`。以下接口均为目标，当前用法见 [Meta 参考](../reference/meta.md)。本文修订 [GC-A02](data-meta-serialization.md) 的类型归属和登记入口，保留其持久身份语义。具体布局、内部文件名和性能方案可由原型调整。
+本文给实现者和评审者定义目标行为、迁移顺序及验收条件。基线为 main 的 `06f7622a217a`。实现记录见本文第 6 节，当前用法见 [Meta 参考](../reference/meta.md)。本文修订 [GC-A02](data-meta-serialization.md) 的类型归属和登记入口，保留其持久身份语义。具体布局、内部文件名和性能方案可由原型调整。
 
 ## 1. 要解决的问题
 
@@ -40,7 +40,7 @@
 
 ### 2.2 调用方迁移
 
-以下为候选调用形式，四行分别代表独立选择。省略名称沿用默认命名，显式名称沿用声明名冲突检查。
+以下为统一入口的四种调用形式，四行分别代表独立选择。省略名称沿用默认命名，显式名称沿用声明名冲突检查。
 
 ```cpp
 builder.type<Player>();
@@ -66,7 +66,7 @@ builder.type<Player>(stable_id, "Player");
 
 ### 3.1 两指针视图
 
-候选布局为 `const registry* registry_` 和 `const detail::type_record* record_`。视图借用数据，不持有共享所有权。有效记录必有原生描述，登记附加数据可以为空。
+视图布局为 `const registry* registry_` 和 `const detail::type_record* record_`。视图借用数据，不持有共享所有权。有效记录必有原生描述，登记附加数据可以为空。
 
 | 来源 | Registry | 记录 | 可观察结果 |
 | --- | --- | --- | --- |
@@ -118,3 +118,53 @@ builder.type<Player>(stable_id, "Player");
 ## 5. 交付边界
 
 命名空间、强类型签名、直接注册入口以及视图布局均涉及兼容变化。按 [API 稳定性政策](../reference/api-stability.md) 单独说明源码迁移、二进制重建和存档兼容。禁止新旧布局的宿主与插件混用。若无法证明读路径安全发布，保留同步。若旧数据样本不兼容，先定位字段与编码差异，再单独评审格式迁移。发布范围与实测结果由对应版本和评审记录承接。
+
+## 6. 实现与验证记录
+
+本轮覆盖阶段 1 至 7。接口用法见[类型注册与初始化](../guides/type-registration.md)。为便于隔离本轮改动，阶段 2 至 7 的实测对照使用已完成 Identity 迁移的 `5a784b4a`。旧 Identity traits 和 Meta 类型别名仅保留声明迁移兼容。直接写 Registry、独立类型和枚举构建器、原始类型 GUID 重载均已移除。
+
+| 职责 | 实现位置 |
+| --- | --- |
+| 统一声明、成员代理和批次 | [registry_builder](../../include/caors/meta/registry_builder.h)、[type_draft](../../include/caors/meta/registration/detail/type_draft.h) |
+| 原生描述与可选登记详情 | [type_record](../../include/caors/meta/detail/type/descriptor.h)、[type_details](../../src/caors/meta/detail/type/type_details.h) |
+| 记录所有权与三类键 | [type_store](../../src/caors/meta/detail/registry/type_store.cpp) |
+| 扩展应用、失败撤销、校验与发布 | [publish](../../src/caors/meta/detail/build/publish.cpp)、[registry_state](../../src/caors/meta/detail/registry_state.cpp) |
+| 派生索引和只读查询 | [runtime_index](../../src/caors/meta/detail/index/runtime_index.cpp)、[registry_query](../../src/caors/meta/registry_query.cpp) |
+
+### 运行结果
+
+Linux x86-64、GCC 14.2、C++20、共享库 Debug，开启示例与基准。两组都使用 `-g0 -Wno-error=mismatched-new-delete`，保留 GCC 对协程测试的配对分配警告。仓库 CTest 148/148，独立安装消费者 32/32，包含插件、组件、独立进程和无异常消费者。对 36 个 Meta 实现文件另行执行 `-fno-exceptions -fsyntax-only`。未覆盖其他平台、编译器和整库禁用异常链接。
+
+以两个版本各自编译并链接的 [stable_type_id 消费者](../../tests/installed_package/consumer/stable_type_id.cpp) 交叉执行 write 和 read。两种顺序都能按原身份解析更名后的类型，JSON 文件逐字节一致。此项只验证该身份标量样本，其他格式使用仓库回归测试。
+
+### 空间与查询
+
+运行 `caors_benchmarks 10000`，表中布局及分配量单位为字节。登记样本均含 32 个类型、96 个节点，统计显式资源，释放后存活量为零。
+
+| 项目 | 对照 | 本轮 |
+| --- | ---: | ---: |
+| type | 24 | 16 |
+| property | 64 | 48 |
+| method | 40 | 32 |
+| property_accessor | 48 | 40 |
+| 空注册表内部状态 | 472 | 440 |
+| 属性登记净分配（均 230 次） | 41296 | 41552 |
+| 方法登记净分配（均 294 次） | 38992 | 39248 |
+
+登记节点的统一记录增加一个指向登记详情的指针，两个样本均增加 8 字节/类型。代价集中于注册代，类型视图每份减少 8 字节。
+
+独立对照用一个含 int 属性和无参方法的基类及一个单继承派生类。两版各自使用模板成员声明、空持久身份、预驻留名称。构建器创建与声明阶段显式资源分配均为 15 次（1736 → 1720 字节），构建阶段均为 6 次（288 字节）。独立计数的普通全局 `operator new` 分别为 1 次和 0 次，不包括对齐分配等其他入口。查询期间两个计数均无增长。
+
+每项循环 100000 次，五轮取每次调用的中位耗时，单位 ns。继承查询使用 `include_bases`。这是 Debug 小样本，单轮有波动，不能据此推断发布版本性能。继承属性未命中和继承方法命中略慢，保留按宿主和名称排序的连续索引与二分查询，待优化构建下按成员数量分组复测。
+
+| 查询 | 对照 | 本轮 |
+| --- | ---: | ---: |
+| 原生解析 | 20.6 | 19.2 |
+| 本地属性命中 | 197.9 | 165.1 |
+| 本地属性未命中 | 53.3 | 55.9 |
+| 继承属性命中 | 450.2 | 429.5 |
+| 继承属性未命中 | 254.1 | 265.4 |
+| 本地方法命中 | 42.3 | 36.7 |
+| 本地方法未命中 | 52.6 | 45.8 |
+| 继承方法命中 | 305.0 | 316.3 |
+| 继承方法未命中 | 287.1 | 267.4 |

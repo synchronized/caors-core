@@ -23,8 +23,7 @@ struct resource_propagation_holder {
   explicit resource_propagation_holder(const allocator_type& allocator)
       : names(caors::allocator<caors::string>{allocator.resource()}),
         groups(caors::allocator<caors::vector<int>>{allocator.resource()}),
-        labels(typename caors::unordered_map<caors::string,
-                                                         caors::string>::allocator_type{
+        labels(typename caors::unordered_map<caors::string, caors::string>::allocator_type{
             allocator.resource()}) {}
 
   caors::vector<caors::string> names{};
@@ -39,19 +38,21 @@ auto resource_plans() {
   using holder = resource_propagation_holder;
   caors::meta::registry_builder types;
   REQUIRE(types
-                    .type<decltype(holder::choice)>(
-                        caors::guid::literal("a2a1e4cf-717a-426e-be93-e323c28db757"))
-                    .metadata(ser::variant_schema{
-                        caors::guid::literal("acd8e9e5-d432-4c82-96a5-fa63e60b67ef"), {10, 20, 30}})
-                    .commit().ok());
-  REQUIRE(types.type<holder>(caors::guid::literal("6636185b-9365-41dc-a4e1-52be21ca2266"))
-                    .property<&holder::names>("names")
-                    .property<&holder::groups>("groups")
-                    .property<&holder::labels>("labels")
-                    .property<&holder::maybe>("maybe")
-                    .property<&holder::choice>("choice")
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit().ok());
+              .type<decltype(holder::choice)>(
+                  caors::stable_type_id::literal("a2a1e4cf-717a-426e-be93-e323c28db757"))
+              .metadata(ser::variant_schema{
+                  caors::guid::literal("acd8e9e5-d432-4c82-96a5-fa63e60b67ef"), {10, 20, 30}})
+              .commit()
+              .ok());
+  REQUIRE(types.type<holder>(caors::stable_type_id::literal("6636185b-9365-41dc-a4e1-52be21ca2266"))
+              .property<&holder::names>("names")
+              .property<&holder::groups>("groups")
+              .property<&holder::labels>("labels")
+              .property<&holder::maybe>("maybe")
+              .property<&holder::choice>("choice")
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   return record_plans<holder>(types);
 }
 
@@ -120,8 +121,7 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
 
   REQUIRE(std::holds_alternative<caors::string>(decoded->choice));
   CHECK(std::get<caors::string>(decoded->choice) == "variant");
-  CHECK(std::get<caors::string>(decoded->choice).get_allocator().resource() ==
-        &tracking);
+  CHECK(std::get<caors::string>(decoded->choice).get_allocator().resource() == &tracking);
 
   decoded.reset();
   const caors::memory_statistics statistics = tracking.statistics();

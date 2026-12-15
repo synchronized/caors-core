@@ -67,7 +67,6 @@ struct entry_codec {
   }
 };
 
-
 } // namespace
 
 TEST_CASE("serialization - MessagePack encodes scalar values with standard markers",
@@ -366,8 +365,8 @@ TEST_CASE("普通 MessagePack 保留记录、序列和整数映射键", "[serial
   REQUIRE(root_builder.insert("values", std::move(values)));
 
   caors::map_builder labels_builder;
-  REQUIRE(labels_builder.insert(caors::value(std::uint64_t{3}),
-                                caors::value::text("three").value()));
+  REQUIRE(
+      labels_builder.insert(caors::value(std::uint64_t{3}), caors::value::text("three").value()));
   auto labels = std::move(labels_builder).build().value();
   REQUIRE(root_builder.insert("labels", std::move(labels)));
   auto root = std::move(root_builder).build().value();
@@ -582,8 +581,10 @@ TEST_CASE("serialization - MessagePack typed APIs round trip reflected objects",
 TEST_CASE("MessagePack 字符串由宿主持有，视图可在释放输入后建立", "[serialization][messagepack]") {
   auto registry = caors::meta::registry_builder{}.build().value();
   ser::plan_set_builder plans{registry};
-  REQUIRE(plans.add_root<caors::string>(ser::plan_operation::capture |
-                                                          ser::plan_operation::restore_into).ok());
+  REQUIRE(
+      plans
+          .add_root<caors::string>(ser::plan_operation::capture | ser::plan_operation::restore_into)
+          .ok());
   auto frozen = plans.build().value();
   auto plan = frozen.find(registry.resolve<caors::string>()).value();
   caors::string owner;
@@ -652,12 +653,15 @@ TEST_CASE("MessagePack 计划恢复显式 tuple Codec、稳定分支和位置序
   using choice = decltype(variant_actor::entry);
   using scores = decltype(vector_actor::scores);
   caors::meta::registry_builder types;
-  REQUIRE(types.type<entry>(caors::guid::literal("a51007eb-553f-429e-82aa-d4db28f6b035"))
-                    .capability(ser::cap::codec::of<entry, entry_codec>())
-                    .commit().ok());
+  REQUIRE(types.type<entry>(caors::stable_type_id::literal("a51007eb-553f-429e-82aa-d4db28f6b035"))
+              .capability(ser::cap::codec::of<entry, entry_codec>())
+              .commit()
+              .ok());
   constexpr auto domain = caors::guid::literal("468763a6-ce21-4a1a-9020-a91bf41aecec");
-  REQUIRE(
-      types.type<choice>(domain).metadata(ser::variant_schema{domain, {17, 3, 41}}).commit().ok());
+  REQUIRE(types.type<choice>(caors::stable_type_id{domain})
+              .metadata(ser::variant_schema{domain, {17, 3, 41}})
+              .commit()
+              .ok());
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
   constexpr auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;

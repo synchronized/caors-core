@@ -3,8 +3,8 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/meta/registry_builder.h"
 #include "caors/meta/registration.h"
+#include "caors/meta/registry_builder.h"
 
 #include <array>
 
@@ -47,21 +47,25 @@ constexpr auto actor_guid = guid::literal("fa5216a8-5233-46ae-9277-1e6daebd4236"
 const benchmark_actor_plan& frozen_actor_plan() {
   static const auto fixture = [] {
     meta::registry_builder types;
-    if (auto status = types.type<benchmark_actor>(actor_guid, "caors.benchmark.actor")
-                          .metadata(serialization::record{serialization::record_policy::all, 1})
-                          .property<&benchmark_actor::id>("id")
-                          .property<&benchmark_actor::health>("health")
-                          .property<&benchmark_actor::active>("active")
-                          .property<&benchmark_actor::name>("name")
-                          .commit(); status.failed()) {
+    if (auto status =
+            types.type<benchmark_actor>(caors::stable_type_id{actor_guid}, "caors.benchmark.actor")
+                .metadata(serialization::record{serialization::record_policy::all, 1})
+                .property<&benchmark_actor::id>("id")
+                .property<&benchmark_actor::health>("health")
+                .property<&benchmark_actor::active>("active")
+                .property<&benchmark_actor::name>("name")
+                .commit();
+        status.failed()) {
       std::cerr << "注册角色序列化基准类型失败" << '\n';
       std::exit(EXIT_FAILURE);
     }
     auto registry = types.build().value();
     auto type = registry.resolve<benchmark_actor>();
     serialization::plan_set_builder builder{registry};
-    if (builder.add_root(type, serialization::plan_operation::capture |
-                                   serialization::plan_operation::restore_into).failed()) {
+    if (builder
+            .add_root(type, serialization::plan_operation::capture |
+                                serialization::plan_operation::restore_into)
+            .failed()) {
       std::cerr << "登记角色序列化基准计划失败" << '\n';
       std::exit(EXIT_FAILURE);
     }
@@ -118,9 +122,9 @@ void print_memory_statistics(std::string_view name, const caors::memory_statisti
             << ", live=" << statistics.bytes_in_use << '\n';
 }
 
-void ensure_benchmark_types_registered(caors::meta::registry& test_registry) {
+void ensure_benchmark_types_registered(caors::meta::registry_builder& test_registry) {
   const caors::error registration_status =
-      caors::meta::registration::type_<benchmark_actor>(test_registry, "caors.benchmark.actor")
+      test_registry.type<benchmark_actor>("caors.benchmark.actor")
           .property("id", &benchmark_actor::id)
           .property("health", &benchmark_actor::health)
           .property("active", &benchmark_actor::active)

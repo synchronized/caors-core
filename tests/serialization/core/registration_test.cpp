@@ -5,6 +5,7 @@
 
 #include "actor_plan_test_support.h"
 #include "caors/meta/error.h"
+#include "caors/meta/registry_builder.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/plan_set.h"
@@ -26,17 +27,18 @@ using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - registration builder commits meta and schema together",
           "[serialization]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error status =
-      caors::meta::registration::type_<explicit_meta_serialization_actor>(
-          test_registry, "caors.test.serialization.explicit_meta_actor")
+      test_registry_builder
+          .type<explicit_meta_serialization_actor>("caors.test.serialization.explicit_meta_actor")
           .property("id", &explicit_meta_serialization_actor::id, caors::serialization::field{})
           .metadata(caors::serialization::record{})
           .commit();
   REQUIRE(registration_result_ok(status));
 
-  const caors::meta::type type =
-      test_registry.find_type<explicit_meta_serialization_actor>();
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
+  const caors::meta::type type = test_registry.find_type<explicit_meta_serialization_actor>();
   REQUIRE(type.valid());
   CHECK(test_registry.find_type<explicit_meta_serialization_actor>().id() == type.id());
   CHECK(type.metadata().find<caors::serialization::record>());
@@ -53,15 +55,17 @@ TEST_CASE("serialization - registration builder commits meta and schema together
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - registration commits schema and fields atomically", "[serialization]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   REQUIRE(registration_result_ok(
-      caors::meta::registration::type_<serialization_first_actor>(
-          test_registry, "caors.test.serialization.serialization_first_actor")
+      test_registry_builder
+          .type<serialization_first_actor>("caors.test.serialization.serialization_first_actor")
           .property("id", &serialization_first_actor::id,
                     caors::serialization::field{.name = "actor_id"})
           .metadata(caors::serialization::record{})
           .commit()));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto property = test_registry.find_type<serialization_first_actor>().find_property("id");
   REQUIRE(property);
   auto field = property.metadata().find<caors::serialization::field>();
@@ -76,10 +80,9 @@ TEST_CASE("serialization - registration commits schema and fields atomically", "
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - rejects duplicate annotated properties", "[serialization]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error status =
-      caors::meta::registration::type_<missing_field_actor>(test_registry,
-                                                      "caors.test.serialization.missing_field")
+      test_registry_builder.type<missing_field_actor>("caors.test.serialization.missing_field")
           .property("id", &missing_field_actor::id)
           .property("id", &missing_field_actor::id, caors::serialization::field{})
           .commit();
@@ -87,6 +90,8 @@ TEST_CASE("serialization - rejects duplicate annotated properties", "[serializat
   CHECK(status.failed());
   CHECK(status.code().category() == caors::meta::error_category());
   CHECK(status == caors::meta::registration_errc::duplicate_field);
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   CHECK_FALSE(test_registry.find_type<missing_field_actor>());
 }
 
@@ -99,10 +104,12 @@ using namespace caors::tests::serialization;
 TEST_CASE("serialization - reports missing serialization metadata", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE(
-      types.type<reflected_only_actor>(caors::guid::literal("da41cb33-94cd-4b7f-8776-23140cb98e5b"))
-          .property<&reflected_only_actor::id>("id")
-          .commit().ok());
+  REQUIRE(types
+              .type<reflected_only_actor>(
+                  caors::stable_type_id::literal("da41cb33-94cd-4b7f-8776-23140cb98e5b"))
+              .property<&reflected_only_actor::id>("id")
+              .commit()
+              .ok());
   auto registry = types.build().value();
   ser::plan_set_builder builder{registry};
   REQUIRE(builder.add_root<reflected_only_actor>().ok());
@@ -115,10 +122,11 @@ TEST_CASE("冻结计划拒绝缺少持久化策略的字段", "[serialization]")
   namespace ser = caors::serialization;
   auto check = []<class T>(caors::guid id) {
     caors::meta::registry_builder types;
-    REQUIRE(types.type<T>(id)
-                      .template property<&T::value>("value")
-                      .metadata(ser::record{ser::record_policy::all})
-                      .commit().ok());
+    REQUIRE(types.type<T>(caors::stable_type_id{id})
+                .template property<&T::value>("value")
+                .metadata(ser::record{ser::record_policy::all})
+                .commit()
+                .ok());
     auto registry = types.build().value();
     for (auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
       ser::plan_set_builder builder{registry};
@@ -142,9 +150,9 @@ TEST_CASE("冻结计划拒绝缺少持久化策略的字段", "[serialization]")
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - registration requires a valid named type", "[serialization]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error status =
-      caors::meta::registration::type_<explicit_meta_serialization_actor>(test_registry, "")
+      test_registry_builder.type<explicit_meta_serialization_actor>("")
           .metadata(caors::serialization::record{caors::serialization::record_policy::all})
           .commit();
 
@@ -162,14 +170,16 @@ using namespace caors::tests::serialization;
 TEST_CASE("serialization - field metadata renames and skips fields", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
-  REQUIRE(
-      types.type<configured_actor>(caors::guid::literal("9edca841-77ec-45f9-8b74-c19bdb205206"))
-          .property<&configured_actor::id>("id")
-          .property<&configured_actor::health>("health")(ser::field{.name = "hp"})
-          .property<&configured_actor::debug>("debug")(
-              ser::field{.policy = ser::field_policy::exclude})
-          .metadata(ser::record{ser::record_policy::all})
-          .commit().ok());
+  REQUIRE(types
+              .type<configured_actor>(
+                  caors::stable_type_id::literal("9edca841-77ec-45f9-8b74-c19bdb205206"))
+              .property<&configured_actor::id>("id")
+              .property<&configured_actor::health>("health")(ser::field{.name = "hp"})
+              .property<&configured_actor::debug>("debug")(
+                  ser::field{.policy = ser::field_policy::exclude})
+              .metadata(ser::record{ser::record_policy::all})
+              .commit()
+              .ok());
   auto [plans, type] = record_plans<configured_actor>(types);
   const auto result = caors::serialization::json::encode(plans.find(type).value(),
                                                          configured_actor{7, 42.5F, true});
@@ -182,36 +192,39 @@ TEST_CASE("serialization - field metadata renames and skips fields", "[serializa
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - registers type schema metadata", "[serialization]") {
-  caors::meta::registry test_registry;
-  require_serializable_actor_metadata(test_registry);
-  const caors::meta::type type = test_registry.find_type<serializable_actor>();
-  const auto* record = type.metadata().find<caors::serialization::record>();
-  REQUIRE(record);
-  CHECK(record->policy == caors::serialization::record_policy::all);
-  CHECK_FALSE(type.find_property("id").metadata().find<caors::serialization::field>());
-
+  caors::meta::registry_builder test_registry_builder;
+  require_serializable_actor_metadata(test_registry_builder);
   const caors::error duplicate =
-      caors::meta::registration::type_<serializable_actor>(test_registry,
-                                                     "caors.test.serialization.actor")
+      test_registry_builder.type<serializable_actor>("caors.test.serialization.actor")
           .metadata(caors::serialization::record{caors::serialization::record_policy::all})
           .commit();
   CHECK(duplicate.failed());
   CHECK(duplicate.code().category() == caors::meta::error_category());
   CHECK(duplicate == caors::meta::registration_errc::duplicate_id);
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
+  const caors::meta::type type = test_registry.find_type<serializable_actor>();
+  const auto* record = type.metadata().find<caors::serialization::record>();
+  REQUIRE(record);
+  CHECK(record->policy == caors::serialization::record_policy::all);
+  CHECK_FALSE(type.find_property("id").metadata().find<caors::serialization::field>());
 }
 
 TEST_CASE("序列化记录和游戏分类注解可以独立查询", "[serialization]") {
-  caors::meta::registry test_registry;
-  const caors::error status = caors::meta::registration::type_<schema_metadata_actor>(
-                                  test_registry, "caors.test.serialization.schema_metadata_actor")
-                                  .metadata(category{"serialization"})
-                                  .property("value", &schema_metadata_actor::value,
-                                            caors::serialization::field{.name = "v"})
-                                  .metadata(caors::serialization::record{})
-                                  .commit();
+  caors::meta::registry_builder test_registry_builder;
+  const caors::error status =
+      test_registry_builder
+          .type<schema_metadata_actor>("caors.test.serialization.schema_metadata_actor")
+          .metadata(category{"serialization"})
+          .property("value", &schema_metadata_actor::value,
+                    caors::serialization::field{.name = "v"})
+          .metadata(caors::serialization::record{})
+          .commit();
 
   REQUIRE(registration_result_ok(status));
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type type = test_registry.find_type<schema_metadata_actor>();
   REQUIRE(type);
   const auto* record = type.metadata().find<caors::serialization::record>();

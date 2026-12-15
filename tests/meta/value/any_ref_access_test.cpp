@@ -26,12 +26,13 @@ struct setting {
 TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", "[meta][registry]") {
   auto build = [](mode selection) {
     meta::registry_builder builder;
-    REQUIRE(builder.type<mode>({}).value("selected", selection).commit().ok());
-    REQUIRE(builder.type<setting>({})
-                      .property<&setting::current>("current")
-                      .property<&setting::read>("read")
-                      .method<&setting::select>("select")
-                      .commit().ok());
+    REQUIRE(builder.type<mode>().value("selected", selection).commit().ok());
+    REQUIRE(builder.type<setting>()
+                .property<&setting::current>("current")
+                .property<&setting::read>("read")
+                .method<&setting::select>("select")
+                .commit()
+                .ok());
     return builder.build().value();
   };
   const auto first = build(mode::first);
@@ -133,7 +134,7 @@ TEST_CASE("原生借用保留 const，拥有值只在左值上出借", "[meta][a
 TEST_CASE("类型和对象显式换代后只使用目标代的登记", "[meta][any-ref]") {
   host object;
   meta::registry_builder target_builder;
-  REQUIRE(target_builder.type<host>({}).property<&host::number>("new").commit().ok());
+  REQUIRE(target_builder.type<host>().property<&host::number>("new").commit().ok());
   const auto target = target_builder.build().value();
   meta::registry_builder empty_builder;
   const auto empty = empty_builder.build().value();
@@ -141,7 +142,7 @@ TEST_CASE("类型和对象显式换代后只使用目标代的登记", "[meta][a
   meta::const_any_ref fallback;
   {
     meta::registry_builder source_builder;
-    REQUIRE(source_builder.type<host>({}).property<&host::number>("old").commit().ok());
+    REQUIRE(source_builder.type<host>().property<&host::number>("old").commit().ok());
     const auto source = source_builder.build().value();
     const auto old_type = source.resolve<host>();
     const auto original = meta::make_any_ref(old_type, object);
@@ -172,12 +173,13 @@ TEST_CASE("类型和对象显式换代后只使用目标代的登记", "[meta][a
 TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", "[meta][any-ref]") {
   auto build = [] {
     meta::registry_builder types;
-    REQUIRE(types.type<host>(caors::guid::literal("226c5871-b9df-4ee1-933b-52ca57390dbb"))
-                      .property<&host::number>("number")
-                      .method<&host::inspect>("inspect")
-                      .method<&host::add>("add")
-                      .method<&host::increment>("increment")
-                      .commit().ok());
+    REQUIRE(types.type<host>(caors::stable_type_id::literal("226c5871-b9df-4ee1-933b-52ca57390dbb"))
+                .property<&host::number>("number")
+                .method<&host::inspect>("inspect")
+                .method<&host::add>("add")
+                .method<&host::increment>("increment")
+                .commit()
+                .ok());
     return types.build().value();
   };
   auto registry = build();
@@ -234,13 +236,16 @@ struct prefix {
 struct derived : prefix, host {};
 TEST_CASE("成员调用按同代继承关系调整非首基类地址", "[meta][any-ref]") {
   meta::registry_builder types;
-  REQUIRE(types.type<host>(caors::guid::literal("226c5871-b9df-4ee1-933b-52ca57390dbb"))
-                    .method<&host::increment>("increment")
-                    .property<&host::number>("number")
-                    .commit().ok());
-  REQUIRE(types.type<derived>(caors::guid::literal("56c0c5a5-78b2-47c9-a722-1d8b89701bc1"))
-                    .base<host>()
-                    .commit().ok());
+  REQUIRE(types.type<host>(caors::stable_type_id::literal("226c5871-b9df-4ee1-933b-52ca57390dbb"))
+              .method<&host::increment>("increment")
+              .property<&host::number>("number")
+              .commit()
+              .ok());
+  REQUIRE(
+      types.type<derived>(caors::stable_type_id::literal("56c0c5a5-78b2-47c9-a722-1d8b89701bc1"))
+          .base<host>()
+          .commit()
+          .ok());
   auto registry = types.build().value();
   derived object;
   auto native = registry.resolve<derived>();

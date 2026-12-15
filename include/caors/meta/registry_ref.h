@@ -14,6 +14,9 @@ class registry_ref final {
 public:
   registry_ref() = default;
   [[nodiscard]] explicit operator bool() const noexcept { return static_cast<bool>(registry_); }
+  /** @brief 借用已发布的只读注册表。调用前须确认本代非空。 */
+  [[nodiscard]] const registry& operator*() const& noexcept { return *registry_; }
+  const registry& operator*() const&& = delete;
   /** @brief 按原生类型取得本代视图，未注册类型保留其固有描述。 */
   template <typename T> [[nodiscard]] meta::type resolve() const {
     return registry_ ? meta::resolve<T>(*registry_) : meta::type{};
@@ -23,11 +26,7 @@ public:
   /** @brief 按运行期 ID 查询本代已登记类型，未命中返回空视图。 */
   [[nodiscard]] CAORS_API meta::type resolve(type_id id) const;
   /** @brief 按持久类型身份在本代重新绑定。空身份或未登记时返回空视图。 */
-  [[nodiscard]] meta::type resolve(stable_type_id id) const {
-    return id ? resolve(id.value()) : meta::type{};
-  }
-  /** @brief 按稳定 GUID 查询本代已登记类型，未命中返回空视图。 */
-  [[nodiscard]] CAORS_API meta::type resolve(caors::guid id) const;
+  [[nodiscard]] CAORS_API meta::type resolve(stable_type_id id) const;
   /** @brief 按名称查询本代已登记类型，未命中的名称不会被驻留。 */
   [[nodiscard]] CAORS_API meta::type resolve(std::string_view name) const;
   /** @brief 按已驻留名称查询本代已登记类型。 */

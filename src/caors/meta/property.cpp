@@ -42,7 +42,7 @@ property::property(const detail::property_data* property, meta::type owner,
                    const detail::member_path* path) noexcept
     : property_(property), owner_(owner), path_(path) {
   const auto* registry = detail::type_access::registry_of(owner);
-  if (property && registry && registry->frozen())
+  if (property && registry)
     frozen_value_type_ = property->ops->value(registry);
 }
 

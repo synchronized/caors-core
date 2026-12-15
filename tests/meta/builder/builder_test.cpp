@@ -3,8 +3,8 @@
 
 // 原测试文件：meta_type_builder_meta_type_builder_commits_complete_type_data_test.cpp
 
-#include "caors/meta/cap/enumeration.h"
 #include "caors/config.h"
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"
 #include "meta_type_builder_test_support.h"
@@ -17,29 +17,29 @@
 
 using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - registration builder commits complete type data once", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const auto guid = caors::guid::parse("2f7cc996-e0bc-4b61-85ea-b0263b876081");
   REQUIRE(guid.has_value());
 
-  auto builder = caors::meta::registration::type_<stable_builder_type>(test_registry,
+  auto builder = test_registry_builder.type<stable_builder_type>(caors::stable_type_id{*guid},
                                                                  "caors.test.type.stable_builder");
-  builder.guid(*guid);
   REQUIRE(builder.commit() == caors::error{});
 
-  const caors::meta::type type = builder.get();
+  auto duplicate = test_registry_builder.type<stable_builder_type>(
+      caors::stable_type_id{*guid}, "caors.test.type.stable_builder");
+  CHECK(duplicate.commit() == caors::error{caors::meta::registration_errc::duplicate_id});
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
+  const caors::meta::type type = test_registry.find_type<stable_builder_type>();
   REQUIRE(type);
-  CHECK(type.guid() == *guid);
+  CHECK(type.stable_id().value() == *guid);
 
   const caors::any value = caors::meta::make_any(type);
   REQUIRE(value.valid());
   CHECK(value.size() == sizeof(stable_builder_type));
   CHECK(value.alignment() == alignof(stable_builder_type));
 
-  auto duplicate = caors::meta::registration::type_<stable_builder_type>(
-      test_registry, "caors.test.type.stable_builder");
-  duplicate.guid(*guid);
-  CHECK(duplicate.commit() == caors::error{caors::meta::registration_errc::duplicate_id});
-  CHECK(test_registry.find_type<stable_builder_type>().guid() == *guid);
+  CHECK(test_registry.find_type<stable_builder_type>().stable_id().value() == *guid);
 }
 
 // 原测试文件：meta_type_builder_meta_type_builder_without_name_does_not_register_type_test.cpp
@@ -48,10 +48,12 @@ TEST_CASE("meta type - registration builder commits complete type data once", "[
 
 using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - builder without name does not register type", "[meta]") {
-  caors::meta::registry test_registry;
-  auto builder = caors::meta::registration::type_<lazy_meta_builder_type>(test_registry, "");
+  caors::meta::registry_builder test_registry_builder;
+  auto builder = test_registry_builder.type<lazy_meta_builder_type>("");
   CHECK(builder.commit() == caors::error{caors::meta::registration_errc::invalid_argument});
   CHECK(caors::meta::resolve<lazy_meta_builder_type>());
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   CHECK_FALSE(test_registry.find_type<lazy_meta_builder_type>());
 }
 
@@ -61,15 +63,16 @@ TEST_CASE("meta type - builder without name does not register type", "[meta]") {
 
 using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - resolve creates unregistered static views", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::meta::type missing = caors::meta::resolve<missing_find_type>();
   REQUIRE(missing);
+  auto builder = test_registry_builder.type<explicit_find_type>("caors.test.type.explicit_find");
+  REQUIRE(builder.commit() == caors::error{});
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   CHECK_FALSE(test_registry.find_type<missing_find_type>());
 
-  auto builder = caors::meta::registration::type_<explicit_find_type>(test_registry,
-                                                                "caors.test.type.explicit_find");
-  REQUIRE(builder.commit() == caors::error{});
-  const caors::meta::type type = builder.get();
+  const caors::meta::type type = test_registry.find_type<explicit_find_type>();
   REQUIRE(type.valid());
   CHECK(type.valid());
 
@@ -85,21 +88,22 @@ TEST_CASE("meta type - resolve creates unregistered static views", "[meta]") {
 
 using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - fluent builder registers name and guid", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const auto guid = caors::guid::parse("d2953377-4ffc-4c81-aeef-7e020272a536");
   REQUIRE(guid.has_value());
 
-  auto builder =
-      caors::meta::registration::type_<fluent_meta_type>(test_registry, "caors.test.type.fluent_meta");
-  builder.guid(*guid);
+  auto builder = test_registry_builder.type<fluent_meta_type>(caors::stable_type_id{*guid},
+                                                              "caors.test.type.fluent_meta");
 
   REQUIRE(builder.commit() == caors::error{});
-  const caors::meta::type type = builder.get();
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
+  const caors::meta::type type = test_registry.find_type<fluent_meta_type>();
   REQUIRE(type);
   CHECK(type.name() == "caors.test.type.fluent_meta");
-  CHECK(type.guid() == *guid);
+  CHECK(type.stable_id().value() == *guid);
   CHECK(test_registry.find_type<fluent_meta_type>().id() == type.id());
-  CHECK(test_registry.find_type(*guid).id() == type.id());
+  CHECK(test_registry.find_type(caors::stable_type_id{*guid}).id() == type.id());
 }
 
 namespace {
@@ -113,15 +117,17 @@ struct scriptable {};
 } // namespace
 
 TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
-  caors::meta::registry test_registry;
-  auto builder = caors::meta::registration::type_<reflected_meta_actor>(
-      test_registry, "caors.test.meta.reflected_actor");
+  caors::meta::registry_builder test_registry_builder;
+  auto builder =
+      test_registry_builder.type<reflected_meta_actor>("caors.test.meta.reflected_actor");
   builder.metadata(category{"gameplay"}).metadata(display_name{"Actor"});
   builder.property("health", &reflected_meta_actor::health, display_name{"Health"})
       .method("add_health", &reflected_meta_actor::add_health, scriptable{});
 
   REQUIRE(builder.commit() == caors::error{});
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type type = test_registry.find_type<reflected_meta_actor>();
   REQUIRE(type);
   CHECK(type.properties().size() == 1);
@@ -151,7 +157,8 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   REQUIRE(add_health.metadata().find<scriptable>());
 
   int delta = 5;
-  std::array<caors::argument, 1> arguments{caors::arg(delta)};
+  std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(
+      caors::meta::resolve<decltype(delta)>(*test_registry_owner), delta))};
   const caors::meta::invoke_result result =
       add_health.invoke(caors::meta::make_any_ref(type, actor),
                         std::span<const caors::argument>{arguments.data(), arguments.size()});
@@ -166,29 +173,34 @@ TEST_CASE("重复的具名注解使登记失败并保留第一个错误", "[meta
   struct sample {
     void action(int) {}
   };
-  meta::registry registry;
-  auto builder = meta::registration::type_<sample>(registry, "test.duplicate_annotation");
+  meta::registry_builder registry_builder;
+  auto builder = registry_builder.type<sample>("test.duplicate_annotation");
   SECTION("类型") { builder.metadata(category{"first"}).metadata(category{"second"}); }
   SECTION("方法与参数选项混合") {
     builder.method("action", &sample::action, scriptable{}, scriptable{},
                    meta::registration::parameter_name("amount"));
   }
   CHECK(builder.commit() == meta::registration_errc::duplicate_component);
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   CHECK_FALSE(registry.find_type<sample>());
 }
 
 TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   struct editor_hidden {};
-  auto builder = caors::meta::registration::enum_<reflected_meta_state>(
-      test_registry, "caors.test.meta.reflected_state");
-  builder(caors::meta::registration::value("idle", reflected_meta_state::idle),
-          caors::meta::registration::value("running", reflected_meta_state::running))
-      .value("hidden", reflected_meta_state::hidden)(editor_hidden{}).metadata(category{"state"});
+  auto builder =
+      test_registry_builder.type<reflected_meta_state>("caors.test.meta.reflected_state");
+  builder.value("idle", reflected_meta_state::idle)
+      .value("running", reflected_meta_state::running)
+      .value("hidden", reflected_meta_state::hidden)(editor_hidden{})
+      .metadata(category{"state"});
 
   REQUIRE(builder.commit() == caors::error{});
-  REQUIRE(builder.succeeded());
+  REQUIRE(builder.status().ok());
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   const caors::meta::type type = test_registry.find_type<reflected_meta_state>();
   REQUIRE(type);
   CHECK(type.capability<caors::meta::cap::enumeration>());
@@ -210,15 +222,17 @@ TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
 }
 
 TEST_CASE("meta enum - builder rejects duplicate value names", "[meta]") {
-  caors::meta::registry test_registry;
-  auto builder = caors::meta::registration::enum_<duplicate_meta_state>(
-      test_registry, "caors.test.meta.duplicate_state");
+  caors::meta::registry_builder test_registry_builder;
+  auto builder =
+      test_registry_builder.type<duplicate_meta_state>("caors.test.meta.duplicate_state");
   builder.value("same", duplicate_meta_state::first);
-  REQUIRE(builder.succeeded());
+  REQUIRE(builder.status().ok());
 
-  const auto duplicate = builder.value("same", duplicate_meta_state::second);
-  CHECK(duplicate.result() == caors::error{caors::meta::registration_errc::duplicate_name});
+  builder.value("same", duplicate_meta_state::second);
+  CHECK(builder.status() == caors::error{caors::meta::registration_errc::duplicate_name});
   CHECK(builder.commit() == caors::error{caors::meta::registration_errc::duplicate_name});
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   CHECK_FALSE(test_registry.find_type<duplicate_meta_state>());
 }
 
@@ -244,8 +258,8 @@ TEST_CASE("声明与扩展按使用方定义的类型登记编辑器范围", "[m
     int max;
   };
   meta::registry_builder builder;
-  auto entry =
-      builder.type<annotated_sample>(guid::literal("ab9a662d-b7cf-4b58-8114-c703d413bd04"));
+  auto entry = builder.type<annotated_sample>(
+      caors::stable_type_id::literal("ab9a662d-b7cf-4b58-8114-c703d413bd04"));
   entry.property<&annotated_sample::field>("field")(editor_range{1, 4});
   REQUIRE(entry.property<&annotated_sample::other>("other").commit().ok());
   REQUIRE(builder.extend<annotated_sample>().property("other", editor_range{2, 8}).commit().ok());
@@ -266,7 +280,7 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
   using namespace caors;
   constexpr auto id = guid::literal("4aebb860-d359-4893-a475-4108ab500625");
   meta::registry_builder builder;
-  auto entry = builder.type<annotated_sample>(id);
+  auto entry = builder.type<annotated_sample>(caors::stable_type_id{id});
   entry.metadata(label{1}).emplace_metadata<immovable_label>(3);
   SECTION("冻结后按归一化类型读取所属目标") {
     auto first = entry.property<&annotated_sample::field>("field");
@@ -349,11 +363,11 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
     const payload& read(const payload& fallback) const { return fallback; }
   };
   meta::registry_builder builder;
-  auto entry = builder.type<receiver>({});
+  auto entry = builder.type<receiver>();
   const int* owned_number = nullptr;
   {
     meta::registry_builder source;
-    REQUIRE(source.type<payload>({}).commit().ok());
+    REQUIRE(source.type<payload>().commit().ok());
     const auto registry = source.build().value();
     auto owned = meta::make_any(registry.resolve<payload>());
     REQUIRE(owned.try_cast<const payload>());
@@ -362,7 +376,7 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
                                           meta::registration::default_argument(std::move(owned)));
   }
   REQUIRE(entry.commit().ok());
-  REQUIRE(builder.type<payload>({}).commit().ok());
+  REQUIRE(builder.type<payload>().commit().ok());
   const auto registry = builder.build().value();
   const auto type = registry.resolve<receiver>();
   receiver object;
@@ -402,7 +416,8 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
 TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自的注解", "[meta][registry]") {
   using namespace caors;
   meta::registry_builder builder;
-  auto entry = builder.type<method_sample>(guid::literal("10d67711-1133-466f-86eb-89fa60238535"));
+  auto entry = builder.type<method_sample>(
+      caors::stable_type_id::literal("10d67711-1133-466f-86eb-89fa60238535"));
   auto reset = entry.property<&method_sample::n>("n").method<&method_sample::reset>("reset");
   auto read = reset.method<read_update>("update");
   auto add = read.method<add_update>("update");

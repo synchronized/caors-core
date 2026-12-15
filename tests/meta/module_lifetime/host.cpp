@@ -16,9 +16,9 @@
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
 #include "caors/meta/property_accessor.h"
+#include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/value/any.h"
-#include "caors/meta/registration.h"
 #include "caors/serialization/cap/codec.h"
 #include "fixture.h"
 
@@ -41,7 +41,7 @@ struct host_primary_type {};
   return 1;
 }
 
-bool register_module(caors::shared_library& binary, caors::meta::registry& registry,
+bool register_module(caors::shared_library& binary, caors::meta::registry_builder& registry,
                      module_observation& observation) {
   auto entry = binary.find_function<decltype(&register_fixture_types)>("register_fixture_types");
   return entry && entry(registry, observation);
@@ -63,20 +63,21 @@ int main(int argc, char** argv) {
   auto failure = caors::shared_library::open(argv[3]);
   if (!first || !second || !failure)
     return fail("无法加载跨库反射测试模块");
-  caors::meta::registry registry{};
-  if (caors::meta::registration::type_<host_primary_type>(registry, "caors.test.plugin.host_primary")
-          .commit().failed()) {
+  caors::meta::registry_builder draft{};
+  if (draft.type<host_primary_type>("caors.test.plugin.host_primary").commit().failed()) {
     return fail("host primary 类型注册失败");
   }
-  if (!register_module(*first, registry, observation) ||
-      !register_module(*second, registry, observation) || registry.freeze().failed() ||
-      !registry.find_type("caors.test.plugin.host_primary"))
+  if (!register_module(*first, draft, observation) || !register_module(*second, draft, observation))
+    return fail("模块登记失败");
+  auto owner = draft.build();
+  if (!owner || !owner->resolve("caors.test.plugin.host_primary"))
     return fail("宿主和两个模块的注册结果未能一起冻结");
 
+  const auto& registry = **owner;
   {
-    caors::meta::registry candidate;
+    caors::meta::registry_builder candidate;
     if (register_module(*failure, candidate, observation) ||
-        !candidate.find_type("caors.test.plugin.failed_draft") ||
+        !candidate.build().value().resolve("caors.test.plugin.failed_draft") ||
         registry.find_type("caors.test.plugin.failed_draft"))
       return fail("失败候选的注册内容未隔离");
   }

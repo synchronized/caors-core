@@ -151,7 +151,9 @@ struct inventory {
   int count = 0;
 };
 
-struct reflected_reference { caors::guid target{}; };
+struct reflected_reference {
+  caors::guid target{};
+};
 
 struct inventory_holder {
   inventory items{};
@@ -247,7 +249,7 @@ struct stored_fields_actor {
   float health = 0.0F;
 };
 
-[[nodiscard]] inline caors::meta::type require_reflected(caors::meta::registry& registry,
+[[nodiscard]] inline caors::meta::type require_reflected(const caors::meta::registry& registry,
                                                          std::string_view name) {
   auto reflected = registry.find_type(name);
   REQUIRE(reflected);
@@ -269,7 +271,7 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
     caors::guid::byte_array{0x49, 0xd0, 0x23, 0x6f, 0x74, 0xb5, 0x41, 0x3f, 0x99, 0x37, 0xfa, 0x9f,
                             0xf8, 0xa6, 0x36, 0x02});
 
-[[nodiscard]] inline caors::type_id registered_type_id(caors::meta::registry& registry,
+[[nodiscard]] inline caors::type_id registered_type_id(const caors::meta::registry& registry,
                                                        std::string_view name) {
   const auto type = registry.find_type(name);
   if (type) {
@@ -328,10 +330,9 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
   FAIL("unknown test type name");
 }
 
-[[nodiscard]] inline caors::meta::type
-require_property_traits_owner_meta(caors::meta::registry& registry) {
+inline void register_property_owner(caors::meta::registry_builder& registry) {
   const caors::error status =
-      caors::meta::registration::type_<field_traits_owner>(registry, "caors.test.meta.field_traits_owner")
+      registry.type<field_traits_owner>("caors.test.meta.field_traits_owner")
           .property("value", &field_traits_owner::value)
           .property("color", &field_traits_owner::color)
           .property("raw", &field_traits_owner::raw)
@@ -349,12 +350,11 @@ require_property_traits_owner_meta(caors::meta::registry& registry) {
           .commit();
 
   REQUIRE((status == caors::error{} || status == caors::meta::registration_errc::duplicate_id));
-  return require_reflected(registry, "caors.test.meta.field_traits_owner");
 }
 
 template <typename T>
-void require_registered_type(caors::meta::registry& registry, std::string_view name) {
-  const caors::error status = caors::meta::registration::type_<T>(registry, name).commit();
+void require_registered_type(caors::meta::registry_builder& registry, std::string_view name) {
+  const caors::error status = registry.type<T>(name).commit();
   REQUIRE((status == caors::error{} || status == caors::meta::registration_errc::duplicate_id));
 }
 

@@ -18,7 +18,7 @@ type registry_ref::resolve(type source) const {
 type registry_ref::resolve(type_id id) const {
   return registry_ ? registry_->find_type(id) : type{};
 }
-type registry_ref::resolve(caors::guid id) const {
+type registry_ref::resolve(stable_type_id id) const {
   return registry_ ? registry_->find_type(id) : type{};
 }
 type registry_ref::resolve(std::string_view name) const {

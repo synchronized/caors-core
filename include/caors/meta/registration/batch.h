@@ -4,17 +4,16 @@
 #pragma once
 
 #include "caors/base/error.h"
-#include "caors/identity/type_id.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
+#include "caors/identity/type_id.h"
 #include "caors/identity/type_name.h"
-#include "caors/memory/resource.h"
 #include "caors/memory/default_resource.h"
+#include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/error.h"
+#include "caors/meta/registration/detail/type_draft.h"
 #include "caors/meta/registry.h"
-#include "caors/meta/registration/enum_builder.h"
-#include "caors/meta/registration/type_builder.h"
 
 #include <cstddef>
 #include <memory>
@@ -55,22 +54,24 @@ struct batch_diagnostic {
 /**
  * @brief 按顺序提交多个 registration builder 的批量注册器。
  *
- * `commit()` 是顺序提交，遇到第一处失败时停止，不回滚之前已经成功发布的注册项。
+ * `commit()` 是顺序提交，遇到第一处失败时停止，不回滚之前已经成功暂存的注册项。
  * 需要降低半成功概率时，可先调用 `validate_all()` 做预检；预检不会发布类型记录。
  */
-class batch_builder final {
+class declaration_batch final {
   class item_base;
   template <typename Builder> class item_model;
 
-public:
-  explicit batch_builder(meta::registry& registry) noexcept
-      : registry_(&registry), resource_(registry.internal_resource()),
+  friend class caors::meta::registry_builder;
+  explicit declaration_batch(const std::shared_ptr<meta::registry>& target)
+      : registry_(target),
+        resource_(target ? target->internal_resource() : &caors::default_resource()),
         items_(item_list::allocator_type{resource_}) {}
 
-  batch_builder(const batch_builder&) = delete;
-  batch_builder& operator=(const batch_builder&) = delete;
-  batch_builder(batch_builder&&) noexcept = default;
-  batch_builder& operator=(batch_builder&& other) noexcept {
+public:
+  declaration_batch(const declaration_batch&) = delete;
+  declaration_batch& operator=(const declaration_batch&) = delete;
+  declaration_batch(declaration_batch&&) noexcept = default;
+  declaration_batch& operator=(declaration_batch&& other) noexcept {
     if (this != &other) {
       // 注册资源与其容器一起转移，保证后续写入使用同一资源。
       std::destroy_at(this);
@@ -79,36 +80,16 @@ public:
     return *this;
   }
 
-  /** @brief 追加普通类型注册项。 */
-  template <typename T> type_builder<T>& type_(std::string_view name) {
-    using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-    auto builder = registration::type_<value_type>(*registry_, name);
-    auto item = make_item<type_builder<value_type>>(
-        batch_item_kind::type, type_id_of<value_type>(),
-        caors::string_name::find(name).value_or(caors::string_name{}), std::move(builder));
-    auto* model = static_cast<item_model<type_builder<value_type>>*>(item.get());
-    type_builder<value_type>& result = model->builder;
+  /** @brief 与单条登记使用相同的草稿。批次跟随本代，移动构建器不影响已创建的批次。 */
+  template <typename T> auto& type(std::string_view name) {
+    using draft = meta::detail::type_draft<T>;
+    auto candidate = draft::named(registry_.lock(), stable_type_id{}, name);
+    auto item = make_item<draft>(
+        std::is_enum_v<T> ? batch_item_kind::enumeration : batch_item_kind::type, type_id_of<T>(),
+        string_name::find(name).value_or(string_name{}), std::move(candidate));
+    auto* model = static_cast<item_model<draft>*>(item.get());
     items_.push_back(std::move(item));
-    return result;
-  }
-
-  /** @brief 追加使用类型身份名称的普通注册项。 */
-  template <typename T>
-  type_builder<T>& type_() {
-    return type_<T>(caors::declared_type_name<T>());
-  }
-
-  /** @brief 追加枚举类型注册项。 */
-  template <typename T> enum_builder<T>& enum_(std::string_view name) {
-    using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-    auto builder = registration::enum_<value_type>(*registry_, name);
-    auto item = make_item<enum_builder<value_type>>(
-        batch_item_kind::enumeration, type_id_of<value_type>(),
-        caors::string_name::find(name).value_or(caors::string_name{}), std::move(builder));
-    auto* model = static_cast<item_model<enum_builder<value_type>>*>(item.get());
-    enum_builder<value_type>& result = model->builder;
-    items_.push_back(std::move(item));
-    return result;
+    return model->builder;
   }
 
   /** @brief 顺序提交注册项，遇到第一处失败时停止。 */
@@ -237,13 +218,13 @@ private:
 
   template <typename Builder>
   [[nodiscard]] caors::unique_ptr<item_base> make_item(batch_item_kind kind, type_id id,
-                                                        caors::string_name name, Builder&& builder) {
+                                                       caors::string_name name, Builder&& builder) {
     using item_type = item_model<Builder>;
     auto* raw = caors::make<item_type>(resource_, kind, id, name, std::move(builder));
     caors::unique_ptr<item_base> result{raw};
     result.get_deleter().reset(resource_, [](void* user_data, void* value) noexcept {
       caors::destroy(static_cast<item_type*>(value),
-                      static_cast<caors::memory_resource*>(user_data));
+                     static_cast<caors::memory_resource*>(user_data));
     });
     return result;
   }
@@ -271,17 +252,12 @@ private:
   using erased_item_ptr = caors::unique_ptr<item_base>;
   using item_list = caors::vector<erased_item_ptr>;
 
-  meta::registry* registry_ = nullptr;
+  std::weak_ptr<meta::registry> registry_;
   caors::memory_resource* resource_ = &caors::default_resource();
   item_list items_{};
   error status_{};
   batch_diagnostic failure_{};
   bool committed_ = false;
 };
-
-/** @brief 在指定注册表中创建批量注册器。 */
-[[nodiscard]] inline batch_builder batch(meta::registry& registry) noexcept {
-  return batch_builder{registry};
-}
 
 } // namespace caors::meta::registration

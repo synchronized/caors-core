@@ -9,8 +9,10 @@
 using namespace test_meta;
 
 TEST_CASE("类型注册可以使用已声明的名称", "[meta]") {
-  caors::meta::registry registry;
-  REQUIRE(caors::meta::registration::type_<named_field_value>(registry).commit().ok());
+  caors::meta::registry_builder registry_builder;
+  REQUIRE(registry_builder.type<named_field_value>().commit().ok());
+  const auto registry_owner = registry_builder.build().value();
+  const auto& registry = *registry_owner;
   CHECK(registry.find_type<named_field_value>().name() == "caors.test.meta.named_field_value");
 }
 
@@ -21,9 +23,8 @@ TEST_CASE("meta - registration builder accepts fields with unregistered static t
   };
 
   caors::meta::registry_builder builder;
-  REQUIRE(
-      builder.type<owner>({}, "caors.test.meta.owner").property<&owner::field>("field").commit() ==
-      caors::error{});
+  REQUIRE(builder.type<owner>("caors.test.meta.owner").property<&owner::field>("field").commit() ==
+          caors::error{});
 
   const auto registry = builder.build().value();
   auto reflected = registry.resolve("caors.test.meta.owner");
@@ -47,15 +48,17 @@ TEST_CASE("meta - registration builder accepts fields with unregistered static t
 using namespace test_meta;
 
 TEST_CASE("meta - registration builder infers built-in field types", "[meta]") {
-  caors::meta::registry test_registry;
+  caors::meta::registry_builder test_registry_builder;
   const caors::error result =
-      caors::meta::registration::type_<builder_actor>(test_registry, "caors.test.meta.builder_actor")
+      test_registry_builder.type<builder_actor>("caors.test.meta.builder_actor")
           .property("id", &builder_actor::id)
           .property("health", &builder_actor::health)
           .commit();
 
   REQUIRE(result == caors::error{});
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.builder_actor");
   REQUIRE(reflected);
 
@@ -83,15 +86,17 @@ TEST_CASE("meta - registration builder infers built-in field types", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - registration builder resolves explicitly registered C++ field type", "[meta]") {
-  caors::meta::registry test_registry;
-  require_registered_type<test_meta::named_field_value>(test_registry,
+  caors::meta::registry_builder test_registry_builder;
+  require_registered_type<test_meta::named_field_value>(test_registry_builder,
                                                         "caors.test.meta.named_field_value");
 
-  REQUIRE(caors::meta::registration::type_<test_meta::named_field_owner>(
-              test_registry, "caors.test.meta.named_field_owner")
-              .property("value", &test_meta::named_field_owner::value)
-              .commit() == caors::error{});
+  REQUIRE(
+      test_registry_builder.type<test_meta::named_field_owner>("caors.test.meta.named_field_owner")
+          .property("value", &test_meta::named_field_owner::value)
+          .commit() == caors::error{});
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto value_type = test_registry.find_type("caors.test.meta.named_field_value");
   REQUIRE(value_type);
   CHECK(value_type.id() == caors::type_id_of<test_meta::named_field_value>());
@@ -112,16 +117,17 @@ TEST_CASE("meta - registration builder resolves explicitly registered C++ field 
 using namespace test_meta;
 
 TEST_CASE("meta - registration builder resolves registered C++ field types", "[meta]") {
-  caors::meta::registry test_registry;
-  REQUIRE(caors::meta::registration::type_<inventory>(test_registry, "caors.test.meta.inventory")
+  caors::meta::registry_builder test_registry_builder;
+  REQUIRE(test_registry_builder.type<inventory>("caors.test.meta.inventory")
               .property("count", &inventory::count)
               .commit() == caors::error{});
 
-  REQUIRE(caors::meta::registration::type_<inventory_holder>(test_registry,
-                                                       "caors.test.meta.inventory_holder")
+  REQUIRE(test_registry_builder.type<inventory_holder>("caors.test.meta.inventory_holder")
               .property("items", &inventory_holder::items)
               .commit() == caors::error{});
 
+  const auto test_registry_owner = test_registry_builder.build().value();
+  const auto& test_registry = *test_registry_owner;
   auto reflected = test_registry.find_type("caors.test.meta.inventory_holder");
   REQUIRE(reflected);
 
