@@ -16,7 +16,7 @@ CAORS_TEST_PLUGIN_EXPORT void
 caors_test_plugin_a_register_type(caors::meta::registry_builder* builder,
                                   caors::error* status) noexcept {
   using namespace caors::tests::plugin_identity;
-  *status = builder->type<shared_plugin_type>().commit();
+  *status = builder->type<shared_plugin_type>(plugin_a_stable_id).commit();
   if (status->failed())
     return;
   *status = builder->extend<shared_plugin_type>()

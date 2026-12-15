@@ -8,6 +8,8 @@
 
 #include <ctrack.hpp>
 
+#include <cstdlib>
+
 namespace {
 
 struct registry_lookup_primary_type {
@@ -19,6 +21,8 @@ struct registry_lookup_frozen_type {
   int value = 0;
   [[nodiscard]] int get_value() const noexcept { return value; }
 };
+
+struct registry_lookup_derived : registry_lookup_frozen_type {};
 
 } // namespace
 
@@ -49,7 +53,7 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
           .metadata(caors::serialization::record{})
           .commit()
           .failed()) {
-    return;
+    std::abort();
   }
   const auto primary_registry_owner = primary_registry_builder.build().value();
   const auto& primary_registry = *primary_registry_owner;
@@ -63,8 +67,13 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
           .metadata(caors::serialization::record{})
           .commit()
           .failed()) {
-    return;
+    std::abort();
   }
+  if (frozen_registry_builder.type<registry_lookup_derived>("caors.benchmark.registry.derived")
+          .base<registry_lookup_frozen_type>()
+          .commit()
+          .failed())
+    std::abort();
   const auto frozen_registry_owner = frozen_registry_builder.build().value();
   const auto& frozen_registry = *frozen_registry_owner;
   const caors::meta::type frozen_type = frozen_registry.find_type<registry_lookup_frozen_type>();
@@ -109,6 +118,52 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
       const caors::meta::overload_set method = frozen_type.find_method(frozen_method_name);
       consume(method ? 1U : 0U);
     }
+  }
+
+  // 名称驻留和结果核验放在计时区间外，避免未命中误测成字符串查找。
+  const auto derived = frozen_registry.find_type<registry_lookup_derived>();
+  constexpr auto inherited = caors::meta::member_search::include_bases;
+  const caors::string_name missing{"absent"};
+  if (!derived.find_property(frozen_property_name, inherited) ||
+      !derived.find_method(frozen_method_name, inherited) ||
+      derived.find_property(missing, inherited) || derived.find_method(missing, inherited) ||
+      frozen_type.find_property(missing) || frozen_type.find_method(missing))
+    std::abort();
+
+  {
+    CTRACK_NAME("meta.registry.property_local_miss");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(frozen_type.find_property(missing) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.property_inherited_hit");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(derived.find_property(frozen_property_name, inherited) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.property_inherited_miss");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(derived.find_property(missing, inherited) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.method_local_miss");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(frozen_type.find_method(missing) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.method_inherited_hit");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(derived.find_method(frozen_method_name, inherited) ? 1U : 0U);
+  }
+
+  {
+    CTRACK_NAME("meta.registry.method_inherited_miss");
+    for (std::size_t index = 0; index < iterations; ++index)
+      consume(derived.find_method(missing, inherited) ? 1U : 0U);
   }
 
   {

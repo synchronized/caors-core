@@ -182,6 +182,26 @@ int main(int argc, char** argv) {
   if (a->resolve("left.local").id() != caors::type_id{current} ||
       a->resolve("right.local").id() != caors::type_id{other})
     return fail("按名称查询未返回各插件的私有编号");
+  const auto source = a->resolve(plugin_a_stable_id);
+  if (!source || !source.same_context_type(a->resolve<shared_plugin_type>()) ||
+      source.stable_id() != plugin_a_stable_id || b->resolve(plugin_a_stable_id))
+    return fail("插件提供的持久身份未按注册代隔离");
+
+  const auto rebound = b->resolve(source);
+  const auto binding = rebound.capability<marker_contract>();
+  if (!b->owns(rebound) || a->owns(rebound) || rebound.stable_id() || !binding ||
+      binding.read() != 42 || !a->resolve(rebound).same_context_type(source))
+    return fail("跨插件重新绑定未采用目标代的身份和能力");
+
+  // 没有登记的第三代只保留原生描述，仍须在插件 A 卸载前用完借用视图。
+  auto empty = caors::meta::registry_builder{}.build();
+  if (!empty)
+    return fail("空注册代构建失败");
+  const auto fallback = empty->resolve(source);
+  if (!empty->owns(fallback) || fallback.id() != source.id() || fallback.stable_id() ||
+      fallback.capability<marker_contract>() || empty->resolve(source.id()))
+    return fail("原生回退泄漏源代登记信息或隐式插入类型");
+
   auto left = a->resolve<shared_plugin_type>().capability<marker_contract>();
   auto right = b->resolve<shared_plugin_type>().capability<marker_contract>();
   if (!left || !right || left.read() != 7 || right.read() != 42 ||
