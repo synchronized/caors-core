@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/containers/string_fwd.h"
-#include "caors/identity/detail/declaration_traits.h"
+#include "caors/identity/type_declaration_traits.h"
 
 #include <chrono>
 #include <filesystem>

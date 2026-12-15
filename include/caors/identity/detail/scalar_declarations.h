@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/detail/declaration_traits.h"
+#include "caors/identity/type_declaration_traits.h"
 
 #include <cstdint>
 #include <limits>

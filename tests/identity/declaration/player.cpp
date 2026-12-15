@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "player_traits.h"
 #include "caors/identity/type_declaration.h"
-
-namespace game {
-struct player {};
-}
-
-template <> struct caors::type_declaration_traits<game::player> {
-  static constexpr caors::type_declaration value{
-      .stable_id = caors::stable_type_id::literal("2148d12b-9da2-4582-967a-5703297b465c"),
-      .name = "game.player"};
-};
 
 static_assert(caors::declared_type_name<const game::player&>() == "game.player");
 constexpr auto player = caors::declared_type<const game::player&>();

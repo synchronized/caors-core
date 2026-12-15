@@ -7,6 +7,7 @@
 
 ## 头文件边界
 
+- 只为业务类型特化 `caors::type_declaration_traits<T>` 时，可使用轻量头 `caors/identity/type_declaration_traits.h`。它不引入标准库时间和路径的声明表。查询前须包含完整入口，避免在内置特化可见前实例化主模板。
 - 游戏公共头可只包含 `caors/identity/type_declaration.h`，为自己的类型声明并读取名称与 GUID。该入口包含标准库的 `<chrono>` 和 `<filesystem>`，通过 `containers/string_fwd.h` 引入字符串别名。只查询声明无需分配器实现或链接 Runtime。构造 `caors::string` 和 `caors::string_name` 时分别包含 `caors/containers/string.h` 和 `caors/identity/string_name.h`。
 - `caors/identity/stable_type_id.h` 提供持久身份值类型、解析和散列。数学类型使用 [数学声明头](math.md#只读取数学类型的名称与-guid)。
 - `caors/meta/cap/sequence.h` 提供顺序容器的 Facade 和 View。
