@@ -22,6 +22,8 @@ template <> struct caors::type_declaration_traits<game_type> {
 };
 
 static_assert(accepts_math_registration<caors::math::vec3>);
+static_assert(caors::declared_type_name<game_type>() == "test.game");
+static_assert(caors::declared_stable_type_id<game_type>());
 static_assert(!accepts_math_registration<game_type>);
 
 TEST_CASE("math - meta registration helper registers built in math types", "[math][meta]") {
