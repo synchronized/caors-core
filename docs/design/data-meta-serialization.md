@@ -59,6 +59,8 @@ Canonical target: caors::meta::any_ref / const_any_ref replace retired Caors ins
 CAI14–19 是上游审计主题，不是独立实施任务；其已确认设计语义以 CDI37–76 为准。当前任务入口：CAI14 → CDI37–45 / CAORS-121–124；CAI15 → CDI46–53 / CAORS-125–127；CAI16 → CDI55–59 / CAORS-120、128–130；CAI17 → CDI60–64 / CAORS-128、131–133（131、133 为 Research，不自动成为 Release Gate）；CAI18 → CDI65–68 / CAORS-134–135（不强制新增 Structured Reference Capability）；CAI19 → CDI69–75 / CAORS-134、136–138。CDI76 的完整 Prefab Override Migration 归 Gneiss，Caors 只提供通用 Data/Path Migration。任务范围及依赖以 Caors Implementation Plan 为准。
 
 ## v0.140 — Stable Type Identity（GC-A02，Accepted）
+类型归属和注册接口按[Identity 与 Meta 重构规格](meta-identity-refactor.md)迁移。以下 v0.140 签名保留为原始候选，当前可用名称见 [Meta 参考](../reference/meta.md)。
+
 历史审计结论：当时固定源码未定义 `caors::meta::stable_type_id`；这是新增设计需求，不是现有 API 证据。当前目标及实施入口见下方稳定类型身份契约与 CAORS-134。
 - 独立强类型，底层 `caors::guid`；不是 alias。持久类型身份跨会话、进程及 Registry Generation，类型重命名不改变已声明身份。不得由地址、Registry index 或不稳定 native type hash 派生。
 - 与 GUID 显式转换，支持比较、Hash、序列化；轻量值类型，不持有 Registry、Generation、Native Pointer，不分配内存。不提供普通随机生成入口；身份由显式声明/注册契约确定。

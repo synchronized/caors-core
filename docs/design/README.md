@@ -15,7 +15,7 @@
 | 内存与错误 | [字节存储](byte-storage.md) · [错误与代码寿命](core-error-lifetime.md) |
 | 执行 | [预算与执行器](budget-execution.md) · [异步与取消](async.md) |
 | Jobs | [作业图](jobs.md) · [接入与排空](jobs-integration.md) |
-| 数据与计算 | [Data、Meta、序列化](data-meta-serialization.md) · [数学](math.md) |
+| 数据与计算 | [Data、Meta、序列化](data-meta-serialization.md) · [Identity 与 Meta 重构规格](meta-identity-refactor.md) · [数学](math.md) |
 | 诊断 | [日志](logging.md) · [Trace 与 Metrics](trace-metrics.md) |
 
 上游审计 CI08 讨论 backing 与额度共存，平台 CI08 要求独立验证无异常配置。引用时带上来源。

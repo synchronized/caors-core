@@ -56,7 +56,7 @@ CNP01–36（CNP20 Data 扁平）及 value_patch、value_builder、value_path_er
 ## 三项目命名实施
 Caors 根：value、value_builder、value_path、value_patch、value_step、value_tag、owned_object、erased_storage、task；meta::any、meta::any_ref、meta::const_any_ref、meta::value_ref；jobs、serialization 保留领域。Gneiss 根 world/entity_id/entity_ref/application/local_transform/world_transform/hierarchy/file_handle/vfs_path；asset/ecs/scene/physics/rendering/protocol/editor 为内聚家族。Granit gpu/render_graph/rendering/platform 为已确认内聚家族（B01-D05）；不导出 rg 别名。跨项目同名类型允许，跨领域明确限定（B01-D06）。具体未确认符号不得当成已实现 API；不建立永久别名。
 
-GC-A02：`caors::meta::stable_type_id` 为新增 Meta 强类型，普通实例使用 `caors::guid`；不引入通用 stable_id。权威见 [caors-data-meta-serialization-design](data-meta-serialization.md)。
+GC-A02 的目标持久类型身份为 `caors::stable_type_id`，由 Identity 提供。当前 Meta 名称及迁移规则见[Identity 与 Meta 重构规格](meta-identity-refactor.md)。普通实例继续使用 `caors::guid`，不引入通用 stable_id。
 
 ## 跨项目公共命名协调（GC-A04, Accepted）
 通用命名原则见[公共命名](naming.md)。Caors 保留扁平 namespace 与稳定类型身份约束。
