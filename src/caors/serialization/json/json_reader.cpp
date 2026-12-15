@@ -20,12 +20,6 @@ namespace {
 
 using detail::invalid_json;
 
-[[nodiscard]] bool member_name_matches_field(std::string_view name,
-                                             const field_schema& field) noexcept {
-  const string_name current = field.field_name;
-  return !current.empty() && name == current;
-}
-
 struct parsed_json_span {
   std::size_t begin = 0;
   std::size_t end = 0;
@@ -333,11 +327,6 @@ error field_reader::validate() const {
   return cursor.eof() ? error{} : invalid_json();
 }
 
-format_features field_reader::features() const noexcept {
-  return format_features::named_fields | format_features::ordered_fields |
-         format_features::self_describing;
-}
-
 error field_reader::begin_object(std::size_t field_count_hint) {
   const json_span* value = current_span();
   if (value == nullptr || !value->valid) {
@@ -361,14 +350,16 @@ result<std::string_view> field_reader::field_name_at(std::size_t index) const {
   return std::string_view{object_stack_.back().members[index].name};
 }
 
-error field_reader::begin_field(const field_schema& field) {
+error field_reader::begin_field(std::string_view name) {
   if (object_stack_.empty() || object_stack_.back().current != nullptr) {
     return invalid_json();
   }
 
+  if (name.empty())
+    return {errc::not_found};
   object_context& context = object_stack_.back();
   if (context.next_member < context.members.size() &&
-      member_name_matches_field(context.members[context.next_member].name, field)) {
+      context.members[context.next_member].name == name) {
     context.current = &context.members[context.next_member];
     ++context.next_member;
     return {};
@@ -376,7 +367,7 @@ error field_reader::begin_field(const field_schema& field) {
 
   for (std::size_t index = 0; index < context.members.size(); ++index) {
     const object_member& member = context.members[index];
-    if (member_name_matches_field(member.name, field)) {
+    if (member.name == name) {
       context.current = &member;
       if (index >= context.next_member) {
         context.next_member = index + 1U;

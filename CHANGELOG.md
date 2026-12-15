@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 序列化字段后端改用 `begin_field(std::string_view name)`。移除 `field_schema.h`、`field_schema`、`field_id`、`format_features` 和 `features()`。自定义读写后端须更新重写签名、删除能力查询并重新编译。字段名的借用期见[字段后端](docs/reference/serialization.md#字段后端)。
+
 - Meta 属性和方法统一通过模板参数绑定成员指针。移除运行期成员指针重载、`property_readonly()` 和显式属性类型名参数。模板登记的[属性偏移](docs/reference/meta-properties-and-methods.md)仅对可常量初始化且平凡可复制的标准布局聚合计算，其他情况返回 0。见[登记迁移指南](docs/guides/type-registration.md#从旧版迁移)。
 - 序列化诊断字段 `plan_error::type_guid` 更名为 `plan_error::stable_id`，类型改为 `caors::stable_type_id`。详见[迁移指南](docs/guides/type-registration.md#从旧版迁移)。
 - Identity 为 [11 个标量](docs/reference/traits.md#规范标量名称与持久身份) 固定名称和 GUID。Meta 默认组合名随之变化，例如 `std.vector<int>` 变为 `std.vector<i32>`。按旧名称查找或持久化了自定义标量 GUID 的应用需显式迁移。

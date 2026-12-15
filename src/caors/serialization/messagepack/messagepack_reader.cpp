@@ -39,9 +39,6 @@ public:
       return trailing_input();
     return {};
   }
-  format_features features() const noexcept override {
-    return format_features::named_fields | format_features::ordered_fields;
-  }
   bool is_null() const noexcept override {
     return std::holds_alternative<std::monostate>(current_);
   }
@@ -86,8 +83,8 @@ public:
     }
     return *frame.name;
   }
-  error begin_field(const field_schema& field) override {
-    if (stack_.back().name != field.field_name.view())
+  error begin_field(std::string_view name) override {
+    if (stack_.back().name != name)
       return invalid_messagepack();
     return select();
   }

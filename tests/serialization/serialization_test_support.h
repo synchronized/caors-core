@@ -69,10 +69,6 @@ struct reader_actor {
   caors::string name{};
 };
 
-struct reader_field_id_actor {
-  int id = 0;
-};
-
 struct reader_field_policy_actor {
   int id = 10;
   int optional = 20;
@@ -283,19 +279,15 @@ inline void require_serializable_actor_metadata(caors::meta::registry_builder& r
           .commit()));
 }
 
-class numeric_field_writer final : public caors::serialization::field_writer {
+class capturing_field_writer final : public caors::serialization::field_writer {
 public:
-  [[nodiscard]] caors::serialization::format_features features() const noexcept override {
-    return caors::serialization::format_features::numeric_fields;
-  }
-
   [[nodiscard]] caors::error begin_object() override {
     object_open = true;
     return {};
   }
 
-  [[nodiscard]] caors::error begin_field(const caors::serialization::field_schema& field) override {
-    last_field_id = field.field_id;
+  [[nodiscard]] caors::error begin_field(std::string_view name) override {
+    last_name.assign(name);
     return {};
   }
 
@@ -319,7 +311,7 @@ public:
 
   bool object_open = false;
   bool object_closed = false;
-  std::uint32_t last_field_id = 0;
+  caors::string last_name;
   std::int64_t last_i64 = 0;
 };
 

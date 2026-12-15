@@ -317,14 +317,18 @@ TEST_CASE("冻结计划生成的 JSON 与调用方缓冲区中的内容一致", 
 
 using namespace caors::tests::serialization;
 
-TEST_CASE("显式字段描述将数字编号传给自定义后端", "[serialization]") {
-  namespace ser = caors::serialization;
-  numeric_field_writer numeric;
-  ser::field_writer& backend = numeric;
-  const ser::field_schema field{caors::string_name{"hp"}, 17};
+TEST_CASE("自定义字段后端按视图长度复制临时字段名", "[serialization]") {
+  capturing_field_writer output;
+  caors::serialization::field_writer& backend = output;
   REQUIRE(backend.begin_object().ok());
-  REQUIRE(backend.begin_field(field).ok());
-  CHECK(numeric.last_field_id == 17);
+  {
+    char buffer[] = "hp-extra";
+    REQUIRE(backend.begin_field(std::string_view{buffer, 2}).ok());
+    buffer[0] = 'x';
+  }
+  CHECK(output.last_name == "hp");
+  REQUIRE(backend.write_i64(17).ok());
+  CHECK(output.last_i64 == 17);
   REQUIRE(backend.end_field().ok());
   REQUIRE(backend.end_object().ok());
 }

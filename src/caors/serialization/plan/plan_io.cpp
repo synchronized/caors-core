@@ -165,11 +165,7 @@ private:
           continue;
         return in_field(plan_error{errc::invalid_field}, *name);
       }
-      auto stored = string_name::try_intern(field->name);
-      if (!stored)
-        return in_field(plan_error{stored.error()}, field->name);
-      const field_schema schema{*stored};
-      if (auto status = input_.begin_field(schema); status.failed())
+      if (auto status = input_.begin_field(field->name); status.failed())
         return in_field(plan_error{status}, field->name);
       auto child = read(field->child, depth + 1);
       if (!child)

@@ -266,18 +266,12 @@ messagepack::field_writer::field_writer(byte_buffer& output,
 
 messagepack::field_writer::~field_writer() = default;
 
-format_features messagepack::field_writer::features() const noexcept {
-  return format_features::named_fields | format_features::ordered_fields |
-         format_features::self_describing;
-}
-
 error messagepack::field_writer::begin_object() {
   return implementation_->begin_container(implementation::frame_kind::object, 0);
 }
 
-error messagepack::field_writer::begin_field(const field_schema& field) {
-  const auto name = field.field_name;
-  return named_field(name.view());
+error messagepack::field_writer::begin_field(std::string_view name) {
+  return named_field(name);
 }
 
 error messagepack::field_writer::named_field(std::string_view name) {

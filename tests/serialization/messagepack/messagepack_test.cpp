@@ -408,7 +408,6 @@ TEST_CASE("MessagePack 回填实际字段数并在根完成后发布", "[seriali
   namespace ser = caors::serialization;
   ser::byte_buffer output;
   ser::messagepack::field_writer writer{output};
-  const ser::field_schema field{caors::string_name{"f"}};
   for (std::size_t count : {15U, 16U, 65535U, 65536U}) {
     writer.reset();
     REQUIRE(writer.begin_array(1).ok());
@@ -416,7 +415,7 @@ TEST_CASE("MessagePack 回填实际字段数并在根完成后发布", "[seriali
     REQUIRE(writer.begin_object().ok());
     bool ok = true;
     for (std::size_t i = 0; i < count && ok; ++i)
-      ok = writer.begin_field(field).ok() && writer.write_null().ok() && writer.end_field().ok();
+      ok = writer.begin_field("f").ok() && writer.write_null().ok() && writer.end_field().ok();
     REQUIRE(ok);
     REQUIRE(writer.end_object().ok());
     REQUIRE(writer.end_element().ok());

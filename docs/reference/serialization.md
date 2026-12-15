@@ -316,7 +316,7 @@ auto status = types.type<ticket>(ticket_id)
 ### 命名空间
 
 序列化模块的推荐类型名位于 `caors::serialization` 命名空间，例如
-`serialization::record`、`serialization::field_options`、`serialization::field_schema`、
+`serialization::record`、`serialization::field`、
 `serialization::writer`、`serialization::reader`、
 `serialization::json::writer`、`serialization::messagepack::writer`、`serialization::value_reader` 和
 `serialization::cap::codec`。
@@ -326,7 +326,7 @@ auto status = types.type<ticket>(ticket_id)
 
 序列化模块按职责拆分公共头文件：
 
-- `caors/serialization/field_schema.h` 提供后端能力标记和单个字段描述。兼容字段后端写出对象从 `field_writer::begin_object()` 开始，实际字段由 `begin_field(field)` 逐个给出。读入对象可传预计字段数给 `field_reader::begin_object(count)`，用于预留暂存空间，实际成员数由输入决定。
+- `caors/serialization/detail/field_reader.h` 和 `caors/serialization/detail/field_writer.h` 定义[字段后端接口](#字段后端)。
 - `caors/serialization/metadata.h` 提供注册时填写的 `record`、`field`、`variant_schema`、`use_capability<C>` 和构造绑定。只登记这些注解的代码可以单独包含此头。
 - `caors/serialization/plan_set.h` 提供 `plan_set_builder`、`plan_set_ref` 与根 `plan`。它继续包含上述注册注解。
 - `caors/serialization/types.h` 提供共用的执行选项、计划错误和逻辑值解析结果类型。
@@ -386,13 +386,13 @@ auto field = property.metadata().find<caors::serialization::field>();
 
 注册时用 `serialization::field{.name = "hp"}` 标注对应属性。记录策略保存在类型上，字段选项保存在属性上。
 
-### 兼容字段后端的选项
+### 字段后端
 
-`field_schema` 继承 `field_options`，保存 `field_name`、`serialized_name`、`field_id`、版本区间和标志。独立后端通过 `features()` 声明支持的命名字段、数字字段、顺序字段及自描述格式。命名字段优先使用 `serialized_name`，留空时使用 `field_name`。数字字段以非零编号标识。冻结记录使用 `serialization::field` 定义逻辑字段名和必填约束，版本变化使用[相邻版本修订](#迁移存档字段和持久化路径)。
+冻结计划按 `serialization::field` 的配置确定逻辑字段名和必填约束。后端的 `begin_field(std::string_view name)` 接收最终字段名，名称只在调用期间有效。后端若要跨调用保存名称，须自行复制。版本变化使用[相邻版本修订](#迁移存档字段和持久化路径)。
 
-### 兼容字段写出后端
+写出对象从 `field_writer::begin_object()` 开始，每个字段依次调用 `begin_field(name)`、写值、`end_field()`，最后调用 `end_object()`。JSON 和 MessagePack 使用非空 UTF-8 字段名。
 
-`field_writer` 接收 `begin_object()` 和 `begin_field(field_schema)` 等事件。自定义数字编号后端可以直接读取字段描述中的编号。冻结 Plan 的普通记录按逻辑字段名保存。
+读入时，`field_reader::begin_object(count)` 的参数只提示暂存容量。计划通过 `field_name_at(index)` 枚举实际输入，按名称匹配后直接将计划中的字段名传给 `begin_field`，无需驻留该名称。
 
 ### 定位恢复错误
 
