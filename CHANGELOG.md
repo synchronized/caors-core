@@ -10,6 +10,7 @@
 ## Unreleased
 
 - Meta 统一通过 `registry_builder::type<T>` 提交类型和枚举，使用 `build()` 发布只读注册代。删除直接注册、手动冻结和原始类型 GUID 入口。
+  查询前须保存注册代，临时 `registry_ref` 不再提供借用视图。
   `meta::type` 缩为两个指针，所有宿主、插件和嵌入视图的消费者须一起重建。详见[迁移指南](docs/guides/type-registration.md#从旧版迁移)。
 
 - 持久类型身份下沉至 Identity。使用 `caors::stable_type_id` 和[新的声明方式](docs/reference/traits.md)。

@@ -55,6 +55,11 @@ auto health = player.find_property("health");
 // 宿主持有 generation，直到所有借用它的视图都不再使用。
 ```
 
+请先保存构建结果或取出的 `registry_ref`。临时 `registry_ref` 不能直接调用 `resolve`、`find_module`
+或 `types`。例如 `builder.build().value().resolve<Player>()` 会在编译时被拒绝。
+也不要从临时结果用 `builder.build()->resolve<Player>()` 保存视图，指针访问无法检查所有者的寿命。
+模块、成员及枚举出的类型视图均借用注册代，提供原生描述的插件也须保持加载。
+
 `generation.resolve<T>()` 在本代没有登记时回退到原生描述。`generation.resolve(type_id_of<T>())` 只查询登记记录。需要通过显式实参数组调用方法时，用 `caors::arg(caors::meta::make_any_ref(generation.resolve<int>(), amount))` 创建同代借用。直接调用可传原生参数，由调用入口绑定到目标代。
 
 ## 初始化和校验

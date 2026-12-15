@@ -349,8 +349,10 @@ int main() {
   if (direct_registry.type<consumer_record>("consumer.record")
           .property("id", &consumer_record::id)
           .commit()
-          .failed() ||
-      !direct_registry.build().value().resolve<consumer_record>().find_property("id"))
+          .failed())
+    return 1;
+  const auto direct_owner = direct_registry.build();
+  if (!direct_owner || !direct_owner->resolve<consumer_record>().find_property("id"))
     return 1;
 
   namespace ser = caors::serialization;

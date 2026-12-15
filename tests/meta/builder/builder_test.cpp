@@ -326,7 +326,9 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
     auto property = entry.property<&annotated_sample::field>("field");
     REQUIRE_THROWS_AS(property(label{2}, annotation), copy_error);
     CHECK(entry.commit() == meta::registration_errc::invalid_argument);
-    CHECK_FALSE(builder.build().value().resolve(caors::type_id_of<annotated_sample>()));
+    const auto published = builder.build();
+    REQUIRE(published);
+    CHECK_FALSE(published->resolve(caors::type_id_of<annotated_sample>()));
     return;
   }
 #endif
@@ -334,7 +336,9 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
     auto invalid = entry.property<&annotated_sample::field>("");
     invalid(label{2}).property<&annotated_sample::other>("other")(label{3});
     CHECK(entry.commit() == meta::registration_errc::invalid_field);
-    CHECK_FALSE(builder.build().value().resolve(caors::type_id_of<annotated_sample>()));
+    const auto published = builder.build();
+    REQUIRE(published);
+    CHECK_FALSE(published->resolve(caors::type_id_of<annotated_sample>()));
     return;
   }
   SECTION("重复属性注解") { entry.property<&annotated_sample::field>("field", label{2}, label{3}); }
@@ -468,5 +472,7 @@ TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自
   SECTION("默认值的类型必须匹配所选重载") { add(meta::registration::default_argument(false)); }
   SECTION("方法名不能为空") { add.method<add_update>("")(label{1}); }
   CHECK(entry.commit() == expected);
-  CHECK_FALSE(builder.build().value().resolve(caors::type_id_of<method_sample>()));
+  const auto published = builder.build();
+  REQUIRE(published);
+  CHECK_FALSE(published->resolve(caors::type_id_of<method_sample>()));
 }

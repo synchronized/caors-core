@@ -8,6 +8,32 @@
 #include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
+#include <utility>
+
+namespace {
+template <typename R> concept borrows_native = requires(R&& r) {
+  std::forward<R>(r).template resolve<int>();
+};
+template <typename R, typename K> concept borrows_key = requires(R&& r, K key) {
+  std::forward<R>(r).resolve(key);
+};
+template <typename R> concept borrows_module = requires(R&& r) {
+  std::forward<R>(r).find_module("module");
+};
+template <typename R> concept borrows_types = requires(R&& r) {
+  std::forward<R>(r).types();
+};
+using generation_ref = caors::meta::registry_ref;
+static_assert(borrows_native<const generation_ref&> && borrows_module<const generation_ref&> &&
+              borrows_types<const generation_ref&>);
+static_assert(!borrows_native<generation_ref> && !borrows_module<generation_ref> &&
+              !borrows_types<generation_ref>);
+static_assert(!borrows_key<generation_ref, caors::meta::type> &&
+              !borrows_key<generation_ref, caors::type_id> &&
+              !borrows_key<generation_ref, caors::stable_type_id> &&
+              !borrows_key<generation_ref, caors::string_name> &&
+              !borrows_key<generation_ref, std::string_view>);
+} // namespace
 
 namespace caors::tests::meta_context {
 

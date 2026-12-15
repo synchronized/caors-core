@@ -191,7 +191,9 @@ TEST_CASE("重复构造声明和同一签名上的重复注解拒绝整份候选
     constructor(constructor_binding{"v"});
   }
   CHECK(candidate.commit() == meta::registration_errc::duplicate_component);
-  CHECK_FALSE(builder.build().value().resolve(caors::type_id_of<quantity>()));
+  const auto published = builder.build();
+  REQUIRE(published);
+  CHECK_FALSE(published->resolve(caors::type_id_of<quantity>()));
 }
 
 TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[serialization]") {

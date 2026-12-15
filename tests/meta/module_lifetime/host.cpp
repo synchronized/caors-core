@@ -76,8 +76,10 @@ int main(int argc, char** argv) {
   const auto& registry = **owner;
   {
     caors::meta::registry_builder candidate;
-    if (register_module(*failure, candidate, observation) ||
-        !candidate.build().value().resolve("caors.test.plugin.failed_draft") ||
+    if (register_module(*failure, candidate, observation))
+      return fail("失败模块意外登记成功");
+    const auto isolated = candidate.build();
+    if (!isolated || !isolated->resolve("caors.test.plugin.failed_draft") ||
         registry.find_type("caors.test.plugin.failed_draft"))
       return fail("失败候选的注册内容未隔离");
   }
