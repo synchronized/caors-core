@@ -13,7 +13,7 @@
 
 - Meta 属性和方法统一通过模板参数绑定成员指针。移除运行期成员指针重载、`property_readonly()` 和显式属性类型名参数。模板登记的[属性偏移](docs/reference/meta-properties-and-methods.md)仅对可常量初始化且平凡可复制的标准布局聚合计算，其他情况返回 0。见[登记迁移指南](docs/guides/type-registration.md#从旧版迁移)。
 - 序列化诊断字段 `plan_error::type_guid` 更名为 `plan_error::stable_id`，类型改为 `caors::stable_type_id`。详见[迁移指南](docs/guides/type-registration.md#从旧版迁移)。
-- Identity 为 [11 个标量](docs/reference/traits.md#规范标量名称与持久身份) 固定名称和 GUID。Meta 默认组合名随之变化，例如 `std.vector<int>` 变为 `std.vector<i32>`。按旧名称查找或持久化了自定义标量 GUID 的应用需显式迁移。
+- Identity 为 [11 个标量](docs/reference/traits.md#规范标量名称与持久身份) 和 [14 个常用库类型](docs/reference/traits.md#常用库类型的名称与持久身份) 固定名称和 GUID。`caors/identity/type_name.h` 已移除，改用 `caors/identity/type_declaration.h`。Meta 默认组合名随之变化，例如 `std.vector<int>` 变为 `std.vector<i32>`。按旧名称查找或持久化了这些类型的自定义 GUID 的应用需显式迁移。
 - Meta 统一通过 `registry_builder::type<T>` 提交类型和枚举，使用 `build()` 发布只读注册代。删除直接注册、手动冻结和原始类型 GUID 入口。
   查询前须保存注册代，临时 `registry_ref` 不再提供借用视图。
   `meta::type` 缩为两个指针，所有宿主、插件和嵌入视图的消费者须一起重建。详见[迁移指南](docs/guides/type-registration.md#从旧版迁移)。

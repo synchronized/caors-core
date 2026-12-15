@@ -108,7 +108,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/identity/type_id.h` 提供进程内的 `type_id`。
 - `caors/identity/compiler_type_name.h` 提供编译期类型名称查询。
 - `caors/identity/guid.h`：通用 GUID 标量。
-- `caors/identity/type_declaration.h` 提供名称与持久身份的统一声明和查询，`caors/identity/type_name.h` 补充常用库类型的声明。
+- `caors/identity/type_declaration.h` 提供名称与持久身份的统一声明和查询，包括[常用库类型](traits.md#常用库类型的名称与持久身份)。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/construction.h`：`meta::construction` 表示已登记的构造或工厂签名，可通过其 `invoke()` 调用。

@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
-# 游戏声明头只看到 Identity 的值类型和 Base，不链接 CAORS Runtime。
+# 游戏声明头只引入声明、值类型和字符串别名，不链接 CAORS Runtime。
 set(isolated "${CMAKE_CURRENT_BINARY_DIR}/isolated/include")
-foreach(header IN ITEMS identity/type_declaration identity/stable_type_id identity/guid base/error base/export base/result)
+foreach(header IN ITEMS identity/type_declaration identity/detail/declaration_traits
+                        identity/detail/scalar_declarations identity/detail/standard_declarations
+                        containers/string_fwd identity/stable_type_id identity/guid base/error base/export base/result)
   configure_file("${CAORS_ROOT_DIR}/include/caors/${header}.h"
                  "${isolated}/caors/${header}.h" COPYONLY)
 endforeach()

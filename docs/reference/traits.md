@@ -7,8 +7,8 @@
 
 ## 头文件边界
 
-- 游戏公共头可只包含 `caors/identity/type_declaration.h`，为自己的类型声明并读取名称与 GUID。该入口只依赖 Identity 的值类型和 Base。
-- `caors/identity/stable_type_id.h` 提供持久身份值类型、解析和散列。`caors/identity/type_name.h` 提供常用库类型的声明。数学类型使用 [数学声明头](math.md#只读取数学类型的名称与-guid)。
+- 游戏公共头可只包含 `caors/identity/type_declaration.h`，为自己的类型声明并读取名称与 GUID。该入口包含标准库的 `<chrono>` 和 `<filesystem>`，通过 `containers/string_fwd.h` 引入字符串别名。只查询声明无需分配器实现或链接 Runtime。构造 `caors::string` 和 `caors::string_name` 时分别包含 `caors/containers/string.h` 和 `caors/identity/string_name.h`。
+- `caors/identity/stable_type_id.h` 提供持久身份值类型、解析和散列。数学类型使用 [数学声明头](math.md#只读取数学类型的名称与-guid)。
 - `caors/meta/cap/sequence.h` 提供顺序容器的 Facade 和 View。
 - 各能力子目录的 `traits.h` 定义适配主模板，`std.h` 提供相应的标准库特化。例如顺序容器使用 `caors/meta/cap/sequence/traits.h` 和 `caors/meta/cap/sequence/std.h`。
 - `caors/meta/cap/intrinsic_traits.h` 汇集描述符装配使用的内置适配。
@@ -55,6 +55,31 @@ template <> struct caors::type_declaration_traits<game::actor> {
 整数按 C++ 类型匹配。若 `std::int32_t` 是 `int` 的别名，两者共享 `i32` 和同一个 GUID，`std::vector<int>` 的默认组合名为 `std.vector<i32>`。跨平台数据应显式使用定宽类型。
 
 在 MSVC x64 上，`long` 与 `int` 同为 32 位，但 `long` 保留名称 `long`，默认 GUID 为 nil。在 `std::int64_t` 是 `long` 别名的平台上，`long` 使用 `i64`，独立的 `long long` 保留 `long_long`。`char` 和 `long double` 也没有默认持久身份。运行时 `type_id_of<T>()` 的规则不变。
+
+## 常用库类型的名称与持久身份
+
+下表与标量使用相同的声明入口和注册规则。原先包含 `caors/identity/type_name.h` 的代码改为包含 `caors/identity/type_declaration.h`。项目若已为下表类型分配其他 GUID，升级时需同步迁移注册代码和持久化数据。
+
+| C++ 类型 | 默认名称 | 固定 GUID |
+| --- | --- | --- |
+| `std::string` | `std.string` | `3a700a36-50fc-46c6-882a-e770250defd6` |
+| `caors::string` | `caors.string` | `e53cec32-8025-4dc2-bb1f-8aa09826ad5a` |
+| `std::string_view` | `std.string_view` | `32eb257a-83b3-4638-b352-74be780beea6` |
+| `std::filesystem::path` | `std.filesystem.path` | `a0d04c14-666e-4070-bc92-953cac4ba9c6` |
+| `std::chrono::nanoseconds` | `std.chrono.nanoseconds` | `7fa23043-e9be-426c-b4db-7e084f3c0365` |
+| `std::chrono::microseconds` | `std.chrono.microseconds` | `892576b4-2387-4454-b594-b1a153deb8ee` |
+| `std::chrono::milliseconds` | `std.chrono.milliseconds` | `fc270697-1d71-41e8-b6ad-f0a20ec07834` |
+| `std::chrono::seconds` | `std.chrono.seconds` | `71400b94-a3a7-490f-87b8-a276686b107a` |
+| `std::chrono::minutes` | `std.chrono.minutes` | `ebb3c3cd-da34-4a3c-81c5-0f0122c0cc45` |
+| `std::chrono::hours` | `std.chrono.hours` | `ea2857ff-a9d4-425a-845d-64d3df9d45c7` |
+| `std::chrono::system_clock::time_point` | `std.chrono.system_clock.time_point` | `afd6dd8b-4782-4f74-9ba0-61c589e5d7f0` |
+| `caors::guid` | `caors.guid` | `09c2f449-8fdb-4385-9e86-802df809c683` |
+| `caors::stable_type_id` | `caors.stable_type_id` | `7f3176b6-8f96-441c-84da-2164dcf75125` |
+| `caors::string_name` | `caors.string_name` | `cbe9d06f-7922-4890-ae7d-a2a535376565` |
+
+`caors::string_view` 与 `std::string_view` 是同一类型。`caors::string` 和 `std::string` 使用不同分配器，持久身份各自独立。`caors::stable_type_id` 这一行标识包装类型本身，实例存储的值仍可指向其他类型。
+
+固定 GUID 不会自动绑定序列化 Codec，也不规定时间精度、路径编码或借用视图的生命周期。
 
 ## 对象引用适配
 

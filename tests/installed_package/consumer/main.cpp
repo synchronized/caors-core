@@ -12,7 +12,7 @@
 #include "caors/identity/string_name.h"
 #include "caors/identity/stable_type_id.h"
 #include "caors/identity/type_id.h"
-#include "caors/identity/type_name.h"
+#include "caors/identity/type_declaration.h"
 #include "caors/math/constants.h"
 #include "caors/math/geometry/intersection.h"
 #include "caors/math/quaternion.h"
@@ -40,6 +40,9 @@
 #include "removed_io_api.h"
 #include <glm/glm.hpp>
 
+#if __has_include(<caors/identity/type_name.h>)
+#error "obsolete type_name.h"
+#endif
 #if __has_include(<caors/identity/type_guid.h>)
 #error "安装包不应包含已移除的类型 GUID 转发头"
 #endif

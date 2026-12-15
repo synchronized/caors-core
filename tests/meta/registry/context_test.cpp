@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/identity/stable_type_id.h"
-#include "caors/identity/type_name.h"
+#include "caors/identity/type_declaration.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/scalar/model.h"
 #include "caors/meta/detail/type/access.h"

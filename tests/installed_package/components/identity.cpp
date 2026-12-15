@@ -6,7 +6,7 @@
 #include "caors/identity/stable_type_id.h"
 #include "caors/identity/string_name.h"
 #include "caors/identity/type_id.h"
-#include "caors/identity/type_name.h"
+#include "caors/identity/type_declaration.h"
 #include "caors/memory/memory_tag.h"
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
@@ -25,6 +25,10 @@ int main() {
   constexpr auto name = caors::declared_type_name<const actor&>();
   static_assert(name == "game.actor");
   static_assert(caors::declared_type_name<caors::string>() == "caors.string");
+  static_assert(caors::declared_stable_type_id<caors::string>() !=
+                caors::declared_stable_type_id<std::string>());
+  static_assert(caors::declared_stable_type_id<std::chrono::seconds>() ==
+                caors::stable_type_id::literal("71400b94-a3a7-490f-87b8-a276686b107a"));
   struct unnamed {};
   static_assert(caors::declared_type_name<unnamed>().empty());
   constexpr auto stable = caors::declared_stable_type_id<const actor&>();
