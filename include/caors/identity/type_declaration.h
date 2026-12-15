@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/type_guid.h"
+#include "caors/identity/stable_type_id.h"
 
 #include <string_view>
 #include <type_traits>

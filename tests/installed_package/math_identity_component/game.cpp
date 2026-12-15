@@ -8,12 +8,12 @@
 #include <cstddef>
 
 using namespace caors;
-guid peer_guid() noexcept;
+stable_type_id peer_stable_id() noexcept;
 static_assert(caors::declared_type_name<const math::vec3&>() == "caors.math.vec3");
-static_assert(caors::declared_type_guid<math::vec3>() ==
-              guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"));
-static_assert(caors::declared_type_guid<math::dvec3>() !=
-              caors::declared_type_guid<math::vec3>());
+static_assert(caors::declared_stable_type_id<math::vec3>() ==
+              stable_type_id::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"));
+static_assert(caors::declared_stable_type_id<math::dvec3>() !=
+              caors::declared_stable_type_id<math::vec3>());
 static_assert(caors::declared_type_name<math::iaabb>() == "caors.math.iaabb");
 
 extern "C" bool peer_matches(const std::uint32_t*, std::size_t, int, int) noexcept;
@@ -27,7 +27,7 @@ int main() {
       peer_matches(config.data(), config.size() - 1, GLM_VERSION, GLM_CONFIG_CLIP_CONTROL) ||
       peer_matches(config.data(), config.size(), GLM_VERSION, GLM_CLIP_CONTROL_LH_ZO))
     return 1;
-  if (peer_guid() != caors::declared_type_guid<math::vec3>())
+  if (peer_stable_id() != caors::declared_stable_type_id<math::vec3>())
     return 2;
   const transform local{{4, 5, 6}, {0, 0, 0, 1}, {2, 3, 4}};
   const auto matrix = peer_matrix(local);

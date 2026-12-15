@@ -44,9 +44,9 @@ View 的 `index()` 在 valueless 状态返回空；`value()` 固定当前分支�
 
 ## 持久类型身份
 
-`caors/meta/stable_type_id.h` 的 `caors::meta::stable_type_id` 只保存一个 GUID。
-默认构造得到 nil，表示未指定。用 `declared_stable_type_id<T>()` 读取已有
-`type_guid_traits` 声明，或用显式构造包装宿主指定的类型 GUID。复制和比较无需分配。
+包含 `caors/identity/stable_type_id.h` 即可使用 `caors::stable_type_id`。旧 Meta 头和限定名转发到同一类型。
+默认构造得到 nil，表示未指定。用 `caors::declared_stable_type_id<T>()` 读取[类型声明](traits.md)，
+或显式构造并传入宿主指定的类型 GUID。复制和比较无需分配。
 `std::hash` 用于进程内容器，持久化使用 `value()` 取得原 GUID。
 
 `registry_builder::stable_type<T>(id, name)` 沿用现有注册冲突检查。
@@ -108,7 +108,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/identity/type_id.h` 提供进程内的 `type_id`。
 - `caors/identity/compiler_type_name.h` 提供编译期类型名称查询。
 - `caors/identity/guid.h`：`guid` 稳定类型标识。
-- `caors/identity/type_name.h` 和 `caors/identity/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
+- `caors/identity/type_name.h` 和 `caors/identity/stable_type_id.h` 提供类型名称与持久类型身份的独立声明。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/construction.h`：`meta::construction` 表示已登记的构造或工厂签名，可通过其 `invoke()` 调用。

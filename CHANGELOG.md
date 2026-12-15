@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- 持久类型身份下沉至 Identity。使用 `caors::stable_type_id` 和[新的声明方式](docs/reference/traits.md)。
+  旧 Meta 名称和 GUID 特化保留源码过渡支持。类型的实际命名空间发生变化，宿主、插件及消费者需一起重新编译。
+  GUID 标量编码和已有数学类型的身份值保持不变。
+
 ## v0.13.0 — 2026-12-15（alpha 源码）
 
 - 新增[固定轴 XYZ 欧拉角转换](docs/reference/math.md#变换和投影)，输入为弧度，拒绝非有限值。

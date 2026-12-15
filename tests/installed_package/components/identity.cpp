@@ -3,6 +3,7 @@
 
 #include "caors/identity/compiler_type_name.h"
 #include "caors/identity/guid.h"
+#include "caors/identity/stable_type_id.h"
 #include "caors/identity/string_name.h"
 #include "caors/identity/type_guid.h"
 #include "caors/identity/type_id.h"
@@ -30,6 +31,10 @@ int main() {
   struct unnamed {};
   static_assert(caors::declared_type_name<unnamed>().empty());
   static_assert(caors::declared_type_guid<const actor&>() == caors::type_guid_traits<actor>::value);
+  constexpr auto stable = caors::declared_stable_type_id<const actor&>();
+  static_assert(stable.value() == caors::type_guid_traits<actor>::value);
+  if (std::hash<caors::stable_type_id>{}(stable) != caors::guid_hash{}(stable.value()))
+    return 7;
   if (caors::set_memory_tag_limits({0, 0}))
     return 2;
   const auto string_tag = caors::register_memory_tag("caors.string_name");

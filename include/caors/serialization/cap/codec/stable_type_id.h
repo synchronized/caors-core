@@ -3,15 +3,15 @@
 
 #pragma once
 
-#include "caors/meta/stable_type_id.h"
+#include "caors/identity/stable_type_id.h"
 #include "caors/serialization/cap/codec.h"
 
 #include <array>
 
 namespace caors::serialization::cap::detail {
 /** @brief 按既有 GUID 逻辑标量保存持久类型身份。nil 往返保留，不解析或加载原生类型。 */
-template <> struct standard_codec<meta::stable_type_id> {
-  using id_type = meta::stable_type_id;
+template <> struct standard_codec<caors::stable_type_id> {
+  using id_type = caors::stable_type_id;
   static constexpr bool nullable = false;
   static codec::reference_fields references() { return {}; }
   static data_schema schema() {

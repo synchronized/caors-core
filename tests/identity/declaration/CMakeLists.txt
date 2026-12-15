@@ -3,7 +3,7 @@
 
 # 游戏声明头只看到 Identity 的值类型和 Base，不链接 CAORS Runtime。
 set(isolated "${CMAKE_CURRENT_BINARY_DIR}/isolated/include")
-foreach(header IN ITEMS identity/type_declaration identity/type_guid identity/guid base/error base/export base/result)
+foreach(header IN ITEMS identity/type_declaration identity/stable_type_id identity/guid base/error base/export base/result)
   configure_file("${CAORS_ROOT_DIR}/include/caors/${header}.h"
                  "${isolated}/caors/${header}.h" COPYONLY)
 endforeach()

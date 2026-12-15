@@ -7,8 +7,8 @@
 
 ## 头文件边界
 
-- 游戏公共头可只包含 `caors/identity/type_declaration.h`，为自己的类型声明并读取名称与 GUID。该入口只依赖 Identity 的 GUID 和 Base。
-- 查询内建名称（含 `caors::string`）或对任意未声明类型作空名称查询时，包含完整的名称头。`caors/identity/type_name.h` 提供 `type_name_traits<T>` 和名称查询，`caors/identity/type_guid.h` 提供 `type_guid_traits<T>` 和 GUID 查询。
+- 游戏公共头可只包含 `caors/identity/type_declaration.h`，为自己的类型声明并读取名称与 GUID。该入口只依赖 Identity 的值类型和 Base。
+- 查询内建名称（含 `caors::string`）或对任意未声明类型作空名称查询时，包含完整的名称头。`caors/identity/type_name.h` 提供 `type_name_traits<T>` 和名称查询，`caors/identity/stable_type_id.h` 提供持久类型身份和声明查询。
 - `caors/meta/cap/sequence.h` 提供顺序容器的 Facade 和 View。
 - 各能力子目录的 `traits.h` 定义适配主模板，`std.h` 提供相应的标准库特化。例如顺序容器使用 `caors/meta/cap/sequence/traits.h` 和 `caors/meta/cap/sequence/std.h`。
 - `caors/meta/cap/intrinsic_traits.h` 汇集描述符装配使用的内置适配。
@@ -26,12 +26,16 @@ template <> struct caors::type_name_traits<game::actor> {
   static constexpr std::string_view value = "game.actor";
 };
 
-template <> struct caors::type_guid_traits<game::actor> {
-  static constexpr auto value = caors::guid::literal("e4902927-4f7a-469d-a177-5fe63ae767dc");
+template <> struct caors::stable_type_id_traits<game::actor> {
+  static constexpr auto value = caors::stable_type_id::literal("e4902927-4f7a-469d-a177-5fe63ae767dc");
 };
 ```
 
-通过 `caors::declared_type_name<T>()` 和 `caors::declared_type_guid<T>()` 读取声明。查询忽略顶层 cv/ref。未声明 GUID 时返回 nil；用完整名称头查询未声明名称时返回空视图。Meta 可以组合出 `std.vector<int>` 等容器名称，Identity 查询仅返回 trait 的声明值。
+通过 `caors::declared_type_name<T>()` 和 `caors::declared_stable_type_id<T>()` 读取声明。查询忽略顶层 cv/ref。未声明 GUID 时返回 nil；用完整名称头查询未声明名称时返回空视图。Meta 可以组合出 `std.vector<int>` 等容器名称，Identity 查询仅返回 trait 的声明值。
+
+旧 `type_guid_traits<T>` 特化仍可读取，`declared_type_guid<T>()` 返回原始 GUID。
+迁移时替换原特化并保留字面量，避免同时维护两份声明。新声明非空且与旧值不同时，实例化查询会触发编译错误。
+`stable_type_id::parse` 在格式错误时返回空 optional，合法的全零文本返回有值的 nil。
 
 注册时可以补充缺少的名称或 GUID。注册代对组合名称的处理见[反射类型模型](meta.md)。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
 

@@ -93,7 +93,8 @@ TEST_CASE("类型标识可作为冻结映射的键并保留空 GUID", "[serializ
 namespace {
 struct persistent_actor {};
 struct competing_actor {};
-using persistent_id = caors::meta::stable_type_id;
+using persistent_id = caors::stable_type_id;
+static_assert(std::is_same_v<persistent_id, caors::meta::stable_type_id>);
 constexpr auto actor_guid = caors::guid::literal("78618fa3-3339-46df-a002-93245574c021");
 static_assert(sizeof(persistent_id) == sizeof(caors::guid));
 static_assert(alignof(persistent_id) == alignof(caors::guid));
@@ -101,8 +102,8 @@ static_assert(std::is_trivially_copyable_v<persistent_id>);
 static_assert(!std::is_convertible_v<caors::guid, persistent_id>);
 static_assert(!std::is_convertible_v<persistent_id, caors::guid>);
 }
-template <> struct caors::type_guid_traits<persistent_actor> {
-  static constexpr auto value = actor_guid;
+template <> struct caors::stable_type_id_traits<persistent_actor> {
+  static constexpr persistent_id value{actor_guid};
 };
 
 TEST_CASE("持久类型身份沿用声明值，改名后在新注册代重新绑定", "[serialization][stable]") {
