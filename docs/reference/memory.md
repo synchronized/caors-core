@@ -219,10 +219,19 @@ CAORS 不会调用 `std::pmr::set_default_resource()`，避免库代码修改进
 标准 PMR 和 CAORS 容器可直接使用同一个底层资源。资源由调用方借用，必须活过容器及所有尚未释放的分配。
 
 ```cpp
-std::pmr::unsynchronized_pool_resource pool;
-caors::tracking_resource tracked{&pool};
-std::pmr::vector<int> values{&tracked};
-auto block = caors::allocate_block(128, 64, &pool);
+#include <caors/memory/memory_block.h>
+#include <caors/memory/tracking.h>
+#include <memory_resource>
+#include <vector>
+
+int main() {
+  std::pmr::unsynchronized_pool_resource pool;
+  caors::tracking_resource tracked{&pool};
+  std::pmr::vector<int> values{&tracked};
+  values.push_back(42);
+  auto block = caors::allocate_block(128, 64, &pool);
+  return block && values.front() == 42 ? 0 : 1;
+}
 ```
 
 自定义资源直接派生自 `std::pmr::memory_resource`，覆盖 `do_allocate`、`do_deallocate` 和 `do_is_equal`。分配失败时按 PMR 契约报告错误，例如抛出 `std::bad_alloc`。按实例区分的资源在 `do_is_equal` 中比较地址。线程安全与跨线程释放能力取决于底层资源。

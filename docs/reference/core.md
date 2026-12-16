@@ -78,7 +78,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `v4()` 返回 `result<guid>`，取熵失败时 `error().code()` 给出平台的原始错误码。`v5()` 将命名空间的 16 字节与名称的原始字节顺次输入 SHA-1，相同输入得到同一标识。名称可含零字节，文本编码与规范化由调用方决定。[RFC 9562 示例](https://www.rfc-editor.org/rfc/rfc9562.html#appendix-A)
 
-类型注册、资源引用和存档使用同一个 `caors::guid` 值类型。声明稳定类型身份时应显式指定 GUID，例如 `caors::guid::literal("5ed39a97-7b20-4d87-86ac-e62a4a615b10")`。nil 表示未指定身份。改名时可以保留原 GUID，进程内查询继续使用 `type_id`。
+类型注册使用 [`stable_type_id`](identity.md#持久类型身份) 包装持久 GUID。nil 表示未指定身份。改名时保留原 GUID，进程内查询使用 `type_id`。
 
 相关测试位于 `tests/core/`，测试组织规则见 [tests/README.md](../../tests/README.md)。
 

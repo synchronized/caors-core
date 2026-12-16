@@ -42,3 +42,14 @@
 ## 提交检查
 
 运行 `python scripts/check_docs.py` 和 `git diff --check`。手工核对命名、归属、行为、示例所需头文件和错误路径。对有变化的完整示例做编译或运行验证。纯文档变更无需启动全平台构建。修改 Agent 工作约束须同步项目输入，再按[开发流程](docs/engineering/development.md)生成并校验。
+
+### 验证完整示例
+
+在已初始化编译器的终端使用空的源码输出目录，将 `/path/to/prefix` 换成当前安装前缀。下面的命令提取入门、日志、PMR 和序列化程序，再编译运行。共享库需按[构建指南](docs/guides/build.md)配置运行时搜索路径。
+
+```sh
+python scripts/check_docs.py --examples build/doc-examples
+cmake -G Ninja -S build/doc-examples -B build/doc-tests -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/prefix
+cmake --build build/doc-tests
+ctest --test-dir build/doc-tests --no-tests=error --output-on-failure
+```

@@ -39,30 +39,6 @@ auto type = registry.resolve<actor>();
 - `type_name -> type_id`：名称查询索引，可选。
 - `stable_type_id -> type_id`：稳定身份查询索引，可选。
 
-注册失败返回 `caors::error`，可直接与 Meta 注册错误枚举比较。
-
-- `meta::registration_errc::invalid_type`：类型描述无效。
-- `meta::registration_errc::duplicate_id`：同一个运行期类型记录已注册。
-- `meta::registration_errc::duplicate_name`：同一个名称已注册。
-- `meta::registration_errc::duplicate_guid`：同一个非 nil 稳定 GUID 已注册。
-- `meta::registration_errc::missing_base`：基类未注册。
-- `meta::registration_errc::missing_type`：nested 类型或其它被引用类型未注册。
-
-业务代码使用 registration builder 注册类型数据和模块扩展：
-
-```cpp
-struct object_factory_meta {
-  bool constructible = false;
-};
-
-auto status = builder.type<actor>("game.actor")
-    .property<&actor::id>("id")(caors::serialization::field{})
-    .metadata(caors::serialization::record{})
-    .commit();
-if (status.failed())
-  return;
-```
-
 ## 注册表的所有权
 
 宿主持有 `meta::registry_ref`，在发布后查询属性或方法。返回的类型、属性、方法视图借用该注册表。
@@ -74,8 +50,10 @@ auto status = builder.type<actor>("game.actor")
     .commit();
 if (status.failed())
   return;
-auto registry = builder.build().value();
-auto reflected = registry.resolve<actor>();
+auto registry = builder.build();
+if (!registry)
+  return;
+auto reflected = registry->resolve<actor>();
 ```
 
 宿主应检查提交和构建结果，见[注册失败处理](../../guides/type-registration.md#注册失败处理)。
@@ -92,8 +70,9 @@ auto reflected = registry.resolve<actor>();
 - `meta::registration_errc::duplicate_method`：同一个类型或模块内存在同名且签名相同的方法。不同签名可组成重载集。
 - `meta::registration_errc::inconsistent_type`：目标类型已存在，但 meta 类型信息不一致。
 - `meta::registration_errc::missing_base`：基类未注册。
+- `meta::registration_errc::missing_type` 表示缺少被引用的类型。
 
-重复注册同一个类型时，如果 meta 类型信息一致通常返回 `duplicate_id` 或成功保留已有数据；
+追加登记请使用 `builder.extend<T>()`。
 如果属性名或同名方法的签名重复，会返回 `duplicate_field` / `duplicate_method`；如果同名、同 GUID
 或同运行期类型 id 对应的 meta 类型信息不一致，会返回 `inconsistent_type` 或对应的重复错误。
 

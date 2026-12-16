@@ -27,35 +27,47 @@
 
 冻结计划按申请的操作校验标量绑定。采集需要读取操作，就地恢复需要对应的写入操作；同一标量可以只启用其中一个方向。
 
-```cpp
-struct player { int score; int temporary; };
-constexpr auto player_id = caors::guid::literal("a52f08d7-5c5f-4dcc-9e71-776acf39c757");
-caors::meta::registry_builder types;
-auto status = types.type<player>(player_id)
-    .metadata(caors::serialization::record{})
-    .property<&player::score>("score")(caors::serialization::field{})
-    .property<&player::temporary>("temporary")
-    .commit();
-```
-
-注册成功后，冻结类型并选择根需要的操作。每个 `result` 都应先检查；下面用 `.value()` 简写成功路径。
+下面的独立示例链接 `caors::serialization_native`。只登记 `score` 为存档字段，原地恢复时保留 `temporary`。
 
 ```cpp
-using namespace caors::serialization;
-auto registry = types.build().value();
-auto type = registry.resolve<player>();
-plan_set_builder builder{registry};
-auto registration = builder.add_root(type, plan_operation::capture |
-                                           plan_operation::construct |
-                                           plan_operation::restore_into);
-// 检查 registration 后再构建。
-auto plans = builder.build().value();
-auto root = plans.find(type).value();
-player source{12, 5};
-auto ref = caors::meta::make_any_ref(type, source);
-auto saved = root.capture(ref).value();
-auto candidate = root.construct(saved).value();
-auto restored = root.restore_into(ref, saved);
+#include <caors/serialization/native.h>
+
+struct player { int score{}; int temporary{}; };
+
+int main() {
+  using namespace caors::serialization;
+  constexpr caors::stable_type_id player_id{
+      caors::guid::literal("a52f08d7-5c5f-4dcc-9e71-776acf39c757")};
+  caors::meta::registry_builder types;
+  auto status = types.type<player>(player_id)
+      .metadata(record{})
+      .constructor<>()
+      .property<&player::score>("score")(field{})
+      .property<&player::temporary>("temporary")
+      .commit();
+  if (status.failed()) return 1;
+  auto registry = types.build();
+  if (!registry) return 2;
+  auto type = registry->resolve<player>();
+  plan_set_builder builder{*registry};
+  auto registration = builder.add_root(type, plan_operation::capture |
+                                             plan_operation::construct |
+                                             plan_operation::restore_into);
+  if (registration.failed()) return 3;
+  auto plans = builder.build();
+  if (!plans) return 4;
+  auto root = plans->find(type);
+  if (!root) return 5;
+  player source{12, 5};
+  auto ref = caors::meta::make_any_ref(type, source);
+  auto saved = root->capture(ref);
+  if (!saved) return 6;
+  auto candidate = root->construct(*saved);
+  if (!candidate) return 7;
+  source = {0, 9};
+  if (!root->restore_into(ref, *saved)) return 8;
+  return source.score == 12 && source.temporary == 9 ? 0 : 9;
+}
 ```
 
 计划集拥有冻结注册代，`find()` 返回的根计划借用计划集。构建时逐项检查申请的操作；仅登记采集时允许只读 getter。数据成员在采集时只读借用，按值返回的 getter 只求值一次。`construct()` 值初始化同类型对象，成功时交付拥有对象的 `meta::any`。对象反射查询期间须保持注册代有效。`restore_into()` 需要同代、同类型的可写目标并保持根对象地址。
@@ -100,6 +112,8 @@ struct ticket {
   explicit ticket(int input) : id(input) {}
   const int id;
 };
+constexpr caors::stable_type_id ticket_id{
+    caors::guid::literal("d6c33510-f806-45db-90cf-2dc44cb67c8a")};
 auto status = types.type<ticket>(ticket_id)
     .metadata(caors::serialization::record{caors::serialization::record_policy::all})
     .property<&ticket::id>("id")

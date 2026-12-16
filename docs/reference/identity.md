@@ -43,7 +43,7 @@ if (!registered || !by_id.same_context_type(registered))
 
 这里的 `registry` 是持有注册代的 `registry_ref`。`(*registry).find_type<T>()` 和 `registry.resolve(id)` 只查已登记记录，未命中时返回空视图。需要在未登记时回退到原生描述，可用 `registry.resolve<T>()`。使用这些视图期间须保留注册代所有者。
 
-## 稳定类型 GUID
+## 按 GUID 登记类型
 
 使用 `caors::stable_type_id` 表达持久类型身份。已有 GUID 可以在输入边界显式转换。
 
