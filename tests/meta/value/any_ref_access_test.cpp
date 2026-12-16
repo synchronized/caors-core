@@ -249,17 +249,17 @@ TEST_CASE("成员调用按同代继承关系调整非首基类地址", "[meta][a
   auto registry = types.build().value();
   derived object;
   auto native = registry.resolve<derived>();
-  auto group = native.find_overloads("increment", meta::member_search::include_bases);
+  auto group = native.find_overloads("increment");
   REQUIRE(group);
   auto ref = meta::make_any_ref(native, object);
   REQUIRE(group.size() == 1);
   REQUIRE(group.methods().front().invoke(ref));
   CHECK(object.number == 4);
-  for (auto candidate : native.find_overloads("increment", meta::member_search::include_bases)) {
+  for (auto candidate : native.find_overloads("increment")) {
     REQUIRE(candidate.invoke(ref));
   }
   CHECK(object.number == 5);
-  auto field = native.find_property("number", meta::member_search::include_bases);
+  auto field = native.find_property("number");
   REQUIRE(field);
   CHECK(field.get_ref(ref.as_const()).try_cast<int>() == &object.number);
   REQUIRE(field.try_set_any(ref, meta::make_any<int>(20)));

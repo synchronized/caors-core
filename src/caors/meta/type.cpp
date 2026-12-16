@@ -77,41 +77,46 @@ property detail::project_member(type owner, const property_record* first, std::s
   return property_access::make(first + i, owner);
 }
 
+declared_members type::declared() const noexcept { return declared_members{*this}; }
+
+property detail::project_member(type owner, const indexed_property& entry) noexcept {
+  return property_access::make(
+      entry.member, type_access::make(type_access::registry_of(owner), entry.declaring), &entry);
+}
+
+property_range declared_members::properties() const noexcept {
+  const auto* record = detail::type_access::registered_record_of(owner_);
+  return record ? property_range{owner_, record->properties()} : property_range{};
+}
+
 property_range type::properties() const noexcept {
-  const auto* record = detail::type_access::registered_record_of(*this);
-  return record ? property_range{*this, record->properties()} : property_range{};
+  if (!registry_ || bases().empty())
+    return declared().properties();
+  const auto order = detail::member_index(*registry_).visible_properties(id());
+  return {order.size(), {*this, nullptr, order.data()}};
 }
 
-property type::find_property(caors::string_name property_name, member_search search) const {
-  if (!property_name) {
-    return {};
-  }
-
-  const auto* data = detail::type_access::registered_record_of(*this);
-  if (!data)
-    return {};
-  if (const auto* field = data->find_property(property_name))
-    return detail::property_access::make(field, *this);
-  if (search == member_search::local_only || data->bases().empty())
-    return {};
-
-  if (registry_) {
-    const auto* field = detail::member_index(*registry_).find_property(id(), property_name);
-    return field ? detail::property_access::make(
-                       field->member, detail::type_access::make(registry_, field->declaring), field)
-                 : property{};
-  }
-
-  return {};
+property declared_members::find_property(string_name name) const {
+  const auto* record = detail::type_access::registered_record_of(owner_);
+  return record && name ? detail::property_access::make(record->find_property(name), owner_)
+                        : property{};
 }
 
-property type::find_property(std::string_view property_name, member_search search) const {
-  const std::optional<caors::string_name> interned_name = caors::string_name::find(property_name);
-  if (!interned_name.has_value()) {
-    return {};
-  }
+property type::find_property(string_name name) const {
+  if (!registry_ || bases().empty())
+    return declared().find_property(name);
+  const auto* entry = name ? detail::member_index(*registry_).find_property(id(), name) : nullptr;
+  return entry ? detail::project_member(*this, *entry) : property{};
+}
 
-  return find_property(*interned_name, search);
+property type::find_property(std::string_view name) const {
+  const auto interned = string_name::find(name);
+  return interned ? find_property(*interned) : property{};
+}
+
+property declared_members::find_property(std::string_view name) const {
+  const auto interned = string_name::find(name);
+  return interned ? find_property(*interned) : property{};
 }
 
 overloads detail::project_member(type owner, const overloads_record* first,
@@ -119,42 +124,55 @@ overloads detail::project_member(type owner, const overloads_record* first,
   return method_access::make_overloads(first + i, owner);
 }
 
+overloads detail::project_member(type owner, const indexed_method& entry) noexcept {
+  return method_access::make_overloads(
+      entry.member, type_access::make(type_access::registry_of(owner), entry.declaring), &entry);
+}
+
+method_range declared_members::methods() const noexcept {
+  const auto* record = detail::type_access::registered_record_of(owner_);
+  return record ? method_range{owner_, record->overloads()} : method_range{};
+}
+
 method_range type::methods() const noexcept {
-  const auto* record = detail::type_access::registered_record_of(*this);
-  return record ? method_range{*this, record->overloads()} : method_range{};
+  if (!registry_ || bases().empty())
+    return declared().methods();
+  const auto order = detail::member_index(*registry_).visible_methods(id());
+  return {order.size(), {*this, nullptr, order.data()}};
 }
 
-method type::find_method(caors::string_name method_name, member_search search) const {
-  return find_overloads(method_name, search).at(0);
+overloads declared_members::find_overloads(string_name name) const {
+  const auto* record = detail::type_access::registered_record_of(owner_);
+  return record && name
+             ? detail::method_access::make_overloads(record->find_overloads(name), owner_)
+             : overloads{};
 }
 
-method type::find_method(std::string_view method_name, member_search search) const {
-  return find_overloads(method_name, search).at(0);
+overloads type::find_overloads(string_name name) const {
+  if (!registry_ || bases().empty())
+    return declared().find_overloads(name);
+  const auto* entry = name ? detail::member_index(*registry_).find_overloads(id(), name) : nullptr;
+  return entry ? detail::project_member(*this, *entry) : overloads{};
 }
 
-overloads type::find_overloads(caors::string_name method_name, member_search search) const {
-  if (!method_name) {
-    return {};
-  }
-
-  if (search == member_search::include_bases && registry_ && !bases().empty()) {
-    const auto* entry = detail::member_index(*registry_).find_overloads(id(), method_name);
-    return entry ? detail::method_access::make_overloads(
-                       entry->member, detail::type_access::make(registry_, entry->declaring), entry)
-                 : overloads{};
-  }
-  const auto* data = detail::type_access::registered_record_of(*this);
-  return data ? detail::method_access::make_overloads(data->find_overloads(method_name), *this)
-              : overloads{};
+overloads type::find_overloads(std::string_view name) const {
+  const auto interned = string_name::find(name);
+  return interned ? find_overloads(*interned) : overloads{};
 }
 
-overloads type::find_overloads(std::string_view method_name, member_search search) const {
-  const std::optional<caors::string_name> interned_name = caors::string_name::find(method_name);
-  if (!interned_name.has_value()) {
-    return {};
-  }
+method type::find_method(string_name name) const { return find_overloads(name).at(0); }
 
-  return find_overloads(*interned_name, search);
+method type::find_method(std::string_view name) const { return find_overloads(name).at(0); }
+
+overloads declared_members::find_overloads(std::string_view name) const {
+  const auto interned = string_name::find(name);
+  return interned ? find_overloads(*interned) : overloads{};
+}
+
+method declared_members::find_method(string_name name) const { return find_overloads(name).at(0); }
+
+method declared_members::find_method(std::string_view name) const {
+  return find_overloads(name).at(0);
 }
 
 nested_type detail::project_member(type owner, const nested_type_record* first, std::size_t i) {

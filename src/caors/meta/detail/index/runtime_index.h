@@ -39,13 +39,21 @@ using indexed_method = indexed_member<overloads_record>;
 
 class runtime_index final {
 public:
+  // 枚举顺序借用本索引的条目，禁止浅拷贝。
+  runtime_index(const runtime_index&) = delete;
+  runtime_index& operator=(const runtime_index&) = delete;
   explicit runtime_index(memory_resource* resource)
       : owned_candidates(caors::allocator<indexed_owned_candidate>{resource}),
-        inherited_properties(caors::allocator<indexed_property>{resource}),
-        inherited_methods(caors::allocator<indexed_method>{resource}),
-        base_paths(caors::allocator<indexed_base>{resource}),
+        properties(caors::allocator<indexed_property>{resource}),
+        methods(caors::allocator<indexed_method>{resource}),
+        property_order(caors::allocator<const indexed_property*>{resource}),
+        method_order(caors::allocator<const indexed_method*>{resource}),
+        bases(caors::allocator<indexed_base>{resource}),
         base_casts(caors::allocator<base_cast_ops>{resource}) {}
 
+  [[nodiscard]] std::span<const indexed_property* const>
+  visible_properties(type_id host) const noexcept;
+  [[nodiscard]] std::span<const indexed_method* const> visible_methods(type_id host) const noexcept;
   const indexed_base* find_base(type_id host, type_id base) const;
   const indexed_property* find_property(type_id host, string_name name) const;
   const indexed_method* find_overloads(type_id host, string_name name) const;
@@ -67,9 +75,11 @@ public:
 private:
   friend build_diagnostic build_index(runtime_index&, const type_store&, memory_resource*);
   caors::vector<indexed_owned_candidate> owned_candidates;
-  caors::vector<indexed_property> inherited_properties;
-  caors::vector<indexed_method> inherited_methods;
-  caors::vector<indexed_base> base_paths;
+  caors::vector<indexed_property> properties;
+  caors::vector<indexed_method> methods;
+  caors::vector<const indexed_property*> property_order;
+  caors::vector<const indexed_method*> method_order;
+  caors::vector<indexed_base> bases;
   caors::vector<base_cast_ops> base_casts;
 };
 

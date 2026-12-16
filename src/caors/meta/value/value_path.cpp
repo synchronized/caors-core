@@ -39,7 +39,7 @@ location<A> next_location(const registry_ref& registry, basic_any_ref<A> host,
         if constexpr (std::same_as<step_type, property_step>) {
           if (!registry.owns(host.get_type()))
             return {};
-          const auto member = host.get_type().find_property(part.name, member_search::include_bases);
+          const auto member = host.get_type().find_property(part.name);
           if constexpr (A == cap::access::read_write)
             return member.bind(host);
           else

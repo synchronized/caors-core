@@ -160,7 +160,7 @@ auto status = registration.commit();
 - `invoke()` 返回 `meta::invoke_result`，可以区分调用失败、`void` 成功、拥有值返回和
   `any_ref` 引用返回。`T&` / `const T&` 返回值会保留为引用，调用方必须保证原对象生命周期覆盖引用使用期。
   按值返回的对象由结果独占，支持在最终地址构造不可移动类型。
-- 按名同步调用本地成员方法可写 `type.invoke("update", host, dt)`；模块函数可写 `module.invoke("distance", a, b)`。成员调用包含 `caors/meta/method.h`，模块调用包含 `caors/meta/module.h`。两者返回 `invoke_result`，使用精确的位置实参匹配。原生实参按目标注册代借用，已有反射借用保留原注册代和权限。
+- 按名同步调用可见成员方法可写 `type.invoke("update", host, dt)`；模块函数可写 `module.invoke("distance", a, b)`。成员调用包含 `caors/meta/method.h`，模块调用包含 `caors/meta/module.h`。两者返回 `invoke_result`，使用精确的位置实参匹配。原生实参按目标注册代借用，已有反射借用保留原注册代和权限。
 - 可写右值在选定方法后才允许被消费。只读右值返回参数不匹配。只要传入原生右值或临时拥有值，选中的引用返回方法会在执行前以 `unsupported_return_value` 失败。传入左值或显式借用时，调用方须保证引用结果的来源持续有效。
 - 同名成员方法保存为 `meta::overloads`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
   `overloads::invoke(...)`。
@@ -532,21 +532,26 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 
 - `valid()`：判断视图是否仍有效。
 - `info()` / `id()` / `name()` / `stable_id()`：查询类型身份。
-- `properties()` 返回 `property_range`，按声明顺序遍历本地属性。
-- `find_property(name, search)`：按属性名查询属性视图；未命中时返回无效 `meta::property`。
-  `search` 默认是 `meta::member_search::local_only`，只查当前类型；传入
-  `meta::member_search::include_bases` 时也查询继承属性。冻结注册表要求有效属性名唯一。
+- `properties()` 返回 `property_range`，遍历可见属性。
+- `find_property(name)` 按属性名查询，未命中时返回无效 `meta::property`。冻结注册表要求有效属性名唯一。
   这里的名称只使用 meta 注册属性名；序列化 schema 的 `serialized_name` 或 legacy name
   不会作为 `find_property()` 别名。
 - `methods()` 返回 `method_range`，每个元素为一个 `overloads`。同名重载在范围中占一个位置。
-- `find_method(name, search)` 返回同名组中登记的第一项，未命中时返回无效 `meta::method`。
-- `find_overloads(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overloads`。
-  `search` 默认只查当前类型；传入 `include_bases` 时查询最近的同名声明。冻结注册表按宿主与名称索引重载组，并保存到声明类型的地址转换路径。
+- `find_method(name)` 返回同名组中登记的第一项，未命中时返回无效 `meta::method`。
+- `find_overloads(name)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overloads`。
+  冻结注册表按宿主与名称索引重载组，并保存到声明类型的地址转换路径。
 
 使用属性范围时包含 `caors/meta/property.h`，使用方法范围时包含 `caors/meta/method.h`。
 类型和模块都支持范围循环、`size()`、`empty()` 和有效位置的 `operator[]`。`at(i)` 越界返回无效句柄。
 范围借用注册代中的记录，未冻结时重新分配成员存储会使已有范围失效。迭代器借用范围对象。
-类型的范围只包含本地声明，按名查询继承方法时，最近的声明隐藏整组基类方法。
+
+类型默认枚举可见成员。按直接基类的登记顺序逐支遍历，每支先列出祖先再列出派生类型，同一类型内保留登记顺序。
+派生声明隐藏祖先的整组同名方法。独立分支的同名方法组不出现在派生类型的枚举结果中，按名查询也返回空组。
+可从具体基类查询。继承成员的 `get_owner_type()` 返回声明类型，方法组可先用 `at(i)` 取得方法。
+
+`type.declared()` 借用同一注册代，支持上述五个接口和 `invoke()`，仅处理本类型直接登记的属性和方法。
+从旧 API 迁移时，原先显式查询基类的调用去掉第二个参数；需要保持原来仅查询本地成员的调用改用 `declared()`。
+使用动态库时请同步重新编译调用方，属性和方法范围的布局已变化。
 
 `meta::property` 当前提供：
 
@@ -560,7 +565,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
 - 文本解析和自定义转换通过 `try_set_any` 的 `property_write_options` 启用。
 - `get_ref(host)`：请求与宿主权限相同的属性借用。属性只读时通过 `get_ref(host.as_const())` 读取。
-- 对多个同类型宿主重复访问同一字段时，可保存 `type.find_property(name, member_search::include_bases)` 返回的 `property`，逐个调用 `property.bind(host)`。继承属性复用冻结索引中的基类转换路径；`property.permissions()` 可在绑定前查询类型级权限。注册代须活过句柄和位置，宿主须活过位置。
+- 对多个同类型宿主重复访问同一字段时，可保存 `type.find_property(name)` 返回的 `property`，逐个调用 `property.bind(host)`。继承属性复用冻结索引中的基类转换路径；`property.permissions()` 可在绑定前查询类型级权限。注册代须活过句柄和位置，宿主须活过位置。
 - 对声明了稳定引用协议的属性，可用 `field.get_ref(host).capability<meta::cap::identity_reference>()` 绑定只读视图。
 - `meta::property` 不负责对象生命周期、对象身份解析或对象引用计数。对象关系、资源引用和其他领域语义
   应由 `objects`、`resources` 或序列化上下文中的 resolver 处理。

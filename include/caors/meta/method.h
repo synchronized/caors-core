@@ -264,6 +264,7 @@ private:
   friend class detail::method_access;
 
   friend class type;
+  friend class declared_members;
   friend class module;
   [[nodiscard]] const registry* context() const noexcept;
   [[nodiscard]] invoke_result invoke_positional(any_ref host, std::span<const argument> args,
@@ -288,6 +289,14 @@ template <cap::access A, typename... Args>
 invoke_result type::invoke(std::string_view name, basic_any_ref<A> host, Args&&... args) const {
   const auto group = find_overloads(name);
   const detail::native_arguments<Args...> call{registry_, std::forward<Args>(args)...};
+  return group.invoke_positional(host, call.values, {}, call.allow_reference);
+}
+
+template <cap::access A, typename... Args>
+invoke_result declared_members::invoke(std::string_view name, basic_any_ref<A> host,
+                                       Args&&... args) const {
+  const auto group = find_overloads(name);
+  const detail::native_arguments<Args...> call{owner_.registry_, std::forward<Args>(args)...};
   return group.invoke_positional(host, call.values, {}, call.allow_reference);
 }
 

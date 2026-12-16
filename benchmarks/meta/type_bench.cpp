@@ -122,11 +122,9 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
 
   // 名称驻留和结果核验放在计时区间外，避免未命中误测成字符串查找。
   const auto derived = frozen_registry.find_type<registry_lookup_derived>();
-  constexpr auto inherited = caors::meta::member_search::include_bases;
   const caors::string_name missing{"absent"};
-  if (!derived.find_property(frozen_property_name, inherited) ||
-      !derived.find_overloads(frozen_method_name, inherited) ||
-      derived.find_property(missing, inherited) || derived.find_overloads(missing, inherited) ||
+  if (!derived.find_property(frozen_property_name) || !derived.find_overloads(frozen_method_name) ||
+      derived.find_property(missing) || derived.find_overloads(missing) ||
       frozen_type.find_property(missing) || frozen_type.find_overloads(missing))
     std::abort();
 
@@ -139,13 +137,13 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
   {
     CTRACK_NAME("meta.registry.property_inherited_hit");
     for (std::size_t index = 0; index < iterations; ++index)
-      consume(derived.find_property(frozen_property_name, inherited) ? 1U : 0U);
+      consume(derived.find_property(frozen_property_name) ? 1U : 0U);
   }
 
   {
     CTRACK_NAME("meta.registry.property_inherited_miss");
     for (std::size_t index = 0; index < iterations; ++index)
-      consume(derived.find_property(missing, inherited) ? 1U : 0U);
+      consume(derived.find_property(missing) ? 1U : 0U);
   }
 
   {
@@ -157,13 +155,13 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
   {
     CTRACK_NAME("meta.registry.method_inherited_hit");
     for (std::size_t index = 0; index < iterations; ++index)
-      consume(derived.find_overloads(frozen_method_name, inherited) ? 1U : 0U);
+      consume(derived.find_overloads(frozen_method_name) ? 1U : 0U);
   }
 
   {
     CTRACK_NAME("meta.registry.method_inherited_miss");
     for (std::size_t index = 0; index < iterations; ++index)
-      consume(derived.find_overloads(missing, inherited) ? 1U : 0U);
+      consume(derived.find_overloads(missing) ? 1U : 0U);
   }
 
   {

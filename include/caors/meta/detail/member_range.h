@@ -26,6 +26,24 @@ template <typename Member, typename Record> struct member_projection {
   }
 };
 
+template <typename Record> struct indexed_member;
+CAORS_API property project_member(type owner,
+                                  const indexed_member<property_record>& entry) noexcept;
+CAORS_API overloads project_member(type owner,
+                                   const indexed_member<overloads_record>& entry) noexcept;
+
+// 本地范围直接读取连续记录，含继承成员的范围借用冻结时生成的枚举顺序。
+template <typename Member, typename Record>
+  requires(std::same_as<Record, property_record> || std::same_as<Record, overloads_record>)
+struct member_projection<Member, Record> {
+  type owner{};
+  const Record* first = nullptr;
+  const indexed_member<Record>* const* order = nullptr;
+  Member operator()(std::size_t i) const noexcept {
+    return order ? project_member(owner, *order[i]) : project_member(owner, first, i);
+  }
+};
+
 template <typename Member, typename Record>
 class member_range
     : public std::ranges::transform_view<std::ranges::iota_view<std::size_t, std::size_t>,
@@ -34,6 +52,7 @@ class member_range
                                            member_projection<Member, Record>>;
   friend class meta::construction_range;
   friend class meta::type;
+  friend class meta::declared_members;
   friend class meta::module;
   friend class meta::overloads;
   member_range(std::size_t count, member_projection<Member, Record> projection) noexcept

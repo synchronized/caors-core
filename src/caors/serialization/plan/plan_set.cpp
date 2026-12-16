@@ -437,7 +437,7 @@ private:
       declarations.pop_back();
       for (auto base : declaring.bases() | std::views::reverse)
         declarations.push_back(base);
-      for (const auto property : declaring.properties()) {
+      for (const auto property : declaring.declared().properties()) {
         const auto source = property.name().view();
         const field* option = property.metadata().find<field>();
         const auto selection = option ? option->policy : field_policy::inherit;
@@ -450,9 +450,7 @@ private:
         if (!names.insert(name).second)
           return at_field(plan_error{errc::duplicate_name}, name);
         const auto member =
-            type.same_context_type(declaring)
-                ? property
-                : type.find_property(property.name(), meta::member_search::include_bases);
+            type.same_context_type(declaring) ? property : type.find_property(property.name());
         auto access = member.permissions();
         if (!access)
           return at_field(plan_error{access.error()}, name);

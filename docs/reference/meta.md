@@ -256,12 +256,14 @@ if (const int* health = result.try_cast<const int>()) {
 ```
 
 `find_method()` 返回按登记顺序的首个方法。需要匹配参数或校验唯一性时，使用[完整重载组](meta-properties-and-methods.md) `find_overloads()`。
-`find_property()`、`find_method()` 和 `find_overloads()` 默认只查询当前类型声明的成员。需要查询父类成员时显式传入
-`meta::member_search::include_bases`；同名成员由子类优先返回，遍历 API 仍只遍历本类型成员：
+属性和方法的枚举、按名查询及 `invoke()` 默认包含可见的继承成员。只处理当前类型直接登记的成员时使用
+`declared()`。例如，手动遍历基类的代码应使用 `declared().properties()`，避免重复处理继承属性。
 
 ```cpp
-auto inherited_id = registry.resolve<player>().find_property(
-    "id", caors::meta::member_search::include_bases);
+auto reflected = registry.resolve<player>();
+auto inherited_id = reflected.find_property("id");
+auto local_fields = reflected.declared().properties();
+auto local_move = reflected.declared().find_overloads("move");
 ```
 
 已注册的 `meta::type` 借用所属 Registry 的类型记录。保存视图时，调用方须同时保留这一代的所有者。
