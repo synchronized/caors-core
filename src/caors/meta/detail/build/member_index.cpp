@@ -31,7 +31,7 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
   });
   decltype(output.inherited_properties) fields(0, output.inherited_properties.get_allocator());
   decltype(output.inherited_methods) methods(0, output.inherited_methods.get_allocator());
-  decltype(output.member_casts) casts(0, output.member_casts.get_allocator());
+  decltype(output.base_casts) casts(0, output.base_casts.get_allocator());
   decltype(output.base_paths) paths(0, output.base_paths.get_allocator());
   // 每个类型只占一个标记，按宿主区分遍历轮次；检查重复路径时无需逐边分配。
   struct visit_mark {
@@ -66,16 +66,16 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
           return {registration_errc::inconsistent_type, host.id, host.name, {}, {}, {}, edge.base};
         mark->host = host.id;
         // 单链直接延长转换序列；分叉时只复制共享前缀，新路径继续按派生到基类的顺序执行。
-        auto start = path.path_start;
-        if (start + path.depth != casts.size()) {
-          start = casts.size();
+        auto offset = path.offset;
+        if (offset + path.depth != casts.size()) {
+          offset = casts.size();
           for (std::size_t j = 0; j < path.depth; ++j) {
-            const auto step = casts[path.path_start + j];
+            const auto step = casts[path.offset + j];
             casts.push_back(step);
           }
         }
         casts.push_back(edge.cast);
-        paths.push_back({{host.id, start, path.depth + 1}, edge.base});
+        paths.push_back({{host.id, offset, path.depth + 1}, edge.base});
       }
     }
   }
@@ -107,7 +107,7 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
   output.base_paths.swap(paths);
   output.inherited_methods.swap(methods);
   output.inherited_properties.swap(fields);
-  output.member_casts.swap(casts);
+  output.base_casts.swap(casts);
   output.owned_candidates.swap(index);
   return {};
 }

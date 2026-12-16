@@ -17,17 +17,18 @@ struct indexed_owned_candidate {
   const type_record* actual;
 };
 
-struct member_path {
+// 从宿主到目标基类的转换路径。offset 是 base_casts 中的起始下标，depth 是继承层数。
+struct base_cast_path {
   type_id host;
-  std::size_t path_start;
+  std::size_t offset;
   std::size_t depth;
 };
 
-struct indexed_base : member_path {
+struct indexed_base : base_cast_path {
   type_id base;
 };
 
-template <typename Record> struct indexed_member : member_path {
+template <typename Record> struct indexed_member : base_cast_path {
   string_name name;
   const type_record* declaring;
   const Record* member;
@@ -43,13 +44,13 @@ public:
         inherited_properties(caors::allocator<indexed_property>{resource}),
         inherited_methods(caors::allocator<indexed_method>{resource}),
         base_paths(caors::allocator<indexed_base>{resource}),
-        member_casts(caors::allocator<base_cast_ops>{resource}) {}
+        base_casts(caors::allocator<base_cast_ops>{resource}) {}
 
   const indexed_base* find_base(type_id host, type_id base) const;
   const indexed_property* find_property(type_id host, string_name name) const;
   const indexed_method* find_overloads(type_id host, string_name name) const;
-  template <typename T> T* upcast(const member_path& path, T* address) const {
-    for (const auto& edge : std::span{member_casts}.subspan(path.path_start, path.depth)) {
+  template <typename T> T* upcast(const base_cast_path& path, T* address) const {
+    for (const auto& edge : std::span{base_casts}.subspan(path.offset, path.depth)) {
       if constexpr (std::is_const_v<T>)
         address = edge.upcast_const(address);
       else
@@ -69,7 +70,7 @@ private:
   caors::vector<indexed_property> inherited_properties;
   caors::vector<indexed_method> inherited_methods;
   caors::vector<indexed_base> base_paths;
-  caors::vector<base_cast_ops> member_casts;
+  caors::vector<base_cast_ops> base_casts;
 };
 
 } // namespace caors::meta::detail

@@ -30,7 +30,7 @@ bool arguments_in_context(const meta::type& owner, std::span<const Arg> args) no
 
 template <typename Record, typename Arg, cap::access A>
 invoke_result invoke_member(const Record* record, const meta::type& owner,
-                            const detail::member_path* path, basic_any_ref<A> host,
+                            const detail::base_cast_path* path, basic_any_ref<A> host,
                             std::span<const Arg> args, argument_match_options options,
                             bool allow_reference = true) {
   if (!record)
@@ -57,7 +57,7 @@ invoke_result invoke_global(const Record* record, const meta::type& owner, std::
 
 template <typename Arg>
 method_match_result match_overload(const detail::overloads_record* group, const meta::type& owner,
-                                   const detail::member_path* path, std::span<const Arg> args,
+                                   const detail::base_cast_path* path, std::span<const Arg> args,
                                    argument_match_options options) {
   if (!group || !arguments_in_context(owner, args))
     return method_match_result::none();
@@ -105,7 +105,7 @@ invoke_result invoke_result::reference(const_any_ref ref) noexcept {
 }
 
 method::method(const detail::method_record* method, meta::type owner,
-               const detail::member_path* path) noexcept
+               const detail::base_cast_path* path) noexcept
     : owner_(std::move(owner)), path_(path), method_(method) {}
 
 bool method::valid() const noexcept { return method_ != nullptr && method_->valid(); }
@@ -219,7 +219,7 @@ const detail::method_record* method::info() const noexcept {
 }
 
 overloads::overloads(const detail::overloads_record* data, meta::type owner,
-                     const detail::member_path* path) noexcept
+                     const detail::base_cast_path* path) noexcept
     : owner_(std::move(owner)), path_(path), data_(data) {}
 
 bool overloads::valid() const noexcept { return data_ != nullptr; }

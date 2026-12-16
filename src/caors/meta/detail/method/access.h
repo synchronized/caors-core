@@ -11,12 +11,12 @@ namespace caors::meta::detail {
 class method_access final {
 public:
   [[nodiscard]] static method make(const method_record* data, meta::type owner = {},
-                                   const member_path* path = nullptr) noexcept {
+                                   const base_cast_path* path = nullptr) noexcept {
     return method{data, std::move(owner), path};
   }
 
   [[nodiscard]] static overloads make_overloads(const overloads_record* data, meta::type owner = {},
-                                                const member_path* path = nullptr) noexcept {
+                                                const base_cast_path* path = nullptr) noexcept {
     return overloads{data, std::move(owner), path};
   }
 };

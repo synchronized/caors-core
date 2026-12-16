@@ -39,7 +39,7 @@ namespace {
 } // namespace
 
 property::property(const detail::property_record* property, meta::type owner,
-                   const detail::member_path* path) noexcept
+                   const detail::base_cast_path* path) noexcept
     : property_(property), owner_(owner), path_(path) {
   const auto* registry = detail::type_access::registry_of(owner);
   if (property && registry)

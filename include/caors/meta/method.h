@@ -25,7 +25,7 @@ namespace detail {
 struct method_record;
 class overloads_record;
 class method_access;
-struct member_path;
+struct base_cast_path;
 } // namespace detail
 
 class overloads;
@@ -123,11 +123,11 @@ private:
   friend class detail::method_access;
 
   method(const detail::method_record* reflected_method, meta::type owner,
-         const detail::member_path* path) noexcept;
+         const detail::base_cast_path* path) noexcept;
   [[nodiscard]] const detail::method_record* info() const noexcept;
 
   meta::type owner_{};
-  const detail::member_path* path_ = nullptr;
+  const detail::base_cast_path* path_ = nullptr;
   const detail::method_record* method_ = nullptr;
 };
 
@@ -167,7 +167,7 @@ namespace detail {
 template <> struct member_projection<method, method_record> {
   type owner{};
   const method_record* first{};
-  const member_path* path{};
+  const base_cast_path* path{};
   CAORS_API method operator()(std::size_t index) const noexcept;
 };
 } // namespace detail
@@ -277,10 +277,10 @@ private:
                                                 bool allow_reference) const;
 
   overloads(const detail::overloads_record* data, meta::type owner,
-            const detail::member_path* path) noexcept;
+            const detail::base_cast_path* path) noexcept;
 
   meta::type owner_{};
-  const detail::member_path* path_ = nullptr;
+  const detail::base_cast_path* path_ = nullptr;
   const detail::overloads_record* data_ = nullptr;
 };
 
