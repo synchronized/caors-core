@@ -73,7 +73,7 @@ result<std::size_t> type_record::add_construction(construction_record&& signatur
 
 metadata_set& type_record::annotations() { return ensure_details().annotations; }
 
-property_record* type_record::mutable_find_property_ptr(caors::string_name property_name) noexcept {
+property_record* type_record::find_property_for_edit(caors::string_name property_name) noexcept {
   if (!property_name) {
     return nullptr;
   }

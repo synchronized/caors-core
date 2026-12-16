@@ -15,7 +15,7 @@ template <typename C, cap::access A> class view_base {
 public:
   [[nodiscard]] bool valid() const noexcept { return host_.valid() && binding_; }
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
-  [[nodiscard]] bool is_mutable() const noexcept { return A == cap::access::read_write && valid(); }
+  [[nodiscard]] bool writable() const noexcept { return A == cap::access::read_write && valid(); }
   [[nodiscard]] meta::type get_type() const noexcept { return host_.get_type(); }
   [[nodiscard]] const void* data() const noexcept { return host_.data(); }
   [[nodiscard]] static constexpr auto access() noexcept -> cap::access { return A; }

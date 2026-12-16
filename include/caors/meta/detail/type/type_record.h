@@ -115,7 +115,7 @@ private:
   [[nodiscard]] result<std::size_t> add_construction(construction_record&& signature);
   [[nodiscard]] metadata_set& construction_metadata(std::size_t index);
   [[nodiscard]] metadata_set& annotations();
-  [[nodiscard]] property_record* mutable_find_property_ptr(string_name property_name) noexcept;
+  [[nodiscard]] property_record* find_property_for_edit(string_name property_name) noexcept;
   [[nodiscard]] property_record& property_at(std::size_t index);
   [[nodiscard]] result<std::size_t> add_property(property_record property);
   [[nodiscard]] method_record& method_at(method_position position);

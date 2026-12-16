@@ -181,7 +181,7 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
 
   caors::any_ref second = sequence.at(1).try_borrow();
   REQUIRE(second.valid());
@@ -231,7 +231,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
   const auto element_type =
       sequence.get_type().capability<caors::meta::cap::sequence>().element_type();
   CHECK(element_type.id() == registered_type_id(test_registry, "i32"));
@@ -254,7 +254,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
           .capability<caors::meta::cap::sequence>()
           .value();
   CHECK(readonly_sequence.valid());
-  CHECK_FALSE(readonly_sequence.is_mutable());
+  CHECK_FALSE(readonly_sequence.writable());
 
   auto first = readonly_sequence.at(0).try_borrow_const();
   REQUIRE(first.valid());
@@ -317,7 +317,7 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
 
   CHECK(sequence.size() == 3);
 
@@ -364,7 +364,7 @@ TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
 
   CHECK(sequence.size() == 3);
 

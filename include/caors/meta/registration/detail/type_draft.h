@@ -362,7 +362,7 @@ private:
       return registration::detail::apply_method_entry(pending_->method_at(index),
                                                       std::forward<M>(entry));
     } else if constexpr (Target == detail::proxy_target::property) {
-      auto& metadata = pending_->property_at(index).mutable_metadata();
+      auto& metadata = pending_->property_at(index).ensure_metadata();
       return metadata.template emplace<M>(std::forward<M>(entry));
     } else if constexpr (Target == detail::proxy_target::construction) {
       return pending_->construction_metadata(index).template emplace<M>(std::forward<M>(entry));

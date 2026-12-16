@@ -14,6 +14,10 @@ using namespace test_meta;
 using namespace caors::tests::meta_method;
 
 static_assert(!std::is_copy_constructible_v<caors::meta::invoke_result>);
+static_assert(std::is_same_v<decltype(std::declval<caors::meta::invoke_result&>().value()),
+                             caors::meta::any&>);
+static_assert(std::is_same_v<decltype(std::declval<const caors::meta::invoke_result&>().value()),
+                             const caors::meta::any&>);
 
 #if CAORS_HAS_EXCEPTIONS
 TEST_CASE("方法匹配失败可查询，已调用的游戏方法原样传播异常", "[meta][method]") {

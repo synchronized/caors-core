@@ -44,7 +44,7 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
       scores_ref.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
   CHECK(sequence.insert(sequence.size(), caors::meta::make_any<int>(10)));
   CHECK(sequence.insert(sequence.size(), caors::meta::make_any<int>(20)));
   CHECK(scores.size() == 2);

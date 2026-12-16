@@ -589,7 +589,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `failure_reason()`：调用失败时返回 `invalid_method`、`invalid_object`、`const_violation`、
   `argument_mismatch`、`ambiguous_overload`、`invocation_failed` 或
   `unsupported_return_value`；成功结果返回 `none`。`unsupported_return_value` 用于拒绝可能引用本次调用临时值的返回；原生方法尚未执行。
-- `value()` / `mutable_value()`：读取拥有值返回。
+- `value()`：按结果对象的只读性返回拥有值的可写或只读引用。
 - `ref()` 读取可写引用返回，`const_ref()` 只读访问两种引用返回。
 - `try_get<T>()` / `try_get_mutable<T>()`：同时支持从拥有值或引用结果按类型读取。
 

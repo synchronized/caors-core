@@ -66,7 +66,7 @@ struct method_record final {
     return !name.empty() && ops && (ops->signature.owner || state.data());
   }
 
-  [[nodiscard]] metadata_set& mutable_metadata() {
+  [[nodiscard]] metadata_set& ensure_metadata() {
     if (!metadata)
       metadata = caors::make_unique<metadata_set>(&state.resource(), state.resource());
     return *metadata;

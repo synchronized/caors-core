@@ -21,7 +21,7 @@ template <typename M> error apply_method_entry(meta::detail::method_record& meth
                ? error{}
                : error{registration_errc::invalid_field};
   else
-    return method.mutable_metadata().template emplace<M>(std::forward<M>(entry));
+    return method.ensure_metadata().template emplace<M>(std::forward<M>(entry));
 }
 
 } // namespace caors::meta::registration::detail

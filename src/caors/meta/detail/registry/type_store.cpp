@@ -13,7 +13,7 @@ const type_record* type_store::find(type_id id) const {
   return it == records_.end() ? nullptr : it->second.get();
 }
 
-type_record* type_store::find_mutable(type_id id) {
+type_record* type_store::find(type_id id) {
   auto it = records_.find(id.value());
   return it == records_.end() ? nullptr : it->second.get();
 }
@@ -29,7 +29,7 @@ const type_record* type_store::find(stable_type_id id) const {
 }
 
 void type_store::rollback_insert(type_id id) noexcept {
-  if (auto* record = find_mutable(id)) {
+  if (auto* record = find(id)) {
     if (record->name)
       names_.erase(record->name);
     if (record->stable_id)

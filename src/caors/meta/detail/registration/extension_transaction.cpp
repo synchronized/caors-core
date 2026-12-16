@@ -48,7 +48,7 @@ build_diagnostic extension_transaction::apply(extension_queue& extensions) {
     const auto id = batch.native.native_record.id;
     build_diagnostic target{{}, id, batch.name};
     target.extension = batches.size() - 1;
-    auto* record = state.types.find_mutable(id);
+    auto* record = state.types.find(id);
     if (!record) {
       auto implicit = make_type_record(id, batch.name, state.resource);
       auto status = implicit->set_static_data(&batch.native);
@@ -58,7 +58,7 @@ build_diagnostic extension_transaction::apply(extension_queue& extensions) {
         target.cause = status;
         return target;
       }
-      record = state.types.find_mutable(id);
+      record = state.types.find(id);
       applied.created = true;
     } else if (!record->descriptor || !record->descriptor->matches(batch.native)) {
       target.cause = registration_errc::inconsistent_type_model;
@@ -85,10 +85,10 @@ error extension_entry::apply(type_record& record, build_diagnostic& location) {
   location.property = property;
   if (auto* annotation = std::get_if<metadata_entry>(&payload)) {
     location.annotation = annotation->id;
-    auto* member = property ? record.mutable_find_property_ptr(property) : nullptr;
+    auto* member = property ? record.find_property_for_edit(property) : nullptr;
     if (property && !member)
       return registration_errc::invalid_field;
-    auto& entries = (member ? member->mutable_metadata() : record.annotations()).entries_;
+    auto& entries = (member ? member->ensure_metadata() : record.annotations()).entries_;
     if (std::ranges::find(entries, annotation->id, &metadata_entry::id) != entries.end())
       return registration_errc::duplicate_component;
     entries.push_back(std::move(*annotation));
@@ -104,7 +104,7 @@ error extension_entry::apply(type_record& record, build_diagnostic& location) {
 
 void extension_entry::undo(type_record& record) noexcept {
   if (auto* annotation = std::get_if<metadata_entry>(&payload)) {
-    auto& entries = (property ? record.mutable_find_property_ptr(property)->mutable_metadata()
+    auto& entries = (property ? record.find_property_for_edit(property)->ensure_metadata()
                               : record.annotations())
                         .entries_;
     *annotation = std::move(entries.back());

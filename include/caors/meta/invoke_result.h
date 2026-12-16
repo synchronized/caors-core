@@ -66,8 +66,9 @@ public:
     return kind_ == invoke_result_kind::reference || kind_ == invoke_result_kind::const_reference;
   }
 
+  /** @brief 按结果对象的只读性借用拥有值。非值结果返回空的 any。 */
+  [[nodiscard]] any& value() noexcept { return value_; }
   [[nodiscard]] const any& value() const noexcept { return value_; }
-  [[nodiscard]] any& mutable_value() noexcept { return value_; }
   /** @brief 取得可写返回引用。只读返回或其他结果产生空引用。 */
   [[nodiscard]] any_ref ref() const noexcept {
     return kind_ == invoke_result_kind::reference ? std::get<any_ref>(ref_) : any_ref{};

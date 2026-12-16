@@ -41,7 +41,7 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
                   .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
                   .value();
   REQUIRE(pair.valid());
-  CHECK(pair.is_mutable());
+  CHECK(pair.writable());
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
         registered_type_id(registry, "i32"));
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
@@ -89,7 +89,7 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
                    .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
                    .value();
   REQUIRE(tuple.valid());
-  CHECK(tuple.is_mutable());
+  CHECK(tuple.writable());
   CHECK(tuple.size() == 3);
 
   REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0));
@@ -151,7 +151,7 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
   auto facade = host.get_type().capability<cap::variant>();
   auto variant = facade.bind<cap::access::read_write>(host).value();
   REQUIRE(variant.valid());
-  CHECK(variant.is_mutable());
+  CHECK(variant.writable());
   CHECK(facade.alternative_count() == 3);
 
   REQUIRE(variant.index().has_value());

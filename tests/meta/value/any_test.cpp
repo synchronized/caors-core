@@ -304,7 +304,7 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
       reference.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(outer.valid());
-  CHECK(outer.is_mutable());
+  CHECK(outer.writable());
   const auto row_type = outer.get_type().capability<caors::meta::cap::sequence>().element_type();
   REQUIRE(row_type);
   CHECK(row_type.id());

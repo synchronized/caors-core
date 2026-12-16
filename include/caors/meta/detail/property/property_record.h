@@ -69,7 +69,7 @@ struct property_record final {
     return true;
   }
 
-  metadata_set& mutable_metadata() {
+  metadata_set& ensure_metadata() {
     if (!metadata)
       metadata = caors::make_unique<metadata_set>(&state.resource(), state.resource());
     return *metadata;
