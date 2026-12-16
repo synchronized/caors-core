@@ -21,6 +21,18 @@ struct model<variant, Traits> {
       (std::is_move_constructible_v<element<I>> ||
        meta::detail::meta_copy_constructible<element<I>>::value) &&
       requires(host& h, element<I>& e) { Traits::template install<I>(h, e); };
+  // 单独实例化每个分支，避免 GCC 在展开 lambda 包时对依赖约束求哈希失败。
+  template <std::size_t I> static void* writable_alternative(host& h) {
+    if constexpr (requires(host& value) {
+                    {
+                      Traits::template alternative<I>(value)
+                    } -> detail::writable_element_pointer<element<I>>;
+                  })
+      return Traits::template alternative<I>(h);
+    else
+      return nullptr;
+  }
+
   template <std::size_t... I> static binding<variant> assemble(std::index_sequence<I...>) {
     static constexpr std::array types{&detail::related_type<element<I>>...};
     static constexpr std::array values_const{
@@ -37,16 +49,7 @@ struct model<variant, Traits> {
       static constexpr std::array writers{+[](host& h, void* p) {
         return Traits::template install<I>(h, *static_cast<element<I>*>(p));
       }...};
-      static constexpr std::array values{+[](host& h) -> void* {
-        if constexpr (requires {
-                        {
-                          Traits::template alternative<I>(h)
-                        } -> detail::writable_element_pointer<element<I>>;
-                      })
-          return Traits::template alternative<I>(h);
-        else
-          return nullptr;
-      }...};
+      static constexpr std::array values{&writable_alternative<I>...};
       ops.emplace = [](void* p, std::size_t i, void* v) {
         return i < writers.size() && writers[i](*static_cast<host*>(p), v);
       };

@@ -4,6 +4,7 @@
 // 原测试文件：meta_tuple_variant_view_std_pair_view_exposes_first_and_second_values_test.cpp
 
 #include "caors/meta/cap/variant.h"
+#include "caors/meta/cap/variant/model.h"
 #include "caors/meta/cap/variant/std.h"
 #include "meta_property_test_support.h"
 #include <concepts>
@@ -20,6 +21,16 @@ TEST_CASE("可写 variant 中的只读分支仍可读取", "[meta][variant]") {
   static_assert(std::same_as<decltype(traits::alternative<1>(value)), double*>);
   CHECK(traits::alternative<0>(value) == std::get_if<0>(&value));
   CHECK(traits::alternative<1>(value) == nullptr);
+
+  namespace cap = caors::meta::cap;
+  const auto binding = cap::model<cap::variant, traits>::make();
+  REQUIRE(binding.ops.value_const);
+  REQUIRE(binding.ops.value);
+  CHECK(binding.ops.value_const(&value, 0) == std::get_if<0>(&value));
+  CHECK(binding.ops.value(&value, 0) == nullptr);
+  value.emplace<1>(1.5);
+  CHECK(binding.ops.value(&value, 1) == std::get_if<1>(&value));
+  CHECK(binding.ops.value(&value, 2) == nullptr);
 }
 
 TEST_CASE("meta - std pair property view exposes first and second values", "[meta]") {

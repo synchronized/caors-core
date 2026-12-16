@@ -3,13 +3,10 @@
 
 #pragma once
 
-#include "caors/containers/vector.h"
 #include "../method/method_store.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/detail/property/property_record.h"
-
-namespace caors::meta {
-class CAORS_API module_builder;
-}
+#include "caors/meta/module.h"
 
 namespace caors::meta::detail {
 
