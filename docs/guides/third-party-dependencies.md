@@ -97,9 +97,8 @@ CAORS 通过 `caors_declare_dependency(... DEFAULTS ...)` 登记 GLM、Catch2 �
 | CAORS_BUILD_OFFLINE | OFF | ON 时不下载，缺少可用源码或归档即失败 |
 | CAORS_BUILD_LOCK_TIMEOUT | 300 | 等待当前依赖锁的秒数，0 表示不等待 |
 
-旧选项 `CAORS_DEPENDENCY_SOURCE_CACHE_DIR` 和 `CAORS_DEPENDENCY_LOCK_TIMEOUT` 仍提供回退值。
+`CAORS_DEPENDENCY_SOURCE_CACHE_DIR` 和 `CAORS_DEPENDENCY_LOCK_TIMEOUT` 提供回退值。
 `CAORS_DEPENDENCY_OFFLINE` 与 `CAORS_BUILD_OFFLINE` 任一为 ON 都会禁止 CAORS 下载。
-已安装早期 0.1.0 开发快照的父工程需更新到正式版 v0.1.0以支持 `DEFAULTS`。
 
 ```text
 vendor/
@@ -171,5 +170,4 @@ ctest --test-dir build/bootstrap --output-on-failure
 ## 来源与许可证
 
 GLM 采用其 MIT 许可选项，许可文本在 `copying.txt`。Catch2 为 BSL-1.0，ctrack 为 MIT，上游许可文本分别位于源码根目录的 LICENSE.txt 和 LICENSE。
-源码来源与固定提交见清单；迁移未升级版本，现有聚合代码与上游内容经比对一致，仅保留构建目录适配。
-实际比对、缓存测试、构建及安装证据见[迁移记录](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-10-20-dependency-source-cache.md)。
+源码来源与固定摘要见依赖清单。

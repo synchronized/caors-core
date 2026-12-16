@@ -11,14 +11,14 @@
 - Ninja（使用 Ninja preset 时需要）。
 - 编译器和配套标准库都须支持项目使用的 C++20 功能。Base 的错误诊断依赖 `std::source_location::current()`。CMake 在配置阶段编译一个最小示例，交叉编译也能检查这项要求。
 
-| v0.9.0 工具链基线 | 标准库 | 链接方式 |
+| 工具链基线 | 标准库 | 链接方式 |
 | --- | --- | --- |
 | Linux x86_64，GCC 12.4.0（Debian 13） | libstdc++ 12 开发头文件 | 共享、静态 |
 | Linux x86_64，Clang 19.1.7（Debian 12） | libstdc++ 12 开发头文件 | 共享、静态 |
 | Windows x64，MSVC 19.41 或 clang-cl 19.1.7 | MSVC 工具集 14.41 配套 STL | 共享、静态 |
 | Web wasm32，Emscripten 5.0.6 | SDK 自带 libc++ | 单线程静态 |
 
-表中版本是本项目验证和维护的起点。其他组合可尝试构建。Debian 12 的 GCC 12.2 可通过配置检查，但 CAORS 的协程运行测试失败，使用 GCC 时请选择表中的基线或更新版本。详见 [M08 验收记录](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-05-foundation-m08.md)。
+表中版本是本项目验证和维护的起点。其他组合可尝试构建。Debian 12 的 GCC 12.2 可通过配置检查，但 CAORS 的协程运行测试失败，使用 GCC 时请选择表中的基线或更新版本。
 
 配置提示缺少 `std::source_location` 时，先核对错误中的编译器路径和版本，以及它实际选用的标准库。仅提高 `CMAKE_CXX_STANDARD` 无法补齐工具链缺失的实现。更换工具链后请用独立构建目录重新配置。
 
@@ -83,9 +83,8 @@ preset 名称表示预期工具链组合，实际是否可用取决于当前系�
 | `linux-clang-asan` | 动态 Debug + AddressSanitizer |
 | `linux-clang-ubsan` | 动态 Debug + UndefinedBehaviorSanitizer |
 
-旧 `*-shared-*` 名称已移除；原来无 `static` 的名称现在表示动态库。
-需要保留旧静态行为时改用 `*-static-*`。旧构建目录建议重新配置到全新目录，避免混用旧缓存和产物。
-Debug、clang-cl 与 Visual Studio presets 继续保留，CI 常规组合由[CI 策略](ci.md)统一维护。
+常规原生预设默认构建动态库，静态库使用 `*-static-*`。
+Debug、clang-cl 与 Visual Studio presets 继续保留，CI 常规组合由[CI 策略](../engineering/ci.md)统一维护。
 
 每个 configure preset 使用独立构建目录 `build/<preset-name>/`，不同编译器和配置不会复用同一份
 CMake 缓存。
@@ -209,7 +208,7 @@ ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 ctest --preset linux-clang-asan
 
 `CAORS_ENABLE_ASAN` 使用目标级编译和链接选项，并通过 `caors::caors` 传播到测试及插件目标，避免
 共享边界两侧混用 sanitizer ABI。当前只接受 Clang 或 GCC；其他编译器会在配置阶段报错。完整的
-人工验证步骤见 [Linux 验证执行清单](../checklists/linux-validation.md)。
+人工验证步骤见 [Linux 验证执行清单](../engineering/checklists/linux-validation.md)。
 
 ## 示例
 
@@ -264,8 +263,7 @@ cmake --build <consumer-build>
 
 `caors::caors` 会传递 C++20、头文件目录和 Static/Shared 所需编译定义。当前安装契约通过五类独立
 consumer 覆盖基础 API 与序列化、Execution、Async 协程、共享宿主及静态宿主，并验证安装前缀移动后的
-重新配置。普通投递只需包含对应执行器头，内置调度后端仅依赖 C++ 标准库和平台线程支持，不再引入 Asio。
-具体已执行的配置与结果见[验收记录索引](../versions/README.md)。
+重新配置。普通投递只需包含对应执行器头，内置调度后端仅依赖 C++ 标准库和平台线程支持。
 
 ### Shared 运行时库
 
@@ -284,7 +282,7 @@ consumer 覆盖基础 API 与序列化、Execution、Async 协程、共享宿主
 [caors-build](https://github.com/synchronized/caors-build/tree/v0.1.0) 独立发布构建工具。其版本独立于运行库。
 可单独配置该工程并执行安装，或从已配置的 CAORS 构建目录运行
 `cmake --install build/windows-msvc-debug --component CaorsBuild --prefix build/tools`。
-用安装前缀配置消费者的 `CMAKE_PREFIX_PATH`。原先按运行库版本执行 EXACT 查找的宿主需改用工具自己的版本范围。
+用安装前缀配置消费端的 `CMAKE_PREFIX_PATH`，按工具自己的版本范围查找。
 同一次配置先在父工程加载工具，再引入 CAORS。CAORS 源码入口保留为[自举脚本](third-party-dependencies.md#首次准备和离线构建)，
 无预加载模块或指定包时会按固定摘要获取工具。
 
@@ -345,7 +343,6 @@ cmake \
 未知或不同版本会给出明确配置错误；不静默组合内外两套测试框架。
 
 日志使用 `CAORS_USE_DEBUG_OUTPUT`、`CAORS_USE_LOG`、`CAORS_USE_LOG_SEVERITY`。
-旧无前缀选项仅提供首次配置默认值并发出弃用提示，新名称优先；旧缓存可用 CMake `-U` 删除。
 静态 CAORS 默认启用 PIC，宿主显式设置 `CMAKE_POSITION_INDEPENDENT_CODE` 时按其设置。
 动态库默认隐藏内部符号，通过公共导出声明暴露 API；SONAME 使用 major.minor，
 CMake 包兼容匹配限制在同一 minor，不保证任意工具链 C++ ABI 或多版本对象混用。

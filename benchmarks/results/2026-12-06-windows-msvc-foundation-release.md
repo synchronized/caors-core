@@ -23,4 +23,4 @@ JSON 小记录增加约 192 ns/条（72%）。新版写入器按记录层级跟�
 
 补测通过同一 MSVC Release 共享库的 `caors_foundation_benchmarks` 执行五轮。1024 个序列元素作为未修改子树，复制不可变根的中位数为 14.5 ns，替换相邻叶并核对结果为 0.64 µs，生成差异为 0.68 µs。64 个独立 CPU 节点汇合到单个后继，每轮提交并等待同一张图 1000 次，1、2、4 个 worker 分别为 162.3、101.8、71.5 µs/图。旧版没有同契约的静态 Jobs 图与不可变值。
 
-复测使用[基准构建与计时说明](../../docs/guides/benchmarking.md)。批次级基线用于比较同机趋势；各平台的正确性由[仓内验收](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-05-foundation-m08.md)记录。
+复测使用[基准构建与计时说明](../../docs/engineering/benchmarking.md)。批次级基线用于比较同机趋势；各平台的正确性由[仓内验收](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/2026-12-05-foundation-m08.md)记录。

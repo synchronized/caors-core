@@ -31,7 +31,7 @@
 四参数 `diff(before, after, limits, max_operations)` 在加入每项前另查输出操作数。
 超过上限返回 `diff_errc::output_limit`，不交付部分补丁。上限为零仍允许空差异。
 身份序列在为索引申请空间前先扣扫描额度，索引、路径和候选补丁仍会分配内存，
-操作数也不衡量单项引用的载荷大小。输入输出字节应由[格式层](serialization.md#格式用途和预算)
+操作数也不衡量单项引用的载荷大小。输入输出字节应由[格式层](serialization/formats.md#格式用途和预算)
 分别限制。Diff 没有总分配硬上限或实时保证。逆序补丁只针对成功产生的不可变候选，
 不承诺外部对象或一批领域操作的原子提交。
 需要撤销时使用 `apply_patch_with_inverse`，将返回的 `inverse` 应用于同次返回的 `output`。

@@ -30,10 +30,10 @@ template <> struct caors::type_declaration_traits<game::actor> {
 
 `caors::declared_type<T>()` 按值返回完整声明。只需一个字段时使用 `caors::declared_type_name<T>()` 或 `caors::declared_stable_type_id<T>()`。三种查询都忽略顶层 cv/ref，保留指针层级。可省略任一字段，名称默认为空视图，持久身份默认为 nil。未特化的类型也使用这两个默认值。Meta 可组合出 `std.vector<i32>` 等名称，Identity 仅读取声明。
 
-迁移时将 `type_name_traits<T>` 的文本和 `stable_type_id_traits<T>` 或 `type_guid_traits<T>` 的身份合并到同一特化，保持原名称和 GUID 字面量。原 `declared_type_guid<T>()` 调用改用 `caors::declared_stable_type_id<T>().value()` 取得原始 GUID。
+需要原始 GUID 时，显式调用 `caors::declared_stable_type_id<T>().value()`。
 `stable_type_id::parse` 在格式错误时返回空 optional，合法的全零文本返回有值的 nil。
 
-注册时可以补充缺少的名称或 GUID。注册代对组合名称的处理见[反射类型模型](meta.md)。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
+注册时可以补充缺少的名称或 GUID。注册代对组合名称的处理见[反射类型模型](meta/README.md)。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
 
 ## 规范标量名称与持久身份
 
@@ -59,7 +59,7 @@ template <> struct caors::type_declaration_traits<game::actor> {
 
 ## 常用库类型的名称与持久身份
 
-下表与标量使用相同的声明入口和注册规则。原先包含 `caors/identity/type_name.h` 的代码改为包含 `caors/identity/type_declaration.h`。项目若已为下表类型分配其他 GUID，升级时需同步迁移注册代码和持久化数据。
+下表与标量使用相同的声明入口和注册规则，包含 `caors/identity/type_declaration.h`。
 
 | C++ 类型 | 默认名称 | 固定 GUID |
 | --- | --- | --- |
@@ -103,7 +103,6 @@ template <> struct caors::type_declaration_traits<game::actor> {
 
 集合和关联容器的只读遍历统一通过 iterator 暴露。标准容器会自动使用成员 `begin()` / `end()`；
 自定义 traits 如果包装了内部容器或没有公开成员迭代器，应在 traits 中显式声明 iterator 入口。
-`for_each` 不再作为 set / associative 运行期 ops 的主遍历协议。
 
 集合 traits 示例：
 

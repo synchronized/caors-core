@@ -54,9 +54,10 @@ ctest --preset windows-clang-debug
 
 ## 文档入口
 
-- [docs/README.md](docs/README.md)：文档索引。
+- [快速开始](docs/guides/getting-started.md)用独立 CMake 工程验证安装。
+- [文档中心](docs/README.md)按使用场景查找指南和 API。
 - [docs/guides/build.md](docs/guides/build.md)：构建、测试、安装和 CMake 选项。
-- [docs/guides/development.md](docs/guides/development.md)：开发规范、代码格式和静态检查。
+- [docs/engineering/development.md](docs/engineering/development.md)：开发规范、代码格式和静态检查。
 - [examples/README.md](examples/README.md)：示例构建、运行和新增规则。
 
 模块参考、架构约束、规划与验证资料统一从文档索引进入。

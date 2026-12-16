@@ -4,7 +4,7 @@
 ## CAORS 项目概览
 
 CAORS 是面向游戏引擎、实时应用和数据驱动工具的 C++20 基础设施库。使用 CMake 3.23 及以上版本，
-通过 `CMakePresets.json` 选择工具链。Windows、Linux 和 Emscripten 的验证范围见 `docs/guides/ci.md`。
+通过 `CMakePresets.json` 选择工具链。Windows、Linux 和 Emscripten 的验证范围见 `docs/engineering/ci.md`。
 
 ## 模块与接口边界
 

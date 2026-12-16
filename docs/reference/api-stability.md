@@ -5,7 +5,7 @@
 
 CAORS 当前处于 alpha 阶段，允许为模块边界、命名、所有权和生命周期语义调整公共 API，
 暂不设置弃用过渡期。下方候选目录不构成稳定承诺；进入 beta 需要通过
-[Beta 验收清单](../checklists/beta-readiness.md)。候选与实验性范围统一在本页维护。
+[Beta 验收清单](../engineering/checklists/beta-readiness.md)。候选与实验性范围统一在本页维护。
 
 ## Beta 稳定候选
 
@@ -13,9 +13,9 @@ CAORS 当前处于 alpha 阶段，允许为模块边界、命名、所有权和�
 | --- | --- | --- |
 | core | 字符串名、GUID、结果、基础容器 | [core](core.md)、[error](error.md) |
 | memory | resource、allocator、默认资源、基础策略和调试资源 | [memory](memory.md) |
-| meta | registration、type、property/method、instance、value/any/any_ref/variant、capability facade | [meta](meta.md)、[属性与方法](meta-properties-and-methods.md)、[值](meta-values.md) |
+| meta | registration、type、property/method、instance、value/any/any_ref/variant、capability facade | [meta](meta/README.md)、[属性与方法](meta/README.md)、[值](meta/value.md) |
 | objects | 对象身份、指针、handle、引用计数和宿主所有权 | [object](objects.md) |
-| serialization | 冻结 Plan 的原生读写入口、reader/writer、JSON/MessagePack | [serialization](serialization.md) |
+| serialization | 冻结 Plan 的原生读写入口、reader/writer、JSON/MessagePack | [serialization](serialization/README.md) |
 | events | 同步订阅与广播、按事件类型排队的 dispatcher | [events](events.md) |
 | execution | 有界执行器、续体许可和排空 | [执行器](tasks.md) |
 | math | 基础数学值类型、变换、几何与相机 helper | [math](math.md) |
@@ -39,10 +39,9 @@ CAORS 当前处于 alpha 阶段，允许为模块边界、命名、所有权和�
 ## 公开边界规则
 
 API 可见性、detail、根命名空间别名和 facade 规则统一由
-[开发规范](../guides/development.md#公开-api-边界)维护；跨二进制传参与 ABI 约束统一由
+[开发规范](../engineering/development.md#公开-api-边界)维护；跨二进制传参与 ABI 约束统一由
 [模块边界](../concepts/module-boundary.md)维护。本页只维护稳定性和候选范围。
 
 ## 扫描与验收
 
-扫描命令、Beta Gate 和未验证项记录要求统一见[Beta 验收清单](../checklists/beta-readiness.md)。
-[历史扫描摘要](https://github.com/synchronized/caors-core/blob/9a7537ccc246cf985cc9440ba70d8e3f3e60f40c/docs/records/history/api-boundary-scan-undated.md)没有被验证提交信息，不能作为当前检查通过的结论。
+扫描命令、Beta Gate 和未验证项记录要求统一见[Beta 验收清单](../engineering/checklists/beta-readiness.md)。

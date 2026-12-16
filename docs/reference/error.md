@@ -5,7 +5,7 @@
 
 Base 的 `caors::error` 透传一个整数值及其标准错误分类。默认构造或数值为零表示成功，使用 `status.ok()` 检查成功，`status.failed()` 检查失败。error 不提供布尔转换。`status.code()` 取得 `std::error_code`，供日志和跨模块诊断使用。分类由提供它的 Runtime 或动态库拥有，在使用错误期间须保持加载。宿主与模块共用同一个 CAORS Runtime，才能按同一个 CAORS 分类判等。
 
-## 错误分类与迁移
+## 错误分类与比较
 
 | 调用来源 | 失败类型 | 示例 |
 | --- | --- | --- |
@@ -14,11 +14,11 @@ Base 的 `caors::error` 透传一个整数值及其标准错误分类。默认�
 | 读写、codec 和注册时的 schema 校验 | `caors::serialization::errc` | `invalid_field`、`not_found`、`recursion_limit` |
 | 动态库加载与关闭 | `caors::library_errc` | `invalid_path`、`load_failed` |
 
-Base 状态入口是 `caors/base/error.h`。Meta 与序列化分别提供 `caors/meta/error.h` 和 `caors/serialization/error.h`。跨模块 API 可直接返回收到的 `caors::error`，应用定义的标准错误分类也可通过 `std::error_code` 传入。旧版的 `error_domain` 和 `rethrow_as` 已移除。需要转换含义时，比较来源枚举后显式返回目标枚举。
+Base 状态入口是 `caors/base/error.h`。Meta 与序列化分别提供 `caors/meta/error.h` 和 `caors/serialization/error.h`。跨模块 API 可直接返回收到的 `caors::error`，应用定义的标准错误分类也可通过 `std::error_code` 传入。需要转换含义时，比较来源枚举后显式返回目标枚举。
 
 ### 公共注册 API
 
-`commit()`、`validate()` 和批量注册返回的状态保留最先报告的失败。一个注册调用既可能遇到 Meta 身份冲突，也可能遇到序列化字段校验失败。旧代码中的 `status.domain()` 和 `status.value() == caors::errc::…` 应合为带分类的比较。单独的 `value()` 是该分类内的数字，不能用于跨分类判等。
+`commit()`、`validate()` 和批量注册返回的状态保留最先报告的失败。一个注册调用既可能遇到 Meta 身份冲突，也可能遇到序列化字段校验失败。比较错误时同时检查分类和值。单独的 `value()` 是该分类内的数字，不能用于跨分类判等。
 
 ```cpp
 caors::error status = builder.type<actor>("game.actor").commit();
@@ -27,7 +27,7 @@ if (status == caors::meta::registration_errc::duplicate_name) {
 }
 ```
 
-Base 枚举构造仍支持常量求值。模块枚举转换为状态时取得对应 Runtime 的分类。保留的错误原因沿用原来的数值，错误分类和 `caors::error` 布局已变动，宿主、插件及使用这些类型的消费者须一起重编译。持久数据或外部协议应定义自己的错误编码。
+Base 枚举构造仍支持常量求值。模块枚举转换为状态时取得对应 Runtime 的分类。持久数据或外部协议应定义自己的错误编码。
 
 ### 跨模块诊断报告
 
@@ -76,7 +76,7 @@ caors::result<int, parse_error> read_count(bool present) {
 - `value_or(fallback)` 在失败时返回备用值，对右值结果可以移出成功值。构造、复制和移动期间，值或错误抛出的异常直接传给调用方。
 - `std::in_place` 支持原地构造不可移动的值。T 可以没有默认构造函数；T 和 E 均不可为引用。跨分支赋值要求值或错误至少一方可无异常移动构造，以便在另一方构造失败时保留原分支。两侧都支持从右值构造和赋值时可移动赋值。如果某一侧显式删除移动操作，而两侧均可复制构造和复制赋值，右值赋值会使用复制重载。同一分支内直接调用载荷的赋值操作，其异常保证由载荷决定。
 
-旧调用方请将成功返回 `{{}, value}` 改为 `return value;`，失败返回 `{status, {}}` 改为 `return caors::unexpected{status};`。读旧 `.status` 字段的代码应先检查分支；成功时用 `value()` 或解引用，失败时用 `error()`。原有 `ok` 和 `fail<T>` 工厂继续可用。跨动态库传递结果的宿主和模块需要一起重编译。
+成功时用 `return value;`，失败时用 `return caors::unexpected{status};`。先检查分支，成功时用 `value()` 或解引用取值，失败时用 `error()` 读取错误。
 
 ### result<void>
 
@@ -97,7 +97,7 @@ if (!status) {
 
 `caors::shared_library::open` 返回 `result<shared_library, caors::library_errc>`。空路径和含零字符的路径返回 `invalid_path`。原生加载失败时，若确认指定文件不存在，返回 `not_found`；其余加载失败返回 `load_failed`。禁用动态加载的目标对有效路径返回 `unsupported`。
 
-`close()` 返回 `result<void, caors::library_errc>`。成功或已关闭时结果为真，卸载失败时错误为 `close_failed`，库对象保留句柄和路径。原来用 `if (status)` 检查旧 `error` 失败的代码应改为 `if (!status)`。宿主可直接比较枚举，也可用标准错误码统一报告不同模块的失败。
+`close()` 返回 `result<void, caors::library_errc>`。成功或已关闭时结果为真，卸载失败时错误为 `close_failed`，库对象保留句柄和路径。宿主可直接比较枚举，也可用标准错误码统一报告不同模块的失败。
 
 ```cpp
 auto loaded = caors::shared_library::open(path);

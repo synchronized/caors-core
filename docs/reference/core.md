@@ -38,7 +38,7 @@ return hash.digest();
 
 ## 时钟
 
-计算耗时、超时或截止时间使用 `caors::steady_clock`。记录日历时间使用 `caors::system_clock`，读数可随系统校时变化。两者直接使用对应的 C++20 `std::chrono` 类型，可与已有 duration、time_point 和标准库 API 配合。序列化系统时间点时按 Unix epoch 毫秒保存。[时间序列化](serialization.md)
+计算耗时、超时或截止时间使用 `caors::steady_clock`。记录日历时间使用 `caors::system_clock`，读数可随系统校时变化。两者直接使用对应的 C++20 `std::chrono` 类型，可与已有 duration、time_point 和标准库 API 配合。序列化系统时间点时按 Unix epoch 毫秒保存。[时间序列化](serialization/README.md)
 
 ## string_name
 
@@ -78,7 +78,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `v4()` 返回 `result<guid>`，取熵失败时 `error().code()` 给出平台的原始错误码。`v5()` 将命名空间的 16 字节与名称的原始字节顺次输入 SHA-1，相同输入得到同一标识。名称可含零字节，文本编码与规范化由调用方决定。[RFC 9562 示例](https://www.rfc-editor.org/rfc/rfc9562.html#appendix-A)
 
-类型注册、资源引用和存档使用同一个 `caors::guid` 值类型。声明稳定类型身份时应显式指定 GUID，例如 `caors::guid::literal("5ed39a97-7b20-4d87-86ac-e62a4a615b10")`。nil 表示未指定身份。改名时可以保留原 GUID，进程内查询继续使用 `type_id`。
+类型注册使用 [`stable_type_id`](identity.md#持久类型身份) 包装持久 GUID。nil 表示未指定身份。改名时保留原 GUID，进程内查询使用 `type_id`。
 
 相关测试位于 `tests/core/`，测试组织规则见 [tests/README.md](../../tests/README.md)。
 
@@ -170,7 +170,7 @@ caors::result<caors::shared_byte_buffer> make_header(caors::memory_budget& budge
 
 同步临时存储可使用 `caors::arena_resource`，其作用域回滚、容量复用和上游释放规则见 [作用域 Arena](memory.md#作用域-arena)。
 
-Events 的同步订阅可以拥有回调，也可以通过 `caors::delegate` 显式借用。嵌套广播、连接失效和迁移示例见[信号参考](events.md#signal)。
+Events 的同步订阅可以拥有回调，也可以通过 `caors::delegate` 显式借用。嵌套广播、连接失效和使用示例见[信号参考](events.md#signal)。
 
 ## 基础容器
 
