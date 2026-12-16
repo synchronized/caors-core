@@ -9,6 +9,15 @@
 
 ## Unreleased
 
+- Meta 的 `type.properties()`、`methods()`、`find_property()`、`find_method()`、`find_overloads()` 和
+  `invoke()` 默认包含可见的继承成员。已移除 `member_search`，原来传 `include_bases` 的调用删去第二个参数。
+  **需要保持本地语义的调用即使能编译也要迁移**，例如手动遍历基类时改用 `type.declared().properties()`，
+  只调用本类型的方法用 `type.declared().invoke(...)`。枚举按基类在前、同一类型按登记顺序返回。
+  派生声明隐藏祖先的整组同名方法，独立分支的同名方法须从具体基类查询。
+- 属性和方法的 `get_owner_type()` 改为 `get_declaring_type()`。属性的 `get_type()` 仍返回属性值的类型。
+  属性句柄、成员范围和操作表布局有变化，运行库、宿主和插件须一起重新编译。
+  详见[属性与方法](docs/reference/meta-properties-and-methods.md)。
+
 Meta 的成对访问入口有源码不兼容变化。自定义能力绑定请按下表迁移。**旧的无后缀只读回调现已改名，可写回调沿用无后缀名称**，请同时检查读取和写入调用点。容器 Traits 的同名重载保持不变。
 
 | 接口 | 原只读 / 可写 | 新只读 / 可写 |
