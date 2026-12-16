@@ -10,6 +10,9 @@
 
 #include <catch2/catch_all.hpp>
 #include <utility>
+#if CAORS_HAS_EXCEPTIONS
+#include "../../failing_resource.h"
+#endif
 
 namespace {
 template <typename R> concept borrows_native = requires(R&& r) {
@@ -370,6 +373,31 @@ TEST_CASE("两指针视图跨代回退时只保留原生声明", "[meta][registr
   CHECK_FALSE(target.resolve(original).stable_id());
   CHECK(original.stable_id() == assigned);
 }
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("未写入详情的登记记录只读查询不分配注册代内存", "[meta][registry][native_record]") {
+  using namespace caors;
+  using record = meta::detail::type_record;
+  static_assert(
+      std::same_as<decltype(std::declval<record&>().metadata()), const meta::metadata_set&>);
+  static_assert(std::same_as<decltype(std::declval<record&>().find_property(string_name{})),
+                             const meta::detail::property_record*>);
+  tests::failing_resource resource;
+  meta::registry_builder builder{meta::registry_options{&resource}};
+  REQUIRE(builder.type<context_local_type>("record.empty").commit().ok());
+  const auto owner = builder.build().value();
+  const auto* local =
+      meta::detail::type_access::registered_record_of(owner.resolve<context_local_type>());
+  REQUIRE(local);
+  const string_name missing{"missing"};
+  const auto before = resource.allocations;
+  CHECK_FALSE(local->metadata().find<int>());
+  CHECK_FALSE(local->find_property(missing));
+  CHECK_FALSE(local->find_nested_type(missing));
+  CHECK(local->properties().empty());
+  CHECK(resource.allocations == before);
+}
+#endif
 
 TEST_CASE("静态默认记录与登记记录使用同一类型且互不覆盖", "[meta][registry][native_record]") {
   using namespace caors;

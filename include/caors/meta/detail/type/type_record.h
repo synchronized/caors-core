@@ -7,9 +7,7 @@
 #include "caors/identity/string_name.h"
 #include "caors/identity/type_id.h"
 #include "caors/memory/default_resource.h"
-#include "caors/meta/cap/detail/capability_storage.h"
 #include "caors/meta/detail/type/descriptor_fwd.h"
-#include "caors/meta/detail/type/member_indices.h"
 #include "caors/meta/detail/type/parent_cast_ops.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
@@ -44,8 +42,10 @@ struct type_record_deleter {
 using type_record_ptr = std::unique_ptr<type_record, type_record_deleter>;
 
 /** @brief 在指定资源中创建地址固定的候选。资源须覆盖草稿和注册代的生存期。 */
-[[nodiscard]] CAORS_API type_record_ptr make_type_record(type_id id, string_name name,
-                                                         memory_resource* resource);
+[[nodiscard]] CAORS_API result<type_record_ptr> make_type_record(const type_descriptor* native,
+                                                                 string_name name,
+                                                                 stable_type_id stable,
+                                                                 memory_resource* resource);
 
 /**
  * @brief 原生描述内嵌的默认记录或注册表拥有的登记记录。
@@ -57,17 +57,19 @@ private:
   struct allocation_key {
     explicit allocation_key() = default;
   };
-  friend CAORS_API type_record_ptr make_type_record(type_id, string_name, memory_resource*);
+  friend CAORS_API result<type_record_ptr> make_type_record(const type_descriptor*, string_name,
+                                                            stable_type_id, memory_resource*);
   friend struct type_record_deleter;
 
 public:
-  const type_descriptor* descriptor = nullptr;
-  type_id id{};
-  string_name name{};
-  stable_type_id stable_id{};
+  const type_descriptor* const descriptor;
+  const type_id id;
+  const string_name name{};
+  const stable_type_id stable_id;
 
-  type_record(allocation_key, type_id key, string_name label, memory_resource* resource) noexcept
-      : id(key), name(label), resource_(resource) {}
+  type_record(allocation_key, const type_descriptor* native, type_id key, string_name label,
+              stable_type_id stable, memory_resource* resource) noexcept
+      : descriptor(native), id(key), name(label), stable_id(stable), resource_(resource) {}
   type_record(const type_record&) = delete;
   type_record& operator=(const type_record&) = delete;
   type_record(type_record&&) = delete;
@@ -99,26 +101,10 @@ private:
   type_record(const type_descriptor* native, type_id key, stable_type_id stable) noexcept
       : descriptor(native), id(key), stable_id(stable), resource_(nullptr) {}
 
-  template <typename T> friend class type_draft;
+  friend struct type_details;
+  friend class type_draft_base;
   friend class type_editor;
-  friend class extension_transaction;
   friend class type_store;
-
-  [[nodiscard]] error add_base(parent_cast_ops base);
-  [[nodiscard]] error set_static_data(const type_descriptor* fallback) noexcept;
-  [[nodiscard]] result<construction_index> add_construction(construction_record&& signature);
-  [[nodiscard]] metadata_set& construction_metadata(construction_index index);
-  [[nodiscard]] metadata_set& annotations();
-  [[nodiscard]] property_record& property_at(property_index index);
-  [[nodiscard]] result<property_index> add_property(property_record property);
-  [[nodiscard]] method_record& method_at(method_index position);
-  [[nodiscard]] result<method_index> add_method(method_record method);
-  [[nodiscard]] error add_nested_type(nested_type_record nested_type);
-  [[nodiscard]] error
-  add_owned_capability(type_id key,
-                       caors::unique_ptr<cap::detail::owned_capability_base> capability);
-
-  [[nodiscard]] type_details& ensure_details();
 
   caors::memory_resource* resource_ = nullptr;
   type_details* details_ = nullptr;

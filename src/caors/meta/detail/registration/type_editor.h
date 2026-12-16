@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "caors/meta/cap/detail/capability_storage.h"
+
 #include "caors/meta/detail/type/type_record.h"
 
 namespace caors::meta::detail {
@@ -18,7 +20,7 @@ public:
 
 private:
   friend struct extension_entry;
-  [[nodiscard]] property_record* find_property_for_edit(string_name property) const noexcept;
+  [[nodiscard]] property_record* find_property(string_name property) noexcept;
   [[nodiscard]] static error append_metadata(metadata_set& target, metadata_entry&& entry);
 
   // 仅撤销已成功应用的条目，事务保证严格逆序，原载荷槽仍在队列中。

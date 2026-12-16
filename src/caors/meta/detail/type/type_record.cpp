@@ -10,16 +10,28 @@
 #include "caors/meta/detail/property/property_record.h"
 #include "type_details.h"
 
+#include "caors/meta/detail/type/descriptor.h"
 #include <algorithm>
-#include <exception>
 #include <utility>
 
 namespace caors::meta::detail {
 
-type_record_ptr make_type_record(type_id id, string_name name, memory_resource* resource) {
-  auto* resolved = resource ? resource : &caors::default_resource();
-  return type_record_ptr{
-      caors::make<type_record>(resolved, type_record::allocation_key{}, id, name, resolved)};
+result<type_record_ptr> make_type_record(const type_descriptor* native, string_name name,
+                                         stable_type_id stable, memory_resource* resource) {
+  if (!native)
+    return unexpected{error{registration_errc::invalid_type}};
+  auto resolved = native->resolve_name(name);
+  if (!resolved)
+    return unexpected{resolved.error()};
+  const auto& original = native->native_record;
+  if (stable && original.stable_id && stable != original.stable_id)
+    return unexpected{error{registration_errc::inconsistent_type}};
+  if (!stable)
+    stable = original.stable_id;
+  if (!resource)
+    resource = &caors::default_resource();
+  return type_record_ptr{caors::make<type_record>(resource, type_record::allocation_key{}, native,
+                                                  original.id, *resolved, stable, resource)};
 }
 
 void type_record_deleter::operator()(type_record* record) const noexcept {
@@ -28,15 +40,6 @@ void type_record_deleter::operator()(type_record* record) const noexcept {
   auto* resource = record->resource_;
   caors::destroy(record->details_, resource);
   caors::destroy(record, resource);
-}
-
-type_details& type_record::ensure_details() {
-  if (!resource_)
-    std::terminate();
-  if (details_ == nullptr) {
-    details_ = caors::make<type_details>(resource_, resource_);
-  }
-  return *details_;
 }
 
 std::span<const parent_cast_ops> type_record::bases() const noexcept {
@@ -90,7 +93,7 @@ std::span<const construction_record> type_record::construction_records() const n
 }
 
 const metadata_set& type_record::metadata() const noexcept {
-  return details_ ? details_->annotations : empty_metadata_set();
+  return details_ ? details_->metadata : empty_metadata_set();
 }
 
 std::span<const property_record> type_record::properties() const noexcept {

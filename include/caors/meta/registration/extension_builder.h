@@ -5,6 +5,7 @@
 
 #include "caors/containers/vector.h"
 #include "caors/meta/build_diagnostic.h"
+#include "caors/meta/cap/detail/capability_storage.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/detail/type/type_record.h"
 

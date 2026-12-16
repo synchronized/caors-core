@@ -77,13 +77,15 @@ builder.type<Player>(stable_id, "Player");
 
 静态描述内嵌完整的默认 `type_record`，允许仅持描述的 `r.resolve(source)` 重新绑定。命中目标代时使用目标记录，未命中时只回退到原生描述，不携带源代注解或宿主身份。无可用描述时返回空视图。回退不插入记录、不为记录分配内存，名称首次驻留另计。上下文相等继续比较有效性、所属代与运行时 ID，不比较记录地址。
 
-原生描述和注册表分别拥有同一种 `type_record`。默认记录持有原生 ID 和持久身份，按需解析名称。它不取得注册代资源，不分配登记详情。登记记录持有本代名称和身份，并借用原生描述。通过比较记录地址与描述内嵌记录的地址判断是否登记，不能根据注册表指针或成员数量推断。复制描述时须重建默认记录与描述之间的关联。两种记录均平凡析构。工厂在注册代的资源上分配固定地址的登记节点。草稿和主表用 `type_record_ptr` 独占节点，主表预留空槽并完成借用索引后才移交指针。索引失败只撤销本次写入，草稿可继续编辑和重试。删除器先销毁按需分配的 `type_details`，再用同一资源释放登记节点。原生记录不交给删除器。此方案改变了内部布局，宿主、插件和运行库需要一起重编译。
+原生描述和注册表分别拥有同一种 `type_record`。默认记录持有原生 ID 和持久身份，按需解析名称。它不取得注册代资源，不分配登记详情。登记记录持有本代名称和身份，并借用原生描述。通过比较记录地址与描述内嵌记录的地址判断是否登记，不能根据注册表指针或成员数量推断。复制描述时须重建默认记录与描述之间的关联。两种记录均平凡析构。显式登记和扩展隐式建档共用工厂，先解析名称并校验持久身份，再在注册代资源上创建地址固定、身份只读的节点。草稿和主表用 `type_record_ptr` 独占节点，主表预留空槽并完成借用索引后才移交指针。索引失败只撤销本次写入，草稿可继续编辑和重试。删除器先销毁按需分配的 `type_details`，再用同一资源释放登记节点。原生记录不交给删除器。此方案改变了内部布局，宿主、插件和运行库需要一起重编译。
 
 借用期间持有对应注册代并保活原生代码，详见[模块边界](../concepts/module-boundary.md)。两个指针节省视图空间，也可能增加一次间接访问，需实测。
 
 每个有方法的类型按需创建 `method_store`，模块函数也使用各自的存储。登记阶段按追加顺序保存方法，代理借用组号和组内序号。仅当同名重载交错出现时建立临时下标链。类型移交前、模块冻结前分别按组整理连续区间，保留组首次出现顺序与组内登记顺序。首次登记预留两个重载组。交错重载在容量恰好时复用临时下标链原地换位，需要收缩时直接按最终顺序搬入新空间，继承索引只借用整理后的组。重载组保存名称、区间和首地址，查询无需反查所属类型或模块。
 
 ### 3.2 提交、构建与发布
+
+`type_record` 只提供只读查询。未写入详情时，`metadata()` 借用空集合，查询不会创建 `type_details`。`type_draft<T>` 通过共用的 `type_draft_base` 添加成员，代理仅在草稿有效时通过 `property_at`、`method_at` 和 `construction_at` 修改对应成员。类型注解由草稿按需创建，扩展通过受限编辑器追加。
 
 1. 模块通过同一 Builder 写入。草稿检查本地声明、成员重复和身份冲突，成功提交后消耗草稿。允许缺失的依赖稍后提交。构建期由调用者串行协调，不对外发放候选视图。
 2. 扩展事务通过 `type_editor` 追加类型注解、本地属性注解和能力。编辑器只借用构建中的登记记录，校验通过后才移交载荷。事务记录每次成功编辑和隐式创建的记录。检查基类、嵌套类型、表示链及能力约束，保留目标、关联类型、属性和冲突来源等诊断。
@@ -136,7 +138,7 @@ builder.type<Player>(stable_id, "Player");
 
 | 职责 | 实现位置 |
 | --- | --- |
-| 统一声明、成员代理和批次 | [registry_builder](../../include/caors/meta/registry_builder.h)、[type_draft](../../include/caors/meta/registration/detail/type_draft.h) |
+| 统一声明、成员代理和批次 | [registry_builder](../../include/caors/meta/registry_builder.h)、[type_draft](../../include/caors/meta/registration/detail/type_draft.h)、[type_draft_base](../../include/caors/meta/registration/detail/type_draft_base.h) |
 | 原生描述与可选登记详情 | [type_descriptor](../../include/caors/meta/detail/type/descriptor.h)、[type_record](../../include/caors/meta/detail/type/type_record.h)、[type_details](../../src/caors/meta/detail/type/type_details.h) |
 | 记录所有权与三类键 | [type_store](../../src/caors/meta/detail/registry/type_store.cpp) |
 | 受限编辑、扩展应用与失败撤销 | [type_editor](../../src/caors/meta/detail/registration/type_editor.h)、[type_edit](../../src/caors/meta/detail/registration/type_edit.cpp)、[extension_transaction](../../src/caors/meta/detail/registration/extension_transaction.cpp) |

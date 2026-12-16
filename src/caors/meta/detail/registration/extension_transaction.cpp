@@ -49,10 +49,8 @@ build_diagnostic extension_transaction::apply(extension_queue& extensions) {
     target.extension = batches.size() - 1;
     auto* record = state.types.find(id);
     if (!record) {
-      auto implicit = make_type_record(id, batch.name, state.resource);
-      auto status = implicit->set_static_data(&batch.native);
-      if (status.ok())
-        status = state.types.insert(implicit);
+      auto implicit = make_type_record(&batch.native, batch.name, {}, state.resource);
+      const auto status = implicit ? state.types.insert(*implicit) : implicit.error();
       if (status.failed()) {
         target.cause = status;
         return target;
