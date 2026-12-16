@@ -31,7 +31,7 @@ jobs:
           path: |
             vendor/cache/archives
             vendor/cache/sources
-          key: ${{ runner.os }}-caors-source-catch2-${{ hashFiles('cmake/caors_dependency_catalog.cmake', 'cmake/caors_dependency_cache.cmake') }}
+          key: ${{ runner.os }}-caors-source-catch2-${{ hashFiles('cmake/caors_dependency_catalog.cmake', 'cmake/CaorsBuild.cmake') }}
       - name: 安装并记录工具链
         shell: bash
         run: |

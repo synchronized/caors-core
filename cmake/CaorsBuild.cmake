@@ -1,145 +1,69 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
-# 单独加载时不启用语言，也不读取 Runtime 的选项。
-function(_caors_check_build_origin)
-  include("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/caors_version.cmake")
-  file(REAL_PATH "${CMAKE_CURRENT_FUNCTION_LIST_DIR}" source)
-  get_property(loaded GLOBAL PROPERTY CAORS_BUILD_MODULE_ORIGIN)
-  if(loaded AND NOT loaded STREQUAL "${source}@${CAORS_PROJECT_VERSION}")
-    message(FATAL_ERROR "CaorsBuild 来源或版本冲突：${loaded} 与 ${source}@${CAORS_PROJECT_VERSION}")
-  endif()
-  set_property(GLOBAL PROPERTY CAORS_BUILD_MODULE_ORIGIN "${source}@${CAORS_PROJECT_VERSION}")
-endfunction()
-_caors_check_build_origin()
-include("${CMAKE_CURRENT_LIST_DIR}/caors_dependency_cache.cmake")
-
-# 输出目标与宿主平台，保留苹果多架构列表。
-function(caors_detect_platform)
-  cmake_parse_arguments(PARSE_ARGV 0 arg "" "PREFIX" "")
-  if(NOT arg_PREFIX OR arg_UNPARSED_ARGUMENTS)
-    message(FATAL_ERROR "caors_detect_platform 需要 PREFIX")
-  endif()
-  set(arch "${CMAKE_SYSTEM_PROCESSOR}")
-  if(APPLE AND CMAKE_OSX_ARCHITECTURES)
-    set(arch "${CMAKE_OSX_ARCHITECTURES}")
-  endif()
-  set(${arg_PREFIX}_SYSTEM "${CMAKE_SYSTEM_NAME}" PARENT_SCOPE)
-  set(${arg_PREFIX}_ARCH "${arch}" PARENT_SCOPE)
-  set(${arg_PREFIX}_HOST_SYSTEM "${CMAKE_HOST_SYSTEM_NAME}" PARENT_SCOPE)
-  set(${arg_PREFIX}_HOST_ARCH "${CMAKE_HOST_SYSTEM_PROCESSOR}" PARENT_SCOPE)
-endfunction()
-
-function(caors_detect_compiler)
-  cmake_parse_arguments(PARSE_ARGV 0 arg "" "PREFIX;LANGUAGE" "")
-  if(NOT arg_PREFIX OR arg_UNPARSED_ARGUMENTS OR NOT arg_LANGUAGE MATCHES "^(C|CXX)$"
-      OR NOT CMAKE_${arg_LANGUAGE}_COMPILER_LOADED)
-    message(FATAL_ERROR "需要 PREFIX 和已启用的 LANGUAGE C 或 CXX")
-  endif()
-  foreach(key IN ITEMS ID VERSION FRONTEND_VARIANT)
-    set(${arg_PREFIX}_${key} "${CMAKE_${arg_LANGUAGE}_COMPILER_${key}}" PARENT_SCOPE)
-  endforeach()
-endfunction()
-
-# 显式请求优先。父项目设置 OFF 和没有设置是两种不同的选择。
-function(caors_resolve_linkage)
-  cmake_parse_arguments(PARSE_ARGV 0 arg "" "OUT_VAR;REQUEST" "")
-  if(NOT arg_OUT_VAR OR arg_UNPARSED_ARGUMENTS OR NOT arg_REQUEST MATCHES "^(AUTO|STATIC|SHARED)$")
-    message(FATAL_ERROR "需要 OUT_VAR 和 REQUEST AUTO、STATIC 或 SHARED")
-  endif()
-  set(mode "${arg_REQUEST}")
-  if(mode STREQUAL "AUTO")
-    if(DEFINED BUILD_SHARED_LIBS)
-      if(BUILD_SHARED_LIBS)
-        set(mode SHARED)
+# 兼容原源码入口。父工程已加载时复用同一份构建工具，独立配置时自举。
+function(_caors_bootstrap_build)
+  get_property(origin GLOBAL PROPERTY CAORS_BUILD_MODULE_ORIGIN)
+  if(NOT origin)
+    if(CaorsBuild_DIR)
+      find_package(CaorsBuild 0.1...<0.2 CONFIG REQUIRED
+        PATHS "${CaorsBuild_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+    else()
+      set(CAORS_BUILD_TAG "v0.1.0")
+      set(CAORS_BUILD_COMMIT "ed0eb8ee073b4224da7134ed3fbe19303ef2d9f1")
+      set(CAORS_BUILD_SHA256 "60c5376c070d294b1ff7f78a1ed4b9619aa0915967b2957b7d4c0064896f7218")
+      get_filename_component(root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
+      # 自举先于构建模块加载，只在这里读取获取工具本身所需的选项。
+      if(DEFINED CAORS_BUILD_CACHE_DIR)
+        if(NOT IS_ABSOLUTE "${CAORS_BUILD_CACHE_DIR}")
+          message(FATAL_ERROR "CAORS_BUILD_CACHE_DIR 必须为绝对路径")
+        endif()
+        set(cache "${CAORS_BUILD_CACHE_DIR}")
+      elseif(DEFINED CAORS_DEPENDENCY_SOURCE_CACHE_DIR)
+        get_filename_component(cache "${CAORS_DEPENDENCY_SOURCE_CACHE_DIR}" ABSOLUTE BASE_DIR "${root}")
       else()
-        set(mode STATIC)
+        set(cache "${root}/vendor/cache")
       endif()
-    elseif(EMSCRIPTEN OR CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
-      set(mode STATIC)
-    elseif(CMAKE_SYSTEM_NAME MATCHES "^(Windows|Linux|Darwin|Android|FreeBSD)$")
-      set(mode SHARED)
-    else()
-      message(FATAL_ERROR "请为目标平台 ${CMAKE_SYSTEM_NAME} 显式指定 STATIC 或 SHARED")
+      set(timeout 300)
+      if(DEFINED CAORS_BUILD_LOCK_TIMEOUT)
+        set(timeout "${CAORS_BUILD_LOCK_TIMEOUT}")
+      elseif(DEFINED CAORS_DEPENDENCY_LOCK_TIMEOUT)
+        set(timeout "${CAORS_DEPENDENCY_LOCK_TIMEOUT}")
+      endif()
+      if(NOT timeout MATCHES "^[0-9]+$")
+        message(FATAL_ERROR "依赖锁超时必须为非负整数")
+      endif()
+      set(archive "${cache}/archives/caors-build-${CAORS_BUILD_SHA256}.tar.gz")
+      if(NOT EXISTS "${archive}")
+        if(CAORS_BUILD_OFFLINE OR CAORS_DEPENDENCY_OFFLINE OR FETCHCONTENT_FULLY_DISCONNECTED)
+          message(FATAL_ERROR "离线缺少 caors-build 归档：${archive}。也可指定 CaorsBuild_DIR")
+        endif()
+        file(MAKE_DIRECTORY "${cache}/archives" "${cache}/locks")
+        file(LOCK "${cache}/locks/caors-build-${CAORS_BUILD_SHA256}.lock" GUARD FUNCTION TIMEOUT "${timeout}")
+        if(NOT EXISTS "${archive}")
+          file(DOWNLOAD "https://codeload.github.com/synchronized/caors-build/tar.gz/refs/tags/${CAORS_BUILD_TAG}"
+            "${archive}.part" EXPECTED_HASH "SHA256=${CAORS_BUILD_SHA256}"
+            TLS_VERIFY ON TIMEOUT 300 INACTIVITY_TIMEOUT 30)
+          file(RENAME "${archive}.part" "${archive}")
+        endif()
+      endif()
+      file(SHA256 "${archive}" actual)
+      if(NOT actual STREQUAL CAORS_BUILD_SHA256)
+        message(FATAL_ERROR "caors-build 归档摘要不匹配：${archive}")
+      endif()
+      if(POLICY CMP0135)
+        cmake_policy(SET CMP0135 NEW)
+      endif()
+      include(FetchContent)
+      FetchContent_Declare(caors_build URL "${archive}" URL_HASH "SHA256=${CAORS_BUILD_SHA256}")
+      FetchContent_MakeAvailable(caors_build)
+      include("${caors_build_SOURCE_DIR}/cmake/CaorsBuild.cmake")
     endif()
   endif()
-  if(mode STREQUAL "SHARED" AND (EMSCRIPTEN OR CMAKE_SYSTEM_NAME STREQUAL "Emscripten"))
-    message(FATAL_ERROR "Emscripten 基线仅支持静态库，请设置 CAORS_LIBRARY_TYPE=STATIC")
-  endif()
-  set(${arg_OUT_VAR} "${mode}" PARENT_SCOPE)
-endfunction()
-
-function(caors_target_warnings target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "LEVEL;WARNINGS_AS_ERRORS" "")
-  if(arg_UNPARSED_ARGUMENTS OR arg_KEYWORDS_MISSING_VALUES OR NOT arg_LEVEL MATCHES "^(DEFAULT|STRICT)$")
-    message(FATAL_ERROR "需要 LEVEL DEFAULT 或 STRICT，可选 WARNINGS_AS_ERRORS ON 或 OFF")
-  endif()
-  foreach(lang IN ITEMS C CXX)
-    # clang-cl 将 -Wall 解析为 MSVC /Wall；显式转交给 Clang 才是项目选用的警告组。
-    if(CMAKE_${lang}_COMPILER_ID STREQUAL "Clang" AND
-       CMAKE_${lang}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-      target_compile_options(${target} PRIVATE
-        "$<$<COMPILE_LANGUAGE:${lang}>:/clang:-Wall;/clang:-Wextra>")
-    else()
-      target_compile_options(${target} PRIVATE
-        "$<$<COMPILE_LANG_AND_ID:${lang},MSVC>:/W4>"
-        "$<$<COMPILE_LANG_AND_ID:${lang},GNU,Clang,AppleClang>:-Wall;-Wextra>")
-    endif()
-  endforeach()
-
-  if(arg_LEVEL STREQUAL "STRICT")
-    target_compile_options(
-      ${target}
-      PRIVATE
-        $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:-Wpedantic>
-        $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wpedantic>
-    )
-  endif()
-
-  if(NOT arg_WARNINGS_AS_ERRORS)
-    return()
-  endif()
-
-  if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.24")
-    set_property(TARGET ${target} PROPERTY COMPILE_WARNING_AS_ERROR ON)
-    return()
-  endif()
-
-  target_compile_options(
-    ${target}
-    PRIVATE
-      $<$<COMPILE_LANG_AND_ID:C,MSVC>:/WX>
-      $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/WX>
-      $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:-Werror>
-      $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Werror>
-  )
-endfunction()
-
-# 静态库自身没有最终链接步骤，将运行库选项传到最终消费目标。
-function(caors_target_sanitizers target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SANITIZERS")
-  if(arg_UNPARSED_ARGUMENTS OR NOT arg_SANITIZERS)
-    message(FATAL_ERROR "请指定 SANITIZERS address 或 undefined")
-  endif()
-  foreach(kind IN LISTS arg_SANITIZERS)
-    if(NOT kind MATCHES "^(address|undefined)$")
-      message(FATAL_ERROR "不支持的 sanitizer：${kind}")
-    endif()
-  endforeach()
-  get_property(languages GLOBAL PROPERTY ENABLED_LANGUAGES)
-  foreach(lang IN ITEMS C CXX)
-    if(lang IN_LIST languages AND (NOT CMAKE_${lang}_COMPILER_ID MATCHES "^(Clang|GNU)$"
-        OR CMAKE_${lang}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"))
-      message(FATAL_ERROR "当前 sanitizer 需要 GCC 或 GNU 前端的 Clang")
-    endif()
-  endforeach()
-  list(JOIN arg_SANITIZERS "," kinds)
-  target_compile_options(${target} PRIVATE
-    "$<$<COMPILE_LANGUAGE:C,CXX>:-fsanitize=${kinds};-fno-omit-frame-pointer>")
-  get_target_property(type ${target} TYPE)
-  if(type STREQUAL "STATIC_LIBRARY" OR type STREQUAL "OBJECT_LIBRARY")
-    target_link_options(${target} INTERFACE "-fsanitize=${kinds}")
-  else()
-    target_link_options(${target} PRIVATE "-fsanitize=${kinds}")
+  get_property(version GLOBAL PROPERTY CAORS_BUILD_VERSION)
+  if(NOT COMMAND caors_install_build OR NOT COMMAND caors_resolve_dependency OR
+     NOT version VERSION_GREATER_EQUAL 0.1.0 OR NOT version VERSION_LESS 0.2.0)
+    message(FATAL_ERROR "需要同一来源的 CaorsBuild 0.1.x，当前版本：${version}")
   endif()
 endfunction()
+_caors_bootstrap_build()

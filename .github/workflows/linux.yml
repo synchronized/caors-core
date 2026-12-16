@@ -74,7 +74,7 @@ jobs:
             vendor/cache/archives
             vendor/cache/sources
           # 按依赖集合分键，避免只含 Catch2 的快任务占据完整基准缓存键。
-          key: ${{ runner.os }}-caors-source-${{ matrix.preset == 'linux-clang-release' && 'with-ctrack' || 'catch2' }}-${{ hashFiles('cmake/caors_dependency_catalog.cmake', 'cmake/caors_dependency_cache.cmake') }}
+          key: ${{ runner.os }}-caors-source-${{ matrix.preset == 'linux-clang-release' && 'with-ctrack' || 'catch2' }}-${{ hashFiles('cmake/caors_dependency_catalog.cmake', 'cmake/CaorsBuild.cmake') }}
       - name: 记录环境
         run: |
           uname -a
@@ -105,7 +105,7 @@ jobs:
           cmake --preset linux-clang-release -DCAORS_BUILD_BENCHMARKS=ON
           cmake --build --preset linux-clang-release --target caors_benchmarks
           build/linux-clang-release/benchmarks/caors_benchmarks 1 > build/ctrack-smoke.log
-          cmake --preset linux-clang-release -DCAORS_DEPENDENCY_OFFLINE=ON
+          cmake --preset linux-clang-release -DCAORS_BUILD_OFFLINE=ON
       - name: 上传通用基准 smoke 日志
         if: matrix.preset == 'linux-clang-release'
         uses: actions/upload-artifact@v6

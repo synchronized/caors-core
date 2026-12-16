@@ -281,13 +281,15 @@ consumer 覆盖基础 API 与序列化、Execution、Async 协程、共享宿主
 
 ### 单独使用 CaorsBuild
 
-只需构建辅助函数时，在工程配置后执行
+[caors-build](https://github.com/synchronized/caors-build/tree/v0.1.0) 独立发布构建工具。其版本独立于运行库。
+可单独配置该工程并执行安装，或从已配置的 CAORS 构建目录运行
 `cmake --install build/windows-msvc-debug --component CaorsBuild --prefix build/tools`。
-以安装前缀配置消费者的 `CMAKE_PREFIX_PATH`，再加载模块。源码树也可以直接
-`include("${CAORS_SOURCE_DIR}/cmake/CaorsBuild.cmake")`。同一次配置应使用同一来源和版本。
+用安装前缀配置消费者的 `CMAKE_PREFIX_PATH`。原先按运行库版本执行 EXACT 查找的宿主需改用工具自己的版本范围。
+同一次配置先在父工程加载工具，再引入 CAORS。CAORS 源码入口保留为[自举脚本](third-party-dependencies.md#首次准备和离线构建)，
+无预加载模块或指定包时会按固定摘要获取工具。
 
 ```cmake
-find_package(CaorsBuild CONFIG REQUIRED)
+find_package(CaorsBuild 0.1...<0.2 CONFIG REQUIRED)
 caors_detect_platform(PREFIX target)
 caors_resolve_linkage(OUT_VAR mode REQUEST AUTO)
 ```
@@ -298,6 +300,9 @@ caors_resolve_linkage(OUT_VAR mode REQUEST AUTO)
 对已创建的自有目标使用 `caors_target_warnings(app LEVEL STRICT WARNINGS_AS_ERRORS ON)`。
 GCC 或 GNU 前端的 Clang 可用 `caors_target_sanitizers(app SANITIZERS address undefined)`，
 需工具链提供相应运行库。静态库将链接选项传给最终链接目标。
+
+父工程可用 [caors_configure_dependencies](third-party-dependencies.md#父工程统一缓存策略) 统一指定缓存根、离线策略和锁超时。
+引入锁定源码依赖时，见 [caors_add_dependency 与源码缓存](third-party-dependencies.md#引入-cmake-子工程)。
 
 需要设置测试属性时可选用 `include("${CaorsBuild_DIR}/caors_testing.cmake")`。宿主自行启用 CTest，
 用原生 `add_test` 注册后，在同一目录调用 `caors_configure_test(my_test TIMEOUT 90 LABELS integration)`。

@@ -71,6 +71,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(caors_warnings)
 include(caors_sanitizers)
 
+include(caors_dependency_providers)
 add_subdirectory(vendor)
 add_subdirectory(src)
 
@@ -82,19 +83,7 @@ if(CAORS_BUILD_BENCHMARKS)
   add_subdirectory(benchmarks)
 endif()
 
-write_basic_package_version_file(
-  "${CMAKE_CURRENT_BINARY_DIR}/CaorsBuildConfigVersion.cmake"
-  VERSION "${PROJECT_VERSION}"
-  COMPATIBILITY SameMinorVersion
-  ARCH_INDEPENDENT
-)
-install(
-  FILES cmake/CaorsBuildConfig.cmake cmake/CaorsBuild.cmake cmake/caors_version.cmake
-        cmake/caors_testing.cmake cmake/caors_dependency_cache.cmake
-        "${CMAKE_CURRENT_BINARY_DIR}/CaorsBuildConfigVersion.cmake"
-  DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/CaorsBuild"
-  COMPONENT CaorsBuild
-)
+caors_install_build("${CMAKE_INSTALL_LIBDIR}/cmake/CaorsBuild")
 
 configure_package_config_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/cmake/caorsConfig.cmake.in"
