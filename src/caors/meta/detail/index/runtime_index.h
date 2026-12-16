@@ -5,6 +5,7 @@
 
 #include "caors/containers/vector.h"
 #include "caors/meta/build_diagnostic.h"
+#include "caors/meta/detail/type/base_cast_ops.h"
 #include "caors/meta/detail/type/type_record.h"
 
 namespace caors::meta::detail {
@@ -43,7 +44,7 @@ public:
         inherited_properties(caors::allocator<indexed_property>{resource}),
         inherited_methods(caors::allocator<indexed_method>{resource}),
         base_paths(caors::allocator<indexed_base>{resource}),
-        member_casts(caors::allocator<parent_cast_ops>{resource}) {}
+        member_casts(caors::allocator<base_cast_ops>{resource}) {}
 
   const indexed_base* find_base(type_id host, type_id base) const;
   const indexed_property* find_property(type_id host, string_name name) const;
@@ -71,7 +72,7 @@ private:
   caors::vector<indexed_property> inherited_properties;
   caors::vector<indexed_method> inherited_methods;
   caors::vector<indexed_base> base_paths;
-  caors::vector<parent_cast_ops> member_casts;
+  caors::vector<base_cast_ops> member_casts;
 };
 
 } // namespace caors::meta::detail

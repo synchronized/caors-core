@@ -91,7 +91,7 @@ caors::error register_batch(caors::meta::registry_builder& builder) {
 
 ## 注册失败处理
 
-`commit()` 只将声明暂存到构建器。类型之间的依赖在 `build()` 时校验。例如 `.base<Actor>()` 缺少对应声明时会得到 `missing_parent`，可补交 `Actor` 再次构建。无法修复的声明冲突应换新构建器。失败的候选不会改变已经发布的注册代。
+`commit()` 只将声明暂存到构建器。类型之间的依赖在 `build()` 时校验。例如 `.base<Actor>()` 缺少对应声明时会得到 `missing_base`，可补交 `Actor` 再次构建。无法修复的声明冲突应换新构建器。失败的候选不会改变已经发布的注册代。
 
 ## 内部实现边界
 

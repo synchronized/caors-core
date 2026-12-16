@@ -19,7 +19,7 @@ class type_draft_base {
       : status_(status), registry_(target) {}
 
 protected:
-  [[nodiscard]] CAORS_API error add_base(parent_cast_ops base);
+  [[nodiscard]] CAORS_API error add_base(base_record edge);
   [[nodiscard]] CAORS_API result<construction_index>
   add_construction(construction_record&& signature);
   [[nodiscard]] CAORS_API construction_record& construction_at(construction_index index);

@@ -45,7 +45,7 @@ struct type_record;
 struct type_descriptor;
 class type_access;
 struct construction_record;
-struct parent_cast_ops;
+struct base_record;
 struct property_record;
 class overloads_record;
 struct nested_type_record;
@@ -54,7 +54,7 @@ template <typename Member, typename Record> class member_range;
 } // namespace detail
 
 /** @brief 按登记顺序借用直接基类。 */
-using base_range = detail::member_range<type, detail::parent_cast_ops>;
+using base_range = detail::member_range<type, detail::base_record>;
 
 /** @brief 按声明顺序遍历属性的借用视图。 */
 using property_range = detail::member_range<property, detail::property_record>;

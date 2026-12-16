@@ -687,7 +687,7 @@ auto reflected = registry.resolve<actor>();
 - `meta::registration_errc::duplicate_field`：同一个类型或模块内存在重复属性名。
 - `meta::registration_errc::duplicate_method`：同一个类型或模块内存在同名且签名相同的方法。不同签名可组成重载集。
 - `meta::registration_errc::inconsistent_type`：目标类型已存在，但 meta 类型信息不一致。
-- `meta::registration_errc::missing_parent`：父类型未注册。
+- `meta::registration_errc::missing_base`：基类未注册。
 
 重复注册同一个类型时，如果 meta 类型信息一致通常返回 `duplicate_id` 或成功保留已有数据；
 如果属性名或同名方法的签名重复，会返回 `duplicate_field` / `duplicate_method`；如果同名、同 GUID

@@ -140,13 +140,13 @@ using namespace caors::tests::meta_type_registry;
 TEST_CASE("meta type - global registry reports registration errors", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   caors::meta::registry_builder missing;
-  REQUIRE(missing.type<error_child_type>("caors.test.type.missing_parent_child")
+  REQUIRE(missing.type<error_child_type>("caors.test.type.missing_base_child")
               .base(caors::type_id{std::numeric_limits<std::uint64_t>::max()})
               .commit()
               .ok());
   auto failed = missing.build();
   REQUIRE_FALSE(failed);
-  CHECK(failed.error().cause == caors::meta::registration_errc::missing_parent);
+  CHECK(failed.error().cause == caors::meta::registration_errc::missing_base);
 
   REQUIRE(test_registry_builder.type<error_parent_type>("caors.test.type.error_parent").commit() ==
           caors::error{});
@@ -192,7 +192,7 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
               .ok());
   const auto failed = invalid.build();
   REQUIRE_FALSE(failed);
-  CHECK(failed.error().cause == meta::registration_errc::missing_parent);
+  CHECK(failed.error().cause == meta::registration_errc::missing_base);
   CHECK(active.owns(old_type));
 
   meta::registry_builder next;
@@ -298,7 +298,7 @@ TEST_CASE("已提交的派生类型保留到下一次冻结，可在缺失基类
         meta::registration_errc::duplicate_id);
   const auto failed = builder.build();
   REQUIRE_FALSE(failed);
-  CHECK(failed.error().cause == meta::registration_errc::missing_parent);
+  CHECK(failed.error().cause == meta::registration_errc::missing_base);
   CHECK(failed.error().target == type_id_of<overlay_child_type>());
   CHECK(failed.error().related == type_id_of<overlay_base_type>());
   REQUIRE(builder.type<overlay_base_type>().commit().ok());

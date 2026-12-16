@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- Meta 缺少基类的登记错误从 `registration_errc::missing_parent` 改为 `registration_errc::missing_base`，
+  数值仍为 15，错误消息改为 `missing base`。使用旧枚举名的代码需同步更新。
+
 - Meta 重载组有源码不兼容变化。`meta::overload_set` 改为 `meta::overloads`，`group.overloads()` 改为
   `group.methods()`。可直接遍历 `group` 或调用 `size()`、`empty()`、`at(i)`。请同步重编译运行库、宿主和插件。
 

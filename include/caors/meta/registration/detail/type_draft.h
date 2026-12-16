@@ -191,7 +191,7 @@ public:
     requires(std::derived_from<T, Base> && !std::same_as<T, Base>)
   type_draft& base() {
     if (can_edit())
-      status_ = add_base(detail::parent_cast_ops_for<T, Base>());
+      status_ = add_base({type_id_of<Base>(), detail::base_cast_ops_for<T, Base>()});
     return *this;
   }
 

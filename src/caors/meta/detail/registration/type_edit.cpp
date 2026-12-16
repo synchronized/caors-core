@@ -26,13 +26,13 @@ type_details& type_details::ensure(type_record& record) {
   return *record.details_;
 }
 
-error type_draft_base::add_base(parent_cast_ops base) {
-  if (!base.parent)
+error type_draft_base::add_base(base_record edge) {
+  if (!edge.valid())
     return registration_errc::invalid_type;
   auto& entries = type_details::ensure(*pending_).bases;
-  if (std::ranges::find(entries, base.parent, &parent_cast_ops::parent) != entries.end())
+  if (std::ranges::find(entries, edge.base, &base_record::base) != entries.end())
     return registration_errc::duplicate_component;
-  entries.push_back(base);
+  entries.push_back(edge);
   return {};
 }
 

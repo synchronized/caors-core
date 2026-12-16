@@ -21,14 +21,14 @@ struct type_details {
   // 空区间构造允许调试迭代器分配失败抛出，并兼容没有默认构造函数的签名类型。
   static constexpr std::move_iterator<construction_record*> empty_signatures{};
   explicit type_details(caors::memory_resource* resource)
-      : bases(0, caors::allocator<parent_cast_ops>{resource}), metadata(*resource),
+      : bases(0, caors::allocator<base_record>{resource}), metadata(*resource),
         properties(0, caors::allocator<property_record>{resource}),
         constructions(empty_signatures, empty_signatures,
                       caors::allocator<construction_record>{resource}),
         nested_types(0, caors::allocator<nested_type_record>{resource}),
         capabilities(0, caors::allocator<cap::detail::capability_data>{resource}) {}
 
-  caors::vector<parent_cast_ops> bases;
+  caors::vector<base_record> bases;
   metadata_set metadata;
   caors::vector<property_record> properties{};
   caors::unique_ptr<method_store> methods{};

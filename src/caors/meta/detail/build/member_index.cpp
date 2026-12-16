@@ -53,19 +53,23 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
       const auto path = paths[i];
       const auto* owner = types.find(path.base);
       if (!owner)
-        return {registration_errc::missing_parent, host.id, host.name, {}, {}, {}, path.base};
+        return {registration_errc::missing_base, host.id, host.name, {}, {}, {}, path.base};
       for (const auto& field : owner->properties())
         fields.push_back({path, field.name, owner, &field});
       for (const auto& group : owner->overloads())
         methods.push_back({path, group.name(), owner, &group});
       for (const auto& edge : owner->bases()) {
-        auto mark = std::ranges::lower_bound(marks, edge.parent.value(), {}, &visit_mark::id);
-        if (mark == marks.end() || mark->id != edge.parent.value())
-          return {registration_errc::missing_parent, host.id, host.name, {}, {}, {}, edge.parent};
-        if (edge.parent == host.id || mark->host == host.id)
-          return {
-              registration_errc::inconsistent_type, host.id, host.name, {}, {}, {}, edge.parent};
+        auto mark = std::ranges::lower_bound(marks, edge.base.value(), {}, &visit_mark::id);
+        if (mark == marks.end() || mark->id != edge.base.value())
+          return {registration_errc::missing_base, host.id, host.name, {}, {}, {}, edge.base};
+        if (edge.base == host.id || mark->host == host.id)
+          return {registration_errc::inconsistent_type, host.id, host.name, {}, {}, {}, edge.base};
         mark->host = host.id;
+        // 逻辑继承保留身份和深度，后续原生边也无法恢复整条路径的地址转换能力。
+        if (!path.castable || !edge.castable()) {
+          paths.push_back({{host.id, 0, path.depth + 1, false}, edge.base});
+          continue;
+        }
         // 单链直接延长转换序列；分叉时只复制共享前缀，新路径继续按派生到基类的顺序执行。
         auto start = path.path_start;
         if (start + path.depth != casts.size()) {
@@ -75,9 +79,8 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
             casts.push_back(step);
           }
         }
-        casts.push_back(edge);
-        paths.push_back(
-            {{host.id, start, path.depth + 1, path.castable && edge.valid()}, edge.parent});
+        casts.push_back(edge.cast);
+        paths.push_back({{host.id, start, path.depth + 1, true}, edge.base});
       }
     }
   }

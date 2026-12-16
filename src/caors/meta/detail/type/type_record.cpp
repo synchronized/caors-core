@@ -42,16 +42,15 @@ void type_record_deleter::operator()(type_record* record) const noexcept {
   caors::destroy(record, resource);
 }
 
-std::span<const parent_cast_ops> type_record::bases() const noexcept {
-  return details_ ? std::span<const parent_cast_ops>{details_->bases}
-                  : std::span<const parent_cast_ops>{};
+std::span<const base_record> type_record::bases() const noexcept {
+  return details_ ? std::span<const base_record>{details_->bases} : std::span<const base_record>{};
 }
 
 error type_record::validate() const noexcept {
   if (!id || !name || !descriptor)
     return registration_errc::invalid_type;
   for (const auto& base : bases()) {
-    if (!base.parent || ((base.const_upcast == nullptr) != (base.mutable_upcast == nullptr)))
+    if (!base.valid())
       return registration_errc::invalid_type;
   }
   return members_valid() ? error{} : error{registration_errc::invalid_type};

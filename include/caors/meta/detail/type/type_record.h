@@ -7,8 +7,8 @@
 #include "caors/identity/string_name.h"
 #include "caors/identity/type_id.h"
 #include "caors/memory/default_resource.h"
+#include "caors/meta/detail/type/base_record.h"
 #include "caors/meta/detail/type/descriptor_fwd.h"
-#include "caors/meta/detail/type/parent_cast_ops.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 
@@ -75,7 +75,7 @@ public:
   type_record(type_record&&) = delete;
   type_record& operator=(type_record&&) = delete;
 
-  [[nodiscard]] std::span<const parent_cast_ops> bases() const noexcept;
+  [[nodiscard]] std::span<const base_record> bases() const noexcept;
 
   [[nodiscard]] constexpr bool valid() const noexcept { return static_cast<bool>(id); }
   [[nodiscard]] constexpr caors::memory_resource* resource() const noexcept { return resource_; }

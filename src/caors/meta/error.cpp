@@ -42,8 +42,8 @@ public:
       return "inconsistent type";
     case registration_errc::inconsistent_type_model:
       return "inconsistent type model";
-    case registration_errc::missing_parent:
-      return "missing parent";
+    case registration_errc::missing_base:
+      return "missing base";
     case registration_errc::frozen:
       return "frozen";
     case registration_errc::unsupported:

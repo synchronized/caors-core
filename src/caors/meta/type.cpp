@@ -51,9 +51,9 @@ stable_type_id type::stable_id() const noexcept {
   return record_ ? record_->stable_id : stable_type_id{};
 }
 
-type detail::project_member(type owner, const parent_cast_ops* first, std::size_t i) {
+type detail::project_member(type owner, const base_record* first, std::size_t i) {
   const auto* registry = type_access::registry_of(owner);
-  return registry ? registry->find_type(first[i].parent) : type{};
+  return registry ? registry->find_type(first[i].base) : type{};
 }
 
 base_range type::bases() const noexcept {
