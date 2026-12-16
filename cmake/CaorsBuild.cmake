@@ -9,8 +9,9 @@ function(_caors_bootstrap_build)
       find_package(CaorsBuild 0.1...<0.2 CONFIG REQUIRED
         PATHS "${CaorsBuild_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
     else()
-      set(CAORS_BUILD_COMMIT "4844cc7c6863d0cfac948580cfbafc36be7fcdc3")
-      set(CAORS_BUILD_SHA256 "b497768a069e6b1dfaf432ec7b1b5436489ea0dbf070244f9332eac194265d8f")
+      set(CAORS_BUILD_TAG "v0.1.0")
+      set(CAORS_BUILD_COMMIT "ed0eb8ee073b4224da7134ed3fbe19303ef2d9f1")
+      set(CAORS_BUILD_SHA256 "60c5376c070d294b1ff7f78a1ed4b9619aa0915967b2957b7d4c0064896f7218")
       get_filename_component(root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
       # 自举先于构建模块加载，只在这里读取获取工具本身所需的选项。
       if(DEFINED CAORS_BUILD_CACHE_DIR)
@@ -40,7 +41,7 @@ function(_caors_bootstrap_build)
         file(MAKE_DIRECTORY "${cache}/archives" "${cache}/locks")
         file(LOCK "${cache}/locks/caors-build-${CAORS_BUILD_SHA256}.lock" GUARD FUNCTION TIMEOUT "${timeout}")
         if(NOT EXISTS "${archive}")
-          file(DOWNLOAD "https://codeload.github.com/synchronized/caors-build/tar.gz/${CAORS_BUILD_COMMIT}"
+          file(DOWNLOAD "https://codeload.github.com/synchronized/caors-build/tar.gz/refs/tags/${CAORS_BUILD_TAG}"
             "${archive}.part" EXPECTED_HASH "SHA256=${CAORS_BUILD_SHA256}"
             TLS_VERIFY ON TIMEOUT 300 INACTIVITY_TIMEOUT 30)
           file(RENAME "${archive}.part" "${archive}")

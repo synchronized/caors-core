@@ -103,7 +103,7 @@ def verify(args):
     glm, dep = check_glm(source, args.archives.resolve())
     bootstrap = source / "cmake/CaorsBuild.cmake"
     tools = {key.lower(): setting(bootstrap, "CAORS_BUILD_" + key)
-             for key in ("COMMIT", "SHA256")}
+             for key in ("TAG", "COMMIT", "SHA256")}
     build_archive = glm.parent / ("caors-build-" + tools["sha256"] + ".tar.gz")
     require(sha256(build_archive) == tools["sha256"], "caors-build 归档摘要不符")
     offline = delivery / "offline.zip"

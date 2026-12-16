@@ -12,7 +12,7 @@
 | [caors_platform.cmake](caors_platform.cmake) | 检查 Emscripten 静态单线程平台约束 |
 | [caors_dependency_catalog.cmake](caors_dependency_catalog.cmake) | 唯一维护 C++ 开发依赖版本、固定提交、下载地址、摘要及许可证 |
 | [caors_dependency_providers.cmake](caors_dependency_providers.cmake) | 在工程根目录统一解析启用的依赖、已有目标与 Config 包 |
-| [CaorsBuild.cmake](CaorsBuild.cmake) | 复用父工程的 [caors-build](https://github.com/synchronized/caors-build/tree/4844cc7c6863d0cfac948580cfbafc36be7fcdc3) 或按固定提交与 SHA-256 获取独立工具 |
+| [CaorsBuild.cmake](CaorsBuild.cmake) | 复用父工程的 [caors-build](https://github.com/synchronized/caors-build/tree/v0.1.0) 或按固定标签与 SHA-256 获取独立工具 |
 | [caors_glm.cmake](caors_glm.cmake) | 源码和安装消费共用的外部 GLM 版本与配置检查 |
 | [caors_warnings.cmake](caors_warnings.cmake) | 警告选项与 `caors_target_compile_warnings()`，选项只作用于目标自身 |
 | [caors_verify_installed_package.cmake](caors_verify_installed_package.cmake) | 检查安装包及迁移后的独立 consumer |

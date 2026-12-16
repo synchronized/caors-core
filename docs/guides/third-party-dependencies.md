@@ -55,7 +55,7 @@ Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安
 
 ## 独立构建模块
 
-通用缓存、版本解析、子工程引入与测试助手由 [caors-build](https://github.com/synchronized/caors-build/tree/4844cc7c6863d0cfac948580cfbafc36be7fcdc3) 维护。
+通用缓存、版本解析、子工程引入与测试助手由 [caors-build](https://github.com/synchronized/caors-build/tree/v0.1.0) 维护。
 [构建指南](build.md#单独使用-caorsbuild)说明如何在父工程加载工具。
 源码入口 [CaorsBuild.cmake](../../cmake/CaorsBuild.cmake) 只负责 CAORS 自举和兼容检查。
 
@@ -81,7 +81,7 @@ CAORS 按 `NAME Catch2` 选择版本，用 `CACHE_NAME catch2` 复用已有小�
 CAORS 通过 `caors_declare_dependency(... DEFAULTS ...)` 登记 GLM、Catch2 和 ctrack 的默认来源。
 启用时才核对父工程锁定的版本，禁用测试和基准时不会因未使用的依赖发生版本冲突。
 在调用 `caors_add_dependency(caors ...)` 前，父工程可以声明[允许替换的依赖](#在父工程锁定-caors-的依赖)。
-全局策略、兼容范围和单次覆盖的完整说明见[上游接口](https://github.com/synchronized/caors-build/tree/4844cc7c6863d0cfac948580cfbafc36be7fcdc3#父子工程统一版本)。
+全局策略、兼容范围和单次覆盖的完整说明见[上游接口](https://github.com/synchronized/caors-build/tree/v0.1.0#父子工程统一版本)。
 
 ## 引入 CMake 子工程
 
@@ -99,7 +99,7 @@ CAORS 通过 `caors_declare_dependency(... DEFAULTS ...)` 登记 GLM、Catch2 �
 
 旧选项 `CAORS_DEPENDENCY_SOURCE_CACHE_DIR` 和 `CAORS_DEPENDENCY_LOCK_TIMEOUT` 仍提供回退值。
 `CAORS_DEPENDENCY_OFFLINE` 与 `CAORS_BUILD_OFFLINE` 任一为 ON 都会禁止 CAORS 下载。
-已安装早期 0.1.0 开发快照的父工程需更新到上文链接的工具提交以支持 `DEFAULTS`。
+已安装早期 0.1.0 开发快照的父工程需更新到正式版 v0.1.0以支持 `DEFAULTS`。
 
 ```text
 vendor/
