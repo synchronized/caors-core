@@ -148,7 +148,7 @@ std::optional<meta::type> method::get_parameter_type(std::size_t index) const no
 
 caors::string_name method::get_parameter_name(std::size_t index) const noexcept {
   const detail::method_record* method = info();
-  return method != nullptr ? method->parameters.name_at(index) : caors::string_name{};
+  return method != nullptr ? method->parameters().name_at(index) : caors::string_name{};
 }
 
 bool method::const_method() const noexcept {
@@ -158,7 +158,7 @@ bool method::const_method() const noexcept {
 
 const metadata_set& method::metadata() const noexcept {
   const auto* record = info();
-  return record && record->metadata ? *record->metadata : detail::empty_metadata_set();
+  return record ? record->metadata() : detail::empty_metadata_set();
 }
 
 bool method::matches_arguments(std::span<const argument> arguments,
@@ -177,7 +177,7 @@ bool method::matches_arguments(std::span<const named_argument> arguments,
 
 std::size_t method::default_argument_count() const noexcept {
   const detail::method_record* method = info();
-  return method != nullptr ? method->parameters.default_count() : 0;
+  return method != nullptr ? method->parameters().default_count() : 0;
 }
 
 invoke_result method::invoke(any_ref object, std::span<const argument> arguments,
@@ -236,7 +236,7 @@ detail::member_projection<method, detail::method_record>::operator()(std::size_t
 overload_range overload_set::overloads() const noexcept {
   if (!data_)
     return {};
-  auto records = data_->overloads();
+  auto records = data_->methods();
   return {records.size(), {owner_, records.data(), path_}};
 }
 

@@ -377,7 +377,7 @@ private:
       auto& metadata = property_at(index).ensure_metadata();
       return metadata.template emplace<M>(std::forward<M>(entry));
     } else if constexpr (Target == detail::proxy_target::construction) {
-      return construction_at(index).metadata_.template emplace<M>(std::forward<M>(entry));
+      return construction_at(index).ensure_metadata().template emplace<M>(std::forward<M>(entry));
     } else {
       return detail::enumeration_registration<T>::annotate(*enumerators_, index,
                                                            std::forward<M>(entry));

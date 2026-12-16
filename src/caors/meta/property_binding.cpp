@@ -33,10 +33,10 @@ template <typename Ref> struct property_location {
   }
 
   const_any_ref borrow_const() const {
-    return detail::any_ref_access::from_erased(native, record->data(object.data()));
+    return detail::any_ref_access::from_erased(native, record->borrow_const(object.data()));
   }
   any_ref borrow_mutable() const {
-    return detail::any_ref_access::from_erased(native, record->mutable_data(object.data()));
+    return detail::any_ref_access::from_erased(native, record->borrow_mutable(object.data()));
   }
   result<any> read(caors::memory_resource* r) const {
     return record->read(object.data(), native, r);

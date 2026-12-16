@@ -33,7 +33,7 @@ property module::find_property(std::string_view name) const {
 }
 
 method_range module::methods() const noexcept {
-  return data_ ? method_range{scope_, data_->methods()} : method_range{};
+  return data_ ? method_range{scope_, data_->overloads()} : method_range{};
 }
 
 method module::find_method(caors::string_name name) const {

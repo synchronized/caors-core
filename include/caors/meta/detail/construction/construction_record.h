@@ -45,6 +45,10 @@ struct construction_record {
   construction::resource_destroy_fn destroy_{};
   construction_source source_;
   construction_index index_{};
+  [[nodiscard]] const metadata_set& metadata() const noexcept { return metadata_; }
+  [[nodiscard]] metadata_set& ensure_metadata() noexcept { return metadata_; }
+
+private:
   metadata_set metadata_;
 };
 } // namespace caors::meta::detail

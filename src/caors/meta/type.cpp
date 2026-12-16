@@ -121,7 +121,7 @@ overload_set detail::project_member(type owner, const overload_set_record* first
 
 method_range type::methods() const noexcept {
   const auto* record = detail::type_access::registered_record_of(*this);
-  return record ? method_range{*this, record->methods()} : method_range{};
+  return record ? method_range{*this, record->overloads()} : method_range{};
 }
 
 method type::find_method(caors::string_name method_name, member_search search) const {

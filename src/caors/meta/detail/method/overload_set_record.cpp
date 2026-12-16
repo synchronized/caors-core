@@ -31,7 +31,7 @@ parameter_descriptor supplied_parameter(const method_record&, signature paramete
 
 parameter_descriptor supplied_parameter(const method_record& method, signature parameters,
                                         std::size_t, const named_argument& argument) {
-  const auto index = method.parameters.find_name(argument.name);
+  const auto index = method.parameters().find_name(argument.name);
   return index ? parameters[*index] : parameter_descriptor{};
 }
 
@@ -92,7 +92,7 @@ method_resolution overload_set_record::select(std::span<const Arg> args,
   caors::small_vector<const method_record*, 4> candidates{*scratch.resource()};
   auto best = argument_match_rank::none;
   auto failure = invoke_failure_reason::argument_mismatch;
-  for (const auto& method : overloads()) {
+  for (const auto& method : methods()) {
     const auto rank = method.match_rank(args, options);
     if (rank == argument_match_rank::none || rank < best)
       continue;

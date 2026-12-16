@@ -19,11 +19,11 @@ struct call_frame {
 } // namespace
 
 error method_record::add_default_argument(any value) {
-  return parameters.add_default(signature(), std::move(value));
+  return ensure_details().parameters.add_default(signature(), std::move(value));
 }
 
 error method_record::add_parameter_name(string_name parameter_name) {
-  return parameters.add_name(signature(), parameter_name);
+  return ensure_details().parameters.add_name(signature(), parameter_name);
 }
 
 template <typename Arg>
@@ -47,7 +47,7 @@ invoke_result method_record::invoke_impl(const void* object, bool mutable_object
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
   call_frame frame{scratch.resource()};
-  auto ordered = parameters.bind(signature(), arguments, frame.arguments, options);
+  auto ordered = parameters().bind(signature(), arguments, frame.arguments, options);
   if (!ordered)
     return invoke_result::failed(invoke_failure_reason::argument_mismatch);
   if (ops->rank(*ordered, {}) != argument_match_rank::exact) {
@@ -83,7 +83,7 @@ argument_match_rank rank_bound_arguments(const method_record& method, std::span<
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
   caors::vector<argument> storage(0, caors::allocator<argument>{scratch.resource()});
-  const auto ordered = method.parameters.bind(method.signature(), arguments, storage, options);
+  const auto ordered = method.parameters().bind(method.signature(), arguments, storage, options);
   return ordered ? method.ops->rank(*ordered, options) : argument_match_rank::none;
 }
 } // namespace

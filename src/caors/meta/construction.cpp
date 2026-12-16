@@ -35,7 +35,7 @@ construction_range::construction_range(const registry* context,
 
 construction_range type::constructions() const noexcept {
   const auto* data = detail::type_access::registered_record_of(*this);
-  return data ? construction_range{registry_, data->construction_records()} : construction_range{};
+  return data ? construction_range{registry_, data->constructions()} : construction_range{};
 }
 
 construction_match_result construction_range::match(construction_source source,
@@ -61,7 +61,7 @@ std::span<const parameter_descriptor> construction::parameters() const noexcept 
 
 construction_source construction::source() const noexcept { return data_->source_; }
 
-const metadata_set& construction::metadata() const noexcept { return data_->metadata_; }
+const metadata_set& construction::metadata() const noexcept { return data_->metadata(); }
 
 bool construction::belongs_to(type target) const noexcept {
   const auto signatures = target.constructions();

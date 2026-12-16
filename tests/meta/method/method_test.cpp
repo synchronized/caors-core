@@ -46,6 +46,29 @@ TEST_CASE("方法匹配失败可查询，已调用的游戏方法原样传播异
 }
 #endif
 
+TEST_CASE("普通成员方法延迟创建附加数据并在移动后保留注解", "[meta][method]") {
+  namespace meta = caors::meta;
+  caors::tracking_resource resource;
+  {
+    auto record = meta::detail::make_method_record<&duplicate_method_actor::first>(
+        caors::string_name{"first"}, &resource);
+    REQUIRE(record.valid());
+    CHECK_FALSE(record.metadata().find<int>());
+    CHECK(record.parameters().default_count() == 0);
+    CHECK(resource.statistics().allocation_count == 0);
+
+    REQUIRE(record.ensure_metadata().emplace<int>(42).ok());
+    CHECK(resource.statistics().allocation_count > 0);
+    auto moved = std::move(record);
+    const auto& frozen = std::as_const(moved);
+    REQUIRE(frozen.metadata().find<int>());
+    CHECK(*frozen.metadata().find<int>() == 42);
+    duplicate_method_actor object;
+    CHECK(frozen.invoke(&object, true, std::span<const caors::argument>{}));
+  }
+  CHECK(resource.statistics().bytes_in_use == 0);
+}
+
 TEST_CASE("方法记录移动后仍拥有大捕获，签名查询不调用目标", "[meta][method]") {
   namespace meta = caors::meta;
   int calls = 0;

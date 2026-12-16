@@ -31,23 +31,19 @@ namespace caors::meta::detail {
 struct method_record final {
   string_name name{};
   const method_ops* ops = nullptr;
-  method_parameters parameters{};
-  caors::unique_ptr<metadata_set> metadata{};
-  caors::erased_storage state{};
 
   method_record() noexcept = default;
 
   method_record(string_name method_name, const method_ops& operations,
                 caors::memory_resource* resource)
       : name(method_name), ops(&operations),
-        parameters(resource ? *resource : caors::default_resource()),
-        state(resource ? *resource : caors::default_resource()) {}
+        resource_(resource ? resource : &caors::default_resource()) {}
 
   template <typename Callable>
   method_record(string_name method_name, const method_ops& operations, Callable&& callable,
                 caors::memory_resource* resource = nullptr)
       : method_record(method_name, operations, resource) {
-    state.emplace<std::decay_t<Callable>>(std::forward<Callable>(callable));
+    ensure_details().state.emplace<std::decay_t<Callable>>(std::forward<Callable>(callable));
   }
 
   method_record(const method_record&) = delete;
@@ -63,13 +59,19 @@ struct method_record final {
   ~method_record() = default;
 
   [[nodiscard]] bool valid() const noexcept {
-    return !name.empty() && ops && (ops->signature.owner || state.data());
+    return !name.empty() && ops && (ops->signature.owner || callable());
   }
 
-  [[nodiscard]] metadata_set& ensure_metadata() {
-    if (!metadata)
-      metadata = caors::make_unique<metadata_set>(&state.resource(), state.resource());
-    return *metadata;
+  [[nodiscard]] const metadata_set& metadata() const noexcept {
+    return details_ ? details_->metadata : empty_metadata_set();
+  }
+  [[nodiscard]] metadata_set& ensure_metadata() { return ensure_details().metadata; }
+
+  [[nodiscard]] const method_parameters& parameters() const {
+    if (details_)
+      return details_->parameters;
+    static const method_parameters empty;
+    return empty;
   }
 
   [[nodiscard]] const method_signature& signature() const noexcept {
@@ -111,7 +113,7 @@ struct method_record final {
   // 调用方已校验宿主，并确认所有位置实参逐项精确匹配。
   [[nodiscard]] invoke_result invoke_exact(const registry* context, const void* object,
                                           std::span<const argument> args) const {
-    return ops->invoke(state.data(), context, object, args);
+    return ops->invoke(callable(), context, object, args);
   }
 
   [[nodiscard]] CAORS_API invoke_result invoke(const void* object, bool mutable_object,
@@ -126,6 +128,27 @@ struct method_record final {
   [[nodiscard]] CAORS_API error add_parameter_name(string_name parameter_name);
 
 private:
+  // 编译期绑定的成员方法只需操作表。参数名、默认值、注解和模块调用目标按需存储。
+  struct method_details {
+    explicit method_details(memory_resource& resource)
+        : parameters(resource), metadata(resource), state(resource) {}
+    method_parameters parameters;
+    metadata_set metadata;
+    caors::erased_storage state;
+  };
+
+  [[nodiscard]] method_details& ensure_details() {
+    if (!details_)
+      details_ = caors::make_unique<method_details>(resource_, *resource_);
+    return *details_;
+  }
+  [[nodiscard]] const void* callable() const noexcept {
+    return details_ ? details_->state.data() : nullptr;
+  }
+
+  caors::memory_resource* resource_ = &caors::default_resource();
+  caors::unique_ptr<method_details> details_;
+
   template <typename Arg>
   [[nodiscard]] invoke_result invoke_impl(const void* object, bool mutable_object,
                                           std::span<const Arg> arguments,

@@ -27,6 +27,15 @@ template <typename R> concept borrows_module = requires(R&& r) {
 template <typename R> concept borrows_types = requires(R&& r) {
   std::forward<R>(r).types();
 };
+template <typename R>
+concept readonly_metadata = requires(R& record) {
+  { record.metadata() } -> std::same_as<const caors::meta::metadata_set&>;
+};
+static_assert(readonly_metadata<caors::meta::detail::type_record>);
+static_assert(readonly_metadata<caors::meta::detail::property_record>);
+static_assert(readonly_metadata<caors::meta::detail::method_record>);
+static_assert(readonly_metadata<caors::meta::detail::construction_record>);
+
 using generation_ref = caors::meta::registry_ref;
 static_assert(borrows_native<const generation_ref&> && borrows_module<const generation_ref&> &&
               borrows_types<const generation_ref&>);
@@ -378,8 +387,6 @@ TEST_CASE("两指针视图跨代回退时只保留原生声明", "[meta][registr
 TEST_CASE("未写入详情的登记记录只读查询不分配注册代内存", "[meta][registry][native_record]") {
   using namespace caors;
   using record = meta::detail::type_record;
-  static_assert(
-      std::same_as<decltype(std::declval<record&>().metadata()), const meta::metadata_set&>);
   static_assert(std::same_as<decltype(std::declval<record&>().find_property(string_name{})),
                              const meta::detail::property_record*>);
   tests::failing_resource resource;

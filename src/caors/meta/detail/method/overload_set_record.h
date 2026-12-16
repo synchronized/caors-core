@@ -26,9 +26,7 @@ public:
   enum class host_access { unspecified, absent, read_only, read_write };
 
   [[nodiscard]] string_name name() const noexcept { return name_; }
-  [[nodiscard]] std::span<const method_record> overloads() const noexcept {
-    return {data_, count_};
-  }
+  [[nodiscard]] std::span<const method_record> methods() const noexcept { return {data_, count_}; }
   [[nodiscard]] const method_record* single() const noexcept {
     return count_ == 1 ? data_ : nullptr;
   }

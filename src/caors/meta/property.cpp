@@ -80,7 +80,7 @@ bool property::writable() const noexcept {
 
 const metadata_set& property::metadata() const noexcept {
   const auto* record = info();
-  return record && record->metadata ? *record->metadata : detail::empty_metadata_set();
+  return record ? record->metadata() : detail::empty_metadata_set();
 }
 
 std::size_t property::offset() const noexcept {
@@ -129,14 +129,14 @@ any_ref property::get_ref(const any_ref& object) const {
   auto* address = detail::member_address(owner_, object, path_);
   if (!address || !valid())
     return {};
-  return detail::any_ref_access::from_erased(get_type(), property_->mutable_data(address));
+  return detail::any_ref_access::from_erased(get_type(), property_->borrow_mutable(address));
 }
 
 const_any_ref property::get_ref(const const_any_ref& object) const {
   const auto* address = detail::member_address(owner_, object, path_);
   if (!address || !valid())
     return {};
-  return detail::any_ref_access::from_erased(get_type(), property_->data(address));
+  return detail::any_ref_access::from_erased(get_type(), property_->borrow_const(address));
 }
 
 const_any_ref property::get_ref_unchecked(const void* object) const {
@@ -147,7 +147,7 @@ const_any_ref property::get_ref_unchecked(const void* object) const {
     const auto* address = static_cast<const unsigned char*>(object) + property_->offset;
     return detail::any_ref_access::from_erased(native, address);
   }
-  return detail::any_ref_access::from_erased(native, property_->data(object));
+  return detail::any_ref_access::from_erased(native, property_->borrow_const(object));
 }
 
 any_ref property::get_ref_unchecked(void* object) const {
@@ -158,7 +158,7 @@ any_ref property::get_ref_unchecked(void* object) const {
     auto* address = static_cast<unsigned char*>(object) + property_->offset;
     return detail::any_ref_access::from_erased(native, address);
   }
-  return detail::any_ref_access::from_erased(native, property_->mutable_data(object));
+  return detail::any_ref_access::from_erased(native, property_->borrow_mutable(object));
 }
 
 const_any_ref property::get_ref() const {
@@ -167,7 +167,7 @@ const_any_ref property::get_ref() const {
     return {};
   }
 
-  return detail::any_ref_access::from_erased(get_type(), property->data(nullptr));
+  return detail::any_ref_access::from_erased(get_type(), property->borrow_const(nullptr));
 }
 
 bool property::try_set_any(const any_ref& object, const any& source,

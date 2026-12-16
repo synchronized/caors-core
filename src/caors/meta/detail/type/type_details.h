@@ -23,8 +23,8 @@ struct type_details {
   explicit type_details(caors::memory_resource* resource)
       : bases(0, caors::allocator<parent_cast_ops>{resource}), metadata(*resource),
         properties(0, caors::allocator<property_record>{resource}),
-        construction_records(empty_signatures, empty_signatures,
-                             caors::allocator<construction_record>{resource}),
+        constructions(empty_signatures, empty_signatures,
+                      caors::allocator<construction_record>{resource}),
         nested_types(0, caors::allocator<nested_type_record>{resource}),
         capabilities(0, caors::allocator<cap::detail::capability_data>{resource}) {}
 
@@ -32,7 +32,7 @@ struct type_details {
   metadata_set metadata;
   caors::vector<property_record> properties{};
   caors::unique_ptr<method_store> methods{};
-  caors::vector<construction_record> construction_records;
+  caors::vector<construction_record> constructions;
   caors::vector<nested_type_record> nested_types{};
   caors::vector<cap::detail::capability_data> capabilities{};
 };

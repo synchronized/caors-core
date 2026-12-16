@@ -56,7 +56,7 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
         return {registration_errc::missing_parent, host.id, host.name, {}, {}, {}, path.base};
       for (const auto& field : owner->properties())
         fields.push_back({path, field.name, owner, &field});
-      for (const auto& group : owner->methods())
+      for (const auto& group : owner->overloads())
         methods.push_back({path, group.name(), owner, &group});
       for (const auto& edge : owner->bases()) {
         auto mark = std::ranges::lower_bound(marks, edge.parent.value(), {}, &visit_mark::id);

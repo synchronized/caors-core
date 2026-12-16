@@ -37,11 +37,11 @@ error type_draft_base::add_base(parent_cast_ops base) {
 }
 
 construction_record& type_draft_base::construction_at(construction_index index) {
-  return pending_->details_->construction_records.at(index);
+  return pending_->details_->constructions.at(index);
 }
 
 result<construction_index> type_draft_base::add_construction(construction_record&& signature) {
-  auto& entries = type_details::ensure(*pending_).construction_records;
+  auto& entries = type_details::ensure(*pending_).constructions;
   for (const auto& entry : entries) {
     if (entry.source_ != signature.source_)
       continue;
@@ -149,7 +149,8 @@ error type_editor::add_capability(cap::detail::capability_data&& binding) {
 }
 
 void type_editor::undo_metadata(string_name property, metadata_entry& entry) noexcept {
-  auto& target = property ? *find_property(property)->metadata : record_.details_->metadata;
+  auto& target =
+      property ? find_property(property)->existing_metadata() : record_.details_->metadata;
   entry = std::move(target.entries_.back());
   target.entries_.pop_back();
 }

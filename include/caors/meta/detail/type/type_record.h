@@ -83,11 +83,11 @@ public:
   [[nodiscard]] bool members_valid() const noexcept;
   /** @brief 在访问注册表前检查完整记录及基类转换。 */
   [[nodiscard]] error validate() const noexcept;
-  [[nodiscard]] std::span<const construction_record> construction_records() const noexcept;
+  [[nodiscard]] std::span<const construction_record> constructions() const noexcept;
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] std::span<const property_record> properties() const noexcept;
   [[nodiscard]] const property_record* find_property(string_name property_name) const noexcept;
-  [[nodiscard]] std::span<const overload_set_record> methods() const noexcept;
+  [[nodiscard]] std::span<const overload_set_record> overloads() const noexcept;
   [[nodiscard]] const overload_set_record* find_overloads(string_name method_name) const noexcept;
   [[nodiscard]] std::span<const nested_type_record> nested_types() const noexcept;
   [[nodiscard]] const nested_type_record* find_nested_type(string_name nested_name) const noexcept;

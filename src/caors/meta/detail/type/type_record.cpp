@@ -87,8 +87,8 @@ bool type_record::members_valid() const noexcept {
   return true;
 }
 
-std::span<const construction_record> type_record::construction_records() const noexcept {
-  return details_ ? std::span<const construction_record>{details_->construction_records}
+std::span<const construction_record> type_record::constructions() const noexcept {
+  return details_ ? std::span<const construction_record>{details_->constructions}
                   : std::span<const construction_record>{};
 }
 
@@ -119,7 +119,7 @@ const property_record* type_record::find_property(caors::string_name property_na
   return nullptr;
 }
 
-std::span<const overload_set_record> type_record::methods() const noexcept {
+std::span<const overload_set_record> type_record::overloads() const noexcept {
   return details_ && details_->methods ? details_->methods->groups()
                                        : std::span<const overload_set_record>{};
 }
@@ -134,7 +134,7 @@ type_record::find_overloads(caors::string_name method_name) const noexcept {
   if (value == nullptr) {
     return nullptr;
   }
-  for (const overload_set_record& overload_set : methods()) {
+  for (const overload_set_record& overload_set : overloads()) {
     if (overload_set.name() == method_name) {
       return &overload_set;
     }
