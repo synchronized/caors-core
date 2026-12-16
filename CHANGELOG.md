@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+## v0.15.0 — 2026-12-16（alpha 源码）
+
 - 内置依赖采用目录级默认值，按需检查父工程指定的版本。自举和依赖缓存共用
   `CAORS_BUILD_CACHE_DIR`、`CAORS_BUILD_OFFLINE` 和 `CAORS_BUILD_LOCK_TIMEOUT`，兼容原有选项。
 - 构建工具迁至 [caors-build v0.1.0](https://github.com/synchronized/caors-build/tree/v0.1.0)，CAORS 仍提供同名安装组件。父工程应先用
