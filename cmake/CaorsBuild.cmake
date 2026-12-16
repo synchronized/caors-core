@@ -16,10 +16,10 @@ include("${CMAKE_CURRENT_LIST_DIR}/caors_dependency_cache.cmake")
 
 # 将带根 CMakeLists.txt 的锁定源码作为子工程引入。OPTIONS 为普通变量名和值的配对。
 function(caors_add_dependency _caors_name)
-  cmake_parse_arguments(PARSE_ARGV 1 dep "" "URL;SHA256;ROOT;OFFLINE;TIMEOUT" "OPTIONS")
-  if(DEFINED dep_UNPARSED_ARGUMENTS OR DEFINED dep_KEYWORDS_MISSING_VALUES OR
-     NOT _caors_name MATCHES "^[A-Za-z0-9_-]+$" OR NOT dep_URL OR NOT dep_SHA256)
-    message(FATAL_ERROR "caors_add_dependency 需要名称、URL 和 SHA256，选项须有值")
+  cmake_parse_arguments(PARSE_ARGV 1 dep "EXACT"
+    "VERSION;VERSION_RANGE;URL;SHA256;ROOT;OFFLINE;TIMEOUT" "OPTIONS")
+  if(DEFINED dep_UNPARSED_ARGUMENTS OR DEFINED dep_KEYWORDS_MISSING_VALUES)
+    message(FATAL_ERROR "caors_add_dependency 参数无效或缺值")
   endif()
   if(NOT DEFINED dep_ROOT)
     set(dep_ROOT "${CMAKE_BINARY_DIR}/_deps/caors-cache")
@@ -50,6 +50,7 @@ function(caors_add_dependency _caors_name)
     string(SHA256 _caors_pair "${_caors_key}=${_caors_value}")
     list(APPEND _caors_pairs "${_caors_pair}")
   endwhile()
+  _caors_select_source("${_caors_name}" dep)
   list(SORT _caors_pairs)
   string(SHA256 _caors_signature "${dep_SHA256};${_caors_pairs}")
   set(_caors_property_name "CAORS_BUILD_DEPENDENCY_${_caors_name}")

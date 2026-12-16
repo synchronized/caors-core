@@ -73,7 +73,8 @@ add_test(NAME caors.cmake.installed_build_consumer
 set_tests_properties(caors.cmake.installed_build_consumer PROPERTIES FIXTURES_REQUIRED caors_build_only)
 
 foreach(case IN ITEMS web_shared unknown_target mixed_sources
-                      dependency_sha dependency_options dependency_odd dependency_duplicate)
+                      dependency_sha dependency_options dependency_odd dependency_duplicate
+                      range_upper range_lower version_exact version_digest version_late version_missing)
   add_test(NAME caors.cmake.reject_${case}
     COMMAND "${CMAKE_COMMAND}"
       "-DCAORS_BUILD_SOURCE=${CAORS_ROOT_DIR}"

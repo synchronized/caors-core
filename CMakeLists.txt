@@ -91,6 +91,7 @@ write_basic_package_version_file(
 install(
   FILES cmake/CaorsBuildConfig.cmake cmake/CaorsBuild.cmake cmake/caors_version.cmake
         cmake/caors_testing.cmake cmake/caors_dependency_cache.cmake
+        cmake/caors_dependency_resolution.cmake
         "${CMAKE_CURRENT_BINARY_DIR}/CaorsBuildConfigVersion.cmake"
   DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/CaorsBuild"
   COMPONENT CaorsBuild

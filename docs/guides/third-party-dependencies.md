@@ -52,6 +52,47 @@ caors_cache_source(dependency_source
 缓存命中时核对完成标记和入口文件。严格验收如需重新解包，应另选干净缓存根并提供已校验的归档。
 可参考[独立消费测试](../../tests/cmake/build_consumer/CMakeLists.txt)。
 
+## 父子工程统一版本
+
+在顶层加载 CaorsBuild 后、进入子目录前，按依赖名称声明本次配置使用的版本。
+名称区分大小写。下面的示例用变量表示宿主已固定的地址和小写 SHA-256。
+
+```cmake
+find_package(CaorsBuild CONFIG REQUIRED)
+caors_declare_dependency(example
+  VERSION 2.1.0 URL "${parent_url}" SHA256 "${parent_sha256}")
+add_subdirectory(child)
+```
+
+声明只记录来源，不下载或构建。子工程可提供独立构建时的默认来源，并声明兼容范围。
+
+```cmake
+caors_add_dependency(example
+  VERSION 2.0.0 VERSION_RANGE "2.0...<3.0"
+  URL "${child_url}" SHA256 "${child_sha256}"
+  OPTIONS EXAMPLE_TESTS OFF)
+caors_resolve_dependency(example PREFIX chosen)
+message(STATUS "example ${chosen_VERSION} from ${chosen_URL} (${chosen_SHA256})")
+```
+
+独立构建选 2.0.0。嵌入上述父工程选 2.1.0，归档地址和摘要一同切换。
+只依赖父工程时，可省略默认版本、地址和摘要。若不需要子工程目标，也可仅取源码。
+
+```cmake
+caors_cache_source(src NAME example VERSION_RANGE "2.0...<3.0"
+  ROOT "${cache_root}" OFFLINE ON TIMEOUT 30 MARKER include/example.h)
+```
+
+- `caors_resolve_dependency`、`caors_cache_source`、`caors_add_dependency` 使用同一选择规则。
+  首次声明或带版本的解析固定来源，直至本次 CMake 配置结束。没有可用来源时需提供 URL 和 SHA256。
+- 版本由一至四段数字组成。单独指定 `VERSION` 默认精确匹配，可显式写 `EXACT`。
+  `VERSION_RANGE` 与 `EXACT` 互斥。`2.0...2.1` 包含两端，`2.0...<2.1` 不含上限。
+  默认版本与选中版本都须满足范围。范围不能用来自动搜索或下载最高版本。
+- 同版本不同摘要、版本不兼容或尝试改锁均在配置时失败。相同内容保留首次选定的地址。
+  离线策略、缓存根、锁超时与构建选项由使用方指定。
+- 未参与版本声明的旧缓存调用仍按摘要独立缓存。一旦有锁定来源，未提供版本的显式摘要也必须与其匹配。
+  仅对使用这些函数的源码请求生效。既有外部目标与已编译安装包仍需各自校验兼容性。
+
 ## 引入 CMake 子工程
 
 宿主已启用第三方库所需语言，且归档的唯一顶层目录含有 `CMakeLists.txt` 时，可用

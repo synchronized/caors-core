@@ -31,6 +31,10 @@ file(WRITE "${root}/input/pkg/fixture.txt" "fixed payload")
 file(WRITE "${root}/input/pkg/CMakeLists.txt" [=[
 cmake_minimum_required(VERSION 3.23)
 project(demo LANGUAGES NONE)
+if(DEFINED FIXTURE_TARGET)
+  add_library(${FIXTURE_TARGET} INTERFACE)
+  return()
+endif()
 if(NOT name STREQUAL "host" OR NOT source MATCHES "sources/demo/")
   message(FATAL_ERROR "依赖封装覆盖了宿主变量")
 endif()
@@ -79,6 +83,17 @@ elseif(CASE STREQUAL "dependency_odd")
 elseif(CASE STREQUAL "dependency_duplicate")
   caors_add_dependency(demo URL invalid://offline SHA256 "${sha}"
     OPTIONS DEMO_TESTS OFF DEMO_TESTS ON)
+endif()
+
+# 同一子目录模拟独立使用和父工程锁定两种情况。缓存中只提供应选中的归档。
+caors_declare_dependency(shared_demo VERSION 2.1.0 URL invalid://parent SHA256 "${sha}")
+caors_declare_dependency(unused VERSION 1.0 URL invalid://unused SHA256 "${sha}")
+foreach(package IN ITEMS standalone_demo shared_demo)
+  file(COPY_FILE "${root}/local.tar.gz" "${root}/archives/${package}-${sha}.tar.gz")
+  add_subdirectory(child "${package}")
+endforeach()
+if(TARGET unused OR EXISTS "${root}/sources/unused")
+  message(FATAL_ERROR "仅声明不应触发依赖准备")
 endif()
 
 function(check_linkage system request expected)
