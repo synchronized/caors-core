@@ -34,7 +34,7 @@ template <typename Record> struct indexed_member : member_path {
 };
 
 using indexed_property = indexed_member<property_record>;
-using indexed_method = indexed_member<overload_set_record>;
+using indexed_method = indexed_member<overloads_record>;
 
 class runtime_index final {
 public:

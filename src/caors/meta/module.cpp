@@ -36,21 +36,18 @@ method_range module::methods() const noexcept {
   return data_ ? method_range{scope_, data_->overloads()} : method_range{};
 }
 
-method module::find_method(caors::string_name name) const {
-  return find_overloads(name).overloads().at(0);
+method module::find_method(caors::string_name name) const { return find_overloads(name).at(0); }
+
+method module::find_method(std::string_view name) const { return find_overloads(name).at(0); }
+
+overloads module::find_overloads(caors::string_name name) const {
+  return data_ ? detail::method_access::make_overloads(data_->find_overloads(name), scope_)
+               : overloads{};
 }
 
-method module::find_method(std::string_view name) const {
-  return find_overloads(name).overloads().at(0);
-}
-
-overload_set module::find_overloads(caors::string_name name) const {
-  return data_ ? detail::method_access::make_set(data_->find_overloads(name), scope_) : overload_set{};
-}
-
-overload_set module::find_overloads(std::string_view name) const {
+overloads module::find_overloads(std::string_view name) const {
   const std::optional<caors::string_name> interned_name = caors::string_name::find(name);
-  return interned_name.has_value() ? find_overloads(*interned_name) : overload_set{};
+  return interned_name.has_value() ? find_overloads(*interned_name) : overloads{};
 }
 
 } // namespace caors::meta

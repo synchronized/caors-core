@@ -572,7 +572,7 @@ if (!built)
 const auto& registry = built.value();
 caors::meta::module game = registry.find_module("game");
 caors::meta::property version_property = game.find_property("version");
-caors::meta::overload_set add_function = game.find_overloads("add");
+caors::meta::overloads add_function = game.find_overloads("add");
 
 if (!version_property.try_set_any(caors::meta::make_any<int>(2)))
   return;
@@ -595,7 +595,7 @@ module 和 class 的边界：
   或重载 `operator()` 的函数对象需要先包装成唯一签名。
 - module 上的 `property::get_any()`、`property::get_any()`、`property::get_ref()`、`property::try_set_any()`
   和 `property::try_set_any()` 不接收对象地址。
-- module 上的 `method::invoke(args)` 和 `overload_set::invoke(args)` 不接收对象地址；成员方法使用
+- module 上的 `method::invoke(args)` 和 `overloads::invoke(args)` 不接收对象地址；成员方法使用
   `invoke(object, args)`。
 - 调用结果统一使用 `meta::invoke_result` 表达，可以区分调用失败、`void` 成功、拥有值返回和引用返回。
 

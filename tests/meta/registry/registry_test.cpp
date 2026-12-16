@@ -34,8 +34,8 @@ static_assert(std::is_nothrow_copy_constructible_v<caors::meta::property>);
 static_assert(std::is_nothrow_move_constructible_v<caors::meta::property>);
 static_assert(std::is_nothrow_copy_constructible_v<caors::meta::method>);
 static_assert(std::is_nothrow_move_constructible_v<caors::meta::method>);
-static_assert(std::is_nothrow_copy_constructible_v<caors::meta::overload_set>);
-static_assert(std::is_nothrow_move_constructible_v<caors::meta::overload_set>);
+static_assert(std::is_nothrow_copy_constructible_v<caors::meta::overloads>);
+static_assert(std::is_nothrow_move_constructible_v<caors::meta::overloads>);
 
 TEST_CASE("meta type - global registry checks parent relationship", "[meta]") {
   caors::meta::registry_builder test_registry_builder;

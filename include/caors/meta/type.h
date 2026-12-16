@@ -31,7 +31,7 @@ class registry;
 class type;
 class property;
 class method;
-class overload_set;
+class overloads;
 class module;
 class construction;
 class construction_range;
@@ -47,7 +47,7 @@ class type_access;
 struct construction_record;
 struct parent_cast_ops;
 struct property_record;
-class overload_set_record;
+class overloads_record;
 struct nested_type_record;
 template <typename Member, typename Record> class member_range;
 
@@ -59,7 +59,7 @@ using base_range = detail::member_range<type, detail::parent_cast_ops>;
 /** @brief 按声明顺序遍历属性的借用视图。 */
 using property_range = detail::member_range<property, detail::property_record>;
 /** @brief 按声明顺序遍历同名方法重载组的借用视图。 */
-using method_range = detail::member_range<overload_set, detail::overload_set_record>;
+using method_range = detail::member_range<overloads, detail::overloads_record>;
 
 /** @brief 按声明顺序遍历本地嵌套类型关系的借用视图。 */
 using nested_type_range = detail::member_range<nested_type, detail::nested_type_record>;
@@ -120,10 +120,10 @@ public:
   [[nodiscard]] method find_method(std::string_view name,
                                    member_search search = member_search::local_only) const;
   /** @brief 返回完整的同名重载组。未命中返回空视图，要求唯一时使用 single()。 */
-  [[nodiscard]] overload_set find_overloads(string_name name,
-                                            member_search search = member_search::local_only) const;
-  [[nodiscard]] overload_set find_overloads(std::string_view name,
-                                            member_search search = member_search::local_only) const;
+  [[nodiscard]] overloads find_overloads(string_name name,
+                                         member_search search = member_search::local_only) const;
+  [[nodiscard]] overloads find_overloads(std::string_view name,
+                                         member_search search = member_search::local_only) const;
   /** @brief 按名同步调用本地成员方法。直接传入位置实参，精确匹配；使用时包含 method.h。 */
   template <cap::access A, typename... Args>
   [[nodiscard]] invoke_result invoke(std::string_view name, basic_any_ref<A> host,

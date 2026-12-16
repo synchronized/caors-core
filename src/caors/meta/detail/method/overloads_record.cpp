@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "overload_set_record.h"
+#include "overloads_record.h"
 
 #include "caors/containers/small_vector.h"
 #include "caors/meta/detail/temporary_memory.h"
@@ -64,7 +64,7 @@ bool preferred(const method_record& left, const method_record& right, std::span<
 } // namespace
 
 template <typename Arg>
-method_resolution overload_set_record::select(std::span<const Arg> args,
+method_resolution overloads_record::select(std::span<const Arg> args,
                                             argument_resolution_options options,
                                             host_access host) const {
   auto host_error = [host](const method_record& method) {
@@ -124,19 +124,19 @@ method_resolution overload_set_record::select(std::span<const Arg> args,
   return {winner, method_match_kind_from_rank(best), invoke_failure_reason::none};
 }
 
-method_resolution overload_set_record::match(std::span<const argument> arguments,
+method_resolution overloads_record::match(std::span<const argument> arguments,
                                            argument_resolution_options options,
                                            host_access host) const {
   return select(arguments, options, host);
 }
 
-method_resolution overload_set_record::match(std::span<const named_argument> arguments,
+method_resolution overloads_record::match(std::span<const named_argument> arguments,
                                            argument_resolution_options options,
                                            host_access host) const {
   return select(arguments, options, host);
 }
 
-invoke_result overload_set_record::invoke(const void* object, bool mutable_object,
+invoke_result overloads_record::invoke(const void* object, bool mutable_object,
                                         std::span<const argument> arguments,
                                         argument_resolution_options options) const {
   const auto host = !object ? host_access::absent
@@ -155,7 +155,7 @@ invoke_result overload_set_record::invoke(const void* object, bool mutable_objec
   return result.method->invoke(object, mutable_object, arguments, options);
 }
 
-invoke_result overload_set_record::invoke(const void* object, bool mutable_object,
+invoke_result overloads_record::invoke(const void* object, bool mutable_object,
                                         std::span<const named_argument> arguments,
                                         argument_resolution_options options) const {
   const auto host = !object ? host_access::absent

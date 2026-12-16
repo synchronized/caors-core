@@ -81,7 +81,7 @@ builder.type<Player>(stable_id, "Player");
 
 借用期间持有对应注册代并保活原生代码，详见[模块边界](../concepts/module-boundary.md)。两个指针节省视图空间，也可能增加一次间接访问，需实测。
 
-类型和模块记录的 `overloads()` 枚举同名重载组，组内的 `methods()` 枚举具体方法。公开句柄仍通过 `methods()` 遍历分组，通过 `find_overloads(name).overloads()` 遍历指定名称的候选。
+类型和模块记录的 `overloads()` 枚举同名重载组，组内的 `methods()` 枚举具体方法。公开句柄仍通过 `methods()` 遍历分组，可直接遍历 `find_overloads(name)` 返回的重载组。
 
 类型、属性、方法和构造记录统一通过 `metadata()` 只读访问注解。普通成员方法通过静态操作表调用，登记参数名、默认值、注解或模块调用目标时才分配 `method_details`。模块函数和闭包由详情持有，模块全局属性只借用变量地址，变量须活过访问。属性的只读借用与可写借用分别检查权限，可写宿主也能请求只读借用。
 

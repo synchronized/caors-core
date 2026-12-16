@@ -289,9 +289,9 @@ inline void register_method_type(caors::meta::registry_builder& registry) {
 
 [[nodiscard]] inline caors::meta::method require_method(const caors::meta::type& type,
                                                         std::string_view name) {
-  auto overload_set = type.find_overloads(name);
-  REQUIRE(overload_set);
-  auto method = overload_set.single();
+  auto group = type.find_overloads(name);
+  REQUIRE(group);
+  auto method = group.single();
   REQUIRE(method);
   return method;
 }

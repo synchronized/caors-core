@@ -17,9 +17,9 @@ void benchmark_method_calls(const caors::meta::registry& registry, std::size_t i
   const auto instance = caors::meta::make_any_ref(type, actor);
   const caors::meta::method sum_method = type.find_overloads("sum").single();
   const caors::meta::method assign_method = type.find_overloads("assign").single();
-  const caors::meta::overload_set select_methods = type.find_overloads("select");
-  const caors::meta::overload_set default_methods = type.find_overloads("add_default");
-  const caors::meta::overload_set conversion_methods = type.find_overloads("take_i64");
+  const caors::meta::overloads select_methods = type.find_overloads("select");
+  const caors::meta::overloads default_methods = type.find_overloads("add_default");
+  const caors::meta::overloads conversion_methods = type.find_overloads("take_i64");
   if (!sum_method || !assign_method || !select_methods || !default_methods || !conversion_methods) {
     std::cerr << "benchmark 方法未注册\n";
     std::exit(EXIT_FAILURE);

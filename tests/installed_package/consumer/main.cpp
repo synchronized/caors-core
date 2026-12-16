@@ -41,7 +41,8 @@
 #include <glm/glm.hpp>
 
 #if __has_include(<caors/meta/detail/overload_set_record.h>) || \
-    __has_include(<caors/meta/detail/method/overload_set_record.h>)
+    __has_include(<caors/meta/detail/method/overload_set_record.h>) || \
+    __has_include(<caors/meta/detail/method/overloads_record.h>)
 #error "重载集记录只应在库内部可见"
 #endif
 #if __has_include(<caors/meta/property_accessor.h>)

@@ -2,9 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "../index/keys.h"
+#include "../method/overloads_record.h"
 #include "../registry/type_store.h"
 #include "caors/meta/cap/owned_object/contract.h"
-#include "../method/overload_set_record.h"
 #include "caors/meta/detail/property/property_record.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/error.h"

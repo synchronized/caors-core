@@ -119,13 +119,12 @@ const property_record* type_record::find_property(caors::string_name property_na
   return nullptr;
 }
 
-std::span<const overload_set_record> type_record::overloads() const noexcept {
+std::span<const overloads_record> type_record::overloads() const noexcept {
   return details_ && details_->methods ? details_->methods->groups()
-                                       : std::span<const overload_set_record>{};
+                                       : std::span<const overloads_record>{};
 }
 
-const overload_set_record*
-type_record::find_overloads(caors::string_name method_name) const noexcept {
+const overloads_record* type_record::find_overloads(caors::string_name method_name) const noexcept {
   if (!method_name) {
     return nullptr;
   }
@@ -134,9 +133,9 @@ type_record::find_overloads(caors::string_name method_name) const noexcept {
   if (value == nullptr) {
     return nullptr;
   }
-  for (const overload_set_record& overload_set : overloads()) {
-    if (overload_set.name() == method_name) {
-      return &overload_set;
+  for (const overloads_record& group : overloads()) {
+    if (group.name() == method_name) {
+      return &group;
     }
   }
 

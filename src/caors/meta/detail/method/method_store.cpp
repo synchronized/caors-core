@@ -19,7 +19,7 @@ result<method_index> method_store::add(method_record method) {
   if (records_.size() >= std::numeric_limits<std::uint32_t>::max())
     return unexpected{error{registration_errc::invalid_argument}};
 
-  auto group = std::ranges::find(groups_, method.name, &overload_set_record::name);
+  auto group = std::ranges::find(groups_, method.name, &overloads_record::name);
   const auto index = static_cast<std::size_t>(group - groups_.begin());
   const auto pos = static_cast<std::uint32_t>(records_.size());
   std::uint32_t tail = 0;

@@ -157,9 +157,9 @@ TEST_CASE("交错的多个重载组按登记顺序归位且保留注解", "[regi
     const auto group = groups.at(i);
     REQUIRE(group.name().view().size() == 1);
     CHECK(group.name().view().front() == static_cast<char>('a' + i));
-    REQUIRE(group.overloads().size() == 2);
+    REQUIRE(group.size() == 2);
     for (std::size_t j = 0; j < 2; ++j) {
-      const auto method = group.overloads().at(j);
+      const auto method = group.at(j);
       CHECK(method.name() == group.name());
       CHECK(method.parameter_count() == j);
       const auto* label = method.metadata().find<int>();
@@ -406,25 +406,25 @@ TEST_CASE("交错重载整理失败可继续编辑并通过原代理添加注解
       auto type = owner.resolve<registration_actor>();
       auto a = type.find_overloads("a");
       auto b = type.find_overloads("b");
-      REQUIRE(a.overloads().size() == 2);
-      REQUIRE(b.overloads().size() == 2);
+      REQUIRE(a.size() == 2);
+      REQUIRE(b.size() == 2);
       CHECK(type.find_method("c"));
       CHECK(type.find_method("d"));
       CHECK_FALSE(a.single());
       CHECK_FALSE(type.find_overloads("missing").single());
-      CHECK(a.overloads().at(0).parameter_count() == 0);
-      CHECK(a.overloads().at(1).parameter_count() == 1);
-      CHECK(b.overloads().at(0).parameter_count() == 1);
-      CHECK(b.overloads().at(1).parameter_count() == 0);
+      CHECK(a.at(0).parameter_count() == 0);
+      CHECK(a.at(1).parameter_count() == 1);
+      CHECK(b.at(0).parameter_count() == 1);
+      CHECK(b.at(1).parameter_count() == 0);
       if (attempt) {
         CHECK(type.find_overloads("extra").single());
         auto check = [](meta::method method, int expected) {
           REQUIRE(method.metadata().find<int>());
           CHECK(*method.metadata().find<int>() == expected);
         };
-        check(a.overloads().at(0), 1);
-        check(a.overloads().at(1), 2);
-        check(b.overloads().at(0), 3);
+        check(a.at(0), 1);
+        check(a.at(1), 2);
+        check(b.at(0), 3);
       }
     }
     CHECK(resource.bytes_in_use == 0);

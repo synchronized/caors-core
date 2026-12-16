@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- Meta 重载组有源码不兼容变化。`meta::overload_set` 改为 `meta::overloads`，`group.overloads()` 改为
+  `group.methods()`。可直接遍历 `group` 或调用 `size()`、`empty()`、`at(i)`。请同步重编译运行库、宿主和插件。
+
 - 模块登记空属性名或空函数名时，错误码从 `invalid_argument` 改为 `invalid_field`，与类型成员登记一致。
   传入空函数指针时立即返回 `invalid_argument`，不登记该函数。重复方法仅在同名且签名相同时返回 `duplicate_method`。
 

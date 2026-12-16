@@ -148,7 +148,7 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
   CHECK(inherited_id.get_owner_type().id() == reflected_actor.id());
 
   CHECK_FALSE(reflected_player.find_overloads("base_score"));
-  const caors::meta::overload_set inherited_base_score =
+  const caors::meta::overloads inherited_base_score =
       reflected_player.find_overloads("base_score", caors::meta::member_search::include_bases);
   REQUIRE(inherited_base_score);
   CHECK(inherited_base_score.single().get_owner_type().id() == reflected_actor.id());

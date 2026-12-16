@@ -21,7 +21,7 @@ struct method_resolution {
 };
 
 /** @brief 同名成员方法的一组重载。 */
-class overload_set_record final {
+class overloads_record final {
 public:
   enum class host_access { unspecified, absent, read_only, read_write };
 

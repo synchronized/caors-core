@@ -22,11 +22,11 @@ public:
 
   [[nodiscard]] string_name name() const noexcept { return name_; }
   [[nodiscard]] std::span<const property_record> properties() const noexcept { return properties_; }
-  [[nodiscard]] std::span<const overload_set_record> overloads() const noexcept {
+  [[nodiscard]] std::span<const overloads_record> overloads() const noexcept {
     return methods_.groups();
   }
   [[nodiscard]] const property_record* find_property(string_name name) const noexcept;
-  [[nodiscard]] const overload_set_record* find_overloads(string_name name) const noexcept;
+  [[nodiscard]] const overloads_record* find_overloads(string_name name) const noexcept;
 
 private:
   friend class caors::meta::module_builder;

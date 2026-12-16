@@ -115,7 +115,7 @@ void benchmark_meta_lookup(const caors::meta::registry& registry, std::size_t it
   {
     CTRACK_NAME("meta.registry.frozen_method_lookup");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::meta::overload_set method = frozen_type.find_overloads(frozen_method_name);
+      const caors::meta::overloads method = frozen_type.find_overloads(frozen_method_name);
       consume(method ? 1U : 0U);
     }
   }

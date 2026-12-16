@@ -162,10 +162,10 @@ auto status = registration.commit();
   按值返回的对象由结果独占，支持在最终地址构造不可移动类型。
 - 按名同步调用本地成员方法可写 `type.invoke("update", host, dt)`；模块函数可写 `module.invoke("distance", a, b)`。成员调用包含 `caors/meta/method.h`，模块调用包含 `caors/meta/module.h`。两者返回 `invoke_result`，使用精确的位置实参匹配。原生实参按目标注册代借用，已有反射借用保留原注册代和权限。
 - 可写右值在选定方法后才允许被消费。只读右值返回参数不匹配。只要传入原生右值或临时拥有值，选中的引用返回方法会在执行前以 `unsupported_return_value` 失败。传入左值或显式借用时，调用方须保证引用结果的来源持续有效。
-- 同名成员方法保存为 `meta::overload_set`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
-  `overload_set::invoke(...)`。
+- 同名成员方法保存为 `meta::overloads`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
+  `overloads::invoke(...)`。
 - 调用校验失败时可查询 `invoke_result::failure_reason()`。启用异常时，原生方法抛出的异常经 `method::invoke` 和重载组的 `invoke` 原样传播。
-- 需要区分匹配失败原因时使用 `overload_set::match(args, options)`。返回的 `method_match_result`
+- 需要区分匹配失败原因时使用 `overloads::match(args, options)`。返回的 `method_match_result`
   可以区分未匹配、精确匹配、转换匹配和歧义匹配；旧 `resolve()` 仍保持只返回唯一匹配方法视图。
 - 反射签名用 `parameter` 表示形参，一次调用提供的值用 `argument` 表示实参。例如，登记 `spawn(int count)` 时用 `parameter_name("count")` 命名形参；调用时用 `narg("count", amount)` 把变量 `amount` 作为命名实参传入。
   默认按位置匹配。启用 `argument_match_options::allow_named_arguments` 后，按已登记的形参名重排实参。
@@ -494,12 +494,12 @@ ref.try_set(9);
 - `capability<meta::cap::set>()` 返回只读视图的绑定结果。
 - `capability<meta::cap::associative>()` 返回只读视图的绑定结果。
 
-### meta::type、meta::property、meta::overload_set 和 meta::method
+### meta::type、meta::property、meta::overloads 和 meta::method
 
-`meta::type`、`meta::property`、`meta::overload_set` 和 `meta::method`
+`meta::type`、`meta::property`、`meta::overloads` 和 `meta::method`
 是外部查询属性和方法信息的推荐入口。`type` 和 `module` 采用相同的查询规则。
 `find_method(name)` 返回按登记顺序的首个 `meta::method`，调用该方法只检查当前签名。
-`find_overloads(name)` 返回完整的 `meta::overload_set`，可用 `single()` 要求唯一，或用 `resolve(args)` 按参数选择。
+`find_overloads(name)` 返回完整的 `meta::overloads`，可用 `single()` 要求唯一，或用 `resolve(args)` 按参数选择。
 直接按名调用时，`type.invoke(name, host, ...)` 和 `module.invoke(name, ...)` 都会在整组中匹配。
 
 ```cpp
@@ -526,7 +526,7 @@ std::array<caors::meta::argument, 1> args{
 take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 ```
 
-`meta::type`、`meta::property`、`meta::overload_set` 和 `meta::method` 借用所属 Registry 的记录。调用方应使注册代所有者覆盖这些视图及其借用结果的使用期。切换注册代后，已有视图继续读取原来的记录。
+`meta::type`、`meta::property`、`meta::overloads` 和 `meta::method` 借用所属 Registry 的记录。调用方应使注册代所有者覆盖这些视图及其借用结果的使用期。切换注册代后，已有视图继续读取原来的记录。
 
 `meta::type` 当前提供：
 
@@ -538,9 +538,9 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
   `meta::member_search::include_bases` 时也查询继承属性。冻结注册表要求有效属性名唯一。
   这里的名称只使用 meta 注册属性名；序列化 schema 的 `serialized_name` 或 legacy name
   不会作为 `find_property()` 别名。
-- `methods()` 返回 `method_range`，每个元素为一个 `overload_set`。同名重载在范围中占一个位置。
+- `methods()` 返回 `method_range`，每个元素为一个 `overloads`。同名重载在范围中占一个位置。
 - `find_method(name, search)` 返回同名组中登记的第一项，未命中时返回无效 `meta::method`。
-- `find_overloads(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overload_set`。
+- `find_overloads(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overloads`。
   `search` 默认只查当前类型；传入 `include_bases` 时查询最近的同名声明。冻结注册表按宿主与名称索引重载组，并保存到声明类型的地址转换路径。
 
 使用属性范围时包含 `caors/meta/property.h`，使用方法范围时包含 `caors/meta/method.h`。
@@ -598,14 +598,16 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
   若方法返回 `const T&` 则返回 `nullptr`。`const invoke_result` 只提供只读指针。
   访问拥有值时须保留结果对象，访问引用时须保持原对象存活。
 
-`meta::overload_set` 当前提供：
+`meta::overloads` 当前提供：
 
 - `valid()`：判断同名方法集合是否有效。
 - `name()`：查询方法名。
-- `overloads()` 返回按登记顺序借用的重载范围；可用范围 for 遍历，用 `.at(i)` 访问时越界返回无效方法。
+- 可直接用 `for (auto method : type.find_overloads("move"))` 按登记顺序遍历，也可用 `methods()` 获取重载范围。
+- `size()`、`empty()` 查询候选数量和空状态。`at(i)` 越界时返回无效方法。未命中的重载组为空。
+- 直接遍历重载组的迭代器可独立于组句柄使用，须保持注册代和原生模块存活。使用 `methods()` 返回的范围时，须同时保持该范围存活。
 - `single()`：只有一个重载时返回该 `meta::method`；存在多个重载时返回无效视图。
   调用方要求名称唯一时可用 `type.find_overloads("update").single()`。需要按实参选择时使用重载组的 `match(args)` 或 `invoke(host, args)`。
-  `overloads().at(0)` 只表示登记顺序中的第一项，不参与参数匹配或歧义检查。
+  `at(0)` 只表示登记顺序中的第一项，不参与参数匹配或歧义检查。
 - `match(args, options)`：返回结构化 `meta::method_match_result`，区分未匹配、精确匹配、转换匹配和歧义匹配。
 - `resolve(args, options)`：按参数列表匹配唯一重载；没有匹配或匹配不唯一时返回无效视图。开启默认参数或
   命名参数后，如果多个重载都能匹配，也会返回无效视图。

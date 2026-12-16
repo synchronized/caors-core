@@ -121,7 +121,7 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
   REQUIRE(type);
 
   const caors::meta::property health = type.find_property("health");
-  const caors::meta::overload_set add_health = type.find_overloads("add_health");
+  const caors::meta::overloads add_health = type.find_overloads("add_health");
   REQUIRE(health);
   REQUIRE(add_health);
 

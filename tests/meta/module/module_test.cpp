@@ -58,9 +58,9 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
   CHECK_FALSE(limit.try_set_any(caors::meta::make_any<int>(12)));
   CHECK(module_test_limit == 99);
 
-  const caors::meta::overload_set add = module.find_overloads("add");
+  const caors::meta::overloads add = module.find_overloads("add");
   REQUIRE(add);
-  CHECK(add.overloads().size() == 1);
+  CHECK(add.size() == 1);
   const caors::meta::method add_method = add.single();
   REQUIRE(add_method);
   CHECK_FALSE(add_method.get_owner_type());
@@ -251,7 +251,7 @@ TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册
   const auto methods = game.methods();
   REQUIRE(methods.size() == 2);
   CHECK(methods.at(0).name() == "add");
-  CHECK(methods.at(0).overloads().size() == 2);
+  CHECK(methods.at(0).size() == 2);
   const auto add_name = caors::string_name::intern("add");
   const meta::method first = game.find_method(add_name);
   REQUIRE(first);
@@ -259,10 +259,10 @@ TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册
   CHECK(game.find_method("add").parameter_count() == 2);
   CHECK_FALSE(game.find_method("ignored"));
   CHECK_FALSE(game.find_method(caors::string_name{}));
-  CHECK(game.find_overloads(add_name).overloads().size() == 2);
+  CHECK(game.find_overloads(add_name).size() == 2);
   CHECK_FALSE(game.find_overloads("add").single());
-  CHECK(methods.at(0).overloads().at(0).parameter_count() == 2);
-  CHECK(methods.at(0).overloads().at(1).parameter_count() == 1);
+  CHECK(methods.at(0).at(0).parameter_count() == 2);
+  CHECK(methods.at(0).at(1).parameter_count() == 1);
   const auto sum = game.invoke("add", 3, 4);
   const auto identity = game.invoke("add", 11);
   REQUIRE(sum.try_cast<const int>());
@@ -270,7 +270,7 @@ TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册
   CHECK(*sum.try_cast<const int>() == 7);
   CHECK(*identity.try_cast<const int>() == 11);
   CHECK(methods.at(1).name() == "identity");
-  CHECK(methods.at(1).overloads().size() == 1);
+  CHECK(methods.at(1).size() == 1);
   CHECK_FALSE(game.find_property("invalid"));
   CHECK_FALSE(game.find_overloads("ignored"));
   const auto empty = registry.find_module("empty");
