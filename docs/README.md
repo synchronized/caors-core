@@ -10,6 +10,7 @@
 
 - 初次接入：[构建安装](guides/build.md) → [运行示例](../examples/README.md) →
   [模块参考](reference/README.md) → [稳定性政策](reference/api-stability.md)。
+- 从 v0.14.0 升级请核对 [v0.15.0 构建工具和离线缓存变化](versions/v0.15.0.md)。
 - 从 v0.13.0 迁移到 v0.14.0 请先阅读[版本范围与迁移步骤](versions/v0.14.0.md)。
 - 从 v0.12.0 迁移到 v0.13.0 请参阅[v0.12.0 升级指南](guides/upgrade-from-v0-12.md)。
 - 升级现有游戏或插件可查阅[v0.10.0 至 v0.11 的 Jobs 升级指南](guides/upgrade-v0-11.md)或[v0.9.0 至 v0.10 的迁移对照](guides/upgrade-v0-10.md)。
