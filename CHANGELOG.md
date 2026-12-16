@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- Meta 删除仅按 ID 登记基类的 `.base(type_id)`。原生继承请将 `.base(type_id_of<Actor>())` 改为
+  `.base<Actor>()`，确保登记时生成只读和可写的向上转换。
+
 - Meta 缺少基类的登记错误从 `registration_errc::missing_parent` 改为 `registration_errc::missing_base`，
   数值仍为 15，错误消息改为 `missing base`。使用旧枚举名的代码需同步更新。
 

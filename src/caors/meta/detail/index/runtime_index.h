@@ -21,7 +21,6 @@ struct member_path {
   type_id host;
   std::size_t path_start;
   std::size_t depth;
-  bool castable;
 };
 
 struct indexed_base : member_path {
@@ -50,8 +49,6 @@ public:
   const indexed_property* find_property(type_id host, string_name name) const;
   const indexed_method* find_overloads(type_id host, string_name name) const;
   template <typename T> T* upcast(const member_path& path, T* address) const {
-    if (!path.castable)
-      return nullptr;
     for (const auto& edge : std::span{member_casts}.subspan(path.path_start, path.depth)) {
       if constexpr (std::is_const_v<T>)
         address = edge.const_upcast(address);

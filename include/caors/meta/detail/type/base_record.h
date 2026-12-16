@@ -8,16 +8,12 @@
 
 namespace caors::meta::detail {
 
-/** @brief 一条直接基类声明。仅按 ID 登记时，两种转换入口均为空。 */
+/** @brief 直接基类声明必须同时提供只读和可写的地址转换。 */
 struct base_record {
   type_id base{};
   base_cast_ops cast{};
 
-  [[nodiscard]] constexpr bool valid() const noexcept {
-    return base && ((!cast.const_upcast && !cast.mutable_upcast) || cast.valid());
-  }
-
-  [[nodiscard]] constexpr bool castable() const noexcept { return base && cast.valid(); }
+  [[nodiscard]] constexpr bool valid() const noexcept { return base && cast.valid(); }
 };
 
 } // namespace caors::meta::detail

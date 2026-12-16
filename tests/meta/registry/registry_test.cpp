@@ -42,7 +42,7 @@ TEST_CASE("meta type - global registry checks parent relationship", "[meta]") {
   REQUIRE(test_registry_builder.type<relation_parent_type>("caors.test.type.relation_parent")
               .commit() == caors::error{});
   REQUIRE(test_registry_builder.type<relation_child_type>("caors.test.type.relation_child")
-              .base(caors::type_id_of<relation_parent_type>())
+              .base<relation_parent_type>()
               .commit() == caors::error{});
   const auto test_registry_owner = test_registry_builder.build().value();
   const auto& test_registry = *test_registry_owner;
@@ -141,12 +141,13 @@ TEST_CASE("meta type - global registry reports registration errors", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   caors::meta::registry_builder missing;
   REQUIRE(missing.type<error_child_type>("caors.test.type.missing_base_child")
-              .base(caors::type_id{std::numeric_limits<std::uint64_t>::max()})
+              .base<error_parent_type>()
               .commit()
               .ok());
   auto failed = missing.build();
   REQUIRE_FALSE(failed);
   CHECK(failed.error().cause == caors::meta::registration_errc::missing_base);
+  CHECK(failed.error().related == caors::type_id_of<error_parent_type>());
 
   REQUIRE(test_registry_builder.type<error_parent_type>("caors.test.type.error_parent").commit() ==
           caors::error{});

@@ -77,13 +77,6 @@ public:
   }
   [[nodiscard]] error status() const noexcept { return status_; }
 
-  /** @brief 声明逻辑基类，仅提供身份关系。安全地址转换请使用 base<Base>()。 */
-  type_draft& base(type_id id) {
-    if (can_edit())
-      status_ = add_base({id});
-    return *this;
-  }
-
   /** @brief 允许先提交嵌套关系，build 时检查目标是否存在。 */
   template <typename Nested> type_draft& nested(std::string_view name) {
     return nested(name, type_id_of<Nested>());

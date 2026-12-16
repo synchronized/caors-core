@@ -48,7 +48,7 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
     if (host.bases().empty())
       continue;
     const auto first = paths.size();
-    paths.push_back({{host.id, casts.size(), 0, true}, host.id});
+    paths.push_back({{host.id, casts.size(), 0}, host.id});
     for (auto i = first; i < paths.size(); ++i) {
       const auto path = paths[i];
       const auto* owner = types.find(path.base);
@@ -65,11 +65,6 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
         if (edge.base == host.id || mark->host == host.id)
           return {registration_errc::inconsistent_type, host.id, host.name, {}, {}, {}, edge.base};
         mark->host = host.id;
-        // 逻辑继承保留身份和深度，后续原生边也无法恢复整条路径的地址转换能力。
-        if (!path.castable || !edge.castable()) {
-          paths.push_back({{host.id, 0, path.depth + 1, false}, edge.base});
-          continue;
-        }
         // 单链直接延长转换序列；分叉时只复制共享前缀，新路径继续按派生到基类的顺序执行。
         auto start = path.path_start;
         if (start + path.depth != casts.size()) {
@@ -80,7 +75,7 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
           }
         }
         casts.push_back(edge.cast);
-        paths.push_back({{host.id, start, path.depth + 1, true}, edge.base});
+        paths.push_back({{host.id, start, path.depth + 1}, edge.base});
       }
     }
   }

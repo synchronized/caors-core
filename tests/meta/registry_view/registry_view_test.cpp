@@ -463,10 +463,6 @@ TEST_CASE("冻结拒绝同一祖先的多条反射路径，包括虚菱形", "[m
   };
   SECTION("普通菱形") { register_diamond.operator()<left, right, diamond>(); }
   SECTION("虚菱形") { register_diamond.operator()<vleft, vright, vdiamond>(); }
-  SECTION("同一基类不能分别按身份和原生转换重复登记") {
-    CHECK(builder.type<left>().base(caors::type_id_of<root>()).base<root>().commit() ==
-          meta::registration_errc::duplicate_component);
-  }
   SECTION("重复直接基类在登记时拒绝") {
     CHECK(builder.type<left>().base<root>().base<root>().commit() ==
           meta::registration_errc::duplicate_component);

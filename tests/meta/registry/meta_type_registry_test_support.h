@@ -9,7 +9,6 @@
 #include <catch2/catch_all.hpp>
 
 #include <cstdint>
-#include <limits>
 
 namespace caors::tests::meta_type_registry {
 

@@ -51,8 +51,6 @@ template <typename Ref> struct property_location {
 } // namespace
 
 result<property_permissions> property::permissions() const noexcept {
-  if (path_ && !path_->castable)
-    return unexpected{error{registration_errc::invalid_type}};
   const auto native = get_type();
   const auto* registry = detail::type_access::registry_of(owner_);
   if (!registry || !native || detail::type_access::registry_of(native) != registry ||
