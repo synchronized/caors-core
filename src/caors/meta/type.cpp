@@ -90,7 +90,7 @@ property type::find_property(caors::string_name property_name, member_search sea
   const auto* data = detail::type_access::registered_record_of(*this);
   if (!data)
     return {};
-  if (const auto* field = data->find_property_ptr(property_name))
+  if (const auto* field = data->find_property(property_name))
     return detail::property_access::make(field, *this);
   if (search == member_search::local_only || data->bases().empty())
     return {};
@@ -144,7 +144,7 @@ overload_set type::find_overloads(caors::string_name method_name, member_search 
                  : overload_set{};
   }
   const auto* data = detail::type_access::registered_record_of(*this);
-  return data ? detail::method_access::make_set(data->find_overloads_ptr(method_name), *this)
+  return data ? detail::method_access::make_set(data->find_overloads(method_name), *this)
               : overload_set{};
 }
 
@@ -175,7 +175,7 @@ type type::find_nested(caors::string_name nested_name) const {
 
   const detail::type_record* data = detail::type_access::registered_record_of(*this);
   const detail::nested_type_record* nested_type =
-      data != nullptr ? data->find_nested_type_ptr(nested_name) : nullptr;
+      data != nullptr ? data->find_nested_type(nested_name) : nullptr;
   return nested_type != nullptr ? registry_->find_type(nested_type->nested_type) : type{};
 }
 

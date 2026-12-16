@@ -98,8 +98,7 @@ std::span<const property_record> type_record::properties() const noexcept {
                   : std::span<const property_record>{};
 }
 
-const property_record*
-type_record::find_property_ptr(caors::string_name property_name) const noexcept {
+const property_record* type_record::find_property(caors::string_name property_name) const noexcept {
   if (!property_name) {
     return nullptr;
   }
@@ -123,7 +122,7 @@ std::span<const overload_set_record> type_record::methods() const noexcept {
 }
 
 const overload_set_record*
-type_record::find_overloads_ptr(caors::string_name method_name) const noexcept {
+type_record::find_overloads(caors::string_name method_name) const noexcept {
   if (!method_name) {
     return nullptr;
   }
@@ -147,7 +146,7 @@ std::span<const nested_type_record> type_record::nested_types() const noexcept {
 }
 
 const nested_type_record*
-type_record::find_nested_type_ptr(caors::string_name nested_name) const noexcept {
+type_record::find_nested_type(caors::string_name nested_name) const noexcept {
   if (!nested_name) {
     return nullptr;
   }

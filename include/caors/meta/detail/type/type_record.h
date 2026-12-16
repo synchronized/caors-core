@@ -89,12 +89,11 @@ public:
   [[nodiscard]] std::span<const construction_record> construction_records() const noexcept;
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] std::span<const property_record> properties() const noexcept;
-  [[nodiscard]] const property_record* find_property_ptr(string_name property_name) const noexcept;
+  [[nodiscard]] const property_record* find_property(string_name property_name) const noexcept;
   [[nodiscard]] std::span<const overload_set_record> methods() const noexcept;
-  [[nodiscard]] const overload_set_record* find_overloads_ptr(string_name method_name) const noexcept;
+  [[nodiscard]] const overload_set_record* find_overloads(string_name method_name) const noexcept;
   [[nodiscard]] std::span<const nested_type_record> nested_types() const noexcept;
-  [[nodiscard]] const nested_type_record*
-  find_nested_type_ptr(string_name nested_name) const noexcept;
+  [[nodiscard]] const nested_type_record* find_nested_type(string_name nested_name) const noexcept;
   [[nodiscard]] bool contains_nested_type(type_id nested_id) const noexcept;
   [[nodiscard]] const void* find_capability(type_id key) const noexcept;
   [[nodiscard]] bool contains_capability(type_id key) const noexcept;

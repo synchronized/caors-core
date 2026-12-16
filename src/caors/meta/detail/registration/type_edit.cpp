@@ -94,7 +94,7 @@ property_record& type_record::property_at(std::size_t index) {
 result<std::size_t> type_record::add_property(property_record property) {
   if (!property.valid())
     return unexpected{error{registration_errc::invalid_field}};
-  if (find_property_ptr(property.name))
+  if (find_property(property.name))
     return unexpected{error{registration_errc::duplicate_field}};
   auto& entries = ensure_details().properties;
   entries.push_back(std::move(property));
@@ -119,7 +119,7 @@ error type_record::add_nested_type(nested_type_record nested_type) {
     return {registration_errc::invalid_type};
   }
 
-  if (find_nested_type_ptr(nested_type.name) != nullptr) {
+  if (find_nested_type(nested_type.name) != nullptr) {
     return {registration_errc::duplicate_name};
   }
 
