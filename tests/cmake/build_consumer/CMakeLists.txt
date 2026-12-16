@@ -28,6 +28,18 @@ endif()
 set(root "${CMAKE_CURRENT_BINARY_DIR}/source-fixture")
 file(MAKE_DIRECTORY "${root}/input/pkg" "${root}/archives")
 file(WRITE "${root}/input/pkg/fixture.txt" "fixed payload")
+file(WRITE "${root}/input/pkg/CMakeLists.txt" [=[
+cmake_minimum_required(VERSION 3.23)
+project(demo LANGUAGES NONE)
+if(NOT name STREQUAL "host" OR NOT source MATCHES "sources/demo/")
+  message(FATAL_ERROR "依赖封装覆盖了宿主变量")
+endif()
+option(DEMO_TESTS "测试选项" ON)
+if(DEMO_TESTS OR NOT DEMO_MODE STREQUAL "local value")
+  message(FATAL_ERROR "未应用子工程选项")
+endif()
+add_library(demo INTERFACE)
+]=])
 execute_process(COMMAND "${CMAKE_COMMAND}" -E tar cfz "${root}/local.tar.gz" --format=gnutar pkg
                 WORKING_DIRECTORY "${root}/input" COMMAND_ERROR_IS_FATAL ANY)
 file(SHA256 "${root}/local.tar.gz" sha)
@@ -37,6 +49,36 @@ caors_cache_source(source NAME demo URL "invalid://offline" SHA256 "${sha}"
 file(READ "${source}/fixture.txt" payload)
 if(NOT payload STREQUAL "fixed payload")
   message(FATAL_ERROR "独立宿主没有取得指定归档")
+endif()
+
+# 同名同配置只加入一次，选项顺序和源码镜像地址不影响复用。
+set(name host)
+set(DEMO_TESTS ON)
+caors_add_dependency(demo URL invalid://offline SHA256 "${sha}" ROOT "${root}" OFFLINE ON
+  TIMEOUT 0 OPTIONS DEMO_TESTS OFF DEMO_MODE "local value")
+caors_add_dependency(demo URL invalid://mirror SHA256 "${sha}"
+  OPTIONS DEMO_MODE "local value" DEMO_TESTS OFF)
+if(NOT TARGET demo OR NOT DEMO_TESTS OR DEFINED DEMO_MODE OR DEFINED CACHE{DEMO_TESTS})
+  message(FATAL_ERROR "子工程目标缺失或宿主选项被修改")
+endif()
+get_target_property(binary demo BINARY_DIR)
+get_directory_property(excluded DIRECTORY "${binary}" EXCLUDE_FROM_ALL)
+if(NOT excluded OR NOT binary STREQUAL "${CMAKE_CURRENT_BINARY_DIR}/_deps/demo-build")
+  message(FATAL_ERROR "第三方构建目录或默认构建范围错误")
+endif()
+
+if(CASE STREQUAL "dependency_sha")
+  string(REPEAT "0" 64 other)
+  caors_add_dependency(demo URL invalid://offline SHA256 "${other}"
+    OPTIONS DEMO_TESTS OFF DEMO_MODE "local value")
+elseif(CASE STREQUAL "dependency_options")
+  caors_add_dependency(demo URL invalid://offline SHA256 "${sha}"
+    OPTIONS DEMO_TESTS ON DEMO_MODE "local value")
+elseif(CASE STREQUAL "dependency_odd")
+  caors_add_dependency(demo URL invalid://offline SHA256 "${sha}" OPTIONS DEMO_TESTS)
+elseif(CASE STREQUAL "dependency_duplicate")
+  caors_add_dependency(demo URL invalid://offline SHA256 "${sha}"
+    OPTIONS DEMO_TESTS OFF DEMO_TESTS ON)
 endif()
 
 function(check_linkage system request expected)

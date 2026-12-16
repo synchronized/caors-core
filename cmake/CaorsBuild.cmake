@@ -14,6 +14,66 @@ endfunction()
 _caors_check_build_origin()
 include("${CMAKE_CURRENT_LIST_DIR}/caors_dependency_cache.cmake")
 
+# 将带根 CMakeLists.txt 的锁定源码作为子工程引入。OPTIONS 为普通变量名和值的配对。
+function(caors_add_dependency _caors_name)
+  cmake_parse_arguments(PARSE_ARGV 1 dep "" "URL;SHA256;ROOT;OFFLINE;TIMEOUT" "OPTIONS")
+  if(DEFINED dep_UNPARSED_ARGUMENTS OR DEFINED dep_KEYWORDS_MISSING_VALUES OR
+     NOT _caors_name MATCHES "^[A-Za-z0-9_-]+$" OR NOT dep_URL OR NOT dep_SHA256)
+    message(FATAL_ERROR "caors_add_dependency 需要名称、URL 和 SHA256，选项须有值")
+  endif()
+  if(NOT DEFINED dep_ROOT)
+    set(dep_ROOT "${CMAKE_BINARY_DIR}/_deps/caors-cache")
+  endif()
+  if(NOT DEFINED dep_OFFLINE)
+    set(dep_OFFLINE OFF)
+  endif()
+  if(NOT DEFINED dep_TIMEOUT)
+    set(dep_TIMEOUT 300)
+  endif()
+
+  # 选项顺序不影响复用。逐对摘要避免值中的分隔符造成歧义。
+  set(_caors_keys "")
+  set(_caors_pairs "")
+  while(DEFINED dep_OPTIONS AND NOT "${dep_OPTIONS}" STREQUAL "")
+    list(LENGTH dep_OPTIONS _caors_count)
+    if(_caors_count LESS 2)
+      message(FATAL_ERROR "${_caors_name}: OPTIONS 需要成对的变量名和值")
+    endif()
+    list(POP_FRONT dep_OPTIONS _caors_key _caors_value)
+    if(NOT _caors_key MATCHES "^[A-Za-z_][A-Za-z0-9_]*$"
+       OR _caors_key MATCHES "^(_caors_|CMAKE_|ARG[CVN])"
+       OR _caors_key IN_LIST _caors_keys)
+      message(FATAL_ERROR "${_caors_name}: OPTIONS 变量名无效或重复：${_caors_key}")
+    endif()
+    list(APPEND _caors_keys "${_caors_key}")
+    set(_caors_option_${_caors_key} "${_caors_value}")
+    string(SHA256 _caors_pair "${_caors_key}=${_caors_value}")
+    list(APPEND _caors_pairs "${_caors_pair}")
+  endwhile()
+  list(SORT _caors_pairs)
+  string(SHA256 _caors_signature "${dep_SHA256};${_caors_pairs}")
+  set(_caors_property_name "CAORS_BUILD_DEPENDENCY_${_caors_name}")
+  get_property(_caors_previous GLOBAL PROPERTY "${_caors_property_name}")
+  if(_caors_previous)
+    if(NOT _caors_previous STREQUAL _caors_signature)
+      message(FATAL_ERROR "${_caors_name}: caors_add_dependency 同名依赖的 SHA256 或 OPTIONS 冲突")
+    endif()
+    return()
+  endif()
+
+  caors_cache_source(_caors_source NAME "${_caors_name}"
+    URL "${dep_URL}" SHA256 "${dep_SHA256}"
+    MARKER CMakeLists.txt ROOT "${dep_ROOT}" OFFLINE "${dep_OFFLINE}" TIMEOUT "${dep_TIMEOUT}")
+  set_property(GLOBAL PROPERTY "${_caors_property_name}" "${_caors_signature}")
+  # 最后才设置普通变量，保留宿主的值和缓存。旧项目的 option() 默认遵循 CMP0077。
+  set(_caors_binary "${CMAKE_CURRENT_BINARY_DIR}/_deps/${_caors_name}-build")
+  set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+  foreach(_caors_key IN LISTS _caors_keys)
+    set(${_caors_key} "${_caors_option_${_caors_key}}")
+  endforeach()
+  add_subdirectory("${_caors_source}" "${_caors_binary}" EXCLUDE_FROM_ALL)
+endfunction()
+
 # 输出目标与宿主平台，保留苹果多架构列表。
 function(caors_detect_platform)
   cmake_parse_arguments(PARSE_ARGV 0 arg "" "PREFIX" "")

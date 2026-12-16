@@ -52,6 +52,32 @@ caors_cache_source(dependency_source
 缓存命中时核对完成标记和入口文件。严格验收如需重新解包，应另选干净缓存根并提供已校验的归档。
 可参考[独立消费测试](../../tests/cmake/build_consumer/CMakeLists.txt)。
 
+## 引入 CMake 子工程
+
+宿主已启用第三方库所需语言，且归档的唯一顶层目录含有 `CMakeLists.txt` 时，可用
+`caors_add_dependency`。下面假定宿主已固定 libuv 的下载地址和小写 SHA-256，且已创建 `app`。
+
+```cmake
+find_package(CaorsBuild CONFIG REQUIRED)
+caors_add_dependency(libuv
+  URL "${libuv_url}" SHA256 "${libuv_sha256}"
+  ROOT "${PROJECT_SOURCE_DIR}/vendor/cache" OFFLINE OFF TIMEOUT 300
+  OPTIONS LIBUV_BUILD_SHARED OFF LIBUV_BUILD_TESTS OFF LIBUV_BUILD_BENCH OFF)
+target_link_libraries(app PRIVATE uv_a)
+```
+
+- 仅名称、`URL`、`SHA256` 必填。名称使用字母、数字、下划线或连字符。
+  默认缓存根为 `${CMAKE_BINARY_DIR}/_deps/caors-cache`，允许下载，锁等待 300 秒。
+  传入绝对 `ROOT` 可跨构建目录复用源码。离线构建显式传 `OFFLINE ON` 并预填缓存。
+- 通过 `add_subdirectory(... EXCLUDE_FROM_ALL)` 引入上游目标，构建目录为首次调用处的
+  `${CMAKE_CURRENT_BINARY_DIR}/_deps/<名称>-build`。宿主负责链接上游目标和安排安装。
+- `OPTIONS` 按变量名、值成对传入。使用子工程普通变量并默认启用 CMP0077，封装本身不写宿主缓存。
+  选项名使用普通标识符，避开 CMake 参数变量、`CMAKE_` 与 `_caors_` 前缀和接口关键字。
+  上游显式改写缓存、强制覆盖选项或写入源码的项目需单独适配。
+- 同一次配置中，首次调用决定来源与构建目录。同名且摘要和显式选项相同的请求复用已有目标，
+  选项顺序无关。摘要或显式选项冲突会终止配置。调用方应统一从父工程指定影响构建的其他变量。
+- 仅需源码、需要自定义入口或手工组装目标时，继续使用 `caors_cache_source`。
+
 ## 配置与布局
 
 | 选项 | 默认值 | 含义 |
