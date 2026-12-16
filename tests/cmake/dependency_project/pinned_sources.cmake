@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+# 只验证配置与路径选择。用最小归档模拟较新版本，不下载或编译上游代码。
+set(CAORS_DEPENDENCY_SOURCE_CACHE_DIR "${CMAKE_CURRENT_BINARY_DIR}/pinned" CACHE PATH "" FORCE)
+function(pin_fixture package version output)
+  string(TOLOWER "${package}" name)
+  set(root "${CAORS_DEPENDENCY_SOURCE_CACHE_DIR}")
+  set(input "${root}/input/${name}")
+  file(MAKE_DIRECTORY "${root}/archives" "${input}/pkg")
+  foreach(path IN LISTS ARGN)
+    file(WRITE "${input}/pkg/${path}" "// ${package} ${version}")
+  endforeach()
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E tar cfz "${input}/pkg.tar.gz" --format=gnutar pkg
+    WORKING_DIRECTORY "${input}" COMMAND_ERROR_IS_FATAL ANY)
+  file(SHA256 "${input}/pkg.tar.gz" digest)
+  file(COPY_FILE "${input}/pkg.tar.gz" "${root}/archives/${name}-${digest}.tar.gz")
+  caors_declare_dependency("${package}" VERSION "${version}" URL invalid://host SHA256 "${digest}")
+  set(${output} "${root}/sources/${name}/${digest}" PARENT_SCOPE)
+endfunction()
+
+pin_fixture(Catch2 3.16.0 catch_dir extras/catch_amalgamated.cpp extras/catch_amalgamated.hpp LICENSE.txt)
+pin_fixture(ctrack 1.2.0 ctrack_dir include/ctrack.hpp LICENSE)

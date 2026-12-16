@@ -3,6 +3,9 @@
 
 cmake_minimum_required(VERSION 3.23)
 # 不能把无关的编译器探测失败、路径错误或超时判为依赖拒绝。
+set(pinned_mismatch "Catch2_VERSION")
+set(pinned_major "VERSION_RANGE")
+set(glm_pinned "需要精确[ \r\n\t]+VERSION")
 set(base_only "Catch2::Catch2WithMain")
 set(incompatible "Catch2_VERSION")
 set(unknown "Catch2_VERSION")

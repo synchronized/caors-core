@@ -4,7 +4,7 @@
 # 第三方依赖与源码缓存
 
 本页维护 CAORS C++ 公共依赖和开发依赖的获取、复用、离线、并发和缓存恢复规则。
-版本、上游提交、下载地址、SHA-256、入口和许可证标识唯一维护在
+默认版本、可接受范围、上游提交、下载地址、SHA-256、入口和许可证标识唯一维护在
 [依赖清单](../../cmake/caors_dependency_catalog.cmake)，目标组装在 [vendor](../../vendor/CMakeLists.txt)。
 
 浏览器测试驱动独立使用 tests/web/package.json 与 package-lock.json 锁定，不进入 CMake 源码缓存或安装包；
@@ -23,6 +23,22 @@ Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安
 不完整、未知或不匹配的版本会失败，不以下载另一份同名目标掩盖冲突。
 关闭测试（含 BUILD_TESTING）或基准后会跳过对应的开发依赖。
 
+### 在父工程锁定 CAORS 的依赖
+
+在父工程先加载同一来源的 CaorsBuild，再于 `add_subdirectory` 前调用
+[`caors_declare_dependency`](#父子工程统一版本)。名称区分大小写，按下表填写。
+
+| 名称 | 父工程可选版本 | 生效条件 |
+| --- | --- | --- |
+| `glm` | 精确匹配清单版本，保持公共数学头和安装包一致 | 配置 CAORS 时 |
+| `Catch2` | 不低于清单版本，低于下一个主版本 | 同时启用 CAORS 测试和 BUILD_TESTING |
+| `ctrack` | 不低于清单版本，低于下一个主版本 | 启用基准 |
+
+未预先声明时仍选清单固定版本。范围只用于检查父工程显式选择的版本，不能保证范围内所有上游版本均已验证。
+替换开发依赖时应验证所选归档仍提供下述入口、许可证和所需 API，并实际构建相应目标。
+父工程已提供目标时仍须提供与选定版本一致的版本变量。使用 Config 包时精确查找选定版本。
+这两种路径不下载归档，源码摘要不用于验证外部目标或包的文件内容。
+
 缓存 Catch2 使用上游聚合源，并在当前 build/vendor/catch2-compat 生成 catch2/catch_all.hpp
 适配头；不复制或改写共享源码。ctrack 继续使用单头目标与 CTRACK_DISABLE_EXECUTION_POLICY，
 不运行其上游 CMake 项目，不引入可选 TBB、示例或测试。第三方目标不套用 CAORS 的警告即错误策略。
@@ -30,7 +46,7 @@ Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安
 ## 依赖来源
 
 `CAORS_GLM_PROVIDER`、`CAORS_CATCH2_PROVIDER` 和 `CAORS_CTRACK_PROVIDER` 分别选择
-`SOURCE`（默认，使用固定归档）或 `PACKAGE`（查找精确版本的 Config 包）。示例命令
+`SOURCE`（默认，使用选定的归档）或 `PACKAGE`（查找精确版本的 Config 包）。示例命令
 `cmake -S . -B build/local -DCAORS_GLM_PROVIDER=PACKAGE` 使用宿主提供的 GLM 包。
 
 已有父目标时先核验该目标，禁用的开发依赖不解析。包缺失、版本不明或没有提供所需目标时停止配置，
@@ -48,6 +64,9 @@ caors_cache_source(dependency_source
   NAME "${name}" URL "${url}" SHA256 "${sha256}" MARKER "${entry}"
   ROOT "${cache_root}" OFFLINE ON TIMEOUT 30)
 ```
+
+可选的 `CACHE_NAME` 仅改变缓存路径和锁使用的名称，默认与 `NAME` 相同。
+例如 CAORS 按 `NAME Catch2` 选择版本，使用 `CACHE_NAME catch2` 复用已有小写归档。
 
 缓存命中时核对完成标记和入口文件。严格验收如需重新解包，应另选干净缓存根并提供已校验的归档。
 可参考[独立消费测试](../../tests/cmake/build_consumer/CMakeLists.txt)。

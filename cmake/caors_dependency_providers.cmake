@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+include(caors_dependency_catalog)
+# 在 CAORS 根目录查找，使包的目录级导入目标同时对 vendor、tests 和 benchmarks 可见。
+# 只在依赖实际启用时解析。父工程已有任一相关目标时，后续必须核对完整性与版本。
+function(caors_select_provider package key)
+  set(option_name "CAORS_${key}_PROVIDER")
+  if(DEFINED ${option_name})
+    set(provider "${${option_name}}")
+  else()
+    set(provider SOURCE)
+  endif()
+  if(NOT provider MATCHES "^(PACKAGE|SOURCE)$")
+    message(FATAL_ERROR "${option_name} 必须为 PACKAGE 或 SOURCE")
+  endif()
+  # 三种来源使用同一选定版本。开发依赖允许兼容范围，公开头依赖 GLM 保持精确匹配。
+  set(constraint EXACT)
+  if(key STREQUAL "CATCH2" OR key STREQUAL "CTRACK")
+    set(constraint VERSION_RANGE "${CAORS_${key}_VERSION_RANGE}")
+  endif()
+  caors_resolve_dependency("${package}" PREFIX selected
+    VERSION "${CAORS_${key}_VERSION}" ${constraint}
+    URL "${CAORS_${key}_URL}" SHA256 "${CAORS_${key}_SHA256}")
+  set(CAORS_SELECTED_${key}_VERSION "${selected_VERSION}" PARENT_SCOPE)
+  foreach(candidate IN LISTS ARGN)
+    if(TARGET "${candidate}")
+      message(STATUS "CAORS ${package}：复用父工程目标 ${candidate}，要求 ${selected_VERSION}")
+      return()
+    endif()
+  endforeach()
+  message(STATUS "CAORS ${package}：${provider} ${selected_VERSION}")
+  if(provider STREQUAL "PACKAGE")
+    find_package(${package} ${selected_VERSION} EXACT CONFIG REQUIRED)
+    foreach(candidate IN LISTS ARGN)
+      if(TARGET "${candidate}")
+        set(${package}_VERSION "${${package}_VERSION}" PARENT_SCOPE)
+        return()
+      endif()
+    endforeach()
+    message(FATAL_ERROR "${package} 包没有提供所需目标：${ARGN}")
+  endif()
+endfunction()
+
+caors_select_provider(glm GLM glm::glm-header-only glm::glm)
+if(CAORS_BUILD_TESTING AND BUILD_TESTING)
+  caors_select_provider(Catch2 CATCH2 Catch2::Catch2 Catch2::Catch2WithMain)
+endif()
+if(CAORS_BUILD_BENCHMARKS)
+  caors_select_provider(ctrack CTRACK ctrack::ctrack)
+endif()

@@ -11,6 +11,7 @@
 | [caors_version.cmake](caors_version.cmake) | 唯一维护工程版本；根 `project()` 读取 `CAORS_PROJECT_VERSION`，派生版本组件、生成头和包版本 |
 | [caors_platform.cmake](caors_platform.cmake) | 检查 Emscripten 静态单线程平台约束 |
 | [caors_dependency_catalog.cmake](caors_dependency_catalog.cmake) | 唯一维护 C++ 开发依赖版本、固定提交、下载地址、摘要及许可证 |
+| [caors_dependency_providers.cmake](caors_dependency_providers.cmake) | 在工程根目录统一解析启用的依赖、已有目标与 Config 包 |
 | [caors_dependency_resolution.cmake](caors_dependency_resolution.cmake) | 父工程声明依赖来源，子工程约束版本并查询实际选择 |
 | [caors_dependency_cache.cmake](caors_dependency_cache.cmake) | CaorsBuild 的只读源码缓存，显式传入缓存根、离线策略与锁超时 |
 | [CaorsBuild.cmake](CaorsBuild.cmake) | 锁定源码子工程引入、宿主与目标探测、链接类型、警告和消毒器函数，安装组件 CaorsBuild |

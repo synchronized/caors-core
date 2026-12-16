@@ -9,14 +9,18 @@ include("${CMAKE_CURRENT_LIST_DIR}/caors_dependency_resolution.cmake")
 # 锁覆盖检查到发布全过程；失败保留现有项及本次 staging，避免误删用户数据。
 function(caors_cache_source output)
   cmake_parse_arguments(PARSE_ARGV 1 arg "EXACT"
-    "NAME;VERSION;VERSION_RANGE;URL;SHA256;MARKER;ROOT;OFFLINE;TIMEOUT" "")
+    "NAME;CACHE_NAME;VERSION;VERSION_RANGE;URL;SHA256;MARKER;ROOT;OFFLINE;TIMEOUT" "")
   if(DEFINED arg_UNPARSED_ARGUMENTS OR DEFINED arg_KEYWORDS_MISSING_VALUES OR
      NOT IS_ABSOLUTE "${arg_ROOT}" OR
      NOT arg_OFFLINE MATCHES "^(0|1|ON|OFF|YES|NO|TRUE|FALSE)$")
     message(FATAL_ERROR "caors_cache_source 需要绝对 ROOT、显式 OFFLINE 和 TIMEOUT")
   endif()
   _caors_select_source("${arg_NAME}" arg)
+  # 版本按包名解析，允许保留既有归档文件名的大小写。
   set(name "${arg_NAME}")
+  if(DEFINED arg_CACHE_NAME)
+    set(name "${arg_CACHE_NAME}")
+  endif()
   set(url "${arg_URL}")
   set(sha256 "${arg_SHA256}")
   set(marker "${arg_MARKER}")

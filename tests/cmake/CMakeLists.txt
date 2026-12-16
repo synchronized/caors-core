@@ -30,9 +30,11 @@ endforeach()
 
 foreach(CAORS_DEPENDENCY_CASE IN ITEMS complete base_only incompatible unknown
                                       ctrack_complete ctrack_incompatible ctrack_unknown
-                                      glm_package glm_package_incomplete glm_parent glm_conflict glm_invalid)
+                                      glm_package glm_package_incomplete glm_parent glm_conflict glm_invalid
+                                      pinned_sources pinned_package pinned_parent pinned_mismatch pinned_major
+                                      ctrack_pinned ctrack_package glm_pinned)
   set(dependency_probe)
-  if(NOT CAORS_DEPENDENCY_CASE MATCHES "^(complete|ctrack_complete|glm_package|glm_parent)$")
+  if(NOT CAORS_DEPENDENCY_CASE MATCHES "^(complete|ctrack_complete|glm_package|glm_parent|pinned_sources|pinned_package|pinned_parent|ctrack_pinned|ctrack_package)$")
     set(dependency_probe "${CMAKE_COMMAND}" "-DCASE=${CAORS_DEPENDENCY_CASE}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/check_dependency_rejection.cmake" --)
   endif()
