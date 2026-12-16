@@ -93,7 +93,7 @@ public:
                   "Reflected method return values must be copy constructible");
 
     invoke_result result = invoke(object, arguments);
-    const return_type* value = result.template try_get<return_type>();
+    const return_type* value = result.template try_cast<const return_type>();
     if (value == nullptr) {
       return std::nullopt;
     }
@@ -110,7 +110,7 @@ public:
                   "Reflected method return values must be copy constructible");
 
     invoke_result result = invoke(arguments);
-    const return_type* value = result.template try_get<return_type>();
+    const return_type* value = result.template try_cast<const return_type>();
     if (value == nullptr) {
       return std::nullopt;
     }

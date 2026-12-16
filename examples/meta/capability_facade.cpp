@@ -30,7 +30,7 @@ int main() {
   std::cout << "size: " << view->size() << '\n';
   for (std::size_t i = 0; i < view->size(); ++i) {
     auto element = view->at(i).try_borrow();
-    int* value = element.try_get_mutable<int>();
+    int* value = element.try_cast<int>();
     if (value == nullptr) {
       return 1;
     }

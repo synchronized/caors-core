@@ -73,8 +73,8 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
       caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), input_2))};
   const caors::meta::invoke_result add_result = add.invoke(arguments);
   REQUIRE(add_result.has_value());
-  REQUIRE(add_result.try_get<int>() != nullptr);
-  CHECK(*add_result.try_get<int>() == 8);
+  REQUIRE(add_result.try_cast<const int>() != nullptr);
+  CHECK(*add_result.try_cast<const int>() == 8);
 }
 
 TEST_CASE("meta - module registers static properties and functions", "[meta]") {
@@ -100,8 +100,8 @@ TEST_CASE("meta - module registers static properties and functions", "[meta]") {
       caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), input_1))};
   const caors::meta::invoke_result result = module.find_overloads("multiply").invoke(arguments);
   REQUIRE(result.has_value());
-  REQUIRE(result.try_get<int>() != nullptr);
-  CHECK(*result.try_get<int>() == 42);
+  REQUIRE(result.try_cast<const int>() != nullptr);
+  CHECK(*result.try_cast<const int>() == 42);
 }
 
 TEST_CASE("meta - module registers lambda and function object callables", "[meta]") {
@@ -133,8 +133,8 @@ TEST_CASE("meta - module registers lambda and function object callables", "[meta
 
   caors::meta::invoke_result add_result = module.find_overloads("add_base").invoke(arguments);
   REQUIRE(add_result.has_value());
-  REQUIRE(add_result.try_get<int>() != nullptr);
-  CHECK(*add_result.try_get<int>() == 17);
+  REQUIRE(add_result.try_cast<const int>() != nullptr);
+  CHECK(*add_result.try_cast<const int>() == 17);
 
   caors::meta::invoke_result void_result = module.find_overloads("set_reference").invoke(arguments);
   REQUIRE(void_result.succeeded());
@@ -143,14 +143,14 @@ TEST_CASE("meta - module registers lambda and function object callables", "[meta
 
   caors::meta::invoke_result ref_result = module.find_overloads("reference").invoke();
   REQUIRE(ref_result.has_reference());
-  REQUIRE(ref_result.ref().try_get_mutable<int>() != nullptr);
-  *ref_result.ref().try_get_mutable<int>() = 12;
+  REQUIRE(ref_result.ref().try_cast<int>() != nullptr);
+  *ref_result.ref().try_cast<int>() = 12;
   CHECK(referenced == 12);
 
   caors::meta::invoke_result multiply_result = module.find_overloads("multiply").invoke(arguments);
   REQUIRE(multiply_result.has_value());
-  REQUIRE(multiply_result.try_get<int>() != nullptr);
-  CHECK(*multiply_result.try_get<int>() == 21);
+  REQUIRE(multiply_result.try_cast<const int>() != nullptr);
+  CHECK(*multiply_result.try_cast<const int>() == 21);
 }
 
 TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", "[meta][module]") {
@@ -175,7 +175,7 @@ TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", 
   CHECK(ma.properties().at(0).get_ref().data() == &first);
   const auto version = ma.find_property("version");
   CHECK(version.get_ref_unchecked(static_cast<const void*>(nullptr)).data() == &first);
-  CHECK(version.get_ref_unchecked(static_cast<void*>(nullptr)).try_get_mutable<int>() == &first);
+  CHECK(version.get_ref_unchecked(static_cast<void*>(nullptr)).try_cast<int>() == &first);
   CHECK(mb.properties().at(0).get_ref().data() == &second);
   CHECK(ra.owns(ma.find_property("version").get_type()));
   CHECK(rb.owns(mb.find_property("version").get_any().get_type()));
@@ -187,8 +187,8 @@ TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", 
   const std::array args{caors::arg(meta::make_any_ref(rb.resolve<int>(), second)),
                         caors::arg(meta::make_any_ref(rb.resolve<int>(), second))};
   auto sum = ma.invoke("add", first, 4);
-  REQUIRE(sum.try_get<int>());
-  CHECK(*sum.try_get<int>() == 7);
+  REQUIRE(sum.try_cast<const int>());
+  CHECK(*sum.try_cast<const int>() == 7);
   CHECK(ma.invoke("add", args[0], 4).failure_reason() == meta::invoke_failure_reason::argument_mismatch);
   CHECK_FALSE(add.match(args).value());
   CHECK_FALSE(add.invoke(args));
@@ -258,10 +258,10 @@ TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册
   CHECK(methods.at(0).overloads().at(1).parameter_count() == 1);
   const auto sum = game.invoke("add", 3, 4);
   const auto identity = game.invoke("add", 11);
-  REQUIRE(sum.try_get<int>());
-  REQUIRE(identity.try_get<int>());
-  CHECK(*sum.try_get<int>() == 7);
-  CHECK(*identity.try_get<int>() == 11);
+  REQUIRE(sum.try_cast<const int>());
+  REQUIRE(identity.try_cast<const int>());
+  CHECK(*sum.try_cast<const int>() == 7);
+  CHECK(*identity.try_cast<const int>() == 11);
   CHECK(methods.at(1).name() == "identity");
   CHECK(methods.at(1).overloads().size() == 1);
   CHECK_FALSE(game.find_property("invalid"));
@@ -283,8 +283,8 @@ TEST_CASE("模块回调随最后一个注册代持有者释放", "[meta][module]
   {
     const auto registry = builder.build().value();
     auto value = registry.find_module("lifetime").invoke("read");
-    REQUIRE(value.try_get<int>());
-    CHECK(*value.try_get<int>() == 5);
+    REQUIRE(value.try_cast<const int>());
+    CHECK(*value.try_cast<const int>() == 5);
     CHECK_FALSE(observer.expired());
   }
   CHECK(observer.expired());

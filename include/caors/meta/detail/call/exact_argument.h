@@ -31,18 +31,18 @@ template <typename Parameter> decltype(auto) argument_value(const argument& valu
   using value_type = std::remove_cvref_t<Parameter>;
   if constexpr (std::is_lvalue_reference_v<Parameter> &&
                 !std::is_const_v<std::remove_reference_t<Parameter>>) {
-    return *value.try_get_mutable<value_type>();
+    return *value.try_cast<value_type>();
   } else if constexpr (std::is_lvalue_reference_v<Parameter> ||
                        (!std::is_reference_v<Parameter> &&
                         !std::is_move_constructible_v<value_type>)) {
-    return *value.try_get<value_type>();
+    return *value.try_cast<const value_type>();
   } else if constexpr (std::is_rvalue_reference_v<Parameter> ||
                        !std::is_copy_constructible_v<value_type>) {
-    return std::move(*value.try_get_mutable<value_type>());
+    return std::move(*value.try_cast<value_type>());
   } else {
     if (value.rvalue())
-      return value_type(std::move(*value.try_get_mutable<value_type>()));
-    return value_type(*value.try_get<value_type>());
+      return value_type(std::move(*value.try_cast<value_type>()));
+    return value_type(*value.try_cast<const value_type>());
   }
 }
 

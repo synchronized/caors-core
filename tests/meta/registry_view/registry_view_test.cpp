@@ -390,8 +390,8 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   REQUIRE(first);
   CHECK(first.get_owner_type().same_context_type(registry.resolve<root>()));
   auto read = first.invoke(host.as_const());
-  REQUIRE(read.try_get<int>());
-  CHECK(*read.try_get<int>() == 8);
+  REQUIRE(read.try_cast<const int>());
+  CHECK(*read.try_cast<const int>() == 8);
   const auto selected = type.find_overloads("select", inherited);
   REQUIRE(selected.single());
   CHECK(selected.single().get_owner_type().same_context_type(registry.resolve<middle>()));
@@ -434,8 +434,8 @@ TEST_CASE("多个直接基类分别定位成员，独立基类的同名方法须
   CHECK(bases[1].find_property("b").get_ref(host).data() == &object.b);
   CHECK_FALSE(type.find_overloads("read", inherited));
   auto from_right = bases[1].find_overloads("read").invoke(host.as_const());
-  REQUIRE(from_right.try_get<int>());
-  CHECK(*from_right.try_get<int>() == 5);
+  REQUIRE(from_right.try_cast<const int>());
+  CHECK(*from_right.try_cast<const int>() == 5);
 }
 
 TEST_CASE("冻结拒绝同一祖先的多条反射路径，包括虚菱形", "[meta][registry]") {
@@ -503,6 +503,6 @@ TEST_CASE("多层分叉的基类转换保留共享前缀，独立分支同名方
   CHECK_FALSE(type.find_overloads("read", inherited));
   auto selected =
       generation.resolve<branch>().find_overloads("read", inherited).invoke(host.as_const());
-  REQUIRE(selected.try_get<int>());
-  CHECK(*selected.try_get<int>() == 7);
+  REQUIRE(selected.try_cast<const int>());
+  CHECK(*selected.try_cast<const int>() == 7);
 }

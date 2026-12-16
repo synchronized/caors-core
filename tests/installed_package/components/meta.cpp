@@ -40,7 +40,7 @@ int main() {
     return 3;
   inventory instance;
   const auto invoked = type.invoke("read", meta::make_any_ref(type, instance), 10);
-  if (!invoked.try_get<int>() || *invoked.try_get<int>() != 11)
+  if (!invoked.try_cast<const int>() || *invoked.try_cast<const int>() != 11)
     return 3;
   meta::registry_builder next;
   const caors::stable_type_id stable{inventory_id};

@@ -232,7 +232,7 @@ TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[seri
   CHECK(slot.writes == 2);
   CHECK(slot.reads == 0);
   auto fail_edit = target.modify_copy([](const meta::any_ref& candidate) -> result<void> {
-    candidate.try_get_mutable<quantity>()->value = 31;
+    candidate.try_cast<quantity>()->value = 31;
     return caors::unexpected{error{std::make_error_code(std::errc::invalid_argument)}};
   });
   CHECK_FALSE(fail_edit);

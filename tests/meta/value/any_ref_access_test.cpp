@@ -65,12 +65,12 @@ TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", 
     REQUIRE(registry.owns(copy.get_type()));
     auto view = field.get_ref_unchecked(&object);
     CHECK(registry.owns(view.get_type()));
-    CHECK(view.try_get_mutable<mode>() == &object.current);
+    CHECK(view.try_cast<mode>() == &object.current);
     const auto getter = type.find_property("read");
     auto read_only = getter.get_ref_unchecked(&std::as_const(object));
     CHECK(registry.owns(read_only.get_type()));
     CHECK_FALSE(read_only.writable());
-    CHECK(getter.get_ref(host_ref.as_const()).try_get<mode>() == &object.current);
+    CHECK(getter.get_ref(host_ref.as_const()).try_cast<const mode>() == &object.current);
   };
   check(first, mode::first);
   check(second, mode::second);
@@ -205,8 +205,8 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   auto increment = type.find_overloads("increment");
   auto read = inspect.single().invoke(ro);
   REQUIRE(read);
-  REQUIRE(read.try_get<int>());
-  CHECK(*read.try_get<int>() == 10);
+  REQUIRE(read.try_cast<const int>());
+  CHECK(*read.try_cast<const int>() == 10);
   CHECK(increment.invoke(ro).failure_reason() == meta::invoke_failure_reason::const_violation);
   REQUIRE(increment.invoke(mut));
   CHECK(object.number == 11);

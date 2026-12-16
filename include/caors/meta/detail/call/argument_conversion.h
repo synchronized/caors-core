@@ -63,7 +63,7 @@ template <typename Target, typename Source>
   if constexpr (std::is_same_v<target_type, source_type>) {
     return std::nullopt;
   } else if constexpr (safe_numeric_conversion<target_type, source_type>()) {
-    const source_type* source = value.template try_get<source_type>();
+    const source_type* source = value.template try_cast<const source_type>();
     if (source == nullptr) {
       return std::nullopt;
     }
@@ -131,13 +131,13 @@ template <typename Target>
 
 [[nodiscard]] inline std::optional<std::string_view>
 try_get_argument_string_view(const argument& value) noexcept {
-  if (const auto* text = value.try_get<std::string_view>(); text != nullptr) {
+  if (const auto* text = value.try_cast<const std::string_view>(); text != nullptr) {
     return *text;
   }
-  if (const auto* text = value.try_get<caors::string>(); text != nullptr) {
+  if (const auto* text = value.try_cast<const caors::string>(); text != nullptr) {
     return std::string_view{text->data(), text->size()};
   }
-  if (const auto* text = value.try_get<caors::string_name>(); text != nullptr) {
+  if (const auto* text = value.try_cast<const caors::string_name>(); text != nullptr) {
     return text->view();
   }
 

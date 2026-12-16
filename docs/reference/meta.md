@@ -250,7 +250,7 @@ int delta = 5;
 actor object;
 auto host = caors::meta::make_any_ref(type, object);
 auto result = type.invoke("add_health", host, delta);
-if (const int* health = result.try_get<int>()) {
+if (const int* health = result.try_cast<const int>()) {
   // 读取调用后的生命值。
 }
 ```

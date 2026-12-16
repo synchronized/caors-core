@@ -84,23 +84,23 @@ void benchmark_serialization(std::size_t iterations) {
       const caors::any_ref health = actor_properties[1].get_ref(instance);
       const caors::any_ref active = actor_properties[2].get_ref(instance);
       const caors::any_ref name = actor_properties[3].get_ref(instance);
-      consume_address(id.try_get<int>());
-      consume_address(health.try_get<float>());
-      consume_address(active.try_get<bool>());
-      consume_address(name.try_get<caors::string>());
+      consume_address(id.try_cast<const int>());
+      consume_address(health.try_cast<const float>());
+      consume_address(active.try_cast<const bool>());
+      consume_address(name.try_cast<const caors::string>());
     }
   }
 
   {
     CTRACK_NAME("serialization.field_refs_to_core_value");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::value id{*actor_properties[0].get_ref(instance).try_get<int>()};
-      const caors::value health{*actor_properties[1].get_ref(instance).try_get<float>()};
-      const caors::value active{*actor_properties[2].get_ref(instance).try_get<bool>()};
+      const caors::value id{*actor_properties[0].get_ref(instance).try_cast<const int>()};
+      const caors::value health{*actor_properties[1].get_ref(instance).try_cast<const float>()};
+      const caors::value active{*actor_properties[2].get_ref(instance).try_cast<const bool>()};
       const auto name =
           caors::value::text(
               std::string_view{
-                  *actor_properties[3].get_ref(instance).try_get<caors::string>()})
+                  *actor_properties[3].get_ref(instance).try_cast<const caors::string>()})
               .value();
       consume_value(id);
       consume_value(health);

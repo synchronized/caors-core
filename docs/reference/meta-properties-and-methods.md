@@ -152,6 +152,8 @@ auto status = registration.commit();
 
 - 只支持成员函数指针，包括 `const` 成员函数。
 - 参数通过 `std::span<const caors::meta::argument>` 传入，类型必须和注册时的方法参数精确匹配。
+- `argument::try_cast<const T>()` 读取实参，`try_cast<T>()` 请求可写地址。类型不匹配或权限不足返回 `nullptr`。
+  `const argument` 保留原实参的写权限。
 - 已有 `any_ref` 需要通过 `caors::arg(ref)` 包装成 `argument`；非 const 左值引用参数要求底层引用可写。
 - 右值引用参数需要显式使用 `meta::move_arg(...)`，避免反射调用隐式 move 外部对象。
 - 非 const 成员函数只能通过可写对象指针调用；`const` 对象只能调用 `const` 成员函数。
@@ -436,7 +438,7 @@ id.try_set_any(caors::meta::make_any_ref(reflected, instance), caors::meta::make
 ```cpp
 caors::any_ref ref = id.get_ref(caors::meta::make_any_ref(reflected, instance));
 
-if (int* current = ref.try_get_mutable<int>()) {
+if (int* current = ref.try_cast<int>()) {
   *current = 7;
 }
 
@@ -485,8 +487,8 @@ ref.try_set(9);
 - `writable()`：判断是否允许通过该引用写入。
 - `get_type()`：查询运行期类型身份；需要 id 或名称时读取 `id()` / `name()`。
 - `matches_type<T>()`：判断是否匹配指定 C++ 类型。
-- `try_get<T>()`：获取只读指针。
-- `try_get_mutable<T>()`：从可写引用获取指针，类型不匹配时返回 `nullptr`。
+- `try_cast<const T>()` 获取只读指针，`try_cast<T>()` 保留句柄授予的权限。类型不匹配时返回 `nullptr`。
+  `const any_ref` 仍可写入被借用的对象，`const_any_ref` 始终返回只读指针。
 - `try_set<T>()` / `try_set(any)` / `try_set(any_ref)`：从同类型值或引用写入当前引用指向的对象。
 - `capability<meta::cap::sequence>()` 返回只读序列视图的绑定结果。
 - `capability<meta::cap::set>()` 返回只读视图的绑定结果。
@@ -586,13 +588,15 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 `meta::invoke_result` 当前提供：
 
 - `succeeded()` / `operator bool()`：判断调用是否成功。`void` 成功也会返回 true。
-- `kind()`：返回 `failed`、`void_value`、`value` 或 `reference`。
+- `kind()`：返回 `failed`、`void_value`、`value`、`reference` 或 `const_reference`。
 - `failure_reason()`：调用失败时返回 `invalid_method`、`invalid_object`、`const_violation`、
   `argument_mismatch`、`ambiguous_overload`、`invocation_failed` 或
   `unsupported_return_value`；成功结果返回 `none`。`unsupported_return_value` 用于拒绝可能引用本次调用临时值的返回；原生方法尚未执行。
 - `value()`：按结果对象的只读性返回拥有值的可写或只读引用。
 - `ref()` 读取可写引用返回，`const_ref()` 只读访问两种引用返回。
-- `try_get<T>()` / `try_get_mutable<T>()`：同时支持从拥有值或引用结果按类型读取。
+- `try_cast<const T>()` 读取拥有值或任一种引用。可写结果上的 `try_cast<T>()` 请求可写地址，
+  若方法返回 `const T&` 则返回 `nullptr`。`const invoke_result` 只提供只读指针。
+  访问拥有值时须保留结果对象，访问引用时须保持原对象存活。
 
 `meta::overload_set` 当前提供：
 

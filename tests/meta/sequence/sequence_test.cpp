@@ -68,8 +68,8 @@ TEST_CASE("不可复制的序列仍可通过反射访问元素", "[meta]") {
   REQUIRE(view);
   CHECK(view.size() == 1);
   const auto element = view.at(0).try_borrow();
-  REQUIRE(element.try_get<int>() != nullptr);
-  CHECK(*element.try_get<int>() == 17);
+  REQUIRE(element.try_cast<const int>() != nullptr);
+  CHECK(*element.try_cast<const int>() == 17);
 }
 
 TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta]") {
@@ -127,7 +127,7 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
 
   caors::any_ref first = sequence.at(0).try_borrow();
   REQUIRE(first.valid());
-  const int* first_value = first.try_get<int>();
+  const int* first_value = first.try_cast<const int>();
   REQUIRE(first_value != nullptr);
   CHECK(*first_value == 21);
 
@@ -257,7 +257,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   int sequence_sum = 0;
   for (std::size_t i = 0; i < sequence.size(); ++i) {
     auto value = sequence.at(i).try_borrow_const();
-    const int* typed = value.try_get<int>();
+    const int* typed = value.try_cast<const int>();
     REQUIRE(typed != nullptr);
     sequence_sum += *typed;
   }
@@ -276,7 +276,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   auto first = readonly_sequence.at(0).try_borrow_const();
   REQUIRE(first.valid());
   CHECK_FALSE(first.writable());
-  const int* first_value = first.try_get<int>();
+  const int* first_value = first.try_cast<const int>();
   REQUIRE(first_value != nullptr);
   CHECK(*first_value == 3);
 

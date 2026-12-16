@@ -264,7 +264,7 @@ custom_argument_value_convert(const caors::meta::argument& source, caors::meta::
     return {};
   }
 
-  const custom_argument_value* value = source.try_get<custom_argument_value>();
+  const custom_argument_value* value = source.try_cast<const custom_argument_value>();
   if (!value)
     return {};
   if (value->conversions)

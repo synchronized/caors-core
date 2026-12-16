@@ -361,7 +361,7 @@ void benchmark_math(std::size_t iterations) {
       const std::array<caors::argument, 1> arguments{
           caors::arg(caors::meta::make_any_ref(vector, delta))};
       const caors::meta::invoke_result result = offset.invoke(instance, arguments);
-      const auto* value = result.try_get<caors::math::vec3>();
+      const auto* value = result.try_cast<const caors::math::vec3>();
       if (!value) {
         std::cerr << "调用 offset 未取得 vec3，失败原因 "
                   << static_cast<int>(result.failure_reason()) << '\n';
@@ -377,7 +377,7 @@ void benchmark_math(std::size_t iterations) {
     for (std::size_t index = 0; index < iterations; ++index) {
       value.x = static_cast<float>(index % 31U);
       caors::any_ref ref = caors::meta::make_any_ref(value);
-      consume_vec3(*ref.try_get<caors::math::vec3>());
+      consume_vec3(*ref.try_cast<const caors::math::vec3>());
     }
   }
 

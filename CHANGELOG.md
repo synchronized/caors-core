@@ -9,6 +9,15 @@
 
 ## Unreleased
 
+- Meta 访问接口有源码不兼容变化。`any_ref`、`argument`、`invoke_result` 的 `try_get<T>()` 改用
+  `try_cast<const T>()`，`try_get_mutable<T>()` 改用 `try_cast<T>()`。请传入对象类型，去掉引用限定。
+  属性按值读取的 `property::try_get` 保留。`invoke_result::mutable_value()` 和 `metadata_set::find_mutable<T>()`
+  分别改用 `value()` 和 `find<T>()`。能力视图的 `is_mutable()` 改为 `writable()`。
+- 自定义容器 Traits 用同名重载区分只读和可写宿主。把 `mutable_element`、`mutable_value`、`mutable_first`、
+  `mutable_second`、`mutable_alternative`、`find_mutable` 分别改为 `element`、`value`、`first`、`second`、
+  `alternative`、`find`。只读重载仍可单独使用。旧名称不会提供写权限，迁移时请验证写入路径。
+  详见 [Meta 访问与适配](docs/reference/meta-properties-and-methods.md)。
+
 ## v0.15.0 — 2026-12-16（alpha 源码）
 
 - 内置依赖采用目录级默认值，按需检查父工程指定的版本。自举和依赖缓存共用

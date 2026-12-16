@@ -207,7 +207,7 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
   CHECK(new_type.find_property("new_value"));
   CHECK_FALSE(new_type.find_property("old_value"));
   CHECK_FALSE(old_type.find_property("new_value"));
-  REQUIRE(old_property.get_ref_unchecked(&object).try_get<int>() == &object.value);
+  REQUIRE(old_property.get_ref_unchecked(&object).try_cast<const int>() == &object.value);
 }
 
 TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态") {

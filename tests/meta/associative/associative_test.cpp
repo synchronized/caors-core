@@ -84,10 +84,10 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
   REQUIRE(read);
   std::size_t count = 0;
   CHECK(read->visit([&](caors::const_any_ref entry_key, caors::const_any_ref mapped) {
-    REQUIRE(entry_key.try_get<int>());
-    REQUIRE(mapped.try_get<int>());
-    CHECK(*entry_key.try_get<int>() == k);
-    CHECK(*mapped.try_get<int>() == 70);
+    REQUIRE(entry_key.try_cast<const int>());
+    REQUIRE(mapped.try_cast<const int>());
+    CHECK(*entry_key.try_cast<const int>() == k);
+    CHECK(*mapped.try_cast<const int>() == 70);
     CHECK_FALSE(entry_key.writable());
     CHECK_FALSE(mapped.writable());
     ++count;
@@ -143,8 +143,8 @@ TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
   auto readonly = values.get_ref(caors::meta::make_any_ref(reflected, std::as_const(instance)));
   CHECK_FALSE(readonly.writable());
   REQUIRE(set->as_const().visit([&](caors::const_any_ref element) {
-    REQUIRE(element.try_get<int>());
-    CHECK(*element.try_get<int>() == k);
+    REQUIRE(element.try_cast<const int>());
+    CHECK(*element.try_cast<const int>() == k);
     CHECK_FALSE(element.writable());
     return true;
   }));

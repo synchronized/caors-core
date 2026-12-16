@@ -14,8 +14,23 @@
 #include <memory_resource>
 #include <span>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 
 using namespace caors::tests::meta_type_builder;
+
+TEST_CASE("元数据查询遵循集合只读性", "[meta]") {
+  caors::meta::metadata_set annotations;
+  REQUIRE(annotations.emplace<int>(42).ok());
+  auto* entry = annotations.find<int>();
+  REQUIRE(entry);
+  *entry = 7;
+  const auto& read_only = std::as_const(annotations);
+  static_assert(std::is_same_v<decltype(read_only.find<int>()), const int*>);
+  CHECK(read_only.find<int>() == entry);
+  CHECK(*read_only.find<int>() == 7);
+}
+
 TEST_CASE("meta type - registration builder commits complete type data once", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   const auto guid = caors::guid::parse("2f7cc996-e0bc-4b61-85ea-b0263b876081");
@@ -163,8 +178,8 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
       add_health.invoke(caors::meta::make_any_ref(type, actor),
                         std::span<const caors::argument>{arguments.data(), arguments.size()});
   REQUIRE(result.has_value());
-  REQUIRE(result.try_get<int>() != nullptr);
-  CHECK(*result.try_get<int>() == 25);
+  REQUIRE(result.try_cast<const int>() != nullptr);
+  CHECK(*result.try_cast<const int>() == 25);
   CHECK(actor.health == 25);
 }
 
@@ -395,7 +410,7 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
     REQUIRE(result.has_reference());
     CHECK_FALSE(result.ref());
     CHECK(result.const_ref().get_type().same_context_type(registry.resolve<payload>()));
-    const auto* borrowed = result.template try_get<payload>();
+    const auto* borrowed = result.template try_cast<const payload>();
     REQUIRE(borrowed);
     CHECK(borrowed->number.get() == owned_number);
     if (frozen_default)
@@ -450,11 +465,11 @@ TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自
     const auto host = meta::make_any_ref(type, sample);
     const auto updated =
         setter.invoke(host, std::span<const meta::argument>{}, {.allow_default_arguments = true});
-    REQUIRE(updated.try_get<int>());
-    CHECK(*updated.try_get<int>() == 5);
+    REQUIRE(updated.try_cast<const int>());
+    CHECK(*updated.try_cast<const int>() == 5);
     const auto current = getter.invoke(host);
-    REQUIRE(current.try_get<int>());
-    CHECK(*current.try_get<int>() == 5);
+    REQUIRE(current.try_cast<const int>());
+    CHECK(*current.try_cast<const int>() == 5);
     return;
   }
 

@@ -122,7 +122,7 @@ public:
                   "Reflected property values must be copy constructible");
 
     const auto ref = get_ref(object.as_const());
-    const property_type* value = ref.template try_get<property_type>();
+    const property_type* value = ref.template try_cast<const property_type>();
     if (value == nullptr) {
       return std::nullopt;
     }
@@ -138,7 +138,7 @@ public:
                   "Reflected property values must be copy constructible");
 
     const auto ref = get_ref();
-    const property_type* value = ref.template try_get<property_type>();
+    const property_type* value = ref.template try_cast<const property_type>();
     if (value == nullptr) {
       return std::nullopt;
     }

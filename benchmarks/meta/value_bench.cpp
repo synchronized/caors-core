@@ -14,7 +14,7 @@ void benchmark_any(std::size_t iterations) {
     CTRACK_NAME("meta.any_ref.from_and_try_get");
     for (std::size_t index = 0; index < iterations; ++index) {
       caors::any_ref ref = caors::meta::make_any_ref(actor);
-      benchmark_actor* value = ref.try_get_mutable<benchmark_actor>();
+      benchmark_actor* value = ref.try_cast<benchmark_actor>();
       consume_address(value);
     }
   }

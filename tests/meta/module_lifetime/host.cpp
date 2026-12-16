@@ -197,7 +197,7 @@ int main(int argc, char** argv) {
     if (!constructor_owned)
       return fail("本代构造参数未能创建模块对象");
     const int* constructed_value =
-        reflected_property.get_ref(constructor_owned->borrow()).try_get<int>();
+        reflected_property.get_ref(constructor_owned->borrow()).try_cast<const int>();
     if (reflected_property.get_ref_unchecked(constructor_owned->borrow().data()).data() !=
         constructed_value)
       return fail("直接借用与校验宿主后借用的插件属性地址不一致");
@@ -207,21 +207,21 @@ int main(int argc, char** argv) {
     if (!codec_view || codec_view->write(encoded.events()).failed())
       return fail("插件 Codec 写出整数失败");
     const auto codec_value = encoded.finish();
-    if (!reflected || !reflected_property || !reflected_method ||
-        !reflected_overload || reflected_method.overloads().size() != 1 || !reflected_nested ||
+    if (!reflected || !reflected_property || !reflected_method || !reflected_overload ||
+        reflected_method.overloads().size() != 1 || !reflected_nested ||
         reflected_nested.name() != "caors.test.plugin.nested" || reflected_capability == nullptr ||
         reflected_capability->value != 73 || !owned || !object ||
         !object.get_type().find_property("value") || !sequence || sequence.size() != 3 ||
         !default_owned || !set || set.size() != 2 || !associative || associative.size() != 1 ||
         !(*key_iterator) || !(*map_iterator).first || !pair ||
-        pair.at(0).try_get<int>() == nullptr || *pair.at(0).try_get<int>() != 7 || !tuple ||
-        tuple.size() != 2 || tuple.at(1).try_get<int>() == nullptr ||
-        *tuple.at(1).try_get<int>() != 80 || !variant ||
+        pair.at(0).try_cast<const int>() == nullptr || *pair.at(0).try_cast<const int>() != 7 ||
+        !tuple || tuple.size() != 2 || tuple.at(1).try_cast<const int>() == nullptr ||
+        *tuple.at(1).try_cast<const int>() != 80 || !variant ||
         variant.index() != std::optional<std::size_t>{0} ||
-        variant_value.try_borrow_const().try_get<int>() == nullptr ||
-        *variant_value.try_borrow_const().try_get<int>() != 9 || !optional->has_value() ||
-        optional_value.try_borrow_const().try_get<int>() == nullptr ||
-        *optional_value.try_borrow_const().try_get<int>() != 10 || !created_owner ||
+        variant_value.try_borrow_const().try_cast<const int>() == nullptr ||
+        *variant_value.try_borrow_const().try_cast<const int>() != 9 || !optional->has_value() ||
+        optional_value.try_borrow_const().try_cast<const int>() == nullptr ||
+        *optional_value.try_borrow_const().try_cast<const int>() != 10 || !created_owner ||
         !reflected_object || !created_owner->get_type().same_context_type(reflected_object) ||
         !enum_value ||
         enum_value.read() != caors::meta::cap::enumeration_number{std::int64_t{12}} ||
