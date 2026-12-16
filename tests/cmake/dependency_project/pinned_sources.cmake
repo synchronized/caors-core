@@ -2,10 +2,11 @@
 # Copyright (c) 2026 CAORS contributors
 
 # 只验证配置与路径选择。用最小归档模拟较新版本，不下载或编译上游代码。
-set(CAORS_DEPENDENCY_SOURCE_CACHE_DIR "${CMAKE_CURRENT_BINARY_DIR}/pinned" CACHE PATH "" FORCE)
+set(pinned_root "${CMAKE_CURRENT_BINARY_DIR}/pinned")
+caors_configure_dependencies(ROOT "${pinned_root}" OFFLINE ON TIMEOUT 0)
 function(pin_fixture package version output)
   string(TOLOWER "${package}" name)
-  set(root "${CAORS_DEPENDENCY_SOURCE_CACHE_DIR}")
+  set(root "${pinned_root}")
   set(input "${root}/input/${name}")
   file(MAKE_DIRECTORY "${root}/archives" "${input}/pkg")
   foreach(path IN LISTS ARGN)

@@ -85,6 +85,25 @@ elseif(CASE STREQUAL "dependency_duplicate")
     OPTIONS DEMO_TESTS OFF DEMO_TESTS ON)
 endif()
 
+# 分次配置不丢失旧字段。局部开启下载只读取本机归档，不改变后续子工程的离线策略。
+caors_configure_dependencies(ROOT "${root}" OFFLINE ON)
+caors_configure_dependencies(TIMEOUT 0)
+if(WIN32)
+  set(local_url "file:///${root}/local.tar.gz")
+else()
+  set(local_url "file://${root}/local.tar.gz")
+endif()
+string(REPLACE "%" "%25" local_url "${local_url}")
+string(REPLACE " " "%20" local_url "${local_url}")
+string(REPLACE "#" "%23" local_url "${local_url}")
+caors_cache_source(local NAME local URL "${local_url}" SHA256 "${sha}" MARKER fixture.txt
+  ROOT "${root}/separate" OFFLINE OFF)
+if(NOT local STREQUAL "${root}/separate/sources/local/${sha}" OR
+   DEFINED CAORS_DEPENDENCY_SOURCE_CACHE_DIR OR DEFINED CAORS_DEPENDENCY_OFFLINE OR
+   DEFINED CAORS_DEPENDENCY_LOCK_TIMEOUT)
+  message(FATAL_ERROR "调用覆盖或宿主缓存隔离失败")
+endif()
+
 # 同一子目录模拟独立使用和父工程锁定两种情况。缓存中只提供应选中的归档。
 caors_declare_dependency(shared_demo VERSION 2.1.0 URL invalid://parent SHA256 "${sha}")
 caors_declare_dependency(unused VERSION 1.0 URL invalid://unused SHA256 "${sha}")

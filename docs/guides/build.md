@@ -299,6 +299,7 @@ caors_resolve_linkage(OUT_VAR mode REQUEST AUTO)
 GCC 或 GNU 前端的 Clang 可用 `caors_target_sanitizers(app SANITIZERS address undefined)`，
 需工具链提供相应运行库。静态库将链接选项传给最终链接目标。
 
+父工程可用 [caors_configure_dependencies](third-party-dependencies.md#父工程统一缓存策略) 统一指定缓存根、离线策略和锁超时。
 引入锁定源码依赖时，见 [caors_add_dependency 与源码缓存](third-party-dependencies.md#引入-cmake-子工程)。
 
 需要设置测试属性时可选用 `include("${CaorsBuild_DIR}/caors_testing.cmake")`。宿主自行启用 CTest，

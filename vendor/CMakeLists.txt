@@ -10,14 +10,14 @@ set(CAORS_DEPENDENCY_LOCK_TIMEOUT "300" CACHE STRING "等待单项依赖缓存�
 function(caors_prepare_source_cache package key output)
   get_filename_component(root "${CAORS_DEPENDENCY_SOURCE_CACHE_DIR}" ABSOLUTE
                          BASE_DIR "${CAORS_ROOT_DIR}")
+  # 保留工程显式禁网的约束，其他选项作为没有全局策略时的默认值。
   if(CAORS_DEPENDENCY_OFFLINE)
-    set(offline ON)
-  else()
-    set(offline OFF)
+    set(_caors_vendor_OFFLINE ON)
   endif()
+  _caors_cache_policy(_caors_vendor "${root}" OFF "${CAORS_DEPENDENCY_LOCK_TIMEOUT}")
   string(TOLOWER "${package}" cache_name)
   caors_cache_source(prepared NAME "${package}" CACHE_NAME "${cache_name}"
-    ROOT "${root}" OFFLINE "${offline}" TIMEOUT "${CAORS_DEPENDENCY_LOCK_TIMEOUT}"
+    ROOT "${_caors_vendor_ROOT}" OFFLINE "${_caors_vendor_OFFLINE}" TIMEOUT "${_caors_vendor_TIMEOUT}"
     MARKER "${CAORS_${key}_MARKER}")
   set(${output} "${prepared}" PARENT_SCOPE)
 endfunction()

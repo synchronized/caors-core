@@ -57,7 +57,7 @@ Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安
 
 宿主可通过源码入口 `cmake/CaorsBuild.cmake` 或 `find_package(CaorsBuild CONFIG REQUIRED)`
 加载 `caors_cache_source`。加载时不会启用编译器，也不会设置下表中的工程选项。
-调用时明确传入绝对缓存根、离线策略和非负整数锁超时。输出变量接收只读源码目录。
+底层入口要求绝对缓存根、离线策略和非负整数锁超时均有明确值，可通过下文的全局配置提供。输出变量接收只读源码目录。
 
 ```cmake
 caors_cache_source(dependency_source
@@ -70,6 +70,36 @@ caors_cache_source(dependency_source
 
 缓存命中时核对完成标记和入口文件。严格验收如需重新解包，应另选干净缓存根并提供已校验的归档。
 可参考[独立消费测试](../../tests/cmake/build_consumer/CMakeLists.txt)。
+
+## 父工程统一缓存策略
+
+加载 CaorsBuild 后，在使用依赖和进入子目录之前配置一次。以下示例假定宿主已提供 libuv 的来源和摘要。
+
+```cmake
+caors_configure_dependencies(
+  ROOT "${CMAKE_SOURCE_DIR}/vendor/cache"
+  OFFLINE ON
+  TIMEOUT 300)
+
+caors_declare_dependency(libuv VERSION 1.52.1
+  URL "${libuv_url}" SHA256 "${libuv_sha256}")
+
+# 子目录中无需重复指定缓存选项
+caors_add_dependency(libuv OPTIONS LIBUV_BUILD_SHARED OFF LIBUV_BUILD_TESTS OFF)
+# 仅本次取源码不等待锁，仍使用全局缓存和离线策略
+caors_cache_source(src NAME libuv MARKER CMakeLists.txt TIMEOUT 0)
+```
+
+- 设置保存在本次 CMake 配置的全局属性中。子目录和同一构建中的其他目录均可使用。
+  重复配置只更新给出的字段，对后续调用生效。配置本身不写宿主的 CMake 缓存、不建目录、不下载。
+  独立运行的 CMake 进程须各自配置。
+- `ROOT` 为绝对路径，`OFFLINE` 为布尔值，`TIMEOUT` 为等待缓存锁的非负整数秒数。
+  `OFFLINE ON` 要求预填缓存，缺失时直接失败。它只控制 CAORS 的源码获取，无法限制第三方工程自己的网络访问。
+- 两个通用入口逐项优先使用调用参数，再读取全局值。`OFFLINE OFF` 和 `TIMEOUT 0` 均是有效覆盖。
+  未设置的字段在 `caors_add_dependency` 中沿用[默认值](#引入-cmake-子工程)，
+  在 `caors_cache_source` 中报错。已加入的同名目标仍按[版本规则](#父子工程统一版本)复用。
+- 通过 `add_subdirectory` 构建 CAORS 时，内置依赖也读取全局值，未设置的字段回退到
+  [CAORS 工程选项](#配置与布局)。若显式开启 `CAORS_DEPENDENCY_OFFLINE`，内置依赖始终离线。
 
 ## 父子工程统一版本
 

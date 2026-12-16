@@ -6,15 +6,57 @@
 include_guard(GLOBAL)
 include("${CMAKE_CURRENT_LIST_DIR}/caors_dependency_resolution.cmake")
 
+# 设置本次配置共享的缓存策略。只更新显式给出的项，不写入宿主 CMakeCache。
+function(caors_configure_dependencies)
+  cmake_parse_arguments(PARSE_ARGV 0 policy "" "ROOT;OFFLINE;TIMEOUT" "")
+  if(NOT ARGC OR DEFINED policy_UNPARSED_ARGUMENTS OR DEFINED policy_KEYWORDS_MISSING_VALUES)
+    message(FATAL_ERROR "caors_configure_dependencies 需要 ROOT、OFFLINE 或 TIMEOUT 及其值")
+  endif()
+  _caors_validate_cache_policy(policy)
+  foreach(field IN ITEMS ROOT OFFLINE TIMEOUT)
+    if(DEFINED policy_${field})
+      set_property(GLOBAL PROPERTY CAORS_CACHE_DEFAULT_${field} "${policy_${field}}")
+    endif()
+  endforeach()
+endfunction()
+
+function(_caors_validate_cache_policy prefix)
+  if(DEFINED ${prefix}_ROOT AND NOT IS_ABSOLUTE "${${prefix}_ROOT}")
+    message(FATAL_ERROR "ROOT 必须为绝对路径")
+  endif()
+  if(DEFINED ${prefix}_OFFLINE AND NOT "${${prefix}_OFFLINE}" MATCHES "^(0|1|ON|OFF|YES|NO|TRUE|FALSE)$")
+    message(FATAL_ERROR "OFFLINE 必须为布尔值")
+  endif()
+  if(DEFINED ${prefix}_TIMEOUT AND NOT "${${prefix}_TIMEOUT}" MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "TIMEOUT 必须为非负整数")
+  endif()
+endfunction()
+
+# 按字段合并，保留显式 OFF 和 0。调用方提供自己的兼容默认值。
+function(_caors_cache_policy prefix default_ROOT default_OFFLINE default_TIMEOUT)
+  foreach(field IN ITEMS ROOT OFFLINE TIMEOUT)
+    if(NOT DEFINED ${prefix}_${field})
+      get_property(value GLOBAL PROPERTY CAORS_CACHE_DEFAULT_${field})
+      if(DEFINED value)
+        set(${prefix}_${field} "${value}")
+      else()
+        set(${prefix}_${field} "${default_${field}}")
+      endif()
+      set(${prefix}_${field} "${${prefix}_${field}}" PARENT_SCOPE)
+    endif()
+  endforeach()
+  _caors_validate_cache_policy("${prefix}")
+endfunction()
+
 # 锁覆盖检查到发布全过程；失败保留现有项及本次 staging，避免误删用户数据。
 function(caors_cache_source output)
   cmake_parse_arguments(PARSE_ARGV 1 arg "EXACT"
     "NAME;CACHE_NAME;VERSION;VERSION_RANGE;URL;SHA256;MARKER;ROOT;OFFLINE;TIMEOUT" "")
-  if(DEFINED arg_UNPARSED_ARGUMENTS OR DEFINED arg_KEYWORDS_MISSING_VALUES OR
-     NOT IS_ABSOLUTE "${arg_ROOT}" OR
-     NOT arg_OFFLINE MATCHES "^(0|1|ON|OFF|YES|NO|TRUE|FALSE)$")
-    message(FATAL_ERROR "caors_cache_source 需要绝对 ROOT、显式 OFFLINE 和 TIMEOUT")
+  if(DEFINED arg_UNPARSED_ARGUMENTS OR DEFINED arg_KEYWORDS_MISSING_VALUES)
+    message(FATAL_ERROR "caors_cache_source 参数无效或缺值")
   endif()
+  # 底层缓存入口未指定的项必须来自全局配置，避免无意间开启下载。
+  _caors_cache_policy(arg "" "" "")
   _caors_select_source("${arg_NAME}" arg)
   # 版本按包名解析，允许保留既有归档文件名的大小写。
   set(name "${arg_NAME}")
@@ -30,9 +72,6 @@ function(caors_cache_source output)
      NOT marker MATCHES "^[A-Za-z0-9_.+-]+(/[A-Za-z0-9_.+-]+)*$" OR
      marker MATCHES "(^|/)\\.\\.?(/|$)")
     message(FATAL_ERROR "依赖缓存参数无效：${name}")
-  endif()
-  if(NOT arg_TIMEOUT MATCHES "^[0-9]+$")
-    message(FATAL_ERROR "TIMEOUT 必须为非负整数")
   endif()
   set(root "${arg_ROOT}")
   file(MAKE_DIRECTORY "${root}/locks" "${root}/archives" "${root}/staging" "${root}/sources/${name}")
