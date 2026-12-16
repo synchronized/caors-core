@@ -40,8 +40,8 @@ meta::module registry_ref::find_module(string_name name) const& {
   if (!registry_ || !name)
     return {};
   const auto& modules = detail::registry_access::state(*registry_)->modules;
-  const auto found = modules.find(name);
-  return found == modules.end() ? module{} : module{registry_.get(), &found->second};
+  const auto* found = modules.find(name);
+  return found ? module{registry_.get(), found} : module{};
 }
 
 namespace {

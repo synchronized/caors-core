@@ -22,6 +22,13 @@
 | caors::value_tag | Caors | accepted | CNP / [Naming](namespace-policy.md) |
 | caors::stable_type_id | Caors | accepted | [Identity 与 Meta 重构规格](meta-identity-refactor.md) |
 
+## Meta 读写访问命名
+
+- 对象或参数的 const 限定能自然决定读写权限时，使用同名重载，例如 `any::data()` 和容器 Traits 的 `element()`。
+- 同一宿主需要独立请求只读与可写访问时，成对入口采用 `xxx_const` 和 `xxx`。前者只读，后者请求可写访问，例如 `try_borrow_const()` 和 `try_borrow()`。只读句柄本身的 const 限定不决定目标是否可写。
+- 操作表的两个函数指针也按此规则命名，例如 `element_const` 和 `element`。回调类型在对应操作名后加 `_fn`。成对权限字段使用相同方向，例如 `borrow_const` 和 `borrow`。只读操作始终调用只读入口，可写入口缺失时不得提升权限。
+- 名称描述类型、参数传递方式或显式授权时保留必要限定，例如 `const_any_ref`、`parameter_mode::mutable_reference` 和 `allow_mutable_borrow`。
+
 ## B02 公共术语与后缀（Accepted）
 
 | 契约 | 默认语义 |

@@ -13,8 +13,7 @@
 
 namespace caors::meta {
 namespace detail {
-struct type_record;
-struct extension_entry;
+class type_editor;
 struct metadata_entry {
   caors::type_id id;
   caors::erased_storage payload;
@@ -46,7 +45,7 @@ public:
   }
 
   /** @brief 在构建期间查询可写注解，后续插入可能使借用失效。 */
-  template <typename T> [[nodiscard]] std::remove_cvref_t<T>* find_mutable() noexcept {
+  template <typename T> [[nodiscard]] std::remove_cvref_t<T>* find() noexcept {
     return const_cast<std::remove_cvref_t<T>*>(std::as_const(*this).template find<T>());
   }
   /** @brief 查询借用的注解，缺失时返回空指针。冻结后的借用要求注册代存活。 */
@@ -59,8 +58,7 @@ public:
   }
 
 private:
-  friend struct detail::type_record;
-  friend struct detail::extension_entry;
+  friend class detail::type_editor;
   caors::vector<detail::metadata_entry> entries_;
 };
 namespace detail {
@@ -75,7 +73,7 @@ error emplace_type_metadata(metadata_set& set, A&&... args) {
   auto status = set.template emplace<M>(std::forward<A>(args)...);
   if constexpr (target_bound_metadata<Owner, std::remove_cvref_t<M>>) {
     if (status.ok())
-      bind_metadata_target(std::type_identity<Owner>{}, *set.template find_mutable<M>());
+      bind_metadata_target(std::type_identity<Owner>{}, *set.template find<M>());
   }
   return status;
 }

@@ -31,7 +31,7 @@ class registry;
 class type;
 class property;
 class method;
-class overload_set;
+class overloads;
 class module;
 class construction;
 class construction_range;
@@ -45,30 +45,26 @@ struct type_record;
 struct type_descriptor;
 class type_access;
 struct construction_record;
-struct parent_cast_ops;
+struct base_record;
 struct property_record;
-class overload_set_record;
+class overloads_record;
 struct nested_type_record;
 template <typename Member, typename Record> class member_range;
 
 } // namespace detail
 
 /** @brief 按登记顺序借用直接基类。 */
-using base_range = detail::member_range<type, detail::parent_cast_ops>;
+using base_range = detail::member_range<type, detail::base_record>;
 
 /** @brief 按声明顺序遍历属性的借用视图。 */
 using property_range = detail::member_range<property, detail::property_record>;
 /** @brief 按声明顺序遍历同名方法重载组的借用视图。 */
-using method_range = detail::member_range<overload_set, detail::overload_set_record>;
+using method_range = detail::member_range<overloads, detail::overloads_record>;
 
 /** @brief 按声明顺序遍历本地嵌套类型关系的借用视图。 */
 using nested_type_range = detail::member_range<nested_type, detail::nested_type_record>;
 
-/** @brief 类型成员查询范围。 */
-enum class member_search {
-  local_only,
-  include_bases,
-};
+class declared_members;
 
 /**
  * @brief 元类型只读视图。
@@ -106,25 +102,21 @@ public:
   /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
   [[nodiscard]] construction_range constructions() const noexcept;
 
-  /** @brief 按登记顺序借用本类型声明的属性，须保持注册代有效。 */
+  /** @brief 只查询本类型直接登记的成员，视图借用同一注册代。 */
+  [[nodiscard]] declared_members declared() const noexcept;
+  /** @brief 按基类在前、同一类型按登记顺序借用可见属性，须保持注册代有效。 */
   [[nodiscard]] property_range properties() const noexcept;
-  [[nodiscard]] property find_property(string_name name,
-                                       member_search search = member_search::local_only) const;
-  [[nodiscard]] property find_property(std::string_view name,
-                                       member_search search = member_search::local_only) const;
-  /** @brief 按登记顺序借用本类型声明的方法重载组，须保持注册代有效。 */
+  [[nodiscard]] property find_property(string_name name) const;
+  [[nodiscard]] property find_property(std::string_view name) const;
+  /** @brief 按基类在前、同一类型按登记顺序借用可见方法重载组，须保持注册代有效。 */
   [[nodiscard]] method_range methods() const noexcept;
   /** @brief 返回按登记顺序的首个同名方法。未命中返回空视图，不检查唯一性或匹配参数。 */
-  [[nodiscard]] method find_method(string_name name,
-                                   member_search search = member_search::local_only) const;
-  [[nodiscard]] method find_method(std::string_view name,
-                                   member_search search = member_search::local_only) const;
-  /** @brief 返回完整的同名重载组。未命中返回空视图，要求唯一时使用 single()。 */
-  [[nodiscard]] overload_set find_overloads(string_name name,
-                                            member_search search = member_search::local_only) const;
-  [[nodiscard]] overload_set find_overloads(std::string_view name,
-                                            member_search search = member_search::local_only) const;
-  /** @brief 按名同步调用本地成员方法。直接传入位置实参，精确匹配；使用时包含 method.h。 */
+  [[nodiscard]] method find_method(string_name name) const;
+  [[nodiscard]] method find_method(std::string_view name) const;
+  /** @brief 返回可见的同名重载组。未命中返回空视图，要求唯一时使用 single()。 */
+  [[nodiscard]] overloads find_overloads(string_name name) const;
+  [[nodiscard]] overloads find_overloads(std::string_view name) const;
+  /** @brief 按名同步调用可见成员方法。直接传入位置实参，精确匹配；使用时包含 method.h。 */
   template <cap::access A, typename... Args>
   [[nodiscard]] invoke_result invoke(std::string_view name, basic_any_ref<A> host,
                                      Args&&... args) const;
@@ -147,12 +139,39 @@ public:
 
 private:
   friend class detail::type_access;
+  friend class declared_members;
 
   type(const registry* registry, const detail::type_record* record) noexcept
       : registry_(registry), record_(record) {}
 
   const registry* registry_ = nullptr;
   const detail::type_record* record_ = nullptr;
+};
+
+/** @brief 本类型直接登记的成员视图。按值保存类型句柄，须保持注册代有效。 */
+class CAORS_API declared_members {
+public:
+  /** @brief 按登记顺序借用本类型声明的属性，须保持注册代有效。 */
+  [[nodiscard]] property_range properties() const noexcept;
+  [[nodiscard]] property find_property(string_name name) const;
+  [[nodiscard]] property find_property(std::string_view name) const;
+  /** @brief 按登记顺序借用本类型声明的方法重载组，须保持注册代有效。 */
+  [[nodiscard]] method_range methods() const noexcept;
+  /** @brief 返回按登记顺序的首个同名方法。未命中返回空视图，不检查唯一性或匹配参数。 */
+  [[nodiscard]] method find_method(string_name name) const;
+  [[nodiscard]] method find_method(std::string_view name) const;
+  /** @brief 返回完整的同名重载组。未命中返回空视图，要求唯一时使用 single()。 */
+  [[nodiscard]] overloads find_overloads(string_name name) const;
+  [[nodiscard]] overloads find_overloads(std::string_view name) const;
+  /** @brief 按名同步调用本地成员方法。直接传入位置实参，精确匹配；使用时包含 method.h。 */
+  template <cap::access A, typename... Args>
+  [[nodiscard]] invoke_result invoke(std::string_view name, basic_any_ref<A> host,
+                                     Args&&... args) const;
+
+private:
+  friend class type;
+  explicit declared_members(type owner) noexcept : owner_(owner) {}
+  type owner_;
 };
 
 /** @brief 一条本地嵌套声明，包含声明内的短名和同一注册代中的目标类型。 */

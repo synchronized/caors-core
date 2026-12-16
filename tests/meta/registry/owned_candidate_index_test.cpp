@@ -2,8 +2,10 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/config.h"
+#include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/owned_object.h"
+#include "caors/meta/cap/scalar/model.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry_builder.h"
 
@@ -135,7 +137,7 @@ TEST_CASE("枚举候选提交失败后原有枚举项和代理仍可用", "[meta
   CHECK(*second.find<int>() == 22);
 }
 
-TEST_CASE("多基类路径索引分配失败后可以重新冻结", "[meta][registry]") {
+TEST_CASE("多基类路径索引分配失败后可以追加模块重载并重新冻结", "[meta][registry]") {
   std::size_t allocations = 0;
   for (std::size_t step = 0; step <= allocations; ++step) {
     tests::failing_resource resource;
@@ -148,22 +150,41 @@ TEST_CASE("多基类路径索引分配失败后可以重新冻结", "[meta][regi
                   .base<right>()
                   .commit()
                   .ok());
+      auto draft = builder.module("retry");
+      REQUIRE(draft.function("read", [] { return 7; }).function("other", [] {}).succeeded());
       const auto before = resource.allocations;
       if (step) {
         resource.fail_at = before + step;
         REQUIRE_THROWS_AS(builder.build(), std::bad_alloc);
+        // 模块已整理过一次。追加交错重载使原区间失效，重试必须重新绑定。
+        REQUIRE(draft.function("read", [](int value) { return value; }).succeeded());
       }
       auto result = builder.build();
       REQUIRE(result);
-      if (!step)
+      if (!step) {
         allocations = resource.allocations - before;
+        REQUIRE(allocations > 0);
+      }
       CHECK(result->resolve<both>().bases().size() == 2);
+      const auto module = result->find_module("retry");
+      REQUIRE(module);
+      const auto group = module.find_overloads("read");
+      REQUIRE(group.size() == (step ? 2 : 1));
+      CHECK(group.at(0).parameter_count() == 0);
+      if (step) {
+        CHECK(group.at(1).parameter_count() == 1);
+        auto value = module.invoke("read", 42);
+        REQUIRE(value.try_cast<const int>());
+        CHECK(*value.try_cast<const int>() == 42);
+      }
+      CHECK(module.find_method("other"));
+      CHECK(draft.function("late", [] {}).result() == meta::registration_errc::frozen);
     }
     CHECK(resource.bytes_in_use == 0);
   }
 }
 
-TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只安装一次", "[meta][registry]") {
+TEST_CASE("扩展应用期间分配失败可重试，能力和类型、属性注解均只安装一次", "[meta][registry]") {
   struct host {
     int n;
   };
@@ -171,7 +192,7 @@ TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只
   for (std::size_t step = 0; step <= allocations; ++step) {
     tests::failing_resource resource;
     meta::registry_builder builder{meta::registry_options{&resource}};
-    REQUIRE(builder.extend<int>().metadata(3).commit().ok());
+    REQUIRE(builder.extend<int>().capability<meta::cap::scalar>().metadata(3).commit().ok());
     REQUIRE(builder.type<host>().property<&host::n>("n").commit().ok());
     REQUIRE(builder.extend<host>().metadata(7).property("n", 9).commit().ok());
     const auto before = resource.allocations;
@@ -185,6 +206,10 @@ TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只
       REQUIRE(allocations >= 2);
     }
     auto integer = generation.resolve(type_id_of<int>());
+    // 原生 int 已有固有标量能力，须确认重试后选中的仍是扩展绑定。
+    const auto* selected = meta::cap::detail::selected_binding<meta::cap::scalar>(integer);
+    REQUIRE(selected);
+    CHECK(selected != meta::cap::detail::selected_binding<meta::cap::scalar>(meta::resolve<int>()));
     REQUIRE(integer.metadata().find<int>());
     CHECK(*integer.metadata().find<int>() == 3);
     auto type = generation.resolve<host>();

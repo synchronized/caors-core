@@ -7,6 +7,7 @@
 
 #include <array>
 #include <catch2/catch_all.hpp>
+#include <concepts>
 #include <tuple>
 #include <utility>
 
@@ -47,8 +48,12 @@ TEST_CASE("异质 tuple 与二元组按位置约束写入", "[meta][tuple]") {
     CHECK_FALSE(facade.bind(read_only).value().at(1).writable());
   };
   std::tuple<const int, double> tuple{3, 1.5};
+  static_assert(std::same_as<decltype(meta::cap::tuple_traits<decltype(tuple)>::element<0>(tuple)),
+                             const int*>);
   check(tuple);
   std::pair<const int, double> pair{7, 2.5};
+  static_assert(
+      std::same_as<decltype(meta::cap::pair_traits<decltype(pair)>::first(pair)), const int*>);
   check(pair);
   const int first = 3;
   double second = 1.5;

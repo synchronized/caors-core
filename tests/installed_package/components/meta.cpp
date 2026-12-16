@@ -35,12 +35,20 @@ int main() {
     return 1;
   const auto type = registry->resolve<inventory>();
   const meta::method first = type.find_method("read");
-  const meta::overload_set group = type.find_overloads("read");
-  if (!first || first.parameter_count() != 0 || group.overloads().size() != 2 || group.single())
+  const meta::overloads group = type.find_overloads("read");
+  if (!first || first.parameter_count() != 0 || group.size() != 2 || group.single())
+    return 3;
+  std::size_t candidate_count = 0;
+  for (auto candidate : type.find_overloads("read")) {
+    if (!candidate || candidate.parameter_count() != candidate_count)
+      return 3;
+    ++candidate_count;
+  }
+  if (candidate_count != group.methods().size() || !group.at(1) || group.at(candidate_count))
     return 3;
   inventory instance;
   const auto invoked = type.invoke("read", meta::make_any_ref(type, instance), 10);
-  if (!invoked.try_get<int>() || *invoked.try_get<int>() != 11)
+  if (!invoked.try_cast<const int>() || *invoked.try_cast<const int>() != 11)
     return 3;
   meta::registry_builder next;
   const caors::stable_type_id stable{inventory_id};

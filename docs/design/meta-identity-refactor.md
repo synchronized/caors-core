@@ -60,7 +60,7 @@ builder.type<Player>(stable_id, "Player");
 | `type.guid()`、按原始 GUID 查询 | `type.stable_id()`、`registry_ref.resolve(stable_id)`，仅在 GUID 边界取 `.value()` |
 | 直接写 Registry 后 `freeze()` | 每个声明检查 `commit()`，在组合根检查 `build()` 并持有返回的 `registry_ref` |
 
-保留 `module()` 和 `extend<T>()`。不另设同义注册函数。删除旧入口前逐项迁移枚举值注解、嵌套类型、单父类及多基类、读写访问器、构造和工厂、批量诊断。属性和方法统一用模板实参绑定成员，运行期选择由调用方分派，见[迁移指南](../guides/type-registration.md#从旧版迁移)。按 ID 声明的父类不自动获得安全地址转换。依赖检查从直接提交移到构建时，调用者必须处理两阶段错误。
+保留 `module()` 和 `extend<T>()`。不另设同义注册函数。删除旧入口前逐项迁移枚举值注解、嵌套类型、单继承及多继承、读写访问器、构造和工厂、批量诊断。属性和方法统一用模板实参绑定成员，运行期选择由调用方分派，见[迁移指南](../guides/type-registration.md#从旧版迁移)。依赖检查从直接提交移到构建时，调用者必须处理两阶段错误。
 
 ## 3. 生命周期与对象边界
 
@@ -77,26 +77,43 @@ builder.type<Player>(stable_id, "Player");
 
 静态描述内嵌完整的默认 `type_record`，允许仅持描述的 `r.resolve(source)` 重新绑定。命中目标代时使用目标记录，未命中时只回退到原生描述，不携带源代注解或宿主身份。无可用描述时返回空视图。回退不插入记录、不为记录分配内存，名称首次驻留另计。上下文相等继续比较有效性、所属代与运行时 ID，不比较记录地址。
 
-原生描述和注册表分别拥有同一种 `type_record`。默认记录持有原生 ID 和持久身份，按需解析名称。它不取得注册代资源，不分配登记详情。登记记录持有本代名称和身份，并借用原生描述。通过比较记录地址与描述内嵌记录的地址判断是否登记，不能根据注册表指针或成员数量推断。复制描述时须重建默认记录与描述之间的关联。两种记录均平凡析构。工厂在注册代的资源上分配固定地址的登记节点。草稿和主表用 `type_record_ptr` 独占节点，主表预留空槽并完成借用索引后才移交指针。索引失败只撤销本次写入，草稿可继续编辑和重试。删除器先销毁按需分配的 `type_details`，再用同一资源释放登记节点。原生记录不交给删除器。此方案改变了内部布局，宿主、插件和运行库需要一起重编译。
+原生描述和注册表分别拥有同一种 `type_record`。默认记录持有原生 ID 和持久身份，按需解析名称。它不取得注册代资源，不分配登记详情。登记记录持有本代名称和身份，并借用原生描述。通过比较记录地址与描述内嵌记录的地址判断是否登记，不能根据注册表指针或成员数量推断。复制描述时须重建默认记录与描述之间的关联。两种记录均平凡析构。显式登记和扩展隐式建档共用工厂，先解析名称并校验持久身份，再在注册代资源上创建地址固定、身份只读的节点。草稿和主表用 `type_record_ptr` 独占节点，主表预留空槽并完成借用索引后才移交指针。索引失败只撤销本次写入，草稿可继续编辑和重试。删除器先销毁按需分配的 `type_details`，再用同一资源释放登记节点。原生记录不交给删除器。此方案改变了内部布局，宿主、插件和运行库需要一起重编译。
 
 借用期间持有对应注册代并保活原生代码，详见[模块边界](../concepts/module-boundary.md)。两个指针节省视图空间，也可能增加一次间接访问，需实测。
+
+类型和模块记录的 `overloads()` 枚举同名重载组，组内的 `methods()` 枚举具体方法。公开句柄仍通过 `methods()` 遍历分组，可直接遍历 `find_overloads(name)` 返回的重载组。
+
+类型、属性、方法和构造记录统一通过 `metadata()` 只读访问注解。普通成员方法通过静态操作表调用，登记参数名、默认值、注解或模块调用目标时才分配 `method_details`。模块函数和闭包由详情持有，模块全局属性只借用变量地址，变量须活过访问。属性的只读借用与可写借用分别检查权限，可写宿主也能请求只读借用。
+
+每条直接基类声明由 [base_record](../../include/caors/meta/detail/type/base_record.h) 保存基类 ID 和 [base_cast_ops](../../include/caors/meta/detail/type/base_cast_ops.h)。`valid()` 要求 ID 有效且同时提供只读、可写转换入口。冻结索引保留继承深度和目标身份，沿每条路径按派生类到基类的顺序保存转换操作。
 
 每个有方法的类型按需创建 `method_store`，模块函数也使用各自的存储。登记阶段按追加顺序保存方法，代理借用组号和组内序号。仅当同名重载交错出现时建立临时下标链。类型移交前、模块冻结前分别按组整理连续区间，保留组首次出现顺序与组内登记顺序。首次登记预留两个重载组。交错重载在容量恰好时复用临时下标链原地换位，需要收缩时直接按最终顺序搬入新空间，继承索引只借用整理后的组。重载组保存名称、区间和首地址，查询无需反查所属类型或模块。
 
 ### 3.2 提交、构建与发布
 
+`type_record` 只提供只读查询。未写入详情时，`metadata()` 借用空集合，查询不会创建 `type_details`。`type_draft<T>` 通过共用的 `type_draft_base` 添加成员，代理仅在草稿有效时通过 `property_at`、`method_at` 和 `construction_at` 修改对应成员。类型注解由草稿按需创建，扩展通过受限编辑器追加。
+
 1. 模块通过同一 Builder 写入。草稿检查本地声明、成员重复和身份冲突，成功提交后消耗草稿。允许缺失的依赖稍后提交。构建期由调用者串行协调，不对外发放候选视图。
-2. 应用扩展，记录每次成功编辑和隐式创建的记录。检查基类、嵌套类型、表示链及能力约束，保留目标、关联类型、属性和冲突来源等诊断。
+2. 扩展事务通过 `type_editor` 追加类型注解、本地属性注解和能力。编辑器只借用构建中的登记记录，校验通过后才移交载荷。事务记录每次成功编辑和隐式创建的记录。检查基类、嵌套类型、表示链及能力约束，保留目标、关联类型、属性和冲突来源等诊断。
 3. 使用相同资源生成候选索引。失败时丢弃索引，逆序撤销编辑并删除本次隐式记录，归还载荷。显式声明和扩展队列可重试。启用异常时覆盖可恢复的分配失败，不把无异常配置下的致命分配失败承诺为可恢复。
 4. 成功后无异常地交付完整索引与记录，构建器交出该代所有权。消费者经安全同步传递 `registry_ref`，并发读取不修改记录。移除旧锁和冻结前分支前，核对代理失效、全部写入口与跨线程发布关系。
 
 ### 3.3 实现分工
 
+登记写入需要区分失败原因。调用方需要成功值时用 `result<T>`，否则用 `error`。
+[成员下标](../../include/caors/meta/detail/type/member_indices.h)由存储层在插入成功后返回，方法下标包含重载组和组内位置。
+无效成员返回 `invalid_field`，只有同名方法的签名重复才返回 `duplicate_method`。上层不得用固定错误代替底层诊断。
+
+只读查询用 `std::optional<T>` 表达可缺省的值，用 `const T*` 表达可缺省的借用对象，
+用 `std::span<const T>` 返回连续区间。条件判断返回 `bool`。冻结失败需要定位目标和冲突来源时保留 `build_diagnostic`。
+
 | 位置建议 | 唯一职责 | 约束 |
 | --- | --- | --- |
 | `detail/type/` | 原生描述、统一记录、登记详情 | 读取路径不依赖具体 Builder |
-| `detail/registration/` | 草稿、受限编辑、扩展事务 | 添加成员返回 `result<成员索引>`，无输出操作返回 `error`，存储层产生准确失败原因 |
+| `detail/registration/` | 草稿、受限编辑、扩展事务 | 代理按存储层返回的下标定位成员，保留首个错误 |
 | `detail/registry/type_store` | 拥有记录及 ID、名称、持久身份索引 | 统一查重、插入、撤销与只读遍历，索引全部就绪才移交候选 |
+| `detail/registry/module_store` | 按名称拥有模块记录 | 同名声明追加到同一记录，扩容保持借用有效。每次冻结尝试都重新整理重载组 |
+| `detail/registry/registry_state` | 协调模块整理、索引构建和发布 | 仅在索引构建成功后置位私有冻结标记。失败后可继续登记并重试，宿主负责同步移交 |
 | `detail/build/` | 跨记录验证、转换路径和成员索引生成 | 构建函数返回详细诊断，禁止发布半成品 |
 | `detail/index/` 与 `detail/query/` | 保存派生索引、查询及地址调整 | 返回成员、声明类型和可选路径，视图层负责包装 |
 
@@ -129,11 +146,12 @@ builder.type<Player>(stable_id, "Player");
 
 | 职责 | 实现位置 |
 | --- | --- |
-| 统一声明、成员代理和批次 | [registry_builder](../../include/caors/meta/registry_builder.h)、[type_draft](../../include/caors/meta/registration/detail/type_draft.h) |
+| 统一声明、成员代理和批次 | [registry_builder](../../include/caors/meta/registry_builder.h)、[type_draft](../../include/caors/meta/registration/detail/type_draft.h)、[type_draft_base](../../include/caors/meta/registration/detail/type_draft_base.h) |
 | 原生描述与可选登记详情 | [type_descriptor](../../include/caors/meta/detail/type/descriptor.h)、[type_record](../../include/caors/meta/detail/type/type_record.h)、[type_details](../../src/caors/meta/detail/type/type_details.h) |
 | 记录所有权与三类键 | [type_store](../../src/caors/meta/detail/registry/type_store.cpp) |
-| 受限编辑、扩展应用与失败撤销 | [type_edit](../../src/caors/meta/detail/registration/type_edit.cpp)、[extension_transaction](../../src/caors/meta/detail/registration/extension_transaction.cpp) |
+| 受限编辑、扩展应用与失败撤销 | [type_editor](../../src/caors/meta/detail/registration/type_editor.h)、[type_edit](../../src/caors/meta/detail/registration/type_edit.cpp)、[extension_transaction](../../src/caors/meta/detail/registration/extension_transaction.cpp) |
 | 发布顺序、跨记录校验与成员索引构建 | [publish](../../src/caors/meta/detail/build/publish.cpp)、[validation](../../src/caors/meta/detail/build/validation.cpp)、[member_index](../../src/caors/meta/detail/build/member_index.cpp) |
+| 模块存储和冻结 | [module_store](../../src/caors/meta/detail/registry/module_store.cpp)、[registry_state](../../src/caors/meta/detail/registry/registry_state.cpp) |
 | 派生索引和只读查询 | [runtime_index](../../src/caors/meta/detail/index/runtime_index.cpp)、[registry_query](../../src/caors/meta/detail/query/registry_query.cpp) |
 
 ### 运行结果

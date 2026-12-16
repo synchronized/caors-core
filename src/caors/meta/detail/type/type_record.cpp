@@ -10,16 +10,28 @@
 #include "caors/meta/detail/property/property_record.h"
 #include "type_details.h"
 
+#include "caors/meta/detail/type/descriptor.h"
 #include <algorithm>
-#include <exception>
 #include <utility>
 
 namespace caors::meta::detail {
 
-type_record_ptr make_type_record(type_id id, string_name name, memory_resource* resource) {
-  auto* resolved = resource ? resource : &caors::default_resource();
-  return type_record_ptr{
-      caors::make<type_record>(resolved, type_record::allocation_key{}, id, name, resolved)};
+result<type_record_ptr> make_type_record(const type_descriptor* native, string_name name,
+                                         stable_type_id stable, memory_resource* resource) {
+  if (!native)
+    return unexpected{error{registration_errc::invalid_type}};
+  auto resolved = native->resolve_name(name);
+  if (!resolved)
+    return unexpected{resolved.error()};
+  const auto& original = native->native_record;
+  if (stable && original.stable_id && stable != original.stable_id)
+    return unexpected{error{registration_errc::inconsistent_type}};
+  if (!stable)
+    stable = original.stable_id;
+  if (!resource)
+    resource = &caors::default_resource();
+  return type_record_ptr{caors::make<type_record>(resource, type_record::allocation_key{}, native,
+                                                  original.id, *resolved, stable, resource)};
 }
 
 void type_record_deleter::operator()(type_record* record) const noexcept {
@@ -30,25 +42,15 @@ void type_record_deleter::operator()(type_record* record) const noexcept {
   caors::destroy(record, resource);
 }
 
-type_details& type_record::ensure_details() {
-  if (!resource_)
-    std::terminate();
-  if (details_ == nullptr) {
-    details_ = caors::make<type_details>(resource_, resource_);
-  }
-  return *details_;
-}
-
-std::span<const parent_cast_ops> type_record::bases() const noexcept {
-  return details_ ? std::span<const parent_cast_ops>{details_->bases}
-                  : std::span<const parent_cast_ops>{};
+std::span<const base_record> type_record::bases() const noexcept {
+  return details_ ? std::span<const base_record>{details_->bases} : std::span<const base_record>{};
 }
 
 error type_record::validate() const noexcept {
   if (!id || !name || !descriptor)
     return registration_errc::invalid_type;
   for (const auto& base : bases()) {
-    if (!base.parent || ((base.const_upcast == nullptr) != (base.mutable_upcast == nullptr)))
+    if (!base.valid())
       return registration_errc::invalid_type;
   }
   return members_valid() ? error{} : error{registration_errc::invalid_type};
@@ -84,13 +86,13 @@ bool type_record::members_valid() const noexcept {
   return true;
 }
 
-std::span<const construction_record> type_record::construction_records() const noexcept {
-  return details_ ? std::span<const construction_record>{details_->construction_records}
+std::span<const construction_record> type_record::constructions() const noexcept {
+  return details_ ? std::span<const construction_record>{details_->constructions}
                   : std::span<const construction_record>{};
 }
 
 const metadata_set& type_record::metadata() const noexcept {
-  return details_ ? details_->annotations : empty_metadata_set();
+  return details_ ? details_->metadata : empty_metadata_set();
 }
 
 std::span<const property_record> type_record::properties() const noexcept {
@@ -98,8 +100,7 @@ std::span<const property_record> type_record::properties() const noexcept {
                   : std::span<const property_record>{};
 }
 
-const property_record*
-type_record::find_property_ptr(caors::string_name property_name) const noexcept {
+const property_record* type_record::find_property(caors::string_name property_name) const noexcept {
   if (!property_name) {
     return nullptr;
   }
@@ -117,13 +118,12 @@ type_record::find_property_ptr(caors::string_name property_name) const noexcept 
   return nullptr;
 }
 
-std::span<const overload_set_record> type_record::methods() const noexcept {
+std::span<const overloads_record> type_record::overloads() const noexcept {
   return details_ && details_->methods ? details_->methods->groups()
-                                       : std::span<const overload_set_record>{};
+                                       : std::span<const overloads_record>{};
 }
 
-const overload_set_record*
-type_record::find_overloads_ptr(caors::string_name method_name) const noexcept {
+const overloads_record* type_record::find_overloads(caors::string_name method_name) const noexcept {
   if (!method_name) {
     return nullptr;
   }
@@ -132,9 +132,9 @@ type_record::find_overloads_ptr(caors::string_name method_name) const noexcept {
   if (value == nullptr) {
     return nullptr;
   }
-  for (const overload_set_record& overload_set : methods()) {
-    if (overload_set.name() == method_name) {
-      return &overload_set;
+  for (const overloads_record& group : overloads()) {
+    if (group.name() == method_name) {
+      return &group;
     }
   }
 
@@ -147,7 +147,7 @@ std::span<const nested_type_record> type_record::nested_types() const noexcept {
 }
 
 const nested_type_record*
-type_record::find_nested_type_ptr(caors::string_name nested_name) const noexcept {
+type_record::find_nested_type(caors::string_name nested_name) const noexcept {
   if (!nested_name) {
     return nullptr;
   }

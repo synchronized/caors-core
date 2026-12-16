@@ -172,7 +172,7 @@ TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
   const caors::meta::property readonly =
       require_reflected_field(test_registry, "caors.test.meta.value_reflected_holder", "readonly");
 
-  caors::any copied = value.get_any(caors::meta::make_any_ref(value.get_owner_type(), holder));
+  caors::any copied = value.get_any(caors::meta::make_any_ref(value.get_declaring_type(), holder));
   CHECK(copied.valid());
   CHECK(copied.matches_type<int>());
   REQUIRE(copied.try_cast<const int>() != nullptr);
@@ -182,22 +182,22 @@ TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
   CHECK(*copied.try_cast<const int>() == 10);
   CHECK(holder.value == 1);
 
-  CHECK(value.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), holder), copied));
+  CHECK(value.try_set_any(caors::meta::make_any_ref(value.get_declaring_type(), holder), copied));
   CHECK(holder.value == 10);
 
   caors::any mismatch = caors::meta::make_any<float>(2.0F);
   CHECK_FALSE(
-      value.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), holder), mismatch));
+      value.try_set_any(caors::meta::make_any_ref(value.get_declaring_type(), holder), mismatch));
   CHECK(holder.value == 10);
 
   caors::any readonly_value =
-      readonly.get_any(caors::meta::make_any_ref(value.get_owner_type(), holder));
+      readonly.get_any(caors::meta::make_any_ref(value.get_declaring_type(), holder));
   CHECK(readonly_value.valid());
   REQUIRE(readonly_value.try_cast<const int>() != nullptr);
   CHECK(*readonly_value.try_cast<const int>() == 7);
   CHECK(readonly_value.try_set(8));
   CHECK(*readonly_value.try_cast<const int>() == 8);
-  CHECK_FALSE(readonly.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), holder),
+  CHECK_FALSE(readonly.try_set_any(caors::meta::make_any_ref(value.get_declaring_type(), holder),
                                    readonly_value));
   CHECK(holder.readonly == 7);
 }
@@ -252,24 +252,24 @@ TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
   const caors::meta::property field =
       require_reflected_field(test_registry, "caors.test.meta.move_only_value", "value");
 
-  caors::any copied = field.get_any(caors::meta::make_any_ref(field.get_owner_type(), holder));
+  caors::any copied = field.get_any(caors::meta::make_any_ref(field.get_declaring_type(), holder));
   CHECK_FALSE(copied.valid());
 
   const move_only_value& readonly_holder = holder;
   auto referenced = field.get_ref(
-      caors::meta::make_any_ref(field.get_owner_type(), std::as_const(readonly_holder)));
+      caors::meta::make_any_ref(field.get_declaring_type(), std::as_const(readonly_holder)));
   CHECK(referenced.valid());
   CHECK_FALSE(referenced.writable());
-  const std::unique_ptr<int>* stored = referenced.try_get<std::unique_ptr<int>>();
+  const std::unique_ptr<int>* stored = referenced.try_cast<const std::unique_ptr<int>>();
   REQUIRE(stored != nullptr);
   REQUIRE(*stored);
   CHECK(**stored == 7);
 
   caors::any_ref writable =
-      field.get_ref(caors::meta::make_any_ref(field.get_owner_type(), holder));
+      field.get_ref(caors::meta::make_any_ref(field.get_declaring_type(), holder));
   CHECK(writable.valid());
   CHECK(writable.writable());
-  std::unique_ptr<int>* writable_stored = writable.try_get_mutable<std::unique_ptr<int>>();
+  std::unique_ptr<int>* writable_stored = writable.try_cast<std::unique_ptr<int>>();
   REQUIRE(writable_stored != nullptr);
   *writable_stored = std::make_unique<int>(9);
   REQUIRE(holder.value);
@@ -304,7 +304,7 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
       reference.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(outer.valid());
-  CHECK(outer.is_mutable());
+  CHECK(outer.writable());
   const auto row_type = outer.get_type().capability<caors::meta::cap::sequence>().element_type();
   REQUIRE(row_type);
   CHECK(row_type.id());
@@ -402,10 +402,10 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
   CHECK(reference.valid());
   CHECK(reference.writable());
   CHECK(reference.matches_type<int>());
-  REQUIRE(reference.try_get<int>() != nullptr);
-  CHECK(*reference.try_get<int>() == 7);
+  REQUIRE(reference.try_cast<const int>() != nullptr);
+  CHECK(*reference.try_cast<const int>() == 7);
 
-  int* writable = reference.try_get_mutable<int>();
+  int* writable = reference.try_cast<int>();
   REQUIRE(writable != nullptr);
   *writable = 11;
   CHECK(source == 11);
@@ -421,8 +421,8 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
   CHECK(readonly_reference.valid());
   CHECK_FALSE(readonly_reference.writable());
   static_assert(std::same_as<decltype(readonly_reference.try_cast<int>()), const int*>);
-  REQUIRE(readonly_reference.try_get<int>() != nullptr);
-  CHECK(*readonly_reference.try_get<int>() == 3);
+  REQUIRE(readonly_reference.try_cast<const int>() != nullptr);
+  CHECK(*readonly_reference.try_cast<const int>() == 3);
 
   int target = 0;
   caors::any_ref target_reference = caors::meta::make_any_ref(target);
@@ -529,7 +529,7 @@ TEST_CASE("抛析构类型可反射借用但无法创建拥有值", "[meta]") {
   CHECK(ref.size() == sizeof(source));
   CHECK(ref.get_type().storage_ops() == nullptr);
   REQUIRE(ref.get_type().native_ops());
-  CHECK(ref.try_get<borrow_only_value>()->value == 17);
+  CHECK(ref.try_cast<const borrow_only_value>()->value == 17);
   borrow_only_value replacement{29};
   CHECK(ref.try_set(replacement));
   CHECK(source.value == 29);

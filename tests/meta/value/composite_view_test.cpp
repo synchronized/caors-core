@@ -22,7 +22,7 @@ TEST_CASE("meta any_ref - creates pair views from static type data", "[meta]") {
   auto pair =
       reference.capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>().value();
   REQUIRE(pair.valid());
-  CHECK(pair.is_mutable());
+  CHECK(pair.writable());
   const caors::type_id int_type = caors::meta::make_any<int>(0).get_type().id();
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() == int_type);
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() == int_type);
@@ -60,7 +60,7 @@ TEST_CASE("meta any_ref - creates sequence views from static span type data", "[
       reference.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
   CHECK(sequence.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
         caors::meta::make_any<int>(0).get_type().id());
 
@@ -92,7 +92,7 @@ TEST_CASE("meta any_ref - creates tuple views from static type data", "[meta]") 
   auto tuple =
       reference.capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>().value();
   REQUIRE(tuple.valid());
-  CHECK(tuple.is_mutable());
+  CHECK(tuple.writable());
   CHECK(tuple.size() == 3);
   REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0));
   CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
@@ -134,7 +134,7 @@ TEST_CASE("meta any_ref - creates variant views from static type data", "[meta]"
   auto facade = reference.get_type().capability<cap::variant>();
   auto variant = facade.bind<cap::access::read_write>(reference).value();
   REQUIRE(variant.valid());
-  CHECK(variant.is_mutable());
+  CHECK(variant.writable());
   CHECK(facade.alternative_count() == 2);
   REQUIRE(variant.index().has_value());
   CHECK(*variant.index() == 0);
@@ -176,7 +176,7 @@ TEST_CASE("meta any_ref - keeps readonly span views immutable", "[meta]") {
 
   auto sequence = reference.capability<caors::meta::cap::sequence>().value();
   REQUIRE(sequence.valid());
-  CHECK_FALSE(sequence.is_mutable());
+  CHECK_FALSE(sequence.writable());
 
   auto second = sequence.at(1).try_borrow_const();
   REQUIRE(second.valid());

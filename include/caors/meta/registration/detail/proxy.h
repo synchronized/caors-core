@@ -15,8 +15,7 @@ namespace caors::meta::detail {
 enum class proxy_target { property, method, construction, enum_value };
 
 /** @brief 借用类型候选和声明下标。可在追加其他声明后使用，所属构建器须存活。 */
-template <typename Owner, proxy_target Target, typename Index = std::size_t>
-class registration_proxy {
+template <typename Owner, proxy_target Target, typename Index> class registration_proxy {
   friend Owner;
   registration_proxy(Owner& owner, Index index) noexcept : owner_(owner), index_(index) {}
 

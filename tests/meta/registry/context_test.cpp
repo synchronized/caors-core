@@ -10,6 +10,9 @@
 
 #include <catch2/catch_all.hpp>
 #include <utility>
+#if CAORS_HAS_EXCEPTIONS
+#include "../../failing_resource.h"
+#endif
 
 namespace {
 template <typename R> concept borrows_native = requires(R&& r) {
@@ -24,6 +27,15 @@ template <typename R> concept borrows_module = requires(R&& r) {
 template <typename R> concept borrows_types = requires(R&& r) {
   std::forward<R>(r).types();
 };
+template <typename R>
+concept readonly_metadata = requires(R& record) {
+  { record.metadata() } -> std::same_as<const caors::meta::metadata_set&>;
+};
+static_assert(readonly_metadata<caors::meta::detail::type_record>);
+static_assert(readonly_metadata<caors::meta::detail::property_record>);
+static_assert(readonly_metadata<caors::meta::detail::method_record>);
+static_assert(readonly_metadata<caors::meta::detail::construction_record>);
+
 using generation_ref = caors::meta::registry_ref;
 static_assert(borrows_native<const generation_ref&> && borrows_module<const generation_ref&> &&
               borrows_types<const generation_ref&>);
@@ -104,6 +116,44 @@ TEST_CASE("扩展可先于声明提交，缺失属性可补声明后重试", "[m
   const auto health = type.find_property("health");
   REQUIRE(health.metadata().find<fixed_note>());
   CHECK(health.metadata().find<fixed_note>()->value == 9);
+}
+
+TEST_CASE("扩展冲突后逆序恢复注解和能力，重试仍定位原冲突", "[meta][registry]") {
+  using namespace caors;
+  meta::registry_builder builder;
+  REQUIRE(builder.type<extension_host>().property<&extension_host::health>("health").commit().ok());
+  REQUIRE(builder.extend<extension_host>()
+              .emplace_metadata<fixed_note>(7)
+              .emplace_property_metadata<fixed_note>("health", 9)
+              .commit()
+              .ok());
+  REQUIRE(builder.extend<int>().capability<meta::cap::scalar>().commit().ok());
+  SECTION("属性注解冲突") {
+    REQUIRE(builder.extend<extension_host>()
+                .emplace_property_metadata<fixed_note>("health", 10)
+                .commit()
+                .ok());
+    for (int attempt = 0; attempt < 2; ++attempt) {
+      auto result = builder.build();
+      REQUIRE_FALSE(result);
+      CHECK(result.error().cause == meta::registration_errc::duplicate_component);
+      CHECK(result.error().property == "health");
+      CHECK(result.error().annotation == type_id_of<fixed_note>());
+      CHECK(result.error().extension == 2);
+      CHECK(result.error().previous_extension == 0);
+    }
+  }
+  SECTION("能力冲突") {
+    REQUIRE(builder.extend<int>().capability<meta::cap::scalar>().commit().ok());
+    for (int attempt = 0; attempt < 2; ++attempt) {
+      auto result = builder.build();
+      REQUIRE_FALSE(result);
+      CHECK(result.error().cause == meta::registration_errc::duplicate_component);
+      CHECK(result.error().capability == meta::cap::contract_id<meta::cap::scalar>());
+      CHECK(result.error().extension == 2);
+      CHECK(result.error().previous_extension == 1);
+    }
+  }
 }
 
 TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][registry]") {
@@ -332,6 +382,29 @@ TEST_CASE("两指针视图跨代回退时只保留原生声明", "[meta][registr
   CHECK_FALSE(target.resolve(original).stable_id());
   CHECK(original.stable_id() == assigned);
 }
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("未写入详情的登记记录只读查询不分配注册代内存", "[meta][registry][native_record]") {
+  using namespace caors;
+  using record = meta::detail::type_record;
+  static_assert(std::same_as<decltype(std::declval<record&>().find_property(string_name{})),
+                             const meta::detail::property_record*>);
+  tests::failing_resource resource;
+  meta::registry_builder builder{meta::registry_options{&resource}};
+  REQUIRE(builder.type<context_local_type>("record.empty").commit().ok());
+  const auto owner = builder.build().value();
+  const auto* local =
+      meta::detail::type_access::registered_record_of(owner.resolve<context_local_type>());
+  REQUIRE(local);
+  const string_name missing{"missing"};
+  const auto before = resource.allocations;
+  CHECK_FALSE(local->metadata().find<int>());
+  CHECK_FALSE(local->find_property(missing));
+  CHECK_FALSE(local->find_nested_type(missing));
+  CHECK(local->properties().empty());
+  CHECK(resource.allocations == before);
+}
+#endif
 
 TEST_CASE("静态默认记录与登记记录使用同一类型且互不覆盖", "[meta][registry][native_record]") {
   using namespace caors;

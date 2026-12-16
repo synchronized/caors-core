@@ -14,6 +14,10 @@ using namespace test_meta;
 using namespace caors::tests::meta_method;
 
 static_assert(!std::is_copy_constructible_v<caors::meta::invoke_result>);
+static_assert(std::is_same_v<decltype(std::declval<caors::meta::invoke_result&>().value()),
+                             caors::meta::any&>);
+static_assert(std::is_same_v<decltype(std::declval<const caors::meta::invoke_result&>().value()),
+                             const caors::meta::any&>);
 
 #if CAORS_HAS_EXCEPTIONS
 TEST_CASE("方法匹配失败可查询，已调用的游戏方法原样传播异常", "[meta][method]") {
@@ -42,6 +46,29 @@ TEST_CASE("方法匹配失败可查询，已调用的游戏方法原样传播异
 }
 #endif
 
+TEST_CASE("普通成员方法延迟创建附加数据并在移动后保留注解", "[meta][method]") {
+  namespace meta = caors::meta;
+  caors::tracking_resource resource;
+  {
+    auto record = meta::detail::make_method_record<&duplicate_method_actor::first>(
+        caors::string_name{"first"}, &resource);
+    REQUIRE(record.valid());
+    CHECK_FALSE(record.metadata().find<int>());
+    CHECK(record.parameters().default_count() == 0);
+    CHECK(resource.statistics().allocation_count == 0);
+
+    REQUIRE(record.ensure_metadata().emplace<int>(42).ok());
+    CHECK(resource.statistics().allocation_count > 0);
+    auto moved = std::move(record);
+    const auto& frozen = std::as_const(moved);
+    REQUIRE(frozen.metadata().find<int>());
+    CHECK(*frozen.metadata().find<int>() == 42);
+    duplicate_method_actor object;
+    CHECK(frozen.invoke(&object, true, std::span<const caors::argument>{}));
+  }
+  CHECK(resource.statistics().bytes_in_use == 0);
+}
+
 TEST_CASE("方法记录移动后仍拥有大捕获，签名查询不调用目标", "[meta][method]") {
   namespace meta = caors::meta;
   int calls = 0;
@@ -61,8 +88,8 @@ TEST_CASE("方法记录移动后仍拥有大捕获，签名查询不调用目标
   CHECK(moved.parameter_count() == 0);
   CHECK(calls == 0);
   auto result = moved.invoke(nullptr, false, args);
-  REQUIRE(result.try_get<int>());
-  CHECK(*result.try_get<int>() == 42);
+  REQUIRE(result.try_cast<const int>());
+  CHECK(*result.try_cast<const int>() == 42);
   CHECK(calls == 1);
 }
 
@@ -159,15 +186,29 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
   REQUIRE(reflected);
   CHECK(reflected.methods().size() == 1);
 
-  const caors::meta::overload_set update = reflected.find_overloads("update");
+  const caors::meta::overloads update = reflected.find_overloads("update");
   REQUIRE(update);
   CHECK(update.name() == "update");
-  const auto overloads = update.overloads();
+  const auto overloads = update.methods();
   REQUIRE(overloads.size() == 3);
   CHECK_FALSE(overloads.at(3));
-  CHECK(caors::meta::overload_set{}.overloads().empty());
+  static_assert(std::ranges::forward_range<const caors::meta::overloads>);
+  CHECK(update.size() == overloads.size());
+  CHECK_FALSE(update.empty());
+  CHECK_FALSE(update.at(update.size()));
+  const auto missing = reflected.find_overloads("missing");
+  CHECK_FALSE(missing);
+  CHECK(missing.empty());
+  CHECK(missing.methods().empty());
+  CHECK(missing.begin() == missing.end());
+  CHECK_FALSE(missing.at(0));
+  auto it = reflected.find_overloads("update").begin();
+  REQUIRE((*it).parameter_count() == 1);
+  CHECK((*it++).parameters().front().native == caors::type_id_of<int>());
+  REQUIRE((*it).parameter_count() == 1);
+  CHECK((*it).parameters().front().native == caors::type_id_of<float>());
   std::size_t index = 0;
-  for (const auto overload : overloads) {
+  for (const auto overload : reflected.find_overloads("update")) {
     CAPTURE(index);
     if (index < 2) {
       REQUIRE(overload.parameters().size() == 1);
@@ -204,7 +245,7 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
   caors::meta::invoke_result result_value =
       update.invoke(caors::meta::make_any_ref(reflected, std::as_const(instance)));
   REQUIRE(result_value.has_value());
-  const int* value = result_value.try_get<int>();
+  const int* value = result_value.try_cast<const int>();
   REQUIRE(value != nullptr);
   CHECK(*value == 16);
 }
@@ -226,22 +267,22 @@ TEST_CASE("meta - method set uses const context during invoke overload resolutio
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.const_context_overload_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set read = reflected.find_overloads("read");
+  const caors::meta::overloads read = reflected.find_overloads("read");
   REQUIRE(read);
 
   const_context_overload_actor instance{5};
   const caors::meta::invoke_result result_value =
       read.invoke(caors::meta::make_any_ref(reflected, std::as_const(instance)));
   REQUIRE(result_value.has_value());
-  REQUIRE(result_value.try_get<int>() != nullptr);
-  CHECK(*result_value.try_get<int>() == 15);
+  REQUIRE(result_value.try_cast<const int>() != nullptr);
+  CHECK(*result_value.try_cast<const int>() == 15);
   CHECK(instance.value == 5);
 
   const caors::meta::invoke_result value_result =
       read.invoke(caors::meta::make_any_ref(reflected, std::as_const(instance)));
   REQUIRE(value_result.has_value());
-  CHECK(value_result.try_get<int>() != nullptr);
-  CHECK(*value_result.try_get<int>() == 15);
+  CHECK(value_result.try_cast<const int>() != nullptr);
+  CHECK(*value_result.try_cast<const int>() == 15);
 }
 
 // 原测试文件：meta_method_method_view_invokes_mutable_and_const_member_functions_test.cpp
@@ -270,7 +311,7 @@ TEST_CASE("meta - method view invokes mutable and const member functions", "[met
 
   caors::meta::invoke_result result = score.invoke(object);
   REQUIRE(result.has_value());
-  const int* value = result.try_get<int>();
+  const int* value = result.try_cast<const int>();
   REQUIRE(value != nullptr);
   CHECK(*value == 14);
 
@@ -354,14 +395,14 @@ TEST_CASE("meta - method invoke result preserves void value and reference return
       caors::meta::make_any_ref(reflected, std::as_const(instance)));
   REQUIRE(score_result);
   CHECK(score_result.kind() == caors::meta::invoke_result_kind::value);
-  const int* score = score_result.try_get<int>();
+  const int* score = score_result.try_cast<const int>();
   REQUIRE(score != nullptr);
   CHECK(*score == 21);
 
   caors::meta::invoke_result ref_result = reflected.find_overloads("ref").invoke(object);
   REQUIRE(ref_result);
   CHECK(ref_result.kind() == caors::meta::invoke_result_kind::reference);
-  int* value_ref = ref_result.try_get_mutable<int>();
+  int* value_ref = ref_result.try_cast<int>();
   REQUIRE(value_ref != nullptr);
   *value_ref = 11;
   CHECK(instance.value == 11);
@@ -371,8 +412,12 @@ TEST_CASE("meta - method invoke result preserves void value and reference return
       caors::meta::make_any_ref(reflected, std::as_const(instance)));
   REQUIRE(cref_result);
   CHECK(cref_result.kind() == caors::meta::invoke_result_kind::const_reference);
-  CHECK(cref_result.try_get<int>() != nullptr);
-  CHECK(cref_result.try_get_mutable<int>() == nullptr);
+  CHECK(cref_result.try_cast<const int>() != nullptr);
+  CHECK(cref_result.try_cast<int>() == nullptr);
+  CHECK(cref_result.try_cast<const float>() == nullptr);
+  const auto& readonly_result = cref_result;
+  static_assert(std::is_same_v<decltype(readonly_result.try_cast<int>()), const int*>);
+  CHECK(readonly_result.try_cast<int>() == cref_result.try_cast<const int>());
 }
 
 TEST_CASE("meta - method default arguments require explicit match option", "[meta]") {
@@ -389,7 +434,7 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.default_argument_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set add = reflected.find_overloads("add");
+  const caors::meta::overloads add = reflected.find_overloads("add");
   REQUIRE(add);
 
   int left = 5;
@@ -408,8 +453,8 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
   caors::meta::invoke_result invoke_result =
       add.invoke(caors::meta::make_any_ref(reflected, instance), arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 13);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 13);
   CHECK(instance.value == 13);
 
   default_argument_actor value_instance{};
@@ -420,8 +465,8 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
   const caors::meta::invoke_result value_result =
       add.invoke(caors::meta::make_any_ref(reflected, value_instance), value_arguments, options);
   REQUIRE(value_result.has_value());
-  CHECK(value_result.try_get<int>() != nullptr);
-  CHECK(*value_result.try_get<int>() == 13);
+  CHECK(value_result.try_cast<const int>() != nullptr);
+  CHECK(*value_result.try_cast<const int>() == 13);
   CHECK(value_instance.value == 13);
 }
 
@@ -452,7 +497,7 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.named_argument_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set add = reflected.find_overloads("add");
+  const caors::meta::overloads add = reflected.find_overloads("add");
   REQUIRE(add);
 
   int left = 5;
@@ -478,8 +523,8 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
   caors::meta::invoke_result invoke_result =
       add.invoke(caors::meta::make_any_ref(reflected, instance), arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 13);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 13);
   CHECK(instance.value == 13);
 
   const auto host = caors::meta::make_any_ref(reflected, instance);
@@ -518,7 +563,7 @@ TEST_CASE("meta - method named arguments can use registered defaults", "[meta]")
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.named_default_argument_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set add = reflected.find_overloads("add");
+  const caors::meta::overloads add = reflected.find_overloads("add");
   REQUIRE(add);
 
   int left = 4;
@@ -541,8 +586,8 @@ TEST_CASE("meta - method named arguments can use registered defaults", "[meta]")
   caors::meta::invoke_result invoke_result =
       add.invoke(caors::meta::make_any_ref(reflected, instance), arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 20);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 20);
   CHECK(instance.value == 20);
 }
 
@@ -564,7 +609,7 @@ TEST_CASE("meta - method named defaults and string conversion compose explicitly
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.named_default_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set add = reflected.find_overloads("add");
+  const caors::meta::overloads add = reflected.find_overloads("add");
   REQUIRE(add);
 
   int left = 4;
@@ -593,8 +638,8 @@ TEST_CASE("meta - method named defaults and string conversion compose explicitly
   const caors::meta::invoke_result invoke_result =
       add.invoke(caors::meta::make_any_ref(reflected, instance), arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 20);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 20);
   CHECK(instance.value == 20);
 }
 
@@ -616,7 +661,7 @@ TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.default_argument_overload_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set choose = reflected.find_overloads("choose");
+  const caors::meta::overloads choose = reflected.find_overloads("choose");
   REQUIRE(choose);
 
   int value = 9;
@@ -654,7 +699,7 @@ TEST_CASE("meta - method invoke result owns move-only by-value returns", "[meta]
   caors::meta::invoke_result invoke_result =
       make.invoke(caors::meta::make_any_ref(reflected, instance), arguments);
   REQUIRE(invoke_result.has_value());
-  auto* returned = invoke_result.try_get_mutable<move_only_return_value>();
+  auto* returned = invoke_result.try_cast<move_only_return_value>();
   REQUIRE(returned != nullptr);
   CHECK(returned->value == 31);
 }
@@ -681,8 +726,8 @@ TEST_CASE("meta - method invoke result diagnoses unsupported by-value returns", 
   immovable_return_actor instance{};
   const caors::meta::invoke_result invoke_result =
       make.invoke(caors::meta::make_any_ref(reflected, instance), arguments);
-  REQUIRE(invoke_result.try_get<immovable_return_value>());
-  CHECK(invoke_result.try_get<immovable_return_value>()->value == value);
+  REQUIRE(invoke_result.try_cast<const immovable_return_value>());
+  CHECK(invoke_result.try_cast<const immovable_return_value>()->value == value);
   CHECK_FALSE(invoke_result.value().clone());
 }
 
@@ -701,7 +746,7 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.numeric_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set take_i64 = reflected.find_overloads("take_i64");
+  const caors::meta::overloads take_i64 = reflected.find_overloads("take_i64");
   REQUIRE(take_i64);
 
   int input = 17;
@@ -718,11 +763,11 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
   caors::meta::invoke_result invoke_result =
       take_i64.invoke(caors::meta::make_any_ref(reflected, instance), arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 17);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 17);
   CHECK(instance.value == 17);
 
-  const caors::meta::overload_set take_double = reflected.find_overloads("take_double");
+  const caors::meta::overloads take_double = reflected.find_overloads("take_double");
   REQUIRE(take_double);
   float precise = 4.0F;
   std::array<caors::argument, 1> floating_arguments{caors::arg(caors::meta::make_any_ref(
@@ -730,8 +775,8 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
   invoke_result = take_double.invoke(caors::meta::make_any_ref(reflected, instance),
                                      floating_arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 8);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 8);
   CHECK(instance.value == 8);
 }
 
@@ -748,7 +793,7 @@ TEST_CASE("meta - method numeric safe conversion rejects narrowing", "[meta]") {
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.numeric_narrowing_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set take_i64 = reflected.find_overloads("take_i64");
+  const caors::meta::overloads take_i64 = reflected.find_overloads("take_i64");
   REQUIRE(take_i64);
 
   double input = 17.0;
@@ -777,7 +822,7 @@ TEST_CASE("meta - method numeric safe conversion keeps exact overload priority",
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.numeric_conversion_overload_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set select = reflected.find_overloads("select");
+  const caors::meta::overloads select = reflected.find_overloads("select");
   REQUIRE(select);
 
   int input = 7;
@@ -790,8 +835,8 @@ TEST_CASE("meta - method numeric safe conversion keeps exact overload priority",
   caors::meta::invoke_result invoke_result =
       select.invoke(caors::meta::make_any_ref(reflected, instance), arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 7);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 7);
   CHECK(instance.value == 7);
 }
 
@@ -813,7 +858,7 @@ TEST_CASE("meta - method numeric safe conversion reports overload ambiguity", "[
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.numeric_conversion_ambiguous_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set select = reflected.find_overloads("select");
+  const caors::meta::overloads select = reflected.find_overloads("select");
   REQUIRE(select);
 
   int input = 7;
@@ -849,7 +894,7 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.string_parse_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set take_int = reflected.find_overloads("take_int");
+  const caors::meta::overloads take_int = reflected.find_overloads("take_int");
   REQUIRE(take_int);
 
   caors::string input{"42"};
@@ -866,11 +911,11 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   caors::meta::invoke_result invoke_result =
       take_int.invoke(caors::meta::make_any_ref(reflected, instance), arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 42);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 42);
   CHECK(instance.value == 42);
 
-  const caors::meta::overload_set take_bool = reflected.find_overloads("take_bool");
+  const caors::meta::overloads take_bool = reflected.find_overloads("take_bool");
   REQUIRE(take_bool);
   caors::string_name bool_input{"true"};
   std::array<caors::argument, 1> bool_arguments{caors::arg(caors::meta::make_any_ref(
@@ -878,10 +923,10 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   invoke_result =
       take_bool.invoke(caors::meta::make_any_ref(reflected, instance), bool_arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 1);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 1);
 
-  const caors::meta::overload_set take_double = reflected.find_overloads("take_double");
+  const caors::meta::overloads take_double = reflected.find_overloads("take_double");
   REQUIRE(take_double);
   std::string_view double_input{"3.5"};
   std::array<caors::argument, 1> double_arguments{caors::arg(caors::meta::make_any_ref(
@@ -889,8 +934,8 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   invoke_result =
       take_double.invoke(caors::meta::make_any_ref(reflected, instance), double_arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 7);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 7);
 }
 
 TEST_CASE("meta - method temporary arguments use and rewind explicit scratch resource", "[meta]") {
@@ -906,7 +951,7 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
 
   const auto test_registry_owner = test_registry_builder.build().value();
   const auto& test_registry = *test_registry_owner;
-  const caors::meta::overload_set take_int =
+  const caors::meta::overloads take_int =
       test_registry.find_type("caors.test.meta.string_parse_conversion_actor")
           .find_overloads("take_int");
   REQUIRE(take_int);
@@ -950,7 +995,7 @@ TEST_CASE("meta - method string parse conversion rejects invalid text", "[meta]"
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.string_parse_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set take_int = reflected.find_overloads("take_int");
+  const caors::meta::overloads take_int = reflected.find_overloads("take_int");
   REQUIRE(take_int);
 
   caors::string input{"not-number"};
@@ -984,7 +1029,7 @@ TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.string_parse_ambiguous_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set select = reflected.find_overloads("select");
+  const caors::meta::overloads select = reflected.find_overloads("select");
   REQUIRE(select);
 
   caors::string input{"1"};
@@ -1020,7 +1065,7 @@ TEST_CASE("meta - method string parse conversion works through value arguments",
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.string_parse_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set take_int = reflected.find_overloads("take_int");
+  const caors::meta::overloads take_int = reflected.find_overloads("take_int");
   REQUIRE(take_int);
 
   const auto input_1 = caors::string{"24"};
@@ -1033,8 +1078,8 @@ TEST_CASE("meta - method string parse conversion works through value arguments",
   const caors::meta::invoke_result invoke_result =
       take_int.invoke(caors::meta::make_any_ref(reflected, instance), arguments, options);
   REQUIRE(invoke_result);
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 24);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 24);
   CHECK(instance.value == 24);
 }
 
@@ -1078,8 +1123,8 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
                       caors::meta::resolve<decltype(label)>(*test_registry_owner), label))},
                   options);
   REQUIRE(label_result.has_value());
-  REQUIRE(label_result.try_get<int>() != nullptr);
-  CHECK(*label_result.try_get<int>() == 1);
+  REQUIRE(label_result.try_cast<const int>() != nullptr);
+  CHECK(*label_result.try_cast<const int>() == 1);
   CHECK(instance.label == "runtime.label");
 
   const caors::string guid_text{"2f6d1f64-7a3a-4db2-9a2d-123456789abc"};
@@ -1137,7 +1182,7 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
   const caors::meta::type reflected =
       test_registry.find_type("caors.test.meta.custom_argument_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::overload_set take = reflected.find_overloads("take");
+  const caors::meta::overloads take = reflected.find_overloads("take");
   REQUIRE(take);
 
   int conversions = 0;
@@ -1158,8 +1203,8 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
   const caors::meta::invoke_result invoke_result =
       take.invoke(caors::meta::make_any_ref(reflected, instance), arguments, options);
   REQUIRE(invoke_result.has_value());
-  REQUIRE(invoke_result.try_get<int>() != nullptr);
-  CHECK(*invoke_result.try_get<int>() == 23);
+  REQUIRE(invoke_result.try_cast<const int>() != nullptr);
+  CHECK(*invoke_result.try_cast<const int>() == 23);
   CHECK(instance.value == 23);
   CHECK(conversions == 1);
 }
@@ -1320,7 +1365,7 @@ TEST_CASE("借用实参保留移动来源且转换临时不能逃逸", "[meta][m
   CHECK(object.calls == 0);
   auto read = type.find_overloads("current").invoke(ref);
   CHECK(read.kind() == caors::meta::invoke_result_kind::const_reference);
-  CHECK(read.const_ref().try_get<int>() == &object.value);
+  CHECK(read.const_ref().try_cast<const int>() == &object.value);
   CHECK_FALSE(read.ref());
   auto item = std::make_unique<int>(42);
   const auto take = type.find_overloads("take");
@@ -1330,16 +1375,16 @@ TEST_CASE("借用实参保留移动来源且转换临时不能逃逸", "[meta][m
       caors::meta::make_any_ref(caors::meta::resolve<decltype(item)>(*registry_owner), item));
   CHECK(item != nullptr);
   auto moved = take.invoke(ref, std::array{borrowed});
-  REQUIRE(moved.try_get<int>());
-  CHECK(*moved.try_get<int>() == 42);
+  REQUIRE(moved.try_cast<const int>());
+  CHECK(*moved.try_cast<const int>() == 42);
   CHECK(item == nullptr);
 
   item = std::make_unique<int>(7);
   CHECK_FALSE(type.invoke("take", ref.as_const(), std::move(item)));
   REQUIRE(item);
   auto consumed = type.invoke("take", ref, std::move(item));
-  REQUIRE(consumed.try_get<int>());
-  CHECK(*consumed.try_get<int>() == 7);
+  REQUIRE(consumed.try_cast<const int>());
+  CHECK(*consumed.try_cast<const int>() == 7);
   CHECK_FALSE(item);
 }
 
@@ -1426,17 +1471,17 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
     const auto type = owner.resolve<sample>();
     sample object;
     const auto host = meta::make_any_ref(type, object);
-    auto invoke_as = [&](const meta::overload_set& methods, const auto& args, int expected,
+    auto invoke_as = [&](const meta::overloads& methods, const auto& args, int expected,
                          meta::argument_match_options options = {}) {
       REQUIRE(methods.match(args, options).kind() == meta::method_match_kind::exact);
       const auto selected = methods.resolve(args, options);
       REQUIRE(selected);
       auto direct = selected.invoke(host, args, options);
       auto dispatched = methods.invoke(host, args, options);
-      REQUIRE(direct.template try_get<int>());
-      REQUIRE(dispatched.template try_get<int>());
-      CHECK(*direct.template try_get<int>() == expected);
-      CHECK(*dispatched.template try_get<int>() == expected);
+      REQUIRE(direct.template try_cast<const int>());
+      REQUIRE(dispatched.template try_cast<const int>());
+      CHECK(*direct.template try_cast<const int>() == expected);
+      CHECK(*dispatched.template try_cast<const int>() == expected);
     };
     int input = 0;
     std::array writable{caors::arg(
@@ -1461,10 +1506,10 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
     CHECK_FALSE(read.resolve(empty));
     auto mutable_read = read.invoke(host);
     auto const_read = read.invoke(host.as_const());
-    REQUIRE(mutable_read.try_get<int>());
-    REQUIRE(const_read.try_get<int>());
-    CHECK(*mutable_read.try_get<int>() == 4);
-    CHECK(*const_read.try_get<int>() == 5);
+    REQUIRE(mutable_read.try_cast<const int>());
+    REQUIRE(const_read.try_cast<const int>());
+    CHECK(*mutable_read.try_cast<const int>() == 4);
+    CHECK(*const_read.try_cast<const int>() == 5);
 
     meta::argument_match_options named{};
     named.allow_named_arguments = true;
@@ -1511,7 +1556,7 @@ TEST_CASE("冻结注册代按引用限定保留两个同名原生重载", "[meta
   host object;
   auto type = frozen->resolve<host>();
   auto methods = type.find_overloads("edit");
-  REQUIRE(methods.overloads().size() == 2);
+  REQUIRE(methods.size() == 2);
   int input = 2;
   auto ref = meta::make_any_ref(frozen->resolve<int>(), input);
   auto native = meta::make_any_ref(type, object);
@@ -1548,8 +1593,8 @@ TEST_CASE("按名调用使用宿主权限和原生实参类别，在执行前检
   auto host = meta::make_any_ref(type, object);
   int x = 3;
   const auto edit_name = caors::string_name::intern("edit");
-  const meta::overload_set group = type.find_overloads(edit_name);
-  REQUIRE(group.overloads().size() == 2);
+  const meta::overloads group = type.find_overloads(edit_name);
+  REQUIRE(group.size() == 2);
   CHECK_FALSE(group.single());
   CHECK_FALSE(type.find_method("missing"));
   CHECK_FALSE(type.find_method(caors::string_name{}));
@@ -1558,19 +1603,19 @@ TEST_CASE("按名调用使用宿主权限和原生实参类别，在执行前检
   REQUIRE(first);
   const std::array args{caors::arg(meta::make_any_ref(frozen.resolve<int>(), x))};
   const auto direct = first.invoke(host, args);
-  REQUIRE(direct.try_get<int>());
-  CHECK(*direct.try_get<int>() == 4);
+  REQUIRE(direct.try_cast<const int>());
+  CHECK(*direct.try_cast<const int>() == 4);
   x = 3;
   auto left = type.invoke("edit", host, x);
-  REQUIRE(left.try_get<int>());
+  REQUIRE(left.try_cast<const int>());
   CHECK(x == 4);
-  CHECK(*left.try_get<int>() == 4);
+  CHECK(*left.try_cast<const int>() == 4);
   auto right = type.invoke("edit", host, 3);
-  REQUIRE(right.try_get<int>());
-  CHECK(*right.try_get<int>() == 13);
+  REQUIRE(right.try_cast<const int>());
+  CHECK(*right.try_cast<const int>() == 13);
   auto read = type.invoke("read", host.as_const());
-  REQUIRE(read.try_get<int>());
-  CHECK(*read.try_get<int>() == 9);
+  REQUIRE(read.try_cast<const int>());
+  CHECK(*read.try_cast<const int>() == 9);
   CHECK(type.invoke("edit", host.as_const(), x).failure_reason() ==
         meta::invoke_failure_reason::const_violation);
   CHECK(type.invoke("missing", host).failure_reason() ==

@@ -62,10 +62,10 @@ TEST_CASE("显式序列映射的采集和恢复使用同一绑定", "[serializat
   using native = std::array<int, 2>;
   using namespace meta::cap;
   auto binding = model<sequence, sequence_traits<native>>::make();
-  binding.ops.element = [](const void* ptr, std::size_t i) noexcept -> const void* {
+  binding.ops.element_const = [](const void* ptr, std::size_t i) noexcept -> const void* {
     return i < 2 ? &(*static_cast<const native*>(ptr))[1 - i] : nullptr;
   };
-  binding.ops.mutable_element = [](void* ptr, std::size_t i) noexcept -> void* {
+  binding.ops.element = [](void* ptr, std::size_t i) noexcept -> void* {
     return i < 2 ? &(*static_cast<native*>(ptr))[1 - i] : nullptr;
   };
   meta::registry_builder types;

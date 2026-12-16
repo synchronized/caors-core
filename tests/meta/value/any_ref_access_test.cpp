@@ -23,6 +23,18 @@ struct setting {
   const mode& read() const { return current; }
 };
 
+TEST_CASE("未登记的属性值保留原生记录和所属注册代", "[meta][registry]") {
+  meta::registry_builder builder;
+  REQUIRE(builder.type<setting>().property<&setting::current>("current").commit().ok());
+  const auto registry = builder.build().value();
+  const auto field = registry.resolve<setting>().find_property("current");
+  REQUIRE(field);
+  CHECK(field.get_declaring_type().same_context_type(registry.resolve<setting>()));
+  CHECK_FALSE(registry.resolve(caors::type_id_of<mode>()));
+  CHECK(field.get_type().same_context_type(registry.resolve<mode>()));
+  CHECK(field.get_type().size() == sizeof(mode));
+}
+
 TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", "[meta][registry]") {
   auto build = [](mode selection) {
     meta::registry_builder builder;
@@ -42,7 +54,7 @@ TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", 
     setting object;
     auto host_ref = meta::make_any_ref(type, object);
     auto method = type.find_overloads("select").single();
-    CHECK(registry.owns(method.get_owner_type()));
+    CHECK(registry.owns(method.get_declaring_type()));
     CHECK(registry.owns(method.get_return_type()));
     REQUIRE(method.get_parameter_type(0));
     CHECK(registry.owns(*method.get_parameter_type(0)));
@@ -65,12 +77,12 @@ TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", 
     REQUIRE(registry.owns(copy.get_type()));
     auto view = field.get_ref_unchecked(&object);
     CHECK(registry.owns(view.get_type()));
-    CHECK(view.try_get_mutable<mode>() == &object.current);
+    CHECK(view.try_cast<mode>() == &object.current);
     const auto getter = type.find_property("read");
     auto read_only = getter.get_ref_unchecked(&std::as_const(object));
     CHECK(registry.owns(read_only.get_type()));
     CHECK_FALSE(read_only.writable());
-    CHECK(getter.get_ref(host_ref.as_const()).try_get<mode>() == &object.current);
+    CHECK(getter.get_ref(host_ref.as_const()).try_cast<const mode>() == &object.current);
   };
   check(first, mode::first);
   check(second, mode::second);
@@ -205,8 +217,8 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   auto increment = type.find_overloads("increment");
   auto read = inspect.single().invoke(ro);
   REQUIRE(read);
-  REQUIRE(read.try_get<int>());
-  CHECK(*read.try_get<int>() == 10);
+  REQUIRE(read.try_cast<const int>());
+  CHECK(*read.try_cast<const int>() == 10);
   CHECK(increment.invoke(ro).failure_reason() == meta::invoke_failure_reason::const_violation);
   REQUIRE(increment.invoke(mut));
   CHECK(object.number == 11);
@@ -249,17 +261,21 @@ TEST_CASE("成员调用按同代继承关系调整非首基类地址", "[meta][a
   auto registry = types.build().value();
   derived object;
   auto native = registry.resolve<derived>();
-  auto methods = native.find_overloads("increment", meta::member_search::include_bases);
-  REQUIRE(methods);
+  auto group = native.find_overloads("increment");
+  REQUIRE(group);
   auto ref = meta::make_any_ref(native, object);
-  REQUIRE(methods.overloads().size() == 1);
-  REQUIRE(methods.overloads().front().invoke(ref));
+  REQUIRE(group.size() == 1);
+  REQUIRE(group.methods().front().invoke(ref));
   CHECK(object.number == 4);
-  auto field = native.find_property("number", meta::member_search::include_bases);
+  for (auto candidate : native.find_overloads("increment")) {
+    REQUIRE(candidate.invoke(ref));
+  }
+  CHECK(object.number == 5);
+  auto field = native.find_property("number");
   REQUIRE(field);
   CHECK(field.get_ref(ref.as_const()).try_cast<int>() == &object.number);
   REQUIRE(field.try_set_any(ref, meta::make_any<int>(20)));
-  REQUIRE(methods.invoke(ref));
+  REQUIRE(group.invoke(ref));
   CHECK(object.number == 21);
   CHECK(object.sentinel == 77);
 }

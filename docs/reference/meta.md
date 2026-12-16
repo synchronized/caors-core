@@ -250,18 +250,20 @@ int delta = 5;
 actor object;
 auto host = caors::meta::make_any_ref(type, object);
 auto result = type.invoke("add_health", host, delta);
-if (const int* health = result.try_get<int>()) {
+if (const int* health = result.try_cast<const int>()) {
   // 读取调用后的生命值。
 }
 ```
 
 `find_method()` 返回按登记顺序的首个方法。需要匹配参数或校验唯一性时，使用[完整重载组](meta-properties-and-methods.md) `find_overloads()`。
-`find_property()`、`find_method()` 和 `find_overloads()` 默认只查询当前类型声明的成员。需要查询父类成员时显式传入
-`meta::member_search::include_bases`；同名成员由子类优先返回，遍历 API 仍只遍历本类型成员：
+属性和方法的枚举、按名查询及 `invoke()` 默认包含可见的继承成员。只处理当前类型直接登记的成员时使用
+`declared()`。例如，手动遍历基类的代码应使用 `declared().properties()`，避免重复处理继承属性。
 
 ```cpp
-auto inherited_id = registry.resolve<player>().find_property(
-    "id", caors::meta::member_search::include_bases);
+auto reflected = registry.resolve<player>();
+auto inherited_id = reflected.find_property("id");
+auto local_fields = reflected.declared().properties();
+auto local_move = reflected.declared().find_overloads("move");
 ```
 
 已注册的 `meta::type` 借用所属 Registry 的类型记录。保存视图时，调用方须同时保留这一代的所有者。
@@ -320,11 +322,11 @@ if (builder.type<player>("game.player").base<actor>().commit().failed())
   return;
 ```
 
-`.base<actor>()` 同时记录父类型身份和 `player* -> actor*` 的安全向上转换回调。`.base(type_id)` 仅登记类型关系。
+`.base<actor>()` 同时记录基类身份和 `player* -> actor*` 的安全向上转换回调。
 
-使用 `meta::registry_builder` 时，可以连续调用 `.base<Left>().base<Right>()` 登记多个公开、无歧义的直接基类。派生类型和基类可以按任意顺序提交。若 `build()` 时基类仍缺失，诊断为 `missing_parent`，`target` 是派生类型，`related` 是缺失的直接基类。补交该基类即可重新构建。
+使用 `meta::registry_builder` 时，可以连续调用 `.base<Left>().base<Right>()` 登记多个公开、无歧义的直接基类。派生类型和基类可以按任意顺序提交。若 `build()` 时基类仍缺失，诊断为 `missing_base`，`target` 是派生类型，`related` 是缺失的直接基类。补交该基类即可重新构建。
 
-`type.bases()` 按登记顺序返回直接基类视图。从每个视图的 `id()` 可取得其运行期类型标识。冻结为每个可达基类保存地址转换路径，包括只有一条路径的虚基类。指向同一祖先的多条反射路径（含虚菱形）使冻结返回 `inconsistent_type`，诊断中的 `target` 和 `related` 分别标识派生类型和重复可达的祖先。
+`type.bases()` 按登记顺序返回直接基类视图。从每个视图的 `id()` 可取得其运行期类型标识。冻结时为每个可达基类保存地址转换路径，包括只有一条路径的虚基类。可用 `registry::is_a()` 查询继承关系，用 `registry::upcast()` 将派生对象的只读或可写地址调整到基类子对象。指向同一祖先的多条反射路径（含虚菱形）使冻结返回 `inconsistent_type`，诊断中的 `target` 和 `related` 分别标识派生类型和重复可达的祖先。
 
 继承属性的名称须在派生类型的有效属性集合中唯一。查询继承方法时，派生声明遮蔽其祖先的同名方法组；若独立基类各自声明同名方法，从派生类型查询得到空方法组，调用方可从具体基类显式取得方法并传入派生对象。
 
@@ -521,7 +523,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 - `meta::registration_errc::duplicate_id`：同一个运行期类型记录已注册。
 - `meta::registration_errc::duplicate_name`：同一个名称已注册。
 - `meta::registration_errc::duplicate_guid`：同一个非 nil 稳定 GUID 已注册。
-- `meta::registration_errc::missing_parent`：父类型未注册。
+- `meta::registration_errc::missing_base`：基类未注册。
 - `meta::registration_errc::missing_type`：nested 类型或其它被引用类型未注册。
 
 业务代码使用 registration builder 注册类型数据和模块扩展：
@@ -572,7 +574,7 @@ if (!built)
 const auto& registry = built.value();
 caors::meta::module game = registry.find_module("game");
 caors::meta::property version_property = game.find_property("version");
-caors::meta::overload_set add_function = game.find_overloads("add");
+caors::meta::overloads add_function = game.find_overloads("add");
 
 if (!version_property.try_set_any(caors::meta::make_any<int>(2)))
   return;
@@ -595,7 +597,7 @@ module 和 class 的边界：
   或重载 `operator()` 的函数对象需要先包装成唯一签名。
 - module 上的 `property::get_any()`、`property::get_any()`、`property::get_ref()`、`property::try_set_any()`
   和 `property::try_set_any()` 不接收对象地址。
-- module 上的 `method::invoke(args)` 和 `overload_set::invoke(args)` 不接收对象地址；成员方法使用
+- module 上的 `method::invoke(args)` 和 `overloads::invoke(args)` 不接收对象地址；成员方法使用
   `invoke(object, args)`。
 - 调用结果统一使用 `meta::invoke_result` 表达，可以区分调用失败、`void` 成功、拥有值返回和引用返回。
 

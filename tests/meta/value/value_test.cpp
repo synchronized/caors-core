@@ -92,8 +92,8 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   caors::meta::invoke_result add_result = reflected.find_overloads("add").invoke(instance, arguments);
   REQUIRE(add_result);
   REQUIRE(add_result.has_value());
-  REQUIRE(add_result.try_get<int>() != nullptr);
-  CHECK(*add_result.try_get<int>() == 20);
+  REQUIRE(add_result.try_cast<const int>() != nullptr);
+  CHECK(*add_result.try_cast<const int>() == 20);
 
   const auto multiplier = 4.0;
   caors::meta::invoke_result multiply_result =
@@ -104,8 +104,8 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
                       caors::meta::resolve<decltype(multiplier)>(*registry_owner), multiplier))});
   REQUIRE(multiply_result);
   REQUIRE(multiply_result.has_value());
-  REQUIRE(multiply_result.try_get<double>() != nullptr);
-  CHECK(*multiply_result.try_get<double>() == 10.0);
+  REQUIRE(multiply_result.try_cast<const double>() != nullptr);
+  CHECK(*multiply_result.try_cast<const double>() == 10.0);
 
   const caors::string prefix = "runtime-";
   caors::meta::invoke_result label_result =
@@ -115,22 +115,22 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
                                 caors::meta::resolve<decltype(prefix)>(*registry_owner), prefix))});
   REQUIRE(label_result);
   REQUIRE(label_result.has_value());
-  REQUIRE(label_result.try_get<caors::string>() != nullptr);
-  CHECK(*label_result.try_get<caors::string>() == "runtime-actor");
+  REQUIRE(label_result.try_cast<const caors::string>() != nullptr);
+  CHECK(*label_result.try_cast<const caors::string>() == "runtime-actor");
 
   caors::meta::invoke_result tag_result =
       instance.get_type().find_overloads("tag_name").invoke(instance);
   REQUIRE(tag_result);
   REQUIRE(tag_result.has_value());
-  REQUIRE(tag_result.try_get<caors::string_name>() != nullptr);
-  CHECK(tag_result.try_get<caors::string_name>()->view() == "caors.test.meta.value.tag");
+  REQUIRE(tag_result.try_cast<const caors::string_name>() != nullptr);
+  CHECK(tag_result.try_cast<const caors::string_name>()->view() == "caors.test.meta.value.tag");
 
   caors::meta::invoke_result ref_result = instance.get_type().find_overloads("ref").invoke(instance);
   REQUIRE(ref_result);
   REQUIRE(ref_result.has_reference());
   caors::meta::any_ref ref = ref_result.ref();
   REQUIRE(ref);
-  int* mutable_hp = ref.try_get_mutable<int>();
+  int* mutable_hp = ref.try_cast<int>();
   REQUIRE(mutable_hp != nullptr);
   *mutable_hp = 31;
   CHECK(actor.hp == 31);

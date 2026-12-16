@@ -19,8 +19,10 @@ namespace caors::meta {
 /** @brief 类型级权限；具体位置还受宿主只读性约束。 */
 struct property_permissions {
   bool readable{};
-  bool const_borrow{};
-  bool mutable_borrow{};
+  /** @brief 是否允许只读借用。 */
+  bool borrow_const{};
+  /** @brief 是否允许可写借用，独立于赋值权限。 */
+  bool borrow{};
   bool copy_write{};
   bool move_write{};
   bool has_setter{};
@@ -32,7 +34,7 @@ struct allow_mutable_borrow {};
 namespace detail {
 struct property_record;
 class property_access;
-struct member_path;
+struct base_cast_path;
 } // namespace detail
 
 class type;
@@ -58,9 +60,9 @@ public:
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
 
   [[nodiscard]] string_name name() const noexcept;
-  /** @brief 查询属性所属类型视图。 */
-  [[nodiscard]] meta::type get_owner_type() const noexcept;
-  /** @brief 查询属性声明类型视图。 */
+  /** @brief 返回声明此属性的类型。模块属性或无效属性返回空视图。 */
+  [[nodiscard]] meta::type get_declaring_type() const noexcept;
+  /** @brief 返回属性值的类型。 */
   [[nodiscard]] meta::type get_type() const noexcept;
 
   [[nodiscard]] bool writable() const noexcept;
@@ -122,7 +124,7 @@ public:
                   "Reflected property values must be copy constructible");
 
     const auto ref = get_ref(object.as_const());
-    const property_type* value = ref.template try_get<property_type>();
+    const property_type* value = ref.template try_cast<const property_type>();
     if (value == nullptr) {
       return std::nullopt;
     }
@@ -138,7 +140,7 @@ public:
                   "Reflected property values must be copy constructible");
 
     const auto ref = get_ref();
-    const property_type* value = ref.template try_get<property_type>();
+    const property_type* value = ref.template try_cast<const property_type>();
     if (value == nullptr) {
       return std::nullopt;
     }
@@ -161,15 +163,16 @@ private:
   friend class detail::property_access;
 
   property(const detail::property_record* reflected_property, meta::type owner,
-           const detail::member_path* path) noexcept;
+           const detail::base_cast_path* path) noexcept;
   template <bool Mutable>
   basic_value_ref<Mutable> bind_host(typename basic_value_ref<Mutable>::host_ref host) const;
   [[nodiscard]] const detail::property_record* info() const noexcept;
 
-  const detail::property_record* property_ = nullptr;
+  const detail::property_record* record_ = nullptr;
   meta::type owner_{};
-  meta::type frozen_value_type_{};
-  const detail::member_path* path_{};
+  // 值类型和声明类型共用注册代，未登记的值类型也可借用原生记录。
+  const detail::type_record* value_type_ = nullptr;
+  const detail::base_cast_path* path_{};
 };
 
 } // namespace caors::meta

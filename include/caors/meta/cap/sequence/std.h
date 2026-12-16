@@ -67,8 +67,8 @@ struct sequence_traits<std::vector<T, Allocator>>
     return index < values.size() ? std::addressof(values[index]) : nullptr;
   }
 
-  [[nodiscard]] static element_type* mutable_element(std::vector<T, Allocator>& values,
-                                                     std::size_t index) noexcept
+  [[nodiscard]] static element_type* element(std::vector<T, Allocator>& values,
+                                             std::size_t index) noexcept
     requires(!std::same_as<T, bool>)
   {
     return index < values.size() ? std::addressof(values[index]) : nullptr;
@@ -113,8 +113,8 @@ struct sequence_traits<std::array<T, Size>>
     return index < Size ? &values[index] : nullptr;
   }
 
-  [[nodiscard]] static element_type* mutable_element(std::array<T, Size>& values,
-                                                     std::size_t index) noexcept
+  [[nodiscard]] static element_type* element(std::array<T, Size>& values,
+                                             std::size_t index) noexcept
     requires(!std::is_const_v<T>)
   {
     return index < Size ? &values[index] : nullptr;
@@ -137,7 +137,7 @@ struct sequence_traits<T[N]> : detail::fixed_sequence_edit<T[N], T, N> {
   static const element_type* element(const value_type& values, std::size_t i) noexcept {
     return i < N ? &values[i] : nullptr;
   }
-  static element_type* mutable_element(value_type& values, std::size_t i) noexcept
+  static element_type* element(value_type& values, std::size_t i) noexcept
     requires(!std::is_const_v<T>)
   {
     return i < N ? &values[i] : nullptr;
@@ -164,8 +164,8 @@ struct sequence_traits<std::span<T, std::dynamic_extent>>
     return index < values.size() ? &values[index] : nullptr;
   }
 
-  [[nodiscard]] static element_type* mutable_element(std::span<T, std::dynamic_extent>& values,
-                                                     std::size_t index) noexcept
+  [[nodiscard]] static element_type* element(std::span<T, std::dynamic_extent>& values,
+                                             std::size_t index) noexcept
     requires(!std::is_const_v<T>)
   {
     return index < values.size() ? &values[index] : nullptr;
@@ -192,8 +192,8 @@ struct sequence_traits<std::span<T, Extent>> : detail::indexed_reorder<std::span
     return index < Extent ? &values[index] : nullptr;
   }
 
-  [[nodiscard]] static element_type* mutable_element(std::span<T, Extent>& values,
-                                                     std::size_t index) noexcept
+  [[nodiscard]] static element_type* element(std::span<T, Extent>& values,
+                                             std::size_t index) noexcept
     requires(!std::is_const_v<T>)
   {
     return index < Extent ? &values[index] : nullptr;
@@ -223,8 +223,8 @@ struct sequence_traits<std::deque<T, Allocator>> : detail::indexed_edit<std::deq
     return index < values.size() ? &values[index] : nullptr;
   }
 
-  [[nodiscard]] static element_type* mutable_element(std::deque<T, Allocator>& values,
-                                                     std::size_t index) noexcept {
+  [[nodiscard]] static element_type* element(std::deque<T, Allocator>& values,
+                                             std::size_t index) noexcept {
     return index < values.size() ? &values[index] : nullptr;
   }
 };
@@ -260,8 +260,7 @@ template <typename T, typename Allocator> struct sequence_traits<std::list<T, Al
     return &*iterator;
   }
 
-  [[nodiscard]] static element_type* mutable_element(list_type& values,
-                                                     std::size_t index) noexcept {
+  [[nodiscard]] static element_type* element(list_type& values, std::size_t index) noexcept {
     if (index >= values.size()) {
       return nullptr;
     }
@@ -322,8 +321,7 @@ template <typename T, typename Allocator> struct sequence_traits<std::forward_li
     return iterator != values.end() ? &*iterator : nullptr;
   }
 
-  [[nodiscard]] static element_type* mutable_element(list_type& values,
-                                                     std::size_t index) noexcept {
+  [[nodiscard]] static element_type* element(list_type& values, std::size_t index) noexcept {
     auto iterator = values.begin();
     for (std::size_t current = 0; current < index && iterator != values.end(); ++current) {
       ++iterator;

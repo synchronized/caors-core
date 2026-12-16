@@ -4,11 +4,34 @@
 // 原测试文件：meta_tuple_variant_view_std_pair_view_exposes_first_and_second_values_test.cpp
 
 #include "caors/meta/cap/variant.h"
+#include "caors/meta/cap/variant/model.h"
+#include "caors/meta/cap/variant/std.h"
 #include "meta_property_test_support.h"
+#include <concepts>
+#include <variant>
 
 #include "caors/meta/cap/tuple.h"
 
 using namespace test_meta;
+
+TEST_CASE("可写 variant 中的只读分支仍可读取", "[meta][variant]") {
+  std::variant<const int, double> value{std::in_place_index<0>, 42};
+  using traits = caors::meta::cap::variant_traits<decltype(value)>;
+  static_assert(std::same_as<decltype(traits::alternative<0>(value)), const int*>);
+  static_assert(std::same_as<decltype(traits::alternative<1>(value)), double*>);
+  CHECK(traits::alternative<0>(value) == std::get_if<0>(&value));
+  CHECK(traits::alternative<1>(value) == nullptr);
+
+  namespace cap = caors::meta::cap;
+  const auto binding = cap::model<cap::variant, traits>::make();
+  REQUIRE(binding.ops.value_const);
+  REQUIRE(binding.ops.value);
+  CHECK(binding.ops.value_const(&value, 0) == std::get_if<0>(&value));
+  CHECK(binding.ops.value(&value, 0) == nullptr);
+  value.emplace<1>(1.5);
+  CHECK(binding.ops.value(&value, 1) == std::get_if<1>(&value));
+  CHECK(binding.ops.value(&value, 2) == nullptr);
+}
 
 TEST_CASE("meta - std pair property view exposes first and second values", "[meta]") {
   caors::meta::registry_builder registry_builder;
@@ -41,7 +64,7 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
                   .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
                   .value();
   REQUIRE(pair.valid());
-  CHECK(pair.is_mutable());
+  CHECK(pair.writable());
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
         registered_type_id(registry, "i32"));
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
@@ -89,7 +112,7 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
                    .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
                    .value();
   REQUIRE(tuple.valid());
-  CHECK(tuple.is_mutable());
+  CHECK(tuple.writable());
   CHECK(tuple.size() == 3);
 
   REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0));
@@ -151,7 +174,7 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
   auto facade = host.get_type().capability<cap::variant>();
   auto variant = facade.bind<cap::access::read_write>(host).value();
   REQUIRE(variant.valid());
-  CHECK(variant.is_mutable());
+  CHECK(variant.writable());
   CHECK(facade.alternative_count() == 3);
 
   REQUIRE(variant.index().has_value());

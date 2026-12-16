@@ -101,8 +101,8 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
   const caors::meta::invoke_result result =
       method.invoke(caors::meta::make_any_ref(type, actor), arguments);
   REQUIRE(result.has_value());
-  REQUIRE(result.try_get<int>() != nullptr);
-  CHECK(*result.try_get<int>() == 16);
+  REQUIRE(result.try_cast<const int>() != nullptr);
+  CHECK(*result.try_cast<const int>() == 16);
   CHECK(actor.health == 16);
 }
 
@@ -121,7 +121,7 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
   REQUIRE(type);
 
   const caors::meta::property health = type.find_property("health");
-  const caors::meta::overload_set add_health = type.find_overloads("add_health");
+  const caors::meta::overloads add_health = type.find_overloads("add_health");
   REQUIRE(health);
   REQUIRE(add_health);
 
@@ -139,8 +139,8 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
         caors::meta::resolve<decltype(input_1)>(*registry_owner), input_1))};
     const caors::meta::invoke_result result = add_health.invoke(instance, arguments);
     REQUIRE(result.has_value());
-    REQUIRE(result.try_get<int>() != nullptr);
-    CHECK(*result.try_get<int>() == index + 1);
+    REQUIRE(result.try_cast<const int>() != nullptr);
+    CHECK(*result.try_cast<const int>() == index + 1);
   }
 }
 
@@ -194,8 +194,8 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
           .invoke(instance, std::array{caors::arg(caors::meta::make_any_ref(
                                 caors::meta::resolve<decltype(delta)>(*registry_owner), delta))});
   REQUIRE(result.has_value());
-  REQUIRE(result.try_get<int>() != nullptr);
-  CHECK(*result.try_get<int>() == 16);
+  REQUIRE(result.try_cast<const int>() != nullptr);
+  CHECK(*result.try_cast<const int>() == 16);
   CHECK(owner.health == 16);
 }
 
@@ -254,7 +254,7 @@ TEST_CASE("meta api - const instance is read only", "[meta][api]") {
   const auto health_ref = instance.get_type().find_property("health").get_ref(instance);
   REQUIRE(health_ref.valid());
   CHECK_FALSE(health_ref.writable());
-  CHECK(health_ref.try_get<int>() != nullptr);
+  CHECK(health_ref.try_cast<const int>() != nullptr);
   static_assert(std::is_same_v<decltype(health_ref.try_cast<int>()), const int*>);
 
   static_assert(!std::is_convertible_v<decltype(instance), caors::meta::any_ref>);
@@ -263,8 +263,8 @@ TEST_CASE("meta api - const instance is read only", "[meta][api]") {
   const caors::meta::invoke_result readonly_result =
       instance.get_type().find_overloads("read_health").invoke(instance);
   REQUIRE(readonly_result.has_value());
-  REQUIRE(readonly_result.try_get<int>() != nullptr);
-  CHECK(*readonly_result.try_get<int>() == 7);
+  REQUIRE(readonly_result.try_cast<const int>() != nullptr);
+  CHECK(*readonly_result.try_cast<const int>() == 7);
 
   int delta = 5;
   std::array<caors::argument, 1> arguments{caors::arg(

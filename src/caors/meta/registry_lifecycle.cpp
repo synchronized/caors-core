@@ -17,6 +17,6 @@ registry::~registry() { caors::destroy(state_, state_resource_); }
 
 caors::memory_resource* registry::internal_resource() const noexcept { return state_resource_; }
 
-bool registry::frozen() const noexcept { return state_->frozen.load(std::memory_order_acquire); }
+bool registry::frozen() const noexcept { return state_->frozen(); }
 
 } // namespace caors::meta

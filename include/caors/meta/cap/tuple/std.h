@@ -32,14 +32,11 @@ template <typename... Types> struct tuple_traits<std::tuple<Types...>> {
   }
 
   template <std::size_t Index>
-  [[nodiscard]] static element_type<Index>* mutable_element(std::tuple<Types...>& values) noexcept {
-    using raw_element_type = std::tuple_element_t<Index, std::tuple<Types...>>;
-    if constexpr (std::is_const_v<std::remove_reference_t<raw_element_type>>) {
-      (void)values;
-      return nullptr;
-    } else {
-      return std::addressof(std::get<Index>(values));
-    }
+  [[nodiscard]] static element_type<Index>* element(std::tuple<Types...>& values) noexcept
+    requires(!std::is_const_v<
+             std::remove_reference_t<std::tuple_element_t<Index, std::tuple<Types...>>>>)
+  {
+    return std::addressof(std::get<Index>(values));
   }
 };
 

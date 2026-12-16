@@ -35,12 +35,12 @@ struct native_tuple_traits<T> {
     else
       return pair::second(host);
   }
-  template <std::size_t I> static element_type<I>* mutable_element(T& host) noexcept {
+  template <std::size_t I> static auto element(T& host) noexcept {
     static_assert(I < size);
     if constexpr (I == 0)
-      return pair::mutable_first(host);
+      return pair::first(host);
     else
-      return pair::mutable_second(host);
+      return pair::second(host);
   }
 };
 
@@ -54,12 +54,17 @@ struct model<tuple, Traits> {
   template <std::size_t I> static constexpr tuple_element_ops slot() {
     tuple_element_ops ops{};
     ops.type = &detail::related_type<typename Traits::template element_type<I>>;
-    ops.element = [](const void* p) noexcept -> const void* {
+    ops.element_const = [](const void* p) noexcept -> const void* {
       return Traits::template element<I>(*static_cast<const host*>(p));
     };
-    if constexpr (requires(host& h) { Traits::template mutable_element<I>(h); })
-      ops.mutable_element = [](void* p) noexcept -> void* {
-        return Traits::template mutable_element<I>(*static_cast<host*>(p));
+    if constexpr (requires(host& h) {
+                    {
+                      Traits::template element<I>(h)
+                    }
+                    -> detail::writable_element_pointer<typename Traits::template element_type<I>>;
+                  })
+      ops.element = [](void* p) noexcept -> void* {
+        return Traits::template element<I>(*static_cast<host*>(p));
       };
     return ops;
   }

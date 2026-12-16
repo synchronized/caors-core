@@ -34,27 +34,23 @@ template <auto Function> struct free_function_dispatch {
 template <typename Signature> struct convention_slot;
 
 template <typename R, typename... Args> struct convention_slot<R(Args...)> {
-  using const_function_type = R (*)(const void*, Args...);
-  using mutable_function_type = R (*)(void*, Args...);
+  using call_const_fn = R (*)(const void*, Args...);
+  using call_fn = R (*)(void*, Args...);
 
-  const_function_type const_call = nullptr;
-  mutable_function_type mutable_call = nullptr;
+  call_const_fn call_const = nullptr;
+  call_fn call = nullptr;
 
-  [[nodiscard]] bool valid() const noexcept {
-    return const_call != nullptr || mutable_call != nullptr;
-  }
+  [[nodiscard]] bool valid() const noexcept { return call_const != nullptr || call != nullptr; }
 };
 
 template <typename R, typename... Args> struct convention_slot<R(Args...) noexcept> {
-  using const_function_type = R (*)(const void*, Args...) noexcept;
-  using mutable_function_type = R (*)(void*, Args...) noexcept;
+  using call_const_fn = R (*)(const void*, Args...) noexcept;
+  using call_fn = R (*)(void*, Args...) noexcept;
 
-  const_function_type const_call = nullptr;
-  mutable_function_type mutable_call = nullptr;
+  call_const_fn call_const = nullptr;
+  call_fn call = nullptr;
 
-  [[nodiscard]] bool valid() const noexcept {
-    return const_call != nullptr || mutable_call != nullptr;
-  }
+  [[nodiscard]] bool valid() const noexcept { return call_const != nullptr || call != nullptr; }
 };
 
 template <typename Signature> struct type_convention_slot;
@@ -190,7 +186,7 @@ struct convention_callback<indexed_convention<Index, Dispatch, R(Args...)>, T> {
     }
   }
 
-  static R call_mutable(void* object, Args... args) {
+  static R call(void* object, Args... args) {
     if constexpr (std::is_void_v<R>) {
       if (object != nullptr) {
         (static_cast<value_type*>(object)->*member)(std::forward<Args>(args)...);
@@ -205,9 +201,9 @@ struct convention_callback<indexed_convention<Index, Dispatch, R(Args...)>, T> {
 
   template <typename Slot> static void apply(Slot& slot) {
     if constexpr (member_traits::is_const) {
-      slot.const_call = &call_const;
+      slot.call_const = &call_const;
     } else {
-      slot.mutable_call = &call_mutable;
+      slot.call = &call;
     }
   }
 };
@@ -236,7 +232,7 @@ struct convention_callback<indexed_convention<Index, Dispatch, R(Args...) noexce
     }
   }
 
-  static R call_mutable(void* object, Args... args) noexcept {
+  static R call(void* object, Args... args) noexcept {
     if constexpr (std::is_void_v<R>) {
       if (object != nullptr) {
         (static_cast<value_type*>(object)->*member)(std::forward<Args>(args)...);
@@ -251,9 +247,9 @@ struct convention_callback<indexed_convention<Index, Dispatch, R(Args...) noexce
 
   template <typename Slot> static void apply(Slot& slot) {
     if constexpr (member_traits::is_const) {
-      slot.const_call = &call_const;
+      slot.call_const = &call_const;
     } else {
-      slot.mutable_call = &call_mutable;
+      slot.call = &call;
     }
   }
 };
@@ -344,18 +340,18 @@ public:
     const Ops* ops = host_ ? ops_ : nullptr;
     if (ops && ops->valid()) {
       const auto& slot = ops->template get<Convention::index>();
-      if (slot.const_call != nullptr) {
+      if (slot.call_const != nullptr) {
         if constexpr (std::is_void_v<R>) {
-          slot.const_call(host_.data(), std::forward<Args>(args)...);
+          slot.call_const(host_.data(), std::forward<Args>(args)...);
         } else {
-          return slot.const_call(host_.data(), std::forward<Args>(args)...);
+          return slot.call_const(host_.data(), std::forward<Args>(args)...);
         }
       } else if constexpr (A == cap::access::read_write) {
-        if (slot.mutable_call) {
+        if (slot.call) {
           if constexpr (std::is_void_v<R>) {
-            slot.mutable_call(host_.data(), std::forward<Args>(args)...);
+            slot.call(host_.data(), std::forward<Args>(args)...);
           } else {
-            return slot.mutable_call(host_.data(), std::forward<Args>(args)...);
+            return slot.call(host_.data(), std::forward<Args>(args)...);
           }
         }
       }

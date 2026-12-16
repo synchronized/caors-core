@@ -20,6 +20,23 @@ using namespace test_meta;
 
 namespace {
 
+struct read_only_sequence_traits {
+  static constexpr bool enabled = true;
+  using value_type = std::array<int, 1>;
+  using element_type = int;
+
+  static std::size_t size(const value_type& values) noexcept { return values.size(); }
+  static const int* element(const value_type& values, std::size_t i) noexcept { return &values[i]; }
+};
+
+TEST_CASE("只读序列重载不会为可写宿主生成写入入口", "[meta]") {
+  namespace cap = caors::meta::cap;
+  const auto ops = cap::model<cap::sequence, read_only_sequence_traits>::make_ops();
+  read_only_sequence_traits::value_type values{42};
+  CHECK(ops.element_const(&values, 0) == values.data());
+  CHECK(ops.element == nullptr);
+}
+
 struct move_only_sequence : custom_sequence<int> {
   move_only_sequence() = default;
   move_only_sequence(move_only_sequence&&) = default;
@@ -51,8 +68,8 @@ TEST_CASE("不可复制的序列仍可通过反射访问元素", "[meta]") {
   REQUIRE(view);
   CHECK(view.size() == 1);
   const auto element = view.at(0).try_borrow();
-  REQUIRE(element.try_get<int>() != nullptr);
-  CHECK(*element.try_get<int>() == 17);
+  REQUIRE(element.try_cast<const int>() != nullptr);
+  CHECK(*element.try_cast<const int>() == 17);
 }
 
 TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta]") {
@@ -110,7 +127,7 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
 
   caors::any_ref first = sequence.at(0).try_borrow();
   REQUIRE(first.valid());
-  const int* first_value = first.try_get<int>();
+  const int* first_value = first.try_cast<const int>();
   REQUIRE(first_value != nullptr);
   CHECK(*first_value == 21);
 
@@ -181,7 +198,7 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
 
   caors::any_ref second = sequence.at(1).try_borrow();
   REQUIRE(second.valid());
@@ -231,7 +248,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
   const auto element_type =
       sequence.get_type().capability<caors::meta::cap::sequence>().element_type();
   CHECK(element_type.id() == registered_type_id(test_registry, "i32"));
@@ -240,7 +257,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   int sequence_sum = 0;
   for (std::size_t i = 0; i < sequence.size(); ++i) {
     auto value = sequence.at(i).try_borrow_const();
-    const int* typed = value.try_get<int>();
+    const int* typed = value.try_cast<const int>();
     REQUIRE(typed != nullptr);
     sequence_sum += *typed;
   }
@@ -254,12 +271,12 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
           .capability<caors::meta::cap::sequence>()
           .value();
   CHECK(readonly_sequence.valid());
-  CHECK_FALSE(readonly_sequence.is_mutable());
+  CHECK_FALSE(readonly_sequence.writable());
 
   auto first = readonly_sequence.at(0).try_borrow_const();
   REQUIRE(first.valid());
   CHECK_FALSE(first.writable());
-  const int* first_value = first.try_get<int>();
+  const int* first_value = first.try_cast<const int>();
   REQUIRE(first_value != nullptr);
   CHECK(*first_value == 3);
 
@@ -317,7 +334,7 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
 
   CHECK(sequence.size() == 3);
 
@@ -364,7 +381,7 @@ TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
 
   CHECK(sequence.size() == 3);
 
@@ -388,11 +405,11 @@ TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][c
   binding.ops.erase = nullptr;
   binding.ops.move = nullptr;
   binding.ops.size = [](const void*) noexcept -> std::size_t { return 1; };
-  binding.ops.element = [](const void* p, std::size_t i) noexcept -> const void* {
+  binding.ops.element_const = [](const void* p, std::size_t i) noexcept -> const void* {
     const auto& values = *static_cast<const native*>(p);
     return i == 0 && !values.empty() ? &values.back() : nullptr;
   };
-  binding.ops.mutable_element = nullptr;
+  binding.ops.element = nullptr;
   constexpr auto id = caors::guid::literal("65993271-36be-4bcf-991d-6078c3aca623");
   caors::meta::registry_builder builder;
   REQUIRE(builder.type<native>(caors::stable_type_id{id})
@@ -527,7 +544,7 @@ TEST_CASE("身份批量替换同时校验位置和 GUID 绑定", "[meta][capabil
   auto identity = *caors::meta::cap::detail::selected_binding<cap::sequence_identity>(type);
   REQUIRE(identity.data.select_replace);
   REQUIRE(identity.data.select_replace(sequence, identity));
-  SECTION("位置操作被覆盖") { sequence.ops.mutable_element = nullptr; }
+  SECTION("位置操作被覆盖") { sequence.ops.element = nullptr; }
   SECTION("身份操作被覆盖") { identity.ops.insert = nullptr; }
   CHECK_FALSE(identity.data.select_replace(sequence, identity));
 }

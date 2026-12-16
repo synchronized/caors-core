@@ -43,8 +43,8 @@ public:
   [[nodiscard]] method find_method(string_name name) const;
   [[nodiscard]] method find_method(std::string_view name) const;
   /** @brief 返回完整的同名重载组。未命中返回空视图，要求唯一时使用 single()。 */
-  [[nodiscard]] overload_set find_overloads(string_name name) const;
-  [[nodiscard]] overload_set find_overloads(std::string_view name) const;
+  [[nodiscard]] overloads find_overloads(string_name name) const;
+  [[nodiscard]] overloads find_overloads(std::string_view name) const;
 
   /** @brief 按名同步调用模块函数，使用本注册代精确匹配原生位置实参。 */
   template <typename... Args>

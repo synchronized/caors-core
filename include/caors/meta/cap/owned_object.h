@@ -56,7 +56,7 @@ public:
   /** @brief 按动态类型定位对象，宿主清空或替换为其他类型时位置暂不可用。 */
   [[nodiscard]] basic_value_ref<A == cap::access::read_write> locate(type_id actual) const;
   [[nodiscard]] bool has_value() const noexcept {
-    return this->valid() && this->binding_->ops.address(this->data());
+    return this->valid() && this->binding_->ops.address_const(this->data());
   }
   /** @brief 未登记的派生类型保留原生身份，但没有可借用的反射描述。 */
   [[nodiscard]] meta::type dynamic_type() const noexcept {
@@ -74,13 +74,13 @@ public:
     if (!type)
       return {};
     if constexpr (A == cap::access::read_write) {
-      if (this->binding_->ops.mutable_address)
+      if (this->binding_->ops.address)
         return meta::detail::any_ref_access::from_erased(
-            type, this->binding_->ops.mutable_address(this->host_.data()));
+            type, this->binding_->ops.address(this->host_.data()));
       return {};
     } else
-      return meta::detail::any_ref_access::from_erased(type,
-                                                       this->binding_->ops.address(this->data()));
+      return meta::detail::any_ref_access::from_erased(
+          type, this->binding_->ops.address_const(this->data()));
   }
   /** @brief 就地构造指定候选。构造失败时原所有者继续持有原对象。 */
   bool emplace(const meta::type& actual) const

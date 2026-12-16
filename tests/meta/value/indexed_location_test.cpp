@@ -62,7 +62,7 @@ TEST_CASE("序列位置跨扩容和元素重排按下标重新定位", "[meta]")
   items = {1, 2};
   REQUIRE(slot.available());
   REQUIRE(slot.try_borrow());
-  CHECK(*slot.try_borrow().try_get<int>() == 2);
+  CHECK(*slot.try_borrow().try_cast<const int>() == 2);
 }
 
 TEST_CASE("位向量按索引读写，扩容后重新定位且不暴露元素地址", "[meta][path]") {
@@ -87,7 +87,7 @@ TEST_CASE("位向量按索引读写，扩容后重新定位且不暴露元素地
   static_assert(!std::is_same_v<caors::value_path, meta::value_path>);
   meta::value_path path{index_step{1}};
   REQUIRE(modify_path(registry, host, path, [](any_ref value) -> result<void> {
-    *value.try_get_mutable<bool>() = false;
+    *value.try_cast<bool>() = false;
     return {};
   }));
   CHECK_FALSE(bits[1]);
@@ -146,7 +146,7 @@ TEST_CASE("可写 span 对象的只读元素保持可读并拒绝写入", "[meta
   REQUIRE(sequence);
   auto slot = sequence->at(0);
   REQUIRE(slot.available());
-  REQUIRE(slot.const_borrowable());
+  REQUIRE(slot.borrowable_const());
   REQUIRE(slot.readable());
   CHECK_FALSE(slot.writable());
   CHECK_FALSE(slot.borrowable());

@@ -30,7 +30,7 @@ struct model<sequence, Traits> {
     return Traits::size(*static_cast<const type*>(storage));
   }
 
-  [[nodiscard]] static const void* element(const void* storage, std::size_t index) noexcept {
+  [[nodiscard]] static const void* element_const(const void* storage, std::size_t index) noexcept {
     if (storage == nullptr) {
       return nullptr;
     }
@@ -38,12 +38,12 @@ struct model<sequence, Traits> {
     return Traits::element(*static_cast<const type*>(storage), index);
   }
 
-  [[nodiscard]] static void* mutable_element(void* storage, std::size_t index) noexcept {
+  [[nodiscard]] static void* element(void* storage, std::size_t index) noexcept {
     if (storage == nullptr) {
       return nullptr;
     }
 
-    return Traits::mutable_element(*static_cast<type*>(storage), index);
+    return Traits::element(*static_cast<type*>(storage), index);
   }
 
   [[nodiscard]] static sequence_ops make_ops() {
@@ -67,9 +67,13 @@ struct model<sequence, Traits> {
                                      *static_cast<const element_type*>(value));
         };
     } else {
-      result.element = &element;
-      if constexpr (requires(type& c) { Traits::mutable_element(c, std::size_t{}); })
-        result.mutable_element = &mutable_element;
+      result.element_const = &element_const;
+      if constexpr (requires(type& c) {
+                      {
+                        Traits::element(c, std::size_t{})
+                      } -> detail::writable_element_pointer<element_type>;
+                    })
+        result.element = &element;
     }
     if constexpr (requires(type& c, element_type& e) { Traits::insert(c, std::size_t{}, e); })
       result.insert = [](void* host, std::size_t i, void* value) {

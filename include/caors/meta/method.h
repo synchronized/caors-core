@@ -12,6 +12,7 @@
 
 #include "caors/meta/invoke_result.h"
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -22,12 +23,12 @@ namespace caors::meta {
 
 namespace detail {
 struct method_record;
-class overload_set_record;
+class overloads_record;
 class method_access;
-struct member_path;
+struct base_cast_path;
 } // namespace detail
 
-class overload_set;
+class overloads;
 
 /** @brief 方法重载使用的匹配结果分类。 */
 using method_match_kind = match_kind;
@@ -47,7 +48,8 @@ public:
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
 
   [[nodiscard]] string_name name() const noexcept;
-  [[nodiscard]] meta::type get_owner_type() const noexcept;
+  /** @brief 返回声明此方法的类型。模块函数或无效方法返回空视图。 */
+  [[nodiscard]] meta::type get_declaring_type() const noexcept;
   [[nodiscard]] meta::type get_return_type() const noexcept;
   /** @brief 查询声明的返回形式。无效方法返回 failed，返回 void 的方法返回 void_value。 */
   [[nodiscard]] invoke_result_kind return_kind() const noexcept;
@@ -93,7 +95,7 @@ public:
                   "Reflected method return values must be copy constructible");
 
     invoke_result result = invoke(object, arguments);
-    const return_type* value = result.template try_get<return_type>();
+    const return_type* value = result.template try_cast<const return_type>();
     if (value == nullptr) {
       return std::nullopt;
     }
@@ -110,7 +112,7 @@ public:
                   "Reflected method return values must be copy constructible");
 
     invoke_result result = invoke(arguments);
-    const return_type* value = result.template try_get<return_type>();
+    const return_type* value = result.template try_cast<const return_type>();
     if (value == nullptr) {
       return std::nullopt;
     }
@@ -122,12 +124,12 @@ private:
   friend class detail::method_access;
 
   method(const detail::method_record* reflected_method, meta::type owner,
-         const detail::member_path* path) noexcept;
+         const detail::base_cast_path* path) noexcept;
   [[nodiscard]] const detail::method_record* info() const noexcept;
 
   meta::type owner_{};
-  const detail::member_path* path_ = nullptr;
-  const detail::method_record* method_ = nullptr;
+  const detail::base_cast_path* path_ = nullptr;
+  const detail::method_record* record_ = nullptr;
 };
 
 /** @brief 同名方法重载集合的结构化匹配结果。 */
@@ -166,7 +168,7 @@ namespace detail {
 template <> struct member_projection<method, method_record> {
   type owner{};
   const method_record* first{};
-  const member_path* path{};
+  const base_cast_path* path{};
   CAORS_API method operator()(std::size_t index) const noexcept;
 };
 } // namespace detail
@@ -177,19 +179,60 @@ using overload_range = detail::member_range<method, detail::method_record>;
 /**
  * @brief 同名成员方法重载集合只读视图。
  *
- * `meta::overload_set` 不拥有方法数据。它表示同一个方法名下的一组具体重载；调用时会根据
+ * `meta::overloads` 不拥有方法数据。它表示同一个方法名下的一组具体重载；调用时会根据
  * `argument` 参数匹配唯一重载，匹配失败或存在多个匹配时返回失败结果。
  */
-class CAORS_API overload_set final {
+class CAORS_API overloads final {
 public:
-  overload_set() noexcept = default;
+  /** @brief 按登记顺序投影方法。迭代器独立于组句柄，借用注册代和原生模块。 */
+  class iterator {
+  public:
+    using iterator_concept = std::forward_iterator_tag;
+    using iterator_category = std::input_iterator_tag;
+    using value_type = method;
+    using difference_type = std::ptrdiff_t;
+    using reference = method;
+    using pointer = void;
+
+    iterator() noexcept = default;
+    [[nodiscard]] method operator*() const noexcept { return projection_(index_); }
+    iterator& operator++() noexcept {
+      ++index_;
+      return *this;
+    }
+    iterator operator++(int) noexcept {
+      auto previous = *this;
+      ++*this;
+      return previous;
+    }
+    [[nodiscard]] bool operator==(const iterator& other) const noexcept {
+      return projection_.first == other.projection_.first && index_ == other.index_;
+    }
+
+  private:
+    friend class overloads;
+    using projection = detail::member_projection<method, detail::method_record>;
+    iterator(projection project, std::size_t index) noexcept
+        : projection_(project), index_(index) {}
+    projection projection_{};
+    std::size_t index_{};
+  };
+
+  overloads() noexcept = default;
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
 
   [[nodiscard]] string_name name() const noexcept;
   /** @brief 返回借用所属注册代的重载范围，无效方法组返回空范围。 */
-  [[nodiscard]] overload_range overloads() const noexcept;
+  [[nodiscard]] overload_range methods() const noexcept;
+  /** @brief 查询具体重载数量，无效组返回零。 */
+  [[nodiscard]] std::size_t size() const noexcept { return methods().size(); }
+  [[nodiscard]] bool empty() const noexcept { return size() == 0; }
+  /** @brief 按登记顺序访问，越界时返回无效方法。 */
+  [[nodiscard]] method at(std::size_t index) const noexcept { return methods().at(index); }
+  [[nodiscard]] iterator begin() const noexcept;
+  [[nodiscard]] iterator end() const noexcept;
   /** @brief 仅当组中恰有一个重载时返回该方法，否则返回空视图。 */
   [[nodiscard]] method single() const;
   [[nodiscard]] method_match_result match(std::span<const argument> arguments = {},
@@ -222,6 +265,7 @@ private:
   friend class detail::method_access;
 
   friend class type;
+  friend class declared_members;
   friend class module;
   [[nodiscard]] const registry* context() const noexcept;
   [[nodiscard]] invoke_result invoke_positional(any_ref host, std::span<const argument> args,
@@ -234,18 +278,26 @@ private:
                                                 argument_match_options options,
                                                 bool allow_reference) const;
 
-  overload_set(const detail::overload_set_record* data, meta::type owner,
-               const detail::member_path* path) noexcept;
+  overloads(const detail::overloads_record* data, meta::type owner,
+            const detail::base_cast_path* path) noexcept;
 
   meta::type owner_{};
-  const detail::member_path* path_ = nullptr;
-  const detail::overload_set_record* data_ = nullptr;
+  const detail::base_cast_path* path_ = nullptr;
+  const detail::overloads_record* record_ = nullptr;
 };
 
 template <cap::access A, typename... Args>
 invoke_result type::invoke(std::string_view name, basic_any_ref<A> host, Args&&... args) const {
   const auto group = find_overloads(name);
   const detail::native_arguments<Args...> call{registry_, std::forward<Args>(args)...};
+  return group.invoke_positional(host, call.values, {}, call.allow_reference);
+}
+
+template <cap::access A, typename... Args>
+invoke_result declared_members::invoke(std::string_view name, basic_any_ref<A> host,
+                                       Args&&... args) const {
+  const auto group = find_overloads(name);
+  const detail::native_arguments<Args...> call{owner_.registry_, std::forward<Args>(args)...};
   return group.invoke_positional(host, call.values, {}, call.allow_reference);
 }
 

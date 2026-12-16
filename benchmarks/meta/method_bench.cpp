@@ -17,9 +17,9 @@ void benchmark_method_calls(const caors::meta::registry& registry, std::size_t i
   const auto instance = caors::meta::make_any_ref(type, actor);
   const caors::meta::method sum_method = type.find_overloads("sum").single();
   const caors::meta::method assign_method = type.find_overloads("assign").single();
-  const caors::meta::overload_set select_methods = type.find_overloads("select");
-  const caors::meta::overload_set default_methods = type.find_overloads("add_default");
-  const caors::meta::overload_set conversion_methods = type.find_overloads("take_i64");
+  const caors::meta::overloads select_methods = type.find_overloads("select");
+  const caors::meta::overloads default_methods = type.find_overloads("add_default");
+  const caors::meta::overloads conversion_methods = type.find_overloads("take_i64");
   if (!sum_method || !assign_method || !select_methods || !default_methods || !conversion_methods) {
     std::cerr << "benchmark 方法未注册\n";
     std::exit(EXIT_FAILURE);
@@ -51,7 +51,7 @@ void benchmark_method_calls(const caors::meta::registry& registry, std::size_t i
     for (std::size_t index = 0; index < iterations; ++index) {
       unary = static_cast<int>(index);
       const caors::meta::invoke_result result = assign_method.invoke(instance, unary_arguments);
-      const int* value = result.try_get<int>();
+      const int* value = result.try_cast<const int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }
   }
@@ -68,7 +68,7 @@ void benchmark_method_calls(const caors::meta::registry& registry, std::size_t i
     CTRACK_NAME("meta.method.overload_invoke_exact");
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::invoke_result result = select_methods.invoke(instance, unary_arguments);
-      const int* value = result.try_get<int>();
+      const int* value = result.try_cast<const int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }
   }
@@ -87,7 +87,7 @@ void benchmark_method_calls(const caors::meta::registry& registry, std::size_t i
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::invoke_result result =
           default_methods.invoke(instance, unary_arguments, default_options);
-      const int* value = result.try_get<int>();
+      const int* value = result.try_cast<const int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }
   }
@@ -106,7 +106,7 @@ void benchmark_method_calls(const caors::meta::registry& registry, std::size_t i
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::invoke_result result =
           conversion_methods.invoke(instance, unary_arguments, conversion_options);
-      const int* value = result.try_get<int>();
+      const int* value = result.try_cast<const int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }
   }
@@ -115,7 +115,7 @@ void benchmark_method_calls(const caors::meta::registry& registry, std::size_t i
     CTRACK_NAME("meta.method.invoke_any");
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::invoke_result result = sum_method.invoke(instance, argument_refs);
-      const int* value = result.try_get<int>();
+      const int* value = result.try_cast<const int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }
   }
@@ -125,7 +125,7 @@ void benchmark_method_calls(const caors::meta::registry& registry, std::size_t i
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::invoke_result result =
           instance.get_type().find_overloads("sum").invoke(instance, argument_refs);
-      consume(static_cast<std::uintptr_t>(*result.try_get<int>()));
+      consume(static_cast<std::uintptr_t>(*result.try_cast<const int>()));
     }
   }
 
@@ -137,7 +137,7 @@ void benchmark_method_calls(const caors::meta::registry& registry, std::size_t i
                                    caors::meta::resolve<decltype(left)>(registry), left)),
                                caors::arg(caors::meta::make_any_ref(
                                    caors::meta::resolve<decltype(right)>(registry), right))});
-      const int* value = result.try_get<int>();
+      const int* value = result.try_cast<const int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }
   }

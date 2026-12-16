@@ -6,6 +6,7 @@
 #include "caors/containers/unordered_map.h"
 #include "caors/containers/unordered_set.h"
 #include "caors/containers/vector.h"
+#include "caors/meta/argument.h"
 #include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
@@ -23,12 +24,23 @@ TEST_CASE("meta any_ref - validates explicit runtime types and pointer constness
   const caors::any_ref mutable_ref = caors::meta::make_any_ref(int_type, mutable_value);
   REQUIRE(mutable_ref);
   CHECK(mutable_ref.writable());
-  CHECK(mutable_ref.try_get<int>() == &mutable_value);
+  CHECK(mutable_ref.try_cast<const int>() == &mutable_value);
 
   const caors::const_any_ref readonly_ref = caors::meta::make_any_ref(int_type, readonly_value);
   REQUIRE(readonly_ref);
   CHECK_FALSE(readonly_ref.writable());
-  CHECK(readonly_ref.try_get<int>() == &readonly_value);
+  CHECK(readonly_ref.try_cast<const int>() == &readonly_value);
+  static_assert(std::same_as<decltype(mutable_ref.try_cast<int>()), int*>);
+  static_assert(std::same_as<decltype(mutable_ref.try_cast<const int>()), const int*>);
+
+  const auto writable_arg = caors::arg(mutable_ref);
+  const auto readonly_arg = caors::arg(readonly_ref);
+  CHECK(writable_arg.try_cast<int>() == &mutable_value);
+  CHECK(writable_arg.try_cast<const int>() == &mutable_value);
+  CHECK(readonly_arg.try_cast<const int>() == &readonly_value);
+  CHECK(readonly_arg.try_cast<int>() == nullptr);
+  CHECK(writable_arg.try_cast<float>() == nullptr);
+  CHECK(caors::meta::argument{}.try_cast<const int>() == nullptr);
   static_assert(std::same_as<decltype(readonly_ref.try_cast<int>()), const int*>);
 
   CHECK_FALSE(caors::meta::make_any_ref(float_type, mutable_value));
@@ -44,7 +56,7 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
       scores_ref.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.valid());
-  CHECK(sequence.is_mutable());
+  CHECK(sequence.writable());
   CHECK(sequence.insert(sequence.size(), caors::meta::make_any<int>(10)));
   CHECK(sequence.insert(sequence.size(), caors::meta::make_any<int>(20)));
   CHECK(scores.size() == 2);

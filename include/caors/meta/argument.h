@@ -95,14 +95,14 @@ public:
     return valid() && ref_.template matches_type<T>();
   }
 
+  /** @brief 按 T 请求实参地址。只读实参只接受 const T，参数句柄本身的只读性不改变借用权限。 */
   template <typename T>
-  [[nodiscard]] const std::remove_cv_t<std::remove_reference_t<T>>* try_get() const noexcept {
-    return valid() ? ref_.template try_get<T>() : nullptr;
-  }
-
-  template <typename T>
-  [[nodiscard]] std::remove_cv_t<std::remove_reference_t<T>>* try_get_mutable() const noexcept {
-    return matches_type<T>() ? static_cast<std::remove_cvref_t<T>*>(mutable_data_) : nullptr;
+    requires(std::is_object_v<T> && !std::is_volatile_v<T>)
+  [[nodiscard]] T* try_cast() const noexcept {
+    if constexpr (std::is_const_v<T>)
+      return ref_.template try_cast<T>();
+    else
+      return matches_type<T>() ? static_cast<T*>(mutable_data_) : nullptr;
   }
 
 private:

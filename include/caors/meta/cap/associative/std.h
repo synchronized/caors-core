@@ -45,7 +45,7 @@ template <typename C> struct standard_map_access {
     auto i = c.find(k);
     return i == c.end() ? nullptr : std::addressof(i->second);
   }
-  static mapped_type* find_mutable(C& c, const key_type& k)
+  static mapped_type* find(C& c, const key_type& k)
     requires(!std::is_const_v<mapped_type>)
   {
     auto i = c.find(k);

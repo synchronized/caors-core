@@ -437,7 +437,7 @@ private:
       declarations.pop_back();
       for (auto base : declaring.bases() | std::views::reverse)
         declarations.push_back(base);
-      for (const auto property : declaring.properties()) {
+      for (const auto property : declaring.declared().properties()) {
         const auto source = property.name().view();
         const field* option = property.metadata().find<field>();
         const auto selection = option ? option->policy : field_policy::inherit;
@@ -450,9 +450,7 @@ private:
         if (!names.insert(name).second)
           return at_field(plan_error{errc::duplicate_name}, name);
         const auto member =
-            type.same_context_type(declaring)
-                ? property
-                : type.find_property(property.name(), meta::member_search::include_bases);
+            type.same_context_type(declaring) ? property : type.find_property(property.name());
         auto access = member.permissions();
         if (!access)
           return at_field(plan_error{access.error()}, name);
@@ -567,7 +565,7 @@ result<void, plan_error> visit_fields(const detail::plan_node& node,
     meta::any owned;
     meta::const_any_ref child;
     auto location = field.property.bind(source.as_const());
-    if (location.const_borrowable()) {
+    if (location.borrowable_const()) {
       child = location.try_borrow_const();
     } else {
       auto read = location.read(scratch_resource);
@@ -613,7 +611,7 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
   if (node.codec)
     return detail::capture_codec(plans, index, source, depth, budget);
   if (node.owner) {
-    const auto* address = node.owner->address(source.data());
+    const auto* address = node.owner->address_const(source.data());
     if (!address)
       return caors::value{};
     const auto id = node.owner->dynamic_id(source.data());
@@ -650,7 +648,7 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
       return failure(std::make_error_code(std::errc::value_too_large));
     --budget.max_nodes;
     auto ref = meta::detail::any_ref_access::from_erased(
-        plans.nodes[alternative.child].native, node.variant->value(source.data(), *selected));
+        plans.nodes[alternative.child].native, node.variant->value_const(source.data(), *selected));
     auto child = capture_subtree(plans, alternative.child, ref, depth + 1, budget);
     if (!child)
       return detail::at_index(std::move(child).error(), alternative.id);
@@ -776,7 +774,7 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
       return {};
     }
     auto ref = meta::detail::any_ref_access::from_erased(plans.nodes[node.element_node].native,
-                                                         node.optional->value(source.data()));
+                                                         node.optional->value_const(source.data()));
     return write_native(out, plans, node.element_node, ref, depth, budget);
   }
   // 带契约的 Codec、带身份的集合和带标签的载荷先验证自身约束，再交付事件。

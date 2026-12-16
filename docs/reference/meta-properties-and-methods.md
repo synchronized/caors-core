@@ -152,18 +152,20 @@ auto status = registration.commit();
 
 - 只支持成员函数指针，包括 `const` 成员函数。
 - 参数通过 `std::span<const caors::meta::argument>` 传入，类型必须和注册时的方法参数精确匹配。
+- `argument::try_cast<const T>()` 读取实参，`try_cast<T>()` 请求可写地址。类型不匹配或权限不足返回 `nullptr`。
+  `const argument` 保留原实参的写权限。
 - 已有 `any_ref` 需要通过 `caors::arg(ref)` 包装成 `argument`；非 const 左值引用参数要求底层引用可写。
 - 右值引用参数需要显式使用 `meta::move_arg(...)`，避免反射调用隐式 move 外部对象。
 - 非 const 成员函数只能通过可写对象指针调用；`const` 对象只能调用 `const` 成员函数。
 - `invoke()` 返回 `meta::invoke_result`，可以区分调用失败、`void` 成功、拥有值返回和
   `any_ref` 引用返回。`T&` / `const T&` 返回值会保留为引用，调用方必须保证原对象生命周期覆盖引用使用期。
   按值返回的对象由结果独占，支持在最终地址构造不可移动类型。
-- 按名同步调用本地成员方法可写 `type.invoke("update", host, dt)`；模块函数可写 `module.invoke("distance", a, b)`。成员调用包含 `caors/meta/method.h`，模块调用包含 `caors/meta/module.h`。两者返回 `invoke_result`，使用精确的位置实参匹配。原生实参按目标注册代借用，已有反射借用保留原注册代和权限。
+- 按名同步调用可见成员方法可写 `type.invoke("update", host, dt)`；模块函数可写 `module.invoke("distance", a, b)`。成员调用包含 `caors/meta/method.h`，模块调用包含 `caors/meta/module.h`。两者返回 `invoke_result`，使用精确的位置实参匹配。原生实参按目标注册代借用，已有反射借用保留原注册代和权限。
 - 可写右值在选定方法后才允许被消费。只读右值返回参数不匹配。只要传入原生右值或临时拥有值，选中的引用返回方法会在执行前以 `unsupported_return_value` 失败。传入左值或显式借用时，调用方须保证引用结果的来源持续有效。
-- 同名成员方法保存为 `meta::overload_set`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
-  `overload_set::invoke(...)`。
+- 同名成员方法保存为 `meta::overloads`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
+  `overloads::invoke(...)`。
 - 调用校验失败时可查询 `invoke_result::failure_reason()`。启用异常时，原生方法抛出的异常经 `method::invoke` 和重载组的 `invoke` 原样传播。
-- 需要区分匹配失败原因时使用 `overload_set::match(args, options)`。返回的 `method_match_result`
+- 需要区分匹配失败原因时使用 `overloads::match(args, options)`。返回的 `method_match_result`
   可以区分未匹配、精确匹配、转换匹配和歧义匹配；旧 `resolve()` 仍保持只返回唯一匹配方法视图。
 - 反射签名用 `parameter` 表示形参，一次调用提供的值用 `argument` 表示实参。例如，登记 `spawn(int count)` 时用 `parameter_name("count")` 命名形参；调用时用 `narg("count", amount)` 把变量 `amount` 作为命名实参传入。
   默认按位置匹配。启用 `argument_match_options::allow_named_arguments` 后，按已登记的形参名重排实参。
@@ -236,7 +238,8 @@ struct sequence_traits<my_sequence<T>> {
   static constexpr std::string_view type_name_prefix() noexcept { return "my.sequence"; }
   static std::size_t size(const my_sequence<T>& value) noexcept;
   static const element_type* element(const my_sequence<T>& value, std::size_t index) noexcept;
-  static element_type* mutable_element(my_sequence<T>& value, std::size_t index) noexcept;
+  // 可选。只有返回可写元素指针才提供直接写入能力。
+  static element_type* element(my_sequence<T>& value, std::size_t index) noexcept;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
   static bool insert(my_sequence<T>& value, std::size_t index, T& candidate);
@@ -296,7 +299,7 @@ struct associative_traits<my_map<K, V>> {
   static std::size_t size(const value_type&);
   static bool contains(const value_type&, const K&);
   static const V* find(const value_type&, const K&);
-  static V* find_mutable(value_type&, const K&);
+  static V* find(value_type&, const K&);
   template <typename Visitor> static bool visit(const value_type&, Visitor&&);
   static bool insert_unique(value_type&, const K&, V&);
   static bool erase(value_type&, const K&);
@@ -319,9 +322,9 @@ struct pair_traits<my_pair<A, B>> {
 
   static constexpr std::string_view type_name_prefix() noexcept { return "my.pair"; }
   static const first_type* first(const my_pair<A, B>& value) noexcept;
-  static first_type* mutable_first(my_pair<A, B>& value) noexcept;
+  static first_type* first(my_pair<A, B>& value) noexcept;
   static const second_type* second(const my_pair<A, B>& value) noexcept;
-  static second_type* mutable_second(my_pair<A, B>& value) noexcept;
+  static second_type* second(my_pair<A, B>& value) noexcept;
 };
 
 }
@@ -351,7 +354,7 @@ struct tuple_traits<my_tuple<Ts...>> {
   static const element_type<Index>* element(const my_tuple<Ts...>& value) noexcept;
 
   template <std::size_t Index>
-  static element_type<Index>* mutable_element(my_tuple<Ts...>& value) noexcept;
+  static element_type<Index>* element(my_tuple<Ts...>& value) noexcept;
 };
 
 }
@@ -382,7 +385,7 @@ struct variant_traits<my_variant<Ts...>> {
   static const alternative_type<Index>* alternative(const my_variant<Ts...>& value) noexcept;
 
   template <std::size_t Index>
-  static alternative_type<Index>* mutable_alternative(my_variant<Ts...>& value) noexcept;
+  static alternative_type<Index>* alternative(my_variant<Ts...>& value) noexcept;
 
   template <std::size_t Index>
   static bool install(my_variant<Ts...>& value, alternative_type<Index>& candidate);
@@ -435,7 +438,7 @@ id.try_set_any(caors::meta::make_any_ref(reflected, instance), caors::meta::make
 ```cpp
 caors::any_ref ref = id.get_ref(caors::meta::make_any_ref(reflected, instance));
 
-if (int* current = ref.try_get_mutable<int>()) {
+if (int* current = ref.try_cast<int>()) {
   *current = 7;
 }
 
@@ -484,19 +487,19 @@ ref.try_set(9);
 - `writable()`：判断是否允许通过该引用写入。
 - `get_type()`：查询运行期类型身份；需要 id 或名称时读取 `id()` / `name()`。
 - `matches_type<T>()`：判断是否匹配指定 C++ 类型。
-- `try_get<T>()`：获取只读指针。
-- `try_get_mutable<T>()`：从可写引用获取指针，类型不匹配时返回 `nullptr`。
+- `try_cast<const T>()` 获取只读指针，`try_cast<T>()` 保留句柄授予的权限。类型不匹配时返回 `nullptr`。
+  `const any_ref` 仍可写入被借用的对象，`const_any_ref` 始终返回只读指针。
 - `try_set<T>()` / `try_set(any)` / `try_set(any_ref)`：从同类型值或引用写入当前引用指向的对象。
 - `capability<meta::cap::sequence>()` 返回只读序列视图的绑定结果。
 - `capability<meta::cap::set>()` 返回只读视图的绑定结果。
 - `capability<meta::cap::associative>()` 返回只读视图的绑定结果。
 
-### meta::type、meta::property、meta::overload_set 和 meta::method
+### meta::type、meta::property、meta::overloads 和 meta::method
 
-`meta::type`、`meta::property`、`meta::overload_set` 和 `meta::method`
+`meta::type`、`meta::property`、`meta::overloads` 和 `meta::method`
 是外部查询属性和方法信息的推荐入口。`type` 和 `module` 采用相同的查询规则。
 `find_method(name)` 返回按登记顺序的首个 `meta::method`，调用该方法只检查当前签名。
-`find_overloads(name)` 返回完整的 `meta::overload_set`，可用 `single()` 要求唯一，或用 `resolve(args)` 按参数选择。
+`find_overloads(name)` 返回完整的 `meta::overloads`，可用 `single()` 要求唯一，或用 `resolve(args)` 按参数选择。
 直接按名调用时，`type.invoke(name, host, ...)` 和 `module.invoke(name, ...)` 都会在整组中匹配。
 
 ```cpp
@@ -523,33 +526,40 @@ std::array<caors::meta::argument, 1> args{
 take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 ```
 
-`meta::type`、`meta::property`、`meta::overload_set` 和 `meta::method` 借用所属 Registry 的记录。调用方应使注册代所有者覆盖这些视图及其借用结果的使用期。切换注册代后，已有视图继续读取原来的记录。
+`meta::type`、`meta::property`、`meta::overloads` 和 `meta::method` 借用所属 Registry 的记录。调用方应使注册代所有者覆盖这些视图及其借用结果的使用期。切换注册代后，已有视图继续读取原来的记录。
 
 `meta::type` 当前提供：
 
 - `valid()`：判断视图是否仍有效。
 - `info()` / `id()` / `name()` / `stable_id()`：查询类型身份。
-- `properties()` 返回 `property_range`，按声明顺序遍历本地属性。
-- `find_property(name, search)`：按属性名查询属性视图；未命中时返回无效 `meta::property`。
-  `search` 默认是 `meta::member_search::local_only`，只查当前类型；传入
-  `meta::member_search::include_bases` 时也查询继承属性。冻结注册表要求有效属性名唯一。
+- `properties()` 返回 `property_range`，遍历可见属性。
+- `find_property(name)` 按属性名查询，未命中时返回无效 `meta::property`。冻结注册表要求有效属性名唯一。
   这里的名称只使用 meta 注册属性名；序列化 schema 的 `serialized_name` 或 legacy name
   不会作为 `find_property()` 别名。
-- `methods()` 返回 `method_range`，每个元素为一个 `overload_set`。同名重载在范围中占一个位置。
-- `find_method(name, search)` 返回同名组中登记的第一项，未命中时返回无效 `meta::method`。
-- `find_overloads(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overload_set`。
-  `search` 默认只查当前类型；传入 `include_bases` 时查询最近的同名声明。冻结注册表按宿主与名称索引重载组，并保存到声明类型的地址转换路径。
+- `methods()` 返回 `method_range`，每个元素为一个 `overloads`。同名重载在范围中占一个位置。
+- `find_method(name)` 返回同名组中登记的第一项，未命中时返回无效 `meta::method`。
+- `find_overloads(name)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overloads`。
+  冻结注册表按宿主与名称索引重载组，并保存到声明类型的地址转换路径。
 
 使用属性范围时包含 `caors/meta/property.h`，使用方法范围时包含 `caors/meta/method.h`。
 类型和模块都支持范围循环、`size()`、`empty()` 和有效位置的 `operator[]`。`at(i)` 越界返回无效句柄。
 范围借用注册代中的记录，未冻结时重新分配成员存储会使已有范围失效。迭代器借用范围对象。
-类型的范围只包含本地声明，按名查询继承方法时，最近的声明隐藏整组基类方法。
+
+类型默认枚举可见成员。按直接基类的登记顺序逐支遍历，每支先列出祖先再列出派生类型，同一类型内保留登记顺序。
+派生声明隐藏祖先的整组同名方法。独立分支的同名方法组不出现在派生类型的枚举结果中，按名查询也返回空组。
+可从具体基类查询。属性和方法的 `get_declaring_type()` 返回直接声明该成员的类型，方法组可先用 `at(i)` 取得方法。
+例如，`Player` 继承 `Actor` 声明的 `int health` 时，从 `Player` 查到的属性用 `get_declaring_type()` 得到 `Actor`，
+用 `get_type()` 得到 `int`。模块全局成员和无效句柄的 `get_declaring_type()` 返回空视图。
+
+`type.declared()` 借用同一注册代，支持上述五个接口和 `invoke()`，仅处理本类型直接登记的属性和方法。
+从旧 API 迁移时，原先显式查询基类的调用去掉第二个参数；需要保持原来仅查询本地成员的调用改用 `declared()`。
+使用动态库时请同步重新编译调用方，属性和方法范围的布局已变化。
 
 `meta::property` 当前提供：
 
 - `valid()`：判断视图是否仍有效。
-- `name()` / `get_type()`：查询属性声明类型信息。`get_type()` 返回 `meta::type`。
-- `get_type().capability<C>()` 查询声明类型的能力，例如通过 `cap::sequence` 的 `element_type()` 查询元素。
+- `name()` 返回属性名，`get_type()` 返回属性值的类型视图，保留所属注册代。
+- `get_type().capability<C>()` 查询属性值类型的能力，例如通过 `cap::sequence` 的 `element_type()` 查询元素。
 - `size()`、`alignment()` 和 `writable()` 分别查询属性类型大小、对齐和可写性。
 - `offset()` 提供数据成员相对声明类的字节偏移。仅当宿主是可用 `T{}` 常量初始化且平凡可复制的标准布局聚合时计算，其他情况返回 0。首个成员的偏移也可能为 0，访问属性应使用属性接口。
 - 配置校验、编辑器提示和导入管线通过 `metadata().find<T>()` 查询各自的属性注解。
@@ -557,7 +567,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
 - 文本解析和自定义转换通过 `try_set_any` 的 `property_write_options` 启用。
 - `get_ref(host)`：请求与宿主权限相同的属性借用。属性只读时通过 `get_ref(host.as_const())` 读取。
-- 对多个同类型宿主重复访问同一字段时，可保存 `type.find_property(name, member_search::include_bases)` 返回的 `property`，逐个调用 `property.bind(host)`。继承属性复用冻结索引中的基类转换路径；`property.permissions()` 可在绑定前查询类型级权限。注册代须活过句柄和位置，宿主须活过位置。
+- 对多个同类型宿主重复访问同一字段时，可保存 `type.find_property(name)` 返回的 `property`，逐个调用 `property.bind(host)`。继承属性复用冻结索引中的基类转换路径；`property.permissions()` 可在绑定前查询类型级权限。注册代须活过句柄和位置，宿主须活过位置。
 - 对声明了稳定引用协议的属性，可用 `field.get_ref(host).capability<meta::cap::identity_reference>()` 绑定只读视图。
 - `meta::property` 不负责对象生命周期、对象身份解析或对象引用计数。对象关系、资源引用和其他领域语义
   应由 `objects`、`resources` 或序列化上下文中的 resolver 处理。
@@ -585,22 +595,26 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 `meta::invoke_result` 当前提供：
 
 - `succeeded()` / `operator bool()`：判断调用是否成功。`void` 成功也会返回 true。
-- `kind()`：返回 `failed`、`void_value`、`value` 或 `reference`。
+- `kind()`：返回 `failed`、`void_value`、`value`、`reference` 或 `const_reference`。
 - `failure_reason()`：调用失败时返回 `invalid_method`、`invalid_object`、`const_violation`、
   `argument_mismatch`、`ambiguous_overload`、`invocation_failed` 或
   `unsupported_return_value`；成功结果返回 `none`。`unsupported_return_value` 用于拒绝可能引用本次调用临时值的返回；原生方法尚未执行。
-- `value()` / `mutable_value()`：读取拥有值返回。
+- `value()`：按结果对象的只读性返回拥有值的可写或只读引用。
 - `ref()` 读取可写引用返回，`const_ref()` 只读访问两种引用返回。
-- `try_get<T>()` / `try_get_mutable<T>()`：同时支持从拥有值或引用结果按类型读取。
+- `try_cast<const T>()` 读取拥有值或任一种引用。可写结果上的 `try_cast<T>()` 请求可写地址，
+  若方法返回 `const T&` 则返回 `nullptr`。`const invoke_result` 只提供只读指针。
+  访问拥有值时须保留结果对象，访问引用时须保持原对象存活。
 
-`meta::overload_set` 当前提供：
+`meta::overloads` 当前提供：
 
 - `valid()`：判断同名方法集合是否有效。
 - `name()`：查询方法名。
-- `overloads()` 返回按登记顺序借用的重载范围；可用范围 for 遍历，用 `.at(i)` 访问时越界返回无效方法。
+- 可直接用 `for (auto method : type.find_overloads("move"))` 按登记顺序遍历，也可用 `methods()` 获取重载范围。
+- `size()`、`empty()` 查询候选数量和空状态。`at(i)` 越界时返回无效方法。未命中的重载组为空。
+- 直接遍历重载组的迭代器可独立于组句柄使用，须保持注册代和原生模块存活。使用 `methods()` 返回的范围时，须同时保持该范围存活。
 - `single()`：只有一个重载时返回该 `meta::method`；存在多个重载时返回无效视图。
   调用方要求名称唯一时可用 `type.find_overloads("update").single()`。需要按实参选择时使用重载组的 `match(args)` 或 `invoke(host, args)`。
-  `overloads().at(0)` 只表示登记顺序中的第一项，不参与参数匹配或歧义检查。
+  `at(0)` 只表示登记顺序中的第一项，不参与参数匹配或歧义检查。
 - `match(args, options)`：返回结构化 `meta::method_match_result`，区分未匹配、精确匹配、转换匹配和歧义匹配。
 - `resolve(args, options)`：按参数列表匹配唯一重载；没有匹配或匹配不唯一时返回无效视图。开启默认参数或
   命名参数后，如果多个重载都能匹配，也会返回无效视图。
@@ -672,17 +686,18 @@ auto reflected = registry.resolve<actor>();
 注册失败返回 `caors::error`，可直接与 Meta 注册错误枚举比较。
 
 - `meta::registration_errc::invalid_type`：类型描述无效。
-- `meta::registration_errc::invalid_field`：属性描述无效。
+- `meta::registration_errc::invalid_argument`：传入无效实参，例如模块属性或函数的空指针。
+- `meta::registration_errc::invalid_field`：类型或模块成员描述无效，例如属性名、方法名为空，或方法形参选项不匹配。
 - `meta::registration_errc::duplicate_id`：同一个运行期类型 id 已注册。
 - `meta::registration_errc::duplicate_name`：同一个名称已注册。
 - `meta::registration_errc::duplicate_guid`：同一个非 nil 稳定 GUID 已注册。
-- `meta::registration_errc::duplicate_field`：同一个类型内存在重复属性名。
-- `meta::registration_errc::duplicate_method`：同一个类型内存在重复方法名。
+- `meta::registration_errc::duplicate_field`：同一个类型或模块内存在重复属性名。
+- `meta::registration_errc::duplicate_method`：同一个类型或模块内存在同名且签名相同的方法。不同签名可组成重载集。
 - `meta::registration_errc::inconsistent_type`：目标类型已存在，但 meta 类型信息不一致。
-- `meta::registration_errc::missing_parent`：父类型未注册。
+- `meta::registration_errc::missing_base`：基类未注册。
 
 重复注册同一个类型时，如果 meta 类型信息一致通常返回 `duplicate_id` 或成功保留已有数据；
-如果属性或方法名重复，会返回 `duplicate_field` / `duplicate_method`；如果同名、同 GUID
+如果属性名或同名方法的签名重复，会返回 `duplicate_field` / `duplicate_method`；如果同名、同 GUID
 或同运行期类型 id 对应的 meta 类型信息不一致，会返回 `inconsistent_type` 或对应的重复错误。
 
 ## 当前已实现能力

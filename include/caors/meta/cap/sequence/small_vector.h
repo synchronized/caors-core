@@ -40,8 +40,8 @@ struct sequence_traits<caors::small_vector<T, InlineCapacity>>
     return index < values.size() ? &values[index] : nullptr;
   }
 
-  [[nodiscard]] static element_type*
-  mutable_element(caors::small_vector<T, InlineCapacity>& values, std::size_t index) noexcept {
+  [[nodiscard]] static element_type* element(caors::small_vector<T, InlineCapacity>& values,
+                                             std::size_t index) noexcept {
     return index < values.size() ? &values[index] : nullptr;
   }
 };

@@ -21,13 +21,11 @@ struct model<owned_object, owned_object_traits<caors::owned_object<T>>> {
     ops.dynamic_id = [](const void* p) noexcept {
       return access::dynamic_id(*static_cast<const host*>(p));
     };
-    ops.address = [](const void* p) noexcept {
+    ops.address_const = [](const void* p) noexcept {
       return access::address(*static_cast<const host*>(p));
     };
     if constexpr (!std::is_const_v<T>)
-      ops.mutable_address = [](void* p) noexcept {
-        return access::address(*static_cast<host*>(p));
-      };
+      ops.address = [](void* p) noexcept { return access::address(*static_cast<host*>(p)); };
     ops.reset = [](void* p) noexcept { traits::reset(*static_cast<host*>(p)); };
     ops.install = [](void* p, void* v) noexcept {
       traits::install(*static_cast<host*>(p), *static_cast<host*>(v));

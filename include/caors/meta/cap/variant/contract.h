@@ -10,8 +10,8 @@ namespace caors::meta::cap {
 /** @brief 按分支下标操作，空下标表示宿主处于 valueless 状态。 */
 struct variant_ops {
   std::optional<std::size_t> (*index)(const void*) = nullptr;
-  const void* (*value)(const void*, std::size_t) = nullptr;
-  void* (*mutable_value)(void*, std::size_t) = nullptr;
+  const void* (*value_const)(const void*, std::size_t) = nullptr;
+  void* (*value)(void*, std::size_t) = nullptr;
   bool (*emplace)(void*, std::size_t, void*) = nullptr;
 };
 /** @brief 分支类型可重复，其在所属注册代的描述由下标确定。 */
@@ -30,7 +30,7 @@ struct variant {
   using facade_type = variant_facade;
   template <access A> using view_type = variant_view<A>;
   static bool validate(const binding<variant>& b) noexcept {
-    return b.data.count && b.data.alternative_type && b.ops.index && b.ops.value;
+    return b.data.count && b.data.alternative_type && b.ops.index && b.ops.value_const;
   }
 };
 } // namespace caors::meta::cap

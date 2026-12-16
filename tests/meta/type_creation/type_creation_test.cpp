@@ -357,7 +357,7 @@ TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta
   auto second = move_signature.value().invoke(type, moved).value();
   REQUIRE(second.try_cast<const picked>());
   CHECK(second.try_cast<const picked>()->value == 12);
-  CHECK(moved.front().try_get<float>() == &movable);
+  CHECK(moved.front().try_cast<const float>() == &movable);
 }
 
 TEST_CASE("歧义的构造签名保留右值实参", "[meta][type_creation]") {

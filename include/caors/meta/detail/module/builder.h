@@ -17,6 +17,10 @@ module_builder& module_builder::property(std::string_view name, Property* value)
     return *this;
   }
 
+  if (!value) {
+    status_ = registration_errc::invalid_argument;
+    return *this;
+  }
   const auto stored = string_name::try_intern(name, status_);
   if (status_.failed())
     return *this;
@@ -32,6 +36,10 @@ module_builder& module_builder::function(std::string_view name, Return (*functio
     return *this;
   }
 
+  if (!function) {
+    status_ = registration_errc::invalid_argument;
+    return *this;
+  }
   const auto stored = string_name::try_intern(name, status_);
   if (status_.failed())
     return *this;

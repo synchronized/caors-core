@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "overload_set_record.h"
+#include "overloads_record.h"
 
 #include "caors/containers/small_vector.h"
 #include "caors/meta/detail/temporary_memory.h"
@@ -31,7 +31,7 @@ parameter_descriptor supplied_parameter(const method_record&, signature paramete
 
 parameter_descriptor supplied_parameter(const method_record& method, signature parameters,
                                         std::size_t, const named_argument& argument) {
-  const auto index = method.parameters.find_name(argument.name);
+  const auto index = method.parameters().find_name(argument.name);
   return index ? parameters[*index] : parameter_descriptor{};
 }
 
@@ -45,7 +45,7 @@ template <typename Arg>
 bool preferred(const method_record& left, const method_record& right, std::span<const Arg> args,
                bool mutable_host) {
   bool better = false;
-  if (mutable_host && left.signature().owner && right.signature().owner) {
+  if (mutable_host && left.signature().is_member && right.signature().is_member) {
     if (left.signature().const_method && !right.signature().const_method)
       return false;
     better = !left.signature().const_method && right.signature().const_method;
@@ -64,11 +64,11 @@ bool preferred(const method_record& left, const method_record& right, std::span<
 } // namespace
 
 template <typename Arg>
-method_resolution overload_set_record::select(std::span<const Arg> args,
+method_resolution overloads_record::select(std::span<const Arg> args,
                                             argument_resolution_options options,
                                             host_access host) const {
   auto host_error = [host](const method_record& method) {
-    if (method.signature().owner) {
+    if (method.signature().is_member) {
       if (host == host_access::absent)
         return invoke_failure_reason::invalid_object;
       if (host == host_access::read_only && !method.signature().const_method)
@@ -92,7 +92,7 @@ method_resolution overload_set_record::select(std::span<const Arg> args,
   caors::small_vector<const method_record*, 4> candidates{*scratch.resource()};
   auto best = argument_match_rank::none;
   auto failure = invoke_failure_reason::argument_mismatch;
-  for (const auto& method : overloads()) {
+  for (const auto& method : methods()) {
     const auto rank = method.match_rank(args, options);
     if (rank == argument_match_rank::none || rank < best)
       continue;
@@ -124,19 +124,19 @@ method_resolution overload_set_record::select(std::span<const Arg> args,
   return {winner, method_match_kind_from_rank(best), invoke_failure_reason::none};
 }
 
-method_resolution overload_set_record::match(std::span<const argument> arguments,
+method_resolution overloads_record::match(std::span<const argument> arguments,
                                            argument_resolution_options options,
                                            host_access host) const {
   return select(arguments, options, host);
 }
 
-method_resolution overload_set_record::match(std::span<const named_argument> arguments,
+method_resolution overloads_record::match(std::span<const named_argument> arguments,
                                            argument_resolution_options options,
                                            host_access host) const {
   return select(arguments, options, host);
 }
 
-invoke_result overload_set_record::invoke(const void* object, bool mutable_object,
+invoke_result overloads_record::invoke(const void* object, bool mutable_object,
                                         std::span<const argument> arguments,
                                         argument_resolution_options options) const {
   const auto host = !object ? host_access::absent
@@ -155,7 +155,7 @@ invoke_result overload_set_record::invoke(const void* object, bool mutable_objec
   return result.method->invoke(object, mutable_object, arguments, options);
 }
 
-invoke_result overload_set_record::invoke(const void* object, bool mutable_object,
+invoke_result overloads_record::invoke(const void* object, bool mutable_object,
                                         std::span<const named_argument> arguments,
                                         argument_resolution_options options) const {
   const auto host = !object ? host_access::absent

@@ -24,7 +24,7 @@ enum class registration_errc {
   duplicate_method = 12,
   inconsistent_type = 13,
   inconsistent_type_model = 14,
-  missing_parent = 15,
+  missing_base = 15,
   frozen = 16,
   unsupported = 21,
 };

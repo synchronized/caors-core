@@ -17,7 +17,7 @@ module_builder::module_builder(const std::shared_ptr<registry>& target, std::str
     return;
   }
   auto& state = *detail::registry_access::state(*target);
-  module_ = &state.modules.try_emplace(name, name, state.resource).first->second;
+  module_ = &state.modules.get_or_create(name);
 }
 
 std::shared_ptr<registry> module_builder::writable_registry() {

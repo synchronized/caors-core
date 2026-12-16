@@ -61,7 +61,7 @@ void benchmark_properties(const caors::meta::registry& registry, std::size_t ite
         std::cerr << "写入借用属性失败\n";
         std::exit(EXIT_FAILURE);
       }
-      const int* current = ref.template try_get<int>();
+      const int* current = ref.template try_cast<const int>();
       consume(static_cast<std::uintptr_t>(current == nullptr ? 0 : *current));
     }
   };
@@ -104,7 +104,7 @@ void benchmark_properties(const caors::meta::registry& registry, std::size_t ite
         std::cerr << "写入 reference getter/setter typed 属性失败\n";
         std::exit(EXIT_FAILURE);
       }
-      consume(static_cast<std::uintptr_t>(*location.try_borrow_const().try_get<int>()));
+      consume(static_cast<std::uintptr_t>(*location.try_borrow_const().try_cast<const int>()));
     }
   }
 

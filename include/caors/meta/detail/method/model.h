@@ -98,7 +98,7 @@ struct method_model {
     static constexpr std::array<method_signature::resolve_type, sizeof...(Parameters)> types{
         &resolve_native_type<Parameters>...};
     static const method_ops ops{
-        {resolver<Owner>(), resolver<Return>(), return_kind(), IsConst, parameters, types},
+        {resolver<Return>(), return_kind(), !std::is_void_v<Owner>, IsConst, parameters, types},
         &method_arguments<Parameters...>::rank,
         &method_arguments<Parameters...>::prepare,
         &invoke<Method>};

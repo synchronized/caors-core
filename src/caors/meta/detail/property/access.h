@@ -11,7 +11,7 @@ namespace caors::meta::detail {
 class property_access final {
 public:
   [[nodiscard]] static property make(const property_record* data, meta::type owner,
-                                     const member_path* path = nullptr) noexcept {
+                                     const base_cast_path* path = nullptr) noexcept {
     return property{data, owner, path};
   }
 };

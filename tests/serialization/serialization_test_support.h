@@ -352,8 +352,7 @@ template <typename T> struct sequence_traits<caors::tests::serialization::custom
   }
 
   [[nodiscard]] static element_type*
-  mutable_element(caors::tests::serialization::custom_sequence<T>& values,
-                  std::size_t index) noexcept {
+  element(caors::tests::serialization::custom_sequence<T>& values, std::size_t index) noexcept {
     return index < values.values.size() ? &values.values[index] : nullptr;
   }
 

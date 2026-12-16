@@ -137,7 +137,7 @@ TEST_CASE("持久字段步骤需要按当前注册代和借用权限重新解析
   CHECK(location->try_borrow_const().data() == &host.number);
   auto writable = meta::resolve_path<read_write>(current, ref(current, host), path);
   REQUIRE(writable);
-  auto address = writable->try_borrow().try_get_mutable<int>();
+  auto address = writable->try_borrow().try_cast<int>();
   REQUIRE(address == &host.number);
   *address = 9;
   CHECK(*meta::read_path(current, ref(current, host), path)->try_cast<const int>() == 9);
@@ -168,7 +168,7 @@ TEST_CASE("原生路径保活临时 getter，解析持久位置要求中间节�
   CHECK(log == "rb");
   log.clear();
   REQUIRE(meta::modify_path(r, object, path, [](meta::any_ref number) -> result<void> {
-    ++*number.try_get_mutable<int>();
+    ++*number.try_cast<int>();
     return {};
   }));
   CHECK(log == "rbBR");
@@ -300,7 +300,7 @@ TEST_CASE("容器路径显式选择分支，键文本独立于原始输入", "[m
   CHECK_FALSE(location->available());
   map.emplace("key", 19);
   REQUIRE(location->available());
-  CHECK(*location->try_borrow().try_get<int>() == 19);
+  CHECK(*location->try_borrow().try_cast<const int>() == 19);
 }
 
 TEST_CASE("原生路径按 GUID 跟随身份元素，独占对象步骤检查动态类型", "[meta][path]") {
@@ -312,7 +312,7 @@ TEST_CASE("原生路径按 GUID 跟随身份元素，独占对象步骤检查动
   auto indexed = meta::resolve_path<read_write>(r, ref(r, items), by_id);
   REQUIRE(indexed);
   REQUIRE(items.move(leaf_id, 1));
-  CHECK(*indexed->try_borrow().try_get<int>() == 1);
+  CHECK(*indexed->try_borrow().try_cast<const int>() == 1);
   REQUIRE(items.erase(leaf_id));
   CHECK_FALSE(indexed->available());
 
@@ -324,7 +324,7 @@ TEST_CASE("原生路径按 GUID 跟随身份元素，独占对象步骤检查动
   CHECK_FALSE(slot->available());
   owned = caors::make_owned<int>(9);
   REQUIRE(slot->available());
-  CHECK(*slot->try_borrow().try_get<int>() == 9);
+  CHECK(*slot->try_borrow().try_cast<const int>() == 9);
   object.front() = meta::owned_object_step{type_id_of<float>()};
   CHECK_FALSE(meta::read_path(r, ref(r, owned), object));
 }

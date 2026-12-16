@@ -9,6 +9,53 @@
 
 ## Unreleased
 
+- Meta 的 `type.properties()`、`methods()`、`find_property()`、`find_method()`、`find_overloads()` 和
+  `invoke()` 默认包含可见的继承成员。已移除 `member_search`，原来传 `include_bases` 的调用删去第二个参数。
+  **需要保持本地语义的调用即使能编译也要迁移**，例如手动遍历基类时改用 `type.declared().properties()`，
+  只调用本类型的方法用 `type.declared().invoke(...)`。枚举按基类在前、同一类型按登记顺序返回。
+  派生声明隐藏祖先的整组同名方法，独立分支的同名方法须从具体基类查询。
+- 属性和方法的 `get_owner_type()` 改为 `get_declaring_type()`。属性的 `get_type()` 仍返回属性值的类型。
+  属性句柄、成员范围和操作表布局有变化，运行库、宿主和插件须一起重新编译。
+  详见[属性与方法](docs/reference/meta-properties-and-methods.md)。
+
+Meta 的成对访问入口有源码不兼容变化。自定义能力绑定请按下表迁移。**旧的无后缀只读回调现已改名，可写回调沿用无后缀名称**，请同时检查读取和写入调用点。容器 Traits 的同名重载保持不变。
+
+| 接口 | 原只读 / 可写 | 新只读 / 可写 |
+|---|---|---|
+| sequence、tuple 操作表 | `element` / `mutable_element` | `element_const` / `element` |
+| optional、variant 操作表 | `value` / `mutable_value` | `value_const` / `value` |
+| associative 操作表 | `find` / `find_mutable` | `find_const` / `find` |
+| owned_object 操作表 | `address` / `mutable_address` | `address_const` / `address` |
+| proxy 成员调用槽 | `const_call` / `mutable_call` | `call_const` / `call` |
+| 自定义位置模型 | `borrow_const()` / `borrow_mutable()` | `borrow_const()` / `borrow()` |
+| 属性和位置权限 | `const_borrow` / `mutable_borrow` | `borrow_const` / `borrow` |
+| 位置权限查询 | `const_borrowable()` / `borrowable()` | `borrowable_const()` / `borrowable()` |
+
+顺序容器回调类型 `const_element_fn`、`mutable_element_fn` 改为 `element_const_fn`、`element_fn`。
+proxy 成员调用槽的 `const_function_type`、`mutable_function_type` 改为 `call_const_fn`、`call_fn`。
+详见[读写访问命名](docs/design/naming.md#meta-读写访问命名)。
+
+- Meta 删除仅按 ID 登记基类的 `.base(type_id)`。原生继承请将 `.base(type_id_of<Actor>())` 改为
+  `.base<Actor>()`，确保登记时生成只读和可写的向上转换。
+
+- Meta 缺少基类的登记错误从 `registration_errc::missing_parent` 改为 `registration_errc::missing_base`，
+  数值仍为 15，错误消息改为 `missing base`。使用旧枚举名的代码需同步更新。
+
+- Meta 重载组有源码不兼容变化。`meta::overload_set` 改为 `meta::overloads`，`group.overloads()` 改为
+  `group.methods()`。可直接遍历 `group` 或调用 `size()`、`empty()`、`at(i)`。请同步重编译运行库、宿主和插件。
+
+- 模块登记空属性名或空函数名时，错误码从 `invalid_argument` 改为 `invalid_field`，与类型成员登记一致。
+  传入空函数指针时立即返回 `invalid_argument`，不登记该函数。重复方法仅在同名且签名相同时返回 `duplicate_method`。
+
+- Meta 访问接口有源码不兼容变化。`any_ref`、`argument`、`invoke_result` 的 `try_get<T>()` 改用
+  `try_cast<const T>()`，`try_get_mutable<T>()` 改用 `try_cast<T>()`。请传入对象类型，去掉引用限定。
+  属性按值读取的 `property::try_get` 保留。`invoke_result::mutable_value()` 和 `metadata_set::find_mutable<T>()`
+  分别改用 `value()` 和 `find<T>()`。能力视图的 `is_mutable()` 改为 `writable()`。
+- 自定义容器 Traits 用同名重载区分只读和可写宿主。把 `mutable_element`、`mutable_value`、`mutable_first`、
+  `mutable_second`、`mutable_alternative`、`find_mutable` 分别改为 `element`、`value`、`first`、`second`、
+  `alternative`、`find`。只读重载仍可单独使用。旧名称不会提供写权限，迁移时请验证写入路径。
+  详见 [Meta 访问与适配](docs/reference/meta-properties-and-methods.md)。
+
 ## v0.15.0 — 2026-12-16（alpha 源码）
 
 - 内置依赖采用目录级默认值，按需检查父工程指定的版本。自举和依赖缓存共用

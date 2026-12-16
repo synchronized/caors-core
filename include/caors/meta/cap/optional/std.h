@@ -18,7 +18,7 @@ template <typename T> struct optional_traits<std::optional<T>> {
   static const element_type* value(const value_type& host) noexcept {
     return host ? std::addressof(*host) : nullptr;
   }
-  static element_type* mutable_value(value_type& host) noexcept
+  static element_type* value(value_type& host) noexcept
     requires(!std::is_const_v<T>)
   {
     return host ? std::addressof(*host) : nullptr;

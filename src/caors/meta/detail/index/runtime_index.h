@@ -5,6 +5,7 @@
 
 #include "caors/containers/vector.h"
 #include "caors/meta/build_diagnostic.h"
+#include "caors/meta/detail/type/base_cast_ops.h"
 #include "caors/meta/detail/type/type_record.h"
 
 namespace caors::meta::detail {
@@ -16,46 +17,52 @@ struct indexed_owned_candidate {
   const type_record* actual;
 };
 
-struct member_path {
+// 从宿主到目标基类的转换路径。offset 是 base_casts 中的起始下标，depth 是继承层数。
+struct base_cast_path {
   type_id host;
-  std::size_t path_start;
+  std::size_t offset;
   std::size_t depth;
-  bool castable;
 };
 
-struct indexed_base : member_path {
+struct indexed_base : base_cast_path {
   type_id base;
 };
 
-template <typename Record> struct indexed_member : member_path {
+template <typename Record> struct indexed_member : base_cast_path {
   string_name name;
   const type_record* declaring;
   const Record* member;
 };
 
 using indexed_property = indexed_member<property_record>;
-using indexed_method = indexed_member<overload_set_record>;
+using indexed_method = indexed_member<overloads_record>;
 
 class runtime_index final {
 public:
+  // 枚举顺序借用本索引的条目，禁止浅拷贝。
+  runtime_index(const runtime_index&) = delete;
+  runtime_index& operator=(const runtime_index&) = delete;
   explicit runtime_index(memory_resource* resource)
       : owned_candidates(caors::allocator<indexed_owned_candidate>{resource}),
-        inherited_properties(caors::allocator<indexed_property>{resource}),
-        inherited_methods(caors::allocator<indexed_method>{resource}),
-        base_paths(caors::allocator<indexed_base>{resource}),
-        member_casts(caors::allocator<parent_cast_ops>{resource}) {}
+        properties(caors::allocator<indexed_property>{resource}),
+        methods(caors::allocator<indexed_method>{resource}),
+        property_order(caors::allocator<const indexed_property*>{resource}),
+        method_order(caors::allocator<const indexed_method*>{resource}),
+        bases(caors::allocator<indexed_base>{resource}),
+        base_casts(caors::allocator<base_cast_ops>{resource}) {}
 
+  [[nodiscard]] std::span<const indexed_property* const>
+  visible_properties(type_id host) const noexcept;
+  [[nodiscard]] std::span<const indexed_method* const> visible_methods(type_id host) const noexcept;
   const indexed_base* find_base(type_id host, type_id base) const;
   const indexed_property* find_property(type_id host, string_name name) const;
   const indexed_method* find_overloads(type_id host, string_name name) const;
-  template <typename T> T* upcast(const member_path& path, T* address) const {
-    if (!path.castable)
-      return nullptr;
-    for (const auto& edge : std::span{member_casts}.subspan(path.path_start, path.depth)) {
+  template <typename T> T* upcast(const base_cast_path& path, T* address) const {
+    for (const auto& edge : std::span{base_casts}.subspan(path.offset, path.depth)) {
       if constexpr (std::is_const_v<T>)
-        address = edge.const_upcast(address);
+        address = edge.upcast_const(address);
       else
-        address = edge.mutable_upcast(address);
+        address = edge.upcast(address);
       if (!address)
         break;
     }
@@ -68,10 +75,12 @@ public:
 private:
   friend build_diagnostic build_index(runtime_index&, const type_store&, memory_resource*);
   caors::vector<indexed_owned_candidate> owned_candidates;
-  caors::vector<indexed_property> inherited_properties;
-  caors::vector<indexed_method> inherited_methods;
-  caors::vector<indexed_base> base_paths;
-  caors::vector<parent_cast_ops> member_casts;
+  caors::vector<indexed_property> properties;
+  caors::vector<indexed_method> methods;
+  caors::vector<const indexed_property*> property_order;
+  caors::vector<const indexed_method*> method_order;
+  caors::vector<indexed_base> bases;
+  caors::vector<base_cast_ops> base_casts;
 };
 
 } // namespace caors::meta::detail

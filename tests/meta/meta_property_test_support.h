@@ -73,8 +73,8 @@ template <typename T> struct sequence_traits<test_meta::custom_sequence<T>> {
     return index < values.values.size() ? &values.values[index] : nullptr;
   }
 
-  [[nodiscard]] static element_type* mutable_element(test_meta::custom_sequence<T>& values,
-                                                     std::size_t index) noexcept {
+  [[nodiscard]] static element_type* element(test_meta::custom_sequence<T>& values,
+                                             std::size_t index) noexcept {
     return index < values.values.size() ? &values.values[index] : nullptr;
   }
 

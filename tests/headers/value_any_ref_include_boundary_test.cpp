@@ -10,8 +10,8 @@ TEST_CASE("headers - meta value any_ref header exposes runtime references", "[he
 
   caors::meta::any_ref ref = caors::meta::make_any_ref(number);
   REQUIRE(ref.valid());
-  REQUIRE(ref.try_get<int>() != nullptr);
-  CHECK(*ref.try_get<int>() == 1);
+  REQUIRE(ref.try_cast<const int>() != nullptr);
+  CHECK(*ref.try_cast<const int>() == 1);
 
   CHECK(ref.try_set(2));
   CHECK(number == 2);

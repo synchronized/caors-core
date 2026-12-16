@@ -138,34 +138,39 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
   REQUIRE(reflected_actor);
   REQUIRE(reflected_player);
 
-  CHECK(reflected_player.properties().size() == 1);
-  CHECK(reflected_player.methods().size() == 1);
+  CHECK(reflected_player.declared().properties().size() == 1);
+  CHECK(reflected_player.declared().methods().size() == 1);
 
-  CHECK_FALSE(reflected_player.find_property("id"));
-  const caors::meta::property inherited_id =
-      reflected_player.find_property("id", caors::meta::member_search::include_bases);
+  CHECK_FALSE(reflected_player.declared().find_property("id"));
+  const caors::meta::property inherited_id = reflected_player.find_property("id");
   REQUIRE(inherited_id);
-  CHECK(inherited_id.get_owner_type().id() == reflected_actor.id());
+  CHECK(inherited_id.get_declaring_type().same_context_type(reflected_actor));
+  CHECK(inherited_id.get_type().same_context_type(test_registry_owner.resolve<int>()));
 
-  CHECK_FALSE(reflected_player.find_overloads("base_score"));
-  const caors::meta::overload_set inherited_base_score =
-      reflected_player.find_overloads("base_score", caors::meta::member_search::include_bases);
+  CHECK_FALSE(reflected_player.declared().find_overloads("base_score"));
+  const caors::meta::overloads inherited_base_score = reflected_player.find_overloads("base_score");
   REQUIRE(inherited_base_score);
-  CHECK(inherited_base_score.single().get_owner_type().id() == reflected_actor.id());
+  CHECK(inherited_base_score.single().get_declaring_type().id() == reflected_actor.id());
 
-  const caors::meta::property local_level =
-      reflected_player.find_property("level", caors::meta::member_search::include_bases);
+  const caors::meta::property local_level = reflected_player.find_property("level");
   REQUIRE(local_level);
-  CHECK(local_level.get_owner_type().id() == reflected_player.id());
+  CHECK(local_level.get_declaring_type().id() == reflected_player.id());
 
   child_player instance{};
   instance.id = 41;
   instance.level = 6;
   const auto view = caors::meta::make_any_ref(reflected_player, instance);
-  CHECK_FALSE(view.get_type().find_property("id"));
-  CHECK(view.get_type().find_property("id", caors::meta::member_search::include_bases));
-  CHECK_FALSE(view.get_type().find_overloads("base_score"));
-  CHECK(view.get_type().find_overloads("base_score", caors::meta::member_search::include_bases));
+  const auto local = view.get_type().declared();
+  CHECK(local.find_property("level").get_ref(view).data() == &instance.level);
+  CHECK(local.find_method("child_score"));
+  CHECK(local.find_overloads("child_score").single());
+  auto score = local.invoke("child_score", view);
+  REQUIRE(score.try_cast<const int>());
+  CHECK(*score.try_cast<const int>() == 7);
+  CHECK_FALSE(view.get_type().declared().find_property("id"));
+  CHECK(view.get_type().find_property("id"));
+  CHECK_FALSE(view.get_type().declared().find_overloads("base_score"));
+  CHECK(view.get_type().find_overloads("base_score"));
 }
 
 // 原测试文件：meta_registry_registry_reports_duplicate_field_test.cpp
@@ -282,7 +287,7 @@ TEST_CASE("meta - published views survive rejected writes", "[meta]") {
   CHECK(field.valid());
 }
 
-TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只枚举本地成员",
+TEST_CASE("可见成员保留最近声明和多层基类地址，declared 只枚举本地成员",
           "[meta][property][method]") {
   namespace meta = caors::meta;
   struct prefix {
@@ -323,10 +328,21 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
               .ok());
   auto registry = builder.build().value();
   auto type = registry.resolve<leaf>();
-  const auto fields = type.properties();
+  const auto fields = type.declared().properties();
   REQUIRE(fields.size() == 1);
   CHECK(fields[0].name() == "extra");
-  CHECK(type.methods().empty());
+  CHECK(type.declared().methods().empty());
+  const auto visible = type.properties();
+  REQUIRE(visible.size() == 2);
+  CHECK(visible[0].name() == "value");
+  CHECK(visible[1].name() == "extra");
+  CHECK_FALSE(visible.at(2));
+  const auto groups = type.methods();
+  REQUIRE(groups.size() == 3);
+  CHECK(groups[0].name() == "increment");
+  CHECK(groups[1].name() == "read");
+  CHECK(groups[2].single().get_declaring_type().same_context_type(registry.resolve<middle>()));
+  CHECK_FALSE(groups.at(3));
   std::vector<caors::string_name> names;
   for (auto group : registry.resolve<root>().methods())
     names.push_back(group.name());
@@ -334,17 +350,20 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   CHECK(names[0] == "increment");
   CHECK(names[1] == "read");
   CHECK(names[2] == "select");
-  CHECK_FALSE(type.find_overloads("read"));
+  CHECK_FALSE(type.declared().find_overloads("read"));
 
-  constexpr auto inherited = meta::member_search::include_bases;
   leaf object{};
   REQUIRE(static_cast<const void*>(&object) !=
           static_cast<const void*>(static_cast<root*>(&object)));
   auto host = meta::make_any_ref(type, object);
-  const auto field = type.find_property("value", inherited);
-  REQUIRE(field.get_owner_type().same_context_type(registry.resolve<root>()));
+  CHECK(visible[0].get_ref(host).data() == &object.value);
+  CHECK(groups[1].single().invoke(host.as_const()));
+  CHECK(type.invoke("read", host.as_const()));
+  CHECK_FALSE(type.declared().invoke("read", host.as_const()));
+  const auto field = type.find_property("value");
+  REQUIRE(field.get_declaring_type().same_context_type(registry.resolve<root>()));
   REQUIRE(field.permissions());
-  CHECK(field.permissions()->mutable_borrow);
+  CHECK(field.permissions()->borrow);
   CHECK(field.bind(host).try_borrow().data() == &object.value);
   leaf second{};
   const auto second_host = meta::make_any_ref(type, second);
@@ -373,28 +392,28 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   CHECK_FALSE(field.get_ref(foreign));
   CHECK_FALSE(field.get_any(foreign.as_const()));
   CHECK_FALSE(field.try_set_any(foreign, replacement));
-  auto increment = type.find_overloads("increment", inherited);
+  auto increment = type.find_overloads("increment");
   REQUIRE(increment);
   auto method = increment.resolve();
   REQUIRE(method);
   CHECK(method.invoke(foreign).failure_reason() == meta::invoke_failure_reason::invalid_object);
-  CHECK(method.get_owner_type().same_context_type(registry.resolve<root>()));
+  CHECK(method.get_declaring_type().same_context_type(registry.resolve<root>()));
   CHECK(method.invoke(host.as_const()).failure_reason() ==
         meta::invoke_failure_reason::const_violation);
   REQUIRE(method.invoke(host));
   CHECK(object.value == 8);
   CHECK(object.guard == 93);
-  CHECK_FALSE(type.find_method("read"));
+  CHECK_FALSE(type.declared().find_method("read"));
   const auto read_name = caors::string_name::intern("read");
-  const meta::method first = type.find_method(read_name, inherited);
+  const meta::method first = type.find_method(read_name);
   REQUIRE(first);
-  CHECK(first.get_owner_type().same_context_type(registry.resolve<root>()));
+  CHECK(first.get_declaring_type().same_context_type(registry.resolve<root>()));
   auto read = first.invoke(host.as_const());
-  REQUIRE(read.try_get<int>());
-  CHECK(*read.try_get<int>() == 8);
-  const auto selected = type.find_overloads("select", inherited);
+  REQUIRE(read.try_cast<const int>());
+  CHECK(*read.try_cast<const int>() == 8);
+  const auto selected = type.find_overloads("select");
   REQUIRE(selected.single());
-  CHECK(selected.single().get_owner_type().same_context_type(registry.resolve<middle>()));
+  CHECK(selected.single().get_declaring_type().same_context_type(registry.resolve<middle>()));
   CHECK(selected.single().parameter_count() == 0);
   CHECK_FALSE(selected.match(
       std::array{meta::arg(meta::make_any_ref(registry.resolve<int>(), object.extra))}));
@@ -416,7 +435,7 @@ TEST_CASE("多个直接基类分别定位成员，独立基类的同名方法须
   REQUIRE(builder.type<left>().property<&left::a>("a").method<&left::read>("read").commit().ok());
   const auto incomplete = builder.build();
   REQUIRE_FALSE(incomplete);
-  CHECK(incomplete.error().cause == meta::registration_errc::missing_parent);
+  CHECK(incomplete.error().cause == meta::registration_errc::missing_base);
   CHECK(incomplete.error().related == caors::type_id_of<right>());
   REQUIRE(
       builder.type<right>().property<&right::b>("b").method<&right::read>("read").commit().ok());
@@ -428,14 +447,49 @@ TEST_CASE("多个直接基类分别定位成员，独立基类的同名方法须
   CHECK(bases[1].same_context_type(generation.resolve<right>()));
   both object;
   const auto host = meta::make_any_ref(type, object);
-  constexpr auto inherited = meta::member_search::include_bases;
-  CHECK(type.find_property("a", inherited).get_ref(host).data() == &object.a);
-  CHECK(type.find_property("b", inherited).get_ref(host.as_const()).data() == &object.b);
+  CHECK(type.find_property("a").get_ref(host).data() == &object.a);
+  CHECK(type.find_property("b").get_ref(host.as_const()).data() == &object.b);
   CHECK(bases[1].find_property("b").get_ref(host).data() == &object.b);
-  CHECK_FALSE(type.find_overloads("read", inherited));
+  REQUIRE(type.properties().size() == 2);
+  CHECK(type.properties()[0].get_ref(host).data() == &object.a);
+  CHECK(type.properties()[1].get_ref(host).data() == &object.b);
+  CHECK(type.methods().empty());
+  CHECK_FALSE(type.find_overloads("read"));
   auto from_right = bases[1].find_overloads("read").invoke(host.as_const());
-  REQUIRE(from_right.try_get<int>());
-  CHECK(*from_right.try_get<int>() == 5);
+  REQUIRE(from_right.try_cast<const int>());
+  CHECK(*from_right.try_cast<const int>() == 5);
+}
+
+TEST_CASE("虚基类成员按登记顺序枚举，位置与按名查询一致", "[meta][registry]") {
+  namespace meta = caors::meta;
+  struct root {
+    int z = 7;
+    int a = 3;
+    int read() const { return z; }
+  };
+  struct leaf : virtual root {};
+  meta::registry_builder builder;
+  REQUIRE(builder.type<root>()
+              .property<&root::z>("z")
+              .property<&root::a>("a")
+              .method<&root::read>("read")
+              .commit()
+              .ok());
+  REQUIRE(builder.type<leaf>().base<root>().commit().ok());
+  const auto generation = builder.build().value();
+  const auto type = generation.resolve<leaf>();
+  leaf object;
+  const auto host = meta::make_any_ref(type, object);
+  CHECK(type.declared().properties().empty());
+  const auto fields = type.properties();
+  REQUIRE(fields.size() == 2);
+  CHECK(fields[0].name() == "z");
+  CHECK(fields[1].name() == "a");
+  CHECK(fields[0].get_ref(host).data() == &object.z);
+  CHECK(fields[1].get_ref(host).data() == type.find_property("a").get_ref(host).data());
+  auto result = type.methods().at(0).single().invoke(host.as_const());
+  REQUIRE(result.try_cast<const int>());
+  CHECK(*result.try_cast<const int>() == 7);
 }
 
 TEST_CASE("冻结拒绝同一祖先的多条反射路径，包括虚菱形", "[meta][registry]") {
@@ -495,14 +549,12 @@ TEST_CASE("多层分叉的基类转换保留共享前缀，独立分支同名方
       builder.type<right>().property<&right::b>("b").method<&right::read>("read").commit().ok());
   const auto generation = builder.build().value();
   const auto type = generation.resolve<leaf>();
-  constexpr auto inherited = meta::member_search::include_bases;
   leaf object;
   const auto host = meta::make_any_ref(type, object);
-  CHECK(type.find_property("a", inherited).get_ref(host).data() == &object.a);
-  CHECK(type.find_property("b", inherited).get_ref(host).data() == &object.b);
-  CHECK_FALSE(type.find_overloads("read", inherited));
-  auto selected =
-      generation.resolve<branch>().find_overloads("read", inherited).invoke(host.as_const());
-  REQUIRE(selected.try_get<int>());
-  CHECK(*selected.try_get<int>() == 7);
+  CHECK(type.find_property("a").get_ref(host).data() == &object.a);
+  CHECK(type.find_property("b").get_ref(host).data() == &object.b);
+  CHECK_FALSE(type.find_overloads("read"));
+  auto selected = generation.resolve<branch>().find_overloads("read").invoke(host.as_const());
+  REQUIRE(selected.try_cast<const int>());
+  CHECK(*selected.try_cast<const int>() == 7);
 }

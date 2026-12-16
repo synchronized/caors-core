@@ -59,7 +59,7 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   REQUIRE(view);
   CHECK_FALSE(view->object());
   REQUIRE(view->emplace(registry.resolve<player>()));
-  auto* native = view->object().try_get_mutable<player>();
+  auto* native = view->object().try_cast<player>();
   REQUIRE(native);
   CHECK(static_cast<void*>(native) != static_cast<void*>(source.get()));
   CHECK(static_cast<base_part*>(native) == source.get());

@@ -68,14 +68,6 @@ public:
     using result = std::conditional_t<mutable_access, T*, const T*>;
     return matches_type<T>() ? static_cast<result>(data_) : nullptr;
   }
-  template <typename T> [[nodiscard]] auto try_get() const noexcept {
-    return try_cast<const std::remove_cvref_t<T>>();
-  }
-  template <typename T>
-    requires mutable_access
-  [[nodiscard]] auto try_get_mutable() const noexcept {
-    return try_cast<std::remove_cvref_t<T>>();
-  }
 
   template <typename T>
     requires mutable_access

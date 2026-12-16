@@ -17,7 +17,7 @@ template <typename Visit>
       (*static_cast<decltype(invoke)*>(context))(value);
     });
   }
-  const auto* value = ops.element ? ops.element(host, index) : nullptr;
+  const auto* value = ops.element_const ? ops.element_const(host, index) : nullptr;
   if (!value)
     return false;
   visit(value);

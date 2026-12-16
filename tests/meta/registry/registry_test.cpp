@@ -34,15 +34,15 @@ static_assert(std::is_nothrow_copy_constructible_v<caors::meta::property>);
 static_assert(std::is_nothrow_move_constructible_v<caors::meta::property>);
 static_assert(std::is_nothrow_copy_constructible_v<caors::meta::method>);
 static_assert(std::is_nothrow_move_constructible_v<caors::meta::method>);
-static_assert(std::is_nothrow_copy_constructible_v<caors::meta::overload_set>);
-static_assert(std::is_nothrow_move_constructible_v<caors::meta::overload_set>);
+static_assert(std::is_nothrow_copy_constructible_v<caors::meta::overloads>);
+static_assert(std::is_nothrow_move_constructible_v<caors::meta::overloads>);
 
 TEST_CASE("meta type - global registry checks parent relationship", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   REQUIRE(test_registry_builder.type<relation_parent_type>("caors.test.type.relation_parent")
               .commit() == caors::error{});
   REQUIRE(test_registry_builder.type<relation_child_type>("caors.test.type.relation_child")
-              .base(caors::type_id_of<relation_parent_type>())
+              .base<relation_parent_type>()
               .commit() == caors::error{});
   const auto test_registry_owner = test_registry_builder.build().value();
   const auto& test_registry = *test_registry_owner;
@@ -140,13 +140,14 @@ using namespace caors::tests::meta_type_registry;
 TEST_CASE("meta type - global registry reports registration errors", "[meta]") {
   caors::meta::registry_builder test_registry_builder;
   caors::meta::registry_builder missing;
-  REQUIRE(missing.type<error_child_type>("caors.test.type.missing_parent_child")
-              .base(caors::type_id{std::numeric_limits<std::uint64_t>::max()})
+  REQUIRE(missing.type<error_child_type>("caors.test.type.missing_base_child")
+              .base<error_parent_type>()
               .commit()
               .ok());
   auto failed = missing.build();
   REQUIRE_FALSE(failed);
-  CHECK(failed.error().cause == caors::meta::registration_errc::missing_parent);
+  CHECK(failed.error().cause == caors::meta::registration_errc::missing_base);
+  CHECK(failed.error().related == caors::type_id_of<error_parent_type>());
 
   REQUIRE(test_registry_builder.type<error_parent_type>("caors.test.type.error_parent").commit() ==
           caors::error{});
@@ -192,7 +193,7 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
               .ok());
   const auto failed = invalid.build();
   REQUIRE_FALSE(failed);
-  CHECK(failed.error().cause == meta::registration_errc::missing_parent);
+  CHECK(failed.error().cause == meta::registration_errc::missing_base);
   CHECK(active.owns(old_type));
 
   meta::registry_builder next;
@@ -207,7 +208,7 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
   CHECK(new_type.find_property("new_value"));
   CHECK_FALSE(new_type.find_property("old_value"));
   CHECK_FALSE(old_type.find_property("new_value"));
-  REQUIRE(old_property.get_ref_unchecked(&object).try_get<int>() == &object.value);
+  REQUIRE(old_property.get_ref_unchecked(&object).try_cast<const int>() == &object.value);
 }
 
 TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态") {
@@ -298,7 +299,7 @@ TEST_CASE("已提交的派生类型保留到下一次冻结，可在缺失基类
         meta::registration_errc::duplicate_id);
   const auto failed = builder.build();
   REQUIRE_FALSE(failed);
-  CHECK(failed.error().cause == meta::registration_errc::missing_parent);
+  CHECK(failed.error().cause == meta::registration_errc::missing_base);
   CHECK(failed.error().target == type_id_of<overlay_child_type>());
   CHECK(failed.error().related == type_id_of<overlay_base_type>());
   REQUIRE(builder.type<overlay_base_type>().commit().ok());

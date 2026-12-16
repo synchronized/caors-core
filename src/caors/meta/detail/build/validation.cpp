@@ -54,9 +54,8 @@ build_diagnostic validate_registry(const registry_state& state) {
   for (const auto& entry : state.types) {
     const auto& stored = entry.second;
     for (const auto& edge : stored->bases()) {
-      if (!state.types.find(edge.parent))
-        return {
-            registration_errc::missing_parent, stored->id, stored->name, {}, {}, {}, edge.parent};
+      if (!state.types.find(edge.base))
+        return {registration_errc::missing_base, stored->id, stored->name, {}, {}, {}, edge.base};
     }
 
     if (!stored->members_valid()) {

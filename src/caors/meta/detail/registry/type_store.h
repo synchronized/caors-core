@@ -20,7 +20,7 @@ public:
   const type_record* find(type_id id) const;
   const type_record* find(string_name name) const;
   const type_record* find(stable_type_id id) const;
-  type_record* find_mutable(type_id id);
+  type_record* find(type_id id);
   error check_insert(const type_record& candidate) const;
   [[nodiscard]] error insert(type_record_ptr& pending);
   void rollback_insert(type_id id) noexcept;

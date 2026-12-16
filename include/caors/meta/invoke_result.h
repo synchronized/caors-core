@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/meta/value/any_ref.h"
+#include <utility>
 #include <variant>
 
 namespace caors::meta {
@@ -66,8 +67,9 @@ public:
     return kind_ == invoke_result_kind::reference || kind_ == invoke_result_kind::const_reference;
   }
 
+  /** @brief 按结果对象的只读性借用拥有值。非值结果返回空的 any。 */
+  [[nodiscard]] any& value() noexcept { return value_; }
   [[nodiscard]] const any& value() const noexcept { return value_; }
-  [[nodiscard]] any& mutable_value() noexcept { return value_; }
   /** @brief 取得可写返回引用。只读返回或其他结果产生空引用。 */
   [[nodiscard]] any_ref ref() const noexcept {
     return kind_ == invoke_result_kind::reference ? std::get<any_ref>(ref_) : any_ref{};
@@ -78,22 +80,21 @@ public:
                                                         : ref().as_const();
   }
 
+  /** @brief 借用拥有值或引用结果。请求写入只读引用时返回空指针，读取请指定 const T。 */
   template <typename T>
-  [[nodiscard]] const std::remove_cv_t<std::remove_reference_t<T>>* try_get() const noexcept {
-    if (has_value()) {
-      return value_.try_cast<std::remove_cvref_t<T>>();
-    }
-
-    return has_reference() ? const_ref().template try_get<T>() : nullptr;
+    requires(std::is_object_v<T> && !std::is_volatile_v<T>)
+  [[nodiscard]] T* try_cast() noexcept {
+    if constexpr (std::is_const_v<T>)
+      return std::as_const(*this).template try_cast<T>();
+    else
+      return has_value() ? value_.try_cast<T>() : ref().template try_cast<T>();
   }
 
+  /** @brief 只读结果始终提供只读地址。拥有值的借用随结果移动或销毁而失效。 */
   template <typename T>
-  [[nodiscard]] std::remove_cv_t<std::remove_reference_t<T>>* try_get_mutable() noexcept {
-    if (has_value()) {
-      return value_.try_cast<std::remove_cvref_t<T>>();
-    }
-
-    return ref().template try_get_mutable<T>();
+    requires(std::is_object_v<T> && !std::is_volatile_v<T>)
+  [[nodiscard]] const T* try_cast() const noexcept {
+    return has_value() ? value_.try_cast<T>() : const_ref().template try_cast<T>();
   }
 
 private:
