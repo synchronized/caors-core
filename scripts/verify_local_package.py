@@ -27,7 +27,7 @@ def require(ok, message):
 
 def setting(path, name):
     text = path.read_text(encoding="utf-8")
-    match = re.search(r'^set\(' + name + r' "([^"]+)"\)', text, re.M)
+    match = re.search(r'^\s*set\(' + name + r' "([^"]+)"\)', text, re.M)
     require(match, f"未找到配置 {name}")
     return match[1]
 
@@ -101,8 +101,13 @@ def verify(args):
         archive.extractall(source)
     version = setting(source / "cmake/caors_version.cmake", "CAORS_PROJECT_VERSION")
     glm, dep = check_glm(source, args.archives.resolve())
+    bootstrap = source / "cmake/CaorsBuild.cmake"
+    tools = {key.lower(): setting(bootstrap, "CAORS_BUILD_" + key)
+             for key in ("COMMIT", "SHA256")}
+    build_archive = glm.parent / ("caors-build-" + tools["sha256"] + ".tar.gz")
+    require(sha256(build_archive) == tools["sha256"], "caors-build 归档摘要不符")
     offline = delivery / "offline.zip"
-    write_zip(offline, glm.parent.parent, [glm])
+    write_zip(offline, glm.parent.parent, [glm, build_archive])
     with zipfile.ZipFile(offline) as archive:
         archive.extractall(root / "cache")
     shared = args.linkage == "SHARED"
@@ -168,7 +173,7 @@ def verify(args):
                     toolchain="MSVC " + setting(compiler, "CMAKE_CXX_COMPILER_VERSION"),
                     abi="MSVC C++20", config="Release", linkage=args.linkage,
                     components=sorted(components),
-                    dependencies={"glm": dep}, artifacts=artifacts)
+                    dependencies={"glm": dep, "caors-build": tools}, artifacts=artifacts)
     path = delivery / "release-manifest.json"
     path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     hashes = expected_assets(manifest, sha256(path))

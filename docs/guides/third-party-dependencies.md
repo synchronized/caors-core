@@ -55,118 +55,36 @@ Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安
 
 ## 独立构建模块
 
-宿主可通过源码入口 `cmake/CaorsBuild.cmake` 或 `find_package(CaorsBuild CONFIG REQUIRED)`
-加载 `caors_cache_source`。加载时不会启用编译器，也不会设置下表中的工程选项。
-底层入口要求绝对缓存根、离线策略和非负整数锁超时均有明确值，可通过下文的全局配置提供。输出变量接收只读源码目录。
-
-```cmake
-caors_cache_source(dependency_source
-  NAME "${name}" URL "${url}" SHA256 "${sha256}" MARKER "${entry}"
-  ROOT "${cache_root}" OFFLINE ON TIMEOUT 30)
-```
-
-可选的 `CACHE_NAME` 仅改变缓存路径和锁使用的名称，默认与 `NAME` 相同。
-例如 CAORS 按 `NAME Catch2` 选择版本，使用 `CACHE_NAME catch2` 复用已有小写归档。
-
-缓存命中时核对完成标记和入口文件。严格验收如需重新解包，应另选干净缓存根并提供已校验的归档。
-可参考[独立消费测试](../../tests/cmake/build_consumer/CMakeLists.txt)。
+通用缓存、版本解析、子工程引入与测试助手由 [caors-build](https://github.com/synchronized/caors-build/tree/e7295ee58d8e452f765204504f71fd8eba404bbc) 维护。
+[构建指南](build.md#单独使用-caorsbuild)说明如何在父工程加载工具。
+源码入口 [CaorsBuild.cmake](../../cmake/CaorsBuild.cmake) 只负责 CAORS 自举和兼容检查。
 
 ## 父工程统一缓存策略
 
-加载 CaorsBuild 后，在使用依赖和进入子目录之前配置一次。以下示例假定宿主已提供 libuv 的来源和摘要。
+父工程先配置工具再引入 CAORS。下例假设已预填 CAORS 和 GLM 归档，并提供已锁定的 CAORS 版本、地址与摘要。
 
 ```cmake
-caors_configure_dependencies(
-  ROOT "${CMAKE_SOURCE_DIR}/vendor/cache"
-  OFFLINE ON
-  TIMEOUT 300)
-
-caors_declare_dependency(libuv VERSION 1.52.1
-  URL "${libuv_url}" SHA256 "${libuv_sha256}")
-
-# 子目录中无需重复指定缓存选项
-caors_add_dependency(libuv OPTIONS LIBUV_BUILD_SHARED OFF LIBUV_BUILD_TESTS OFF)
-# 仅本次取源码不等待锁，仍使用全局缓存和离线策略
-caors_cache_source(src NAME libuv MARKER CMakeLists.txt TIMEOUT 0)
+find_package(CaorsBuild 0.1...<0.2 CONFIG REQUIRED)
+caors_configure_dependencies(ROOT "${CMAKE_SOURCE_DIR}/vendor/cache" OFFLINE ON TIMEOUT 300)
+caors_declare_dependency(caors VERSION "${core_version}" URL "${core_url}" SHA256 "${core_sha256}")
+caors_add_dependency(caors OPTIONS CAORS_BUILD_TESTING OFF CAORS_BUILD_EXAMPLES OFF)
+target_link_libraries(app PRIVATE caors::caors)
 ```
 
-- 设置保存在本次 CMake 配置的全局属性中。子目录和同一构建中的其他目录均可使用。
-  重复配置只更新给出的字段，对后续调用生效。配置本身不写宿主的 CMake 缓存、不建目录、不下载。
-  独立运行的 CMake 进程须各自配置。
-- `ROOT` 为绝对路径，`OFFLINE` 为布尔值，`TIMEOUT` 为等待缓存锁的非负整数秒数。
-  `OFFLINE ON` 要求预填缓存，缺失时直接失败。它只控制 CAORS 的源码获取，无法限制第三方工程自己的网络访问。
-- 两个通用入口逐项优先使用调用参数，再读取全局值。`OFFLINE OFF` 和 `TIMEOUT 0` 均是有效覆盖。
-  未设置的字段在 `caors_add_dependency` 中沿用[默认值](#引入-cmake-子工程)，
-  在 `caors_cache_source` 中报错。已加入的同名目标仍按[版本规则](#父子工程统一版本)复用。
-- 通过 `add_subdirectory` 构建 CAORS 时，内置依赖也读取全局值，未设置的字段回退到
-  [CAORS 工程选项](#配置与布局)。若显式开启 `CAORS_DEPENDENCY_OFFLINE`，内置依赖始终离线。
+内置依赖逐项使用全局值，未设置的字段回退到[工程选项](#配置与布局)。
+若显式开启 `CAORS_DEPENDENCY_OFFLINE`，内置依赖始终离线。
+CAORS 按 `NAME Catch2` 选择版本，用 `CACHE_NAME catch2` 复用已有小写归档。
 
 ## 父子工程统一版本
 
-在顶层加载 CaorsBuild 后、进入子目录前，按依赖名称声明本次配置使用的版本。
-名称区分大小写。下面的示例用变量表示宿主已固定的地址和小写 SHA-256。
-
-```cmake
-find_package(CaorsBuild CONFIG REQUIRED)
-caors_declare_dependency(example
-  VERSION 2.1.0 URL "${parent_url}" SHA256 "${parent_sha256}")
-add_subdirectory(child)
-```
-
-声明只记录来源，不下载或构建。子工程可提供独立构建时的默认来源，并声明兼容范围。
-
-```cmake
-caors_add_dependency(example
-  VERSION 2.0.0 VERSION_RANGE "2.0...<3.0"
-  URL "${child_url}" SHA256 "${child_sha256}"
-  OPTIONS EXAMPLE_TESTS OFF)
-caors_resolve_dependency(example PREFIX chosen)
-message(STATUS "example ${chosen_VERSION} from ${chosen_URL} (${chosen_SHA256})")
-```
-
-独立构建选 2.0.0。嵌入上述父工程选 2.1.0，归档地址和摘要一同切换。
-只依赖父工程时，可省略默认版本、地址和摘要。若不需要子工程目标，也可仅取源码。
-
-```cmake
-caors_cache_source(src NAME example VERSION_RANGE "2.0...<3.0"
-  ROOT "${cache_root}" OFFLINE ON TIMEOUT 30 MARKER include/example.h)
-```
-
-- `caors_resolve_dependency`、`caors_cache_source`、`caors_add_dependency` 使用同一选择规则。
-  首次声明或带版本的解析固定来源，直至本次 CMake 配置结束。没有可用来源时需提供 URL 和 SHA256。
-- 版本由一至四段数字组成。单独指定 `VERSION` 默认精确匹配，可显式写 `EXACT`。
-  `VERSION_RANGE` 与 `EXACT` 互斥。`2.0...2.1` 包含两端，`2.0...<2.1` 不含上限。
-  默认版本与选中版本都须满足范围。范围不能用来自动搜索或下载最高版本。
-- 同版本不同摘要、版本不兼容或尝试改锁均在配置时失败。相同内容保留首次选定的地址。
-  离线策略、缓存根、锁超时与构建选项由使用方指定。
-- 未参与版本声明的旧缓存调用仍按摘要独立缓存。一旦有锁定来源，未提供版本的显式摘要也必须与其匹配。
-  仅对使用这些函数的源码请求生效。既有外部目标与已编译安装包仍需各自校验兼容性。
+在调用 `caors_add_dependency(caors ...)` 前，父工程可以声明[允许替换的依赖](#在父工程锁定-caors-的依赖)。
+全局策略、兼容范围和单次覆盖的完整说明见[上游接口](https://github.com/synchronized/caors-build/tree/e7295ee58d8e452f765204504f71fd8eba404bbc#父子工程统一版本)。
 
 ## 引入 CMake 子工程
 
-宿主已启用第三方库所需语言，且归档的唯一顶层目录含有 `CMakeLists.txt` 时，可用
-`caors_add_dependency`。下面假定宿主已固定 libuv 的下载地址和小写 SHA-256，且已创建 `app`。
-
-```cmake
-find_package(CaorsBuild CONFIG REQUIRED)
-caors_add_dependency(libuv
-  URL "${libuv_url}" SHA256 "${libuv_sha256}"
-  ROOT "${PROJECT_SOURCE_DIR}/vendor/cache" OFFLINE OFF TIMEOUT 300
-  OPTIONS LIBUV_BUILD_SHARED OFF LIBUV_BUILD_TESTS OFF LIBUV_BUILD_BENCH OFF)
-target_link_libraries(app PRIVATE uv_a)
-```
-
-- 仅名称、`URL`、`SHA256` 必填。名称使用字母、数字、下划线或连字符。
-  默认缓存根为 `${CMAKE_BINARY_DIR}/_deps/caors-cache`，允许下载，锁等待 300 秒。
-  传入绝对 `ROOT` 可跨构建目录复用源码。离线构建显式传 `OFFLINE ON` 并预填缓存。
-- 通过 `add_subdirectory(... EXCLUDE_FROM_ALL)` 引入上游目标，构建目录为首次调用处的
-  `${CMAKE_CURRENT_BINARY_DIR}/_deps/<名称>-build`。宿主负责链接上游目标和安排安装。
-- `OPTIONS` 按变量名、值成对传入。使用子工程普通变量并默认启用 CMP0077，封装本身不写宿主缓存。
-  选项名使用普通标识符，避开 CMake 参数变量、`CMAKE_` 与 `_caors_` 前缀和接口关键字。
-  上游显式改写缓存、强制覆盖选项或写入源码的项目需单独适配。
-- 同一次配置中，首次调用决定来源与构建目录。同名且摘要和显式选项相同的请求复用已有目标，
-  选项顺序无关。摘要或显式选项冲突会终止配置。调用方应统一从父工程指定影响构建的其他变量。
-- 仅需源码、需要自定义入口或手工组装目标时，继续使用 `caors_cache_source`。
+[离线父工程用例](../../tests/cmake/bootstrap_consumer/CMakeLists.txt)演示如何从独立安装包构建 CAORS。
+需要安装子工程时，可用 `caors_cache_source` 获取源码后自行调用 `add_subdirectory`，
+避免 `caors_add_dependency` 的 `EXCLUDE_FROM_ALL` 排除其安装规则。
 
 ## 配置与布局
 
@@ -193,6 +111,11 @@ vendor/
 
 ## 首次准备和离线构建
 
+独立构建先复用已加载的 CaorsBuild 0.1.x，也可通过 `CaorsBuild_DIR` 显式指定安装包目录。
+两者均未提供时，须在缓存的 `archives` 下准备 `caors-build-<sha256>.tar.gz`。
+[自举入口](../../cmake/CaorsBuild.cmake)固定工具的提交和摘要，联网首次配置会下载并校验，
+离线缺失或摘要不符时直接失败。此归档独立于 GLM、Catch2 和 ctrack 的源码缓存。
+
 可以在有网络的 Linux 环境先配置以填充所需依赖：
 
 ```sh
@@ -202,7 +125,7 @@ cmake --preset linux-clang-release -DCAORS_DEPENDENCY_OFFLINE=ON
 
 其他 preset 指向相同缓存后即可离线配置；Windows 工具链初始化仍遵循[构建指南](build.md)。
 离线机器可以预先复制同协议缓存的 archives 和 sources，不复制正在写入的目录、locks 或 staging。
-只有归档也可离线解压；只有完整源码也可命中。路径和归档摘要必须匹配清单，不能改名绕过校验。
+普通依赖只有归档也可离线解压；只有完整源码也可命中。路径和归档摘要必须匹配清单，不能改名绕过校验。
 
 仅构建核心库和示例、完全不获取测试与基准依赖：
 
@@ -224,6 +147,19 @@ cmake --preset linux-clang-release -DCAORS_BUILD_TESTING=OFF -DCAORS_BUILD_BENCH
 失败 staging 保留路径用于排查；Windows 路径较深时可配置较短的本地缓存根目录。恢复时使用新缓存根目录，或确认没有活跃写入者后将损坏项移走重试。
 跨仓库复用必须统一缓存键、完成标记及锁协议；配置相同物理目录不代表兼容 Granit/Gneiss 的既有格式。
 CI 仅缓存 archives/sources，按平台、依赖集合及清单/缓存实现摘要区分；不缓存编译产物、锁或失败暂存。
+
+## 使用本地归档复验自举
+
+先安装独立 CaorsBuild，并将单根目录的 CAORS 源码归档按
+`archives/caors-<sha256>.tar.gz` 放入缓存。缓存另需 GLM 归档，无需 caors-build 归档。
+在已初始化工具链的终端运行以下命令，变量分别指向工具安装前缀、缓存绝对路径、源码版本与归档摘要。
+
+```sh
+cmake -S tests/cmake/bootstrap_consumer -B build/bootstrap -G Ninja \
+  -DCMAKE_PREFIX_PATH="$prefix" -DCACHE_ROOT="$cache" -DCORE_VERSION="$version" -DCORE_SHA256="$digest"
+cmake --build build/bootstrap
+ctest --test-dir build/bootstrap --output-on-failure
+```
 
 ## 来源与许可证
 

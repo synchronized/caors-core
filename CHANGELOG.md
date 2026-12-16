@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- 构建工具迁至 [caors-build](https://github.com/synchronized/caors-build/tree/e7295ee58d8e452f765204504f71fd8eba404bbc)，CAORS 仍提供同名安装组件。父工程应先用
+  `find_package(CaorsBuild 0.1...<0.2 CONFIG REQUIRED)` 加载工具，移除与运行库版本相同的要求。
+  离线构建请按[依赖指南](docs/guides/third-party-dependencies.md#首次准备和离线构建)额外准备工具归档或指定安装包。
+
 ## v0.14.0 — 2026-12-15（alpha 源码）
 
 - 序列化字段后端改用 `begin_field(std::string_view name)`。移除 `field_schema.h`、`field_schema`、`field_id`、`format_features` 和 `features()`。自定义读写后端须更新重写签名、删除能力查询并重新编译。字段名的借用期见[字段后端](docs/reference/serialization.md#字段后端)。

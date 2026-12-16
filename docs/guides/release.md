@@ -17,7 +17,7 @@ Linux、Windows、Emscripten 和压力验证使用仓库已有工作流。打包
 
 在已初始化的 Windows x64 MSVC 开发终端中，从干净检出运行
 [本地验证脚本](../../scripts/verify_local_package.py)。需要 Python、Git、CMake、Ninja 和
-[目录固定的 GLM 源码归档](third-party-dependencies.md)。将 `--archives` 指向已准备的
+[固定的 caors-build 和 GLM 源码归档](third-party-dependencies.md)。将 `--archives` 指向已准备的
 缓存 archives 目录。每次使用一个新输出目录，保留历史证据。
 
 ```powershell
@@ -25,7 +25,7 @@ python -B scripts/verify_local_package.py --archives vendor/cache/archives --out
 python -B scripts/verify_local_package.py --archives vendor/cache/archives --output build/verify-shared --linkage SHARED
 ```
 
-脚本从当前 Git 提交创建源码归档，另存有固定摘要的 GLM 归档。只有二者合用才满足本次离线重建条件。
+脚本从当前 Git 提交创建源码归档，另存有固定摘要的 caors-build 和 GLM 归档。只有二者合用才满足本次离线重建条件。
 按 Release 配置构建，不启用测试或基准的生产端依赖。
 独立的 CaorsBuild 和 SDK 验证从新位置解压并移走原前缀后执行。共享模式另从运行时包启动两个宿主。
 目标机仍需匹配的 MSVC 运行库。静态模式由最终宿主携带代码，无独立 CAORS DLL。
