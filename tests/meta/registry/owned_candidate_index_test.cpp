@@ -2,8 +2,10 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/config.h"
+#include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/owned_object.h"
+#include "caors/meta/cap/scalar/model.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry_builder.h"
 
@@ -163,7 +165,7 @@ TEST_CASE("多基类路径索引分配失败后可以重新冻结", "[meta][regi
   }
 }
 
-TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只安装一次", "[meta][registry]") {
+TEST_CASE("扩展应用期间分配失败可重试，能力和类型、属性注解均只安装一次", "[meta][registry]") {
   struct host {
     int n;
   };
@@ -171,7 +173,7 @@ TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只
   for (std::size_t step = 0; step <= allocations; ++step) {
     tests::failing_resource resource;
     meta::registry_builder builder{meta::registry_options{&resource}};
-    REQUIRE(builder.extend<int>().metadata(3).commit().ok());
+    REQUIRE(builder.extend<int>().capability<meta::cap::scalar>().metadata(3).commit().ok());
     REQUIRE(builder.type<host>().property<&host::n>("n").commit().ok());
     REQUIRE(builder.extend<host>().metadata(7).property("n", 9).commit().ok());
     const auto before = resource.allocations;
@@ -185,6 +187,10 @@ TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只
       REQUIRE(allocations >= 2);
     }
     auto integer = generation.resolve(type_id_of<int>());
+    // 原生 int 已有固有标量能力，须确认重试后选中的仍是扩展绑定。
+    const auto* selected = meta::cap::detail::selected_binding<meta::cap::scalar>(integer);
+    REQUIRE(selected);
+    CHECK(selected != meta::cap::detail::selected_binding<meta::cap::scalar>(meta::resolve<int>()));
     REQUIRE(integer.metadata().find<int>());
     CHECK(*integer.metadata().find<int>() == 3);
     auto type = generation.resolve<host>();

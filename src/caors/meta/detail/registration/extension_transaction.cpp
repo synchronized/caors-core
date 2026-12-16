@@ -3,10 +3,9 @@
 
 #include "extension_transaction.h"
 #include "../registry/registry_state.h"
-#include "../type/type_details.h"
 #include "caors/meta/detail/type/descriptor.h"
+#include "type_editor.h"
 
-#include <algorithm>
 #include <optional>
 #include <utility>
 
@@ -82,37 +81,24 @@ build_diagnostic extension_transaction::apply(extension_queue& extensions) {
 }
 
 error extension_entry::apply(type_record& record, build_diagnostic& location) {
+  type_editor editor{record};
   location.property = property;
   if (auto* annotation = std::get_if<metadata_entry>(&payload)) {
     location.annotation = annotation->id;
-    auto* member = property ? record.find_property_for_edit(property) : nullptr;
-    if (property && !member)
-      return registration_errc::invalid_field;
-    auto& entries = (member ? member->ensure_metadata() : record.annotations()).entries_;
-    if (std::ranges::find(entries, annotation->id, &metadata_entry::id) != entries.end())
-      return registration_errc::duplicate_component;
-    entries.push_back(std::move(*annotation));
-  } else {
-    auto& binding = std::get<cap::detail::capability_data>(payload);
-    location.capability = binding.key;
-    if (record.contains_capability(binding.key))
-      return registration_errc::duplicate_component;
-    record.ensure_details().capabilities.push_back(std::move(binding));
+    return property ? editor.add_property_metadata(property, std::move(*annotation))
+                    : editor.add_metadata(std::move(*annotation));
   }
-  return {};
+  auto& binding = std::get<cap::detail::capability_data>(payload);
+  location.capability = binding.key;
+  return editor.add_capability(std::move(binding));
 }
 
 void extension_entry::undo(type_record& record) noexcept {
-  if (auto* annotation = std::get_if<metadata_entry>(&payload)) {
-    auto& entries = (property ? record.find_property_for_edit(property)->ensure_metadata()
-                              : record.annotations())
-                        .entries_;
-    *annotation = std::move(entries.back());
-    entries.pop_back();
-  } else {
-    auto& bindings = record.ensure_details().capabilities;
-    std::get<cap::detail::capability_data>(payload) = std::move(bindings.back());
-    bindings.pop_back();
-  }
+  type_editor editor{record};
+  if (auto* annotation = std::get_if<metadata_entry>(&payload))
+    editor.undo_metadata(property, *annotation);
+  else
+    editor.undo_capability(std::get<cap::detail::capability_data>(payload));
 }
+
 } // namespace caors::meta::detail

@@ -6,6 +6,7 @@
 #include "caors/meta/detail/type/descriptor.h"
 #include "caors/meta/detail/type/type_record.h"
 #include "caors/meta/error.h"
+#include "type_editor.h"
 
 #include "../type/type_details.h"
 #include "caors/memory/resource.h"
@@ -73,20 +74,6 @@ result<std::size_t> type_record::add_construction(construction_record&& signatur
 
 metadata_set& type_record::annotations() { return ensure_details().annotations; }
 
-property_record* type_record::find_property_for_edit(caors::string_name property_name) noexcept {
-  if (!property_name) {
-    return nullptr;
-  }
-
-  for (property_record& property : ensure_details().properties) {
-    if (property.name == property_name) {
-      return &property;
-    }
-  }
-
-  return nullptr;
-}
-
 property_record& type_record::property_at(std::size_t index) {
   return details_->properties.at(index);
 }
@@ -133,20 +120,57 @@ error type_record::add_nested_type(nested_type_record nested_type) {
 
 error type_record::add_owned_capability(
     type_id key, caors::unique_ptr<cap::detail::owned_capability_base> capability) {
-  if (!key || capability == nullptr || capability->data() == nullptr) {
-    return {registration_errc::invalid_argument};
-  }
+  const auto* data = capability ? capability->data() : nullptr;
+  return type_editor{*this}.add_capability({key, data, std::move(capability)});
+}
 
-  if (contains_capability(key)) {
-    return {registration_errc::duplicate_component};
-  }
+property_record* type_editor::find_property_for_edit(string_name property) const noexcept {
+  if (!property || !record_.details_)
+    return nullptr;
+  auto& properties = record_.details_->properties;
+  auto it = std::ranges::find(properties, property, &property_record::name);
+  return it == properties.end() ? nullptr : &*it;
+}
 
-  cap::detail::capability_data data{};
-  data.key = key;
-  data.data = capability->data();
-  data.owned = std::move(capability);
-  ensure_details().capabilities.push_back(std::move(data));
+error type_editor::append_metadata(metadata_set& target, metadata_entry&& entry) {
+  auto& entries = target.entries_;
+  if (std::ranges::find(entries, entry.id, &metadata_entry::id) != entries.end())
+    return registration_errc::duplicate_component;
+  entries.push_back(std::move(entry));
   return {};
+}
+
+error type_editor::add_metadata(metadata_entry&& entry) {
+  return append_metadata(record_.annotations(), std::move(entry));
+}
+
+error type_editor::add_property_metadata(string_name property, metadata_entry&& entry) {
+  auto* member = find_property_for_edit(property);
+  if (!member)
+    return registration_errc::invalid_field;
+  return append_metadata(member->ensure_metadata(), std::move(entry));
+}
+
+error type_editor::add_capability(cap::detail::capability_data&& binding) {
+  if (!binding.valid() || !binding.owned || binding.owned->data() != binding.data)
+    return registration_errc::invalid_argument;
+  if (record_.contains_capability(binding.key))
+    return registration_errc::duplicate_component;
+  record_.ensure_details().capabilities.push_back(std::move(binding));
+  return {};
+}
+
+void type_editor::undo_metadata(string_name property, metadata_entry& entry) noexcept {
+  auto& target =
+      property ? *find_property_for_edit(property)->metadata : record_.details_->annotations;
+  entry = std::move(target.entries_.back());
+  target.entries_.pop_back();
+}
+
+void type_editor::undo_capability(cap::detail::capability_data& binding) noexcept {
+  auto& bindings = record_.details_->capabilities;
+  binding = std::move(bindings.back());
+  bindings.pop_back();
 }
 
 } // namespace caors::meta::detail

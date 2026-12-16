@@ -13,8 +13,7 @@
 
 namespace caors::meta {
 namespace detail {
-struct type_record;
-struct extension_entry;
+class type_editor;
 struct metadata_entry {
   caors::type_id id;
   caors::erased_storage payload;
@@ -59,8 +58,7 @@ public:
   }
 
 private:
-  friend struct detail::type_record;
-  friend struct detail::extension_entry;
+  friend class detail::type_editor;
   caors::vector<detail::metadata_entry> entries_;
 };
 namespace detail {

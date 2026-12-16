@@ -106,6 +106,44 @@ TEST_CASE("扩展可先于声明提交，缺失属性可补声明后重试", "[m
   CHECK(health.metadata().find<fixed_note>()->value == 9);
 }
 
+TEST_CASE("扩展冲突后逆序恢复注解和能力，重试仍定位原冲突", "[meta][registry]") {
+  using namespace caors;
+  meta::registry_builder builder;
+  REQUIRE(builder.type<extension_host>().property<&extension_host::health>("health").commit().ok());
+  REQUIRE(builder.extend<extension_host>()
+              .emplace_metadata<fixed_note>(7)
+              .emplace_property_metadata<fixed_note>("health", 9)
+              .commit()
+              .ok());
+  REQUIRE(builder.extend<int>().capability<meta::cap::scalar>().commit().ok());
+  SECTION("属性注解冲突") {
+    REQUIRE(builder.extend<extension_host>()
+                .emplace_property_metadata<fixed_note>("health", 10)
+                .commit()
+                .ok());
+    for (int attempt = 0; attempt < 2; ++attempt) {
+      auto result = builder.build();
+      REQUIRE_FALSE(result);
+      CHECK(result.error().cause == meta::registration_errc::duplicate_component);
+      CHECK(result.error().property == "health");
+      CHECK(result.error().annotation == type_id_of<fixed_note>());
+      CHECK(result.error().extension == 2);
+      CHECK(result.error().previous_extension == 0);
+    }
+  }
+  SECTION("能力冲突") {
+    REQUIRE(builder.extend<int>().capability<meta::cap::scalar>().commit().ok());
+    for (int attempt = 0; attempt < 2; ++attempt) {
+      auto result = builder.build();
+      REQUIRE_FALSE(result);
+      CHECK(result.error().cause == meta::registration_errc::duplicate_component);
+      CHECK(result.error().capability == meta::cap::contract_id<meta::cap::scalar>());
+      CHECK(result.error().extension == 2);
+      CHECK(result.error().previous_extension == 1);
+    }
+  }
+}
+
 TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][registry]") {
   using namespace caors;
   meta::registry_builder b;

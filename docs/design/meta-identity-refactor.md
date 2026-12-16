@@ -86,7 +86,7 @@ builder.type<Player>(stable_id, "Player");
 ### 3.2 提交、构建与发布
 
 1. 模块通过同一 Builder 写入。草稿检查本地声明、成员重复和身份冲突，成功提交后消耗草稿。允许缺失的依赖稍后提交。构建期由调用者串行协调，不对外发放候选视图。
-2. 应用扩展，记录每次成功编辑和隐式创建的记录。检查基类、嵌套类型、表示链及能力约束，保留目标、关联类型、属性和冲突来源等诊断。
+2. 扩展事务通过 `type_editor` 追加类型注解、本地属性注解和能力。编辑器只借用构建中的登记记录，校验通过后才移交载荷。事务记录每次成功编辑和隐式创建的记录。检查基类、嵌套类型、表示链及能力约束，保留目标、关联类型、属性和冲突来源等诊断。
 3. 使用相同资源生成候选索引。失败时丢弃索引，逆序撤销编辑并删除本次隐式记录，归还载荷。显式声明和扩展队列可重试。启用异常时覆盖可恢复的分配失败，不把无异常配置下的致命分配失败承诺为可恢复。
 4. 成功后无异常地交付完整索引与记录，构建器交出该代所有权。消费者经安全同步传递 `registry_ref`，并发读取不修改记录。移除旧锁和冻结前分支前，核对代理失效、全部写入口与跨线程发布关系。
 
@@ -132,7 +132,7 @@ builder.type<Player>(stable_id, "Player");
 | 统一声明、成员代理和批次 | [registry_builder](../../include/caors/meta/registry_builder.h)、[type_draft](../../include/caors/meta/registration/detail/type_draft.h) |
 | 原生描述与可选登记详情 | [type_descriptor](../../include/caors/meta/detail/type/descriptor.h)、[type_record](../../include/caors/meta/detail/type/type_record.h)、[type_details](../../src/caors/meta/detail/type/type_details.h) |
 | 记录所有权与三类键 | [type_store](../../src/caors/meta/detail/registry/type_store.cpp) |
-| 受限编辑、扩展应用与失败撤销 | [type_edit](../../src/caors/meta/detail/registration/type_edit.cpp)、[extension_transaction](../../src/caors/meta/detail/registration/extension_transaction.cpp) |
+| 受限编辑、扩展应用与失败撤销 | [type_editor](../../src/caors/meta/detail/registration/type_editor.h)、[type_edit](../../src/caors/meta/detail/registration/type_edit.cpp)、[extension_transaction](../../src/caors/meta/detail/registration/extension_transaction.cpp) |
 | 发布顺序、跨记录校验与成员索引构建 | [publish](../../src/caors/meta/detail/build/publish.cpp)、[validation](../../src/caors/meta/detail/build/validation.cpp)、[member_index](../../src/caors/meta/detail/build/member_index.cpp) |
 | 派生索引和只读查询 | [runtime_index](../../src/caors/meta/detail/index/runtime_index.cpp)、[registry_query](../../src/caors/meta/detail/query/registry_query.cpp) |
 
