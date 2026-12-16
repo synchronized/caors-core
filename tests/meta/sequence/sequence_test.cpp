@@ -20,6 +20,23 @@ using namespace test_meta;
 
 namespace {
 
+struct read_only_sequence_traits {
+  static constexpr bool enabled = true;
+  using value_type = std::array<int, 1>;
+  using element_type = int;
+
+  static std::size_t size(const value_type& values) noexcept { return values.size(); }
+  static const int* element(const value_type& values, std::size_t i) noexcept { return &values[i]; }
+};
+
+TEST_CASE("只读序列重载不会为可写宿主生成写入入口", "[meta]") {
+  namespace cap = caors::meta::cap;
+  const auto ops = cap::model<cap::sequence, read_only_sequence_traits>::make_ops();
+  read_only_sequence_traits::value_type values{42};
+  CHECK(ops.element(&values, 0) == values.data());
+  CHECK(ops.mutable_element == nullptr);
+}
+
 struct move_only_sequence : custom_sequence<int> {
   move_only_sequence() = default;
   move_only_sequence(move_only_sequence&&) = default;

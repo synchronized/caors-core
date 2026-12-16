@@ -555,7 +555,7 @@ struct sequence_traits<my_sequence<T>> {
 
   static std::size_t size(const my_sequence<T>& values) noexcept;
   static const element_type* element(const my_sequence<T>& values, std::size_t index) noexcept;
-  static element_type* mutable_element(my_sequence<T>& values, std::size_t index) noexcept;
+  static element_type* element(my_sequence<T>& values, std::size_t index) noexcept;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
   static bool insert(my_sequence<T>& values, std::size_t index, T& candidate);

@@ -10,6 +10,7 @@
 #include "caors/meta/cap/tuple/traits.h"
 
 #include <array>
+#include <concepts>
 #include <utility>
 
 namespace caors::meta::cap {
@@ -35,12 +36,12 @@ struct native_tuple_traits<T> {
     else
       return pair::second(host);
   }
-  template <std::size_t I> static element_type<I>* mutable_element(T& host) noexcept {
+  template <std::size_t I> static auto element(T& host) noexcept {
     static_assert(I < size);
     if constexpr (I == 0)
-      return pair::mutable_first(host);
+      return pair::first(host);
     else
-      return pair::mutable_second(host);
+      return pair::second(host);
   }
 };
 
@@ -57,9 +58,13 @@ struct model<tuple, Traits> {
     ops.element = [](const void* p) noexcept -> const void* {
       return Traits::template element<I>(*static_cast<const host*>(p));
     };
-    if constexpr (requires(host& h) { Traits::template mutable_element<I>(h); })
+    if constexpr (requires(host& h) {
+                    {
+                      Traits::template element<I>(h)
+                    } -> std::same_as<typename Traits::template element_type<I>*>;
+                  })
       ops.mutable_element = [](void* p) noexcept -> void* {
-        return Traits::template mutable_element<I>(*static_cast<host*>(p));
+        return Traits::template element<I>(*static_cast<host*>(p));
       };
     return ops;
   }

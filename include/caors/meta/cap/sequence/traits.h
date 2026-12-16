@@ -5,7 +5,7 @@
 
 namespace caors::meta::cap {
 
-/** @brief 顺序容器适配。可寻址元素提供 element，也可提供 mutable_element。
+/** @brief 顺序容器适配。可寻址元素提供只读 element，可选同名重载返回可写指针。
  * 代理元素改用 read_proxy(container, index) 返回原生元素值；可选 write_proxy(container, index,
  * value) 返回写入是否成功。模型在调用两种代理操作前检查下标。
  * 结构编辑可提供 insert、erase 和 move。move 的目标是最终下标；带身份的适配器须随元素移动

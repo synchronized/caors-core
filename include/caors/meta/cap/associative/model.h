@@ -8,6 +8,9 @@
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/detail/type/native_ops_model.h"
+
+#include <concepts>
+
 namespace caors::meta::cap {
 /** @brief 擦除强类型的键访问操作，生成完整协议绑定。 */
 template <typename Traits>
@@ -42,9 +45,11 @@ struct model<associative, Traits> {
     ops.find = [](const void* p, const void* k) -> const void* {
       return Traits::find(*static_cast<const C*>(p), *static_cast<const key*>(k));
     };
-    if constexpr (requires(C& c, const key& k) { Traits::find_mutable(c, k); })
+    if constexpr (requires(C& c, const key& k) {
+                    { Traits::find(c, k) } -> std::same_as<mapped*>;
+                  })
       ops.find_mutable = [](void* p, const void* k) -> void* {
-        return Traits::find_mutable(*static_cast<C*>(p), *static_cast<const key*>(k));
+        return Traits::find(*static_cast<C*>(p), *static_cast<const key*>(k));
       };
     if constexpr ((std::is_move_constructible_v<mapped> ||
                    meta::detail::meta_copy_constructible<mapped>::value) &&

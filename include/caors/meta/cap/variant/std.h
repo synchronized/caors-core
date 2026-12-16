@@ -47,7 +47,7 @@ template <typename... Types> struct variant_traits<std::variant<Types...>> {
 
   template <std::size_t Index>
   [[nodiscard]] static alternative_type<Index>*
-  mutable_alternative(std::variant<Types...>& value) noexcept {
+  alternative(std::variant<Types...>& value) noexcept {
     using raw_alternative_type = std::variant_alternative_t<Index, std::variant<Types...>>;
     if constexpr (std::is_const_v<raw_alternative_type>) {
       (void)value;

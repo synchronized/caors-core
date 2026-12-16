@@ -236,7 +236,8 @@ struct sequence_traits<my_sequence<T>> {
   static constexpr std::string_view type_name_prefix() noexcept { return "my.sequence"; }
   static std::size_t size(const my_sequence<T>& value) noexcept;
   static const element_type* element(const my_sequence<T>& value, std::size_t index) noexcept;
-  static element_type* mutable_element(my_sequence<T>& value, std::size_t index) noexcept;
+  // 可选。只有返回可写元素指针才提供直接写入能力。
+  static element_type* element(my_sequence<T>& value, std::size_t index) noexcept;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
   static bool insert(my_sequence<T>& value, std::size_t index, T& candidate);
@@ -296,7 +297,7 @@ struct associative_traits<my_map<K, V>> {
   static std::size_t size(const value_type&);
   static bool contains(const value_type&, const K&);
   static const V* find(const value_type&, const K&);
-  static V* find_mutable(value_type&, const K&);
+  static V* find(value_type&, const K&);
   template <typename Visitor> static bool visit(const value_type&, Visitor&&);
   static bool insert_unique(value_type&, const K&, V&);
   static bool erase(value_type&, const K&);
@@ -319,9 +320,9 @@ struct pair_traits<my_pair<A, B>> {
 
   static constexpr std::string_view type_name_prefix() noexcept { return "my.pair"; }
   static const first_type* first(const my_pair<A, B>& value) noexcept;
-  static first_type* mutable_first(my_pair<A, B>& value) noexcept;
+  static first_type* first(my_pair<A, B>& value) noexcept;
   static const second_type* second(const my_pair<A, B>& value) noexcept;
-  static second_type* mutable_second(my_pair<A, B>& value) noexcept;
+  static second_type* second(my_pair<A, B>& value) noexcept;
 };
 
 }
@@ -351,7 +352,7 @@ struct tuple_traits<my_tuple<Ts...>> {
   static const element_type<Index>* element(const my_tuple<Ts...>& value) noexcept;
 
   template <std::size_t Index>
-  static element_type<Index>* mutable_element(my_tuple<Ts...>& value) noexcept;
+  static element_type<Index>* element(my_tuple<Ts...>& value) noexcept;
 };
 
 }
@@ -382,7 +383,7 @@ struct variant_traits<my_variant<Ts...>> {
   static const alternative_type<Index>* alternative(const my_variant<Ts...>& value) noexcept;
 
   template <std::size_t Index>
-  static alternative_type<Index>* mutable_alternative(my_variant<Ts...>& value) noexcept;
+  static alternative_type<Index>* alternative(my_variant<Ts...>& value) noexcept;
 
   template <std::size_t Index>
   static bool install(my_variant<Ts...>& value, alternative_type<Index>& candidate);

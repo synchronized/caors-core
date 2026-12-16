@@ -9,6 +9,7 @@
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/detail/type/resolve_native_type.h"
 
+#include <concepts>
 #include <cstddef>
 #include <memory>
 #include <type_traits>
@@ -43,7 +44,7 @@ struct model<sequence, Traits> {
       return nullptr;
     }
 
-    return Traits::mutable_element(*static_cast<type*>(storage), index);
+    return Traits::element(*static_cast<type*>(storage), index);
   }
 
   [[nodiscard]] static sequence_ops make_ops() {
@@ -68,7 +69,9 @@ struct model<sequence, Traits> {
         };
     } else {
       result.element = &element;
-      if constexpr (requires(type& c) { Traits::mutable_element(c, std::size_t{}); })
+      if constexpr (requires(type& c) {
+                      { Traits::element(c, std::size_t{}) } -> std::same_as<element_type*>;
+                    })
         result.mutable_element = &mutable_element;
     }
     if constexpr (requires(type& c, element_type& e) { Traits::insert(c, std::size_t{}, e); })

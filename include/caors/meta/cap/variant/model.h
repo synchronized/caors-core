@@ -8,6 +8,8 @@
 #include "caors/meta/cap/variant/contract.h"
 #include "caors/meta/detail/type/native_ops_model.h"
 #include <array>
+#include <concepts>
+
 namespace caors::meta::cap {
 /** @brief 以编译期下标装配每个分支，所有候选均可安装时才提供切换操作。 */
 template <typename Traits>
@@ -37,8 +39,10 @@ struct model<variant, Traits> {
         return Traits::template install<I>(h, *static_cast<element<I>*>(p));
       }...};
       static constexpr std::array mutable_values{+[](host& h) -> void* {
-        if constexpr (requires { Traits::template mutable_alternative<I>(h); })
-          return Traits::template mutable_alternative<I>(h);
+        if constexpr (requires {
+                        { Traits::template alternative<I>(h) } -> std::same_as<element<I>*>;
+                      })
+          return Traits::template alternative<I>(h);
         else
           return nullptr;
       }...};
