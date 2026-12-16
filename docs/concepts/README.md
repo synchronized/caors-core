@@ -1,12 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 
-# 架构与原理
+# 架构与概念
 
-本目录维护长期模型、职责和权衡；具体接口见[参考](../reference/README.md)，
-接入步骤见[指南](../guides/README.md)，目标契约见[设计](../design/README.md)，发布证据见[版本索引](../versions/README.md)。
-
-
-- [跨编译模块边界](module-boundary.md)：唯一 runtime、native C++ ABI、跨模块数据、视图、capability 和卸载约束。
-
-重要的新架构取舍可按规范新增 ADR；未建立独立决策前，不为目录结构创建空占位文件。
+- [模块职责与依赖](architecture.md) 用接入场景选择组件。
+- [模块边界](module-boundary.md) 解释共享运行库、内存归属与卸载约束。
+- [类型身份](../reference/identity.md) 区分运行期标识、持久身份和显示名称。
+- [Meta 架构](meta-architecture.md) 解释静态描述、注册代和成员索引。

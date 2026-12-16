@@ -38,7 +38,7 @@ return hash.digest();
 
 ## 时钟
 
-计算耗时、超时或截止时间使用 `caors::steady_clock`。记录日历时间使用 `caors::system_clock`，读数可随系统校时变化。两者直接使用对应的 C++20 `std::chrono` 类型，可与已有 duration、time_point 和标准库 API 配合。序列化系统时间点时按 Unix epoch 毫秒保存。[时间序列化](serialization.md)
+计算耗时、超时或截止时间使用 `caors::steady_clock`。记录日历时间使用 `caors::system_clock`，读数可随系统校时变化。两者直接使用对应的 C++20 `std::chrono` 类型，可与已有 duration、time_point 和标准库 API 配合。序列化系统时间点时按 Unix epoch 毫秒保存。[时间序列化](serialization/README.md)
 
 ## string_name
 
@@ -170,7 +170,7 @@ caors::result<caors::shared_byte_buffer> make_header(caors::memory_budget& budge
 
 同步临时存储可使用 `caors::arena_resource`，其作用域回滚、容量复用和上游释放规则见 [作用域 Arena](memory.md#作用域-arena)。
 
-Events 的同步订阅可以拥有回调，也可以通过 `caors::delegate` 显式借用。嵌套广播、连接失效和迁移示例见[信号参考](events.md#signal)。
+Events 的同步订阅可以拥有回调，也可以通过 `caors::delegate` 显式借用。嵌套广播、连接失效和使用示例见[信号参考](events.md#signal)。
 
 ## 基础容器
 

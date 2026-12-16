@@ -197,16 +197,6 @@ auto handle = scene.spawn(std::move(task), game_executor);
 
 在游戏协程中等待一次信号或派发器通知见[在协程中等待下一次事件](events.md#在协程中等待下一次事件)。
 
-## 从旧 Tasks 迁移
-
-| 旧用法 | 新用法 |
-| --- | --- |
-| `executor.post(task)`、`execution_context`、`thread_pool` | 用借用的 `caors::executor_ref` 投递无异常工作项；显式管理容量、重试、排空及宿主寿命。 |
-| `inline_executor()`、外部队列 | 同步操作直接调用；延迟工作交给执行器。宿主可用手动执行器提供普通与续体席位，在事件循环中轮询。[宿主队列示例](../../examples/execution/host_queue.cpp) |
-| `submit_request`、`spawn`、`async_wait` | 返回值与取消进入 Async。需要汇合一次时消费 join 句柄；需要向多个等待者广播结果时使用共享完成通知。 |
-
-取消请求和实际清理完成是两个时刻。原来通过清空队列或销毁上下文丢弃工作的位置，应改为请求取消并继续驱动至排空。外部调用方需更新头文件和源码并重新编译。
-
 ## 持续执行席位与逻辑队列
 
 手动执行器和线程池都可调用 `reserve_driver` 接管无异常回调，返回独占的 `driver_slot`。每轮回调返回 `driver_action::idle`、`again` 或 `stop`。同一席位至多运行一个轮次；`request_schedule()` 合并唤醒，运行期间的唤醒可触发下一轮。空闲席位仍计入排空，宿主应完成业务收尾后调用 `stop()` 或销毁句柄。执行器及回调代码须活过在途轮次。

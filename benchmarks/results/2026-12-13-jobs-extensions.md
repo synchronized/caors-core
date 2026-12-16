@@ -3,7 +3,7 @@
 
 # Jobs 扩展集中测量
 
-功能提交 `8d362c8e8318a5bea0bb2185466425e072b4b565`。主机为 Windows x64、Intel Core i5-8600K。原生为 MSVC 19.41 x64 静态 Release，Web 为 Emscripten 5.0.6 单线程 wasm32 静态 Release，在同一台主机用 Node 运行。两端顺序各测三轮。命令见[基准指南](../../docs/guides/benchmarking.md)，每轮分位数见 [CSV](2026-12-13-jobs-extensions.csv)。
+功能提交 `8d362c8e8318a5bea0bb2185466425e072b4b565`。主机为 Windows x64、Intel Core i5-8600K。原生为 MSVC 19.41 x64 静态 Release，Web 为 Emscripten 5.0.6 单线程 wasm32 静态 Release，在同一台主机用 Node 运行。两端顺序各测三轮。命令见[基准指南](../../docs/engineering/benchmarking.md)，每轮分位数见 [CSV](2026-12-13-jobs-extensions.csv)。
 
 | 负载 | 原生 P50（ns） | Web P50（ns） |
 |---|---:|---:|

@@ -36,7 +36,7 @@ Web 长链 Inline 的 P99 三轮分别为 301.4、262.0、203.0 µs，同轮 P50
 
 ## 复现
 
-启用 `CAORS_BUILD_BENCHMARKS=ON`，静态 Release 下构建 `caors_jobs_driver_benchmarks`。本次 Windows 在 VS 2022 x64 工具链中运行，Web 先加载 emsdk。每个进程在标准输出中给出逐样本 CSV；[汇总脚本](../execution/summarize_jobs.py)会检查每个组合的样本序号及数量。[实现](../execution/jobs_driver_bench.cpp) · [基准指南](../../docs/guides/benchmarking.md)
+启用 `CAORS_BUILD_BENCHMARKS=ON`，静态 Release 下构建 `caors_jobs_driver_benchmarks`。本次 Windows 在 VS 2022 x64 工具链中运行，Web 先加载 emsdk。每个进程在标准输出中给出逐样本 CSV；[汇总脚本](../execution/summarize_jobs.py)会检查每个组合的样本序号及数量。[实现](../execution/jobs_driver_bench.cpp) · [基准指南](../../docs/engineering/benchmarking.md)
 
 ```powershell
 cmake --preset windows-msvc-static-release -B build/jobs-preflight/job-008/native -DCAORS_BUILD_BENCHMARKS=ON -DCAORS_BUILD_TESTING=OFF -DBUILD_TESTING=OFF -DCAORS_BUILD_EXAMPLES=OFF

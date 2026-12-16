@@ -5,7 +5,7 @@
 
 源码 `b586ffaaaf8d17671e12eceea422a5e9de2fed78`，Windows 10 x64 19045，
 Intel Core i5-8600K，MSVC 19.41.34120，Ninja 静态 Release。使用自定义 build/perf
-构建目录，未指定 preset。按[基准指南](../../docs/guides/benchmarking.md)连续运行三轮。
+构建目录，未指定 preset。按[基准指南](../../docs/engineering/benchmarking.md)连续运行三轮。
 测量期间同机存在并发编译，尾延迟包含主机争用。结果仅用于核验观察维度和负载覆盖，
 不与空闲主机直接比较，也不据此调整默认调度策略。
 

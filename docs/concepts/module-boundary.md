@@ -93,7 +93,7 @@ runtime 的 capability key，不是插件协议身份。
 动态 capability 由注册 builder 写入已注册类型的 `type_record`。CAORS 可以拥有 ops 对象生命周期，
 ops 引用的模块代码和对象由宿主保活。
 
-`meta` 不再提供注册类型上的独立 extension 数据槽。需要挂在类型上的行为或动态数据应使用
+需要挂在类型上的行为或动态数据应使用
 capability / capability data；只读标签和工具提示使用 metadata；需要批量扫描或替换策略时由模块维护自己的索引。
 
 插件服务发现由宿主协议定义，宿主可以按服务 ID 和版本查询。

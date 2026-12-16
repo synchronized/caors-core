@@ -4,7 +4,7 @@
 # CMake 模块
 
 项目私有模块使用 `caors_*.cmake`，辅助函数使用 `caors_` 前缀；开发约定见
-[开发规范](../docs/guides/development.md)，使用与验证命令见[构建指南](../docs/guides/build.md)。
+[开发规范](../docs/engineering/development.md)，使用与验证命令见[构建指南](../docs/guides/build.md)。
 
 | 文件 | 职责 |
 | --- | --- |

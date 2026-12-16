@@ -22,11 +22,12 @@
 
 - [Data](data.md) 介绍不可变值、稳定身份序列、路径和补丁。
 
-- [Meta](meta.md)：类型身份、registry、metadata 和 capability。
-- [Meta 属性与方法](meta-properties-and-methods.md)：字段、属性、全局/成员调用和重载。
-- [Meta 值与运行期视图](meta-values.md)：any、any_ref、value_ref、argument 和能力视图。
-- [对象系统](objects.md)：旧 Object 模块迁移、宿主所有权与持久引用。
-- [序列化](serialization.md)：schema、codec、JSON/MessagePack、配置与 resolver。
+- [类型名称与身份](identity.md) 区分运行期标识和持久身份。
+- [Meta](meta/README.md)：类型身份、registry、metadata 和 capability。
+- [属性](meta/property.md)与[方法](meta/method.md)说明字段读写和重载选择。
+- [Meta 值与运行期视图](meta/value.md)：any、any_ref、value_ref、argument 和能力视图。
+- [对象系统](objects.md)：宿主所有权与持久引用。
+- [序列化](serialization/README.md)：schema、codec、JSON/MessagePack、配置与 resolver。
 
 ## 执行与事件
 

@@ -37,7 +37,7 @@
 
 插件可用 `try_register_memory_tag()` 区分名额用尽（`std::errc::no_buffer_space`）、名称过长（`std::errc::value_too_large`）和可捕获的分配失败（`std::errc::not_enough_memory`）。失败不占用编号。插件可把错误返回给宿主，也可显式选用默认标签，此时分配会计入标签 0。
 
-`statistics(tag)` 给出该标签的活动载荷字节、峰值以及分配和释放次数。两个次数均为 `std::uint64_t`，读到 `UINT64_MAX` 表示至少发生了这么多次。计数达到上限后仍可分配和释放，活动载荷字节继续更新。32 位 Web 的 `memory_tag_statistics` 布局已变化，升级时须一起重编译 Runtime、宿主及使用该结构的模块。用另一个标签资源释放，仍从原标签扣减；释放须使用原始字节数及对齐。跨线程读取为逐项采样，统计不包含内部头、对齐填充或标签登记表。字符串驻留的节点、桶及长文本使用 `caors.string_name` 标签。
+`statistics(tag)` 给出该标签的活动载荷字节、峰值以及分配和释放次数。两个次数均为 `std::uint64_t`，读到 `UINT64_MAX` 表示至少发生了这么多次。计数达到上限后仍可分配和释放，活动载荷字节继续更新。32 位 Web 宿主、运行库及插件须使用一致的 `memory_tag_statistics` 布局。用另一个标签资源释放，仍从原标签扣减；释放须使用原始字节数及对齐。跨线程读取为逐项采样，统计不包含内部头、对齐填充或标签登记表。字符串驻留的节点、桶及长文本使用 `caors.string_name` 标签。
 
 ## 设计目标
 
@@ -134,11 +134,11 @@ caors::callback_memory_resource resource(&allocate_fn, &deallocate_fn, user_data
 
 如果未来 CAORS 提供专用 `jemalloc_memory_resource` 或 `mimalloc_memory_resource`，`callback_memory_resource` 仍然可以作为低成本扩展点保留。
 
-### 固定默认资源与迁移
+### 固定默认资源
 
 需要默认资源的引用时使用 `caors::default_resource()`，需要指针时使用 `&caors::default_resource()`。
 
-原来调用 `set_default_memory_resource()` 的代码应在分配点注入资源。注册表使用 `meta::registry_options::internal_resource`，JSON DOM 使用 `json::parse(text, options, resource)`，旧容器工厂接受资源指针。需要跨作用域释放裸内存时，可使用记录原资源的 `memory_block`。
+在分配点显式注入资源。注册表使用 `meta::registry_options::internal_resource`，JSON DOM 使用 `json::parse(text, options, resource)`。需要跨作用域释放裸内存时，可使用记录原资源的 `memory_block`。
 
 ```cpp
 caors::tracking_resource tracking{&caors::default_resource()};
@@ -186,7 +186,7 @@ if (released.data)
 
 ### 内部全局分配策略
 
-进程寿命的旧索引固定使用系统资源。测量单个注册表、解析操作或结果值的分配时，向目标显式传入跟踪资源。各域的默认来源见[生命周期资源入口](#生命周期资源入口)。
+进程寿命的索引固定使用系统资源。测量单个注册表、解析操作或结果值的分配时，向目标显式传入跟踪资源。各域的默认来源见[生命周期资源入口](#生命周期资源入口)。
 
 ### 基础容器适配
 
@@ -214,9 +214,9 @@ allocator-aware 类型可以继续向内传播资源。
 
 CAORS 不会调用 `std::pmr::set_default_resource()`，避免库代码修改进程级全局状态。
 
-### 标准 PMR 迁移
+### 标准 PMR 互操作
 
-删除 `caors/memory/pmr.h` 的包含。原来传 `pmr_resource_view` 或 `caors_resource_view` 的位置直接传底层资源。宿主和传递资源指针的动态库须一起重编译。资源由调用方借用，必须活过容器及所有尚未释放的分配。
+标准 PMR 和 CAORS 容器可直接使用同一个底层资源。资源由调用方借用，必须活过容器及所有尚未释放的分配。
 
 ```cpp
 std::pmr::unsynchronized_pool_resource pool;
@@ -225,7 +225,7 @@ std::pmr::vector<int> values{&tracked};
 auto block = caors::allocate_block(128, 64, &pool);
 ```
 
-自定义资源直接派生自 `std::pmr::memory_resource`，覆盖 `do_allocate`、`do_deallocate` 和 `do_is_equal`。原来在 `do_try_allocate` 返回空指针的分支应改为报告分配失败，例如抛出 `std::bad_alloc`。按实例区分的资源在 `do_is_equal` 中比较地址。线程安全与跨线程释放能力取决于底层资源。
+自定义资源直接派生自 `std::pmr::memory_resource`，覆盖 `do_allocate`、`do_deallocate` 和 `do_is_equal`。分配失败时按 PMR 契约报告错误，例如抛出 `std::bad_alloc`。按实例区分的资源在 `do_is_equal` 中比较地址。线程安全与跨线程释放能力取决于底层资源。
 
 ### caors::unique_ptr
 
@@ -292,7 +292,7 @@ debug.set_violation_callback(
 
 ### 容器依赖边界
 
-基础容器使用 `caors/memory/allocator.h` 和 Memory 的 PMR 接口。调用旧 Memory 资源函数的文件应直接包含 `caors/memory/resource.h`。需要遍历
+基础容器使用 `caors/memory/allocator.h` 和 Memory 的 PMR 接口。使用资源接口时直接包含 `caors/memory/resource.h`。需要遍历
 memory 内部调试记录时，底层 `debug_tracking_resource` API 使用 callback：
 
 ```cpp
@@ -538,10 +538,6 @@ CAORS 按数据的实际生命周期区分四类内存域：
 `fixed_block_pool::trim()` 与 `size_class_pool_resource::trim()` 返回实际归还的完整 chunk 数。仍有活跃块的 chunk 留在原处，上游直配的块仍按原参数归还。调用期间独占内存池。适合在卸载场景或结束批次时主动调用，日常分配与释放保持原有路径。
 
 回收按地址整理 chunk 链和空闲链，对每条池链的成本为 O(C log C + F log F)，其中 C 为 chunk 数、F 为空闲块数。使用 O(log C + log F) 调用栈空间，整个过程无需申请堆内存。回收后空闲块复用的地址顺序可能改变。
-
-## 后续路线图
-
-后续方向见[统一路线图](../roadmap.md#研究与复验)。
 
 ## 相关入口
 

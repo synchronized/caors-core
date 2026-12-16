@@ -1,0 +1,130 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 CAORS contributors -->
+
+# 字段后端、JSON 与 MessagePack
+
+## 字段后端
+
+冻结计划按 `serialization::field` 的配置确定逻辑字段名和必填约束。后端的 `begin_field(std::string_view name)` 接收最终字段名，名称只在调用期间有效。后端若要跨调用保存名称，须自行复制。版本变化使用[相邻版本修订](schema.md#迁移存档字段和持久化路径)。
+
+写出对象从 `field_writer::begin_object()` 开始，每个字段依次调用 `begin_field(name)`、写值、`end_field()`，最后调用 `end_object()`。JSON 和 MessagePack 使用非空 UTF-8 字段名。
+
+读入时，`field_reader::begin_object(count)` 的参数只提示暂存容量。计划通过 `field_name_at(index)` 枚举实际输入，按名称匹配后直接将计划中的字段名传给 `begin_field`，无需驻留该名称。
+
+## 格式用途和预算
+
+Authoring 可用具名字段的普通 JSON，Runtime 可按冻结契约读取普通 MessagePack。
+Wire 需要双方约定契约或使用自描述信封。直接 Reader、Writer 或领域 Codec 可独立使用，
+无需先构造整棵 Value。普通传输字节不保证适合作为 Canonical 输入。
+
+自描述 JSON 和 MessagePack 的 `value_format_limits` 限制单次输入或输出字节、
+逻辑节点、深度、单个集合项数、单个字符串和二进制长度。根深度为 1，深度选项最大 256。
+普通契约读取跳过未知字段时仍检查物理结构。直接接口各有选项，例如 JSON 的解析深度，
+MessagePack 的解析深度、字符串和集合大小，不能假设所有入口共享上述限额。
+
+编码器可能在写出部分内容后才拒绝超限，JSON 解析还有分词和临时存储成本。
+这些限制无法约束累计分配、峰值内存或 CPU 时间。处理不可信数据时，宿主仍须限制输入、
+资源与执行时间。验证见[读写预算测试](../../../tests/serialization/value/format_limits_test.cpp)。
+
+## 规范编码 v1
+
+`caors/serialization/canonical.h` 中的 `serialization::canonical_v1::encode` 复用
+`caors.value` 自描述 MessagePack v1。浮点零取正零，NaN 按宽度取大端
+`7fc00000` 或 `7ff8000000000000`，保留无穷的符号。整数符号、浮点宽度、
+严格键种类、序列模式与元素身份、Tag 域及分支均参与编码。沿用 Value 的字段字节序和
+严格键排序，合法 UTF-8 不做 Unicode 归一化。普通 MessagePack 写出仍保留浮点位。
+
+`canonical_v1::fingerprint` 从契约根按广度优先首次发现顺序编号，仅含可达节点。
+字段按名称、映射按键再值、分支按全局 GUID 或域和局部编号访问，保留共享与递归边。
+枚举名称及别名使用冻结契约的排序。对 ASCII 字节 `caors.schema.fingerprint.v1`
+（无尾零）和重编号后 `encode_schema` 文档的规范字节依次计算 SHA-256。
+文档 v1 自身可保留任意节点编号，不能直接当作摘要。
+
+摘要覆盖快照内的类型、版本、必需性、长度、身份和可空性等约束。
+快照未表达的领域默认值、引用解析规则和 opaque 回调行为由宿主另行版本化；
+不能单靠摘要判定这些行为兼容。Native 地址、ABI 与 UI 元数据不参与计算。
+`check_fingerprint` 在版本相同而摘要不同时也返回 `schema_mismatch`。
+摘要计算会构造规范图和文档，编码阶段沿用默认格式预算。
+见[跨平台固定向量](../../../tests/serialization/value/canonical_test.cpp)。
+
+## JSON
+
+JSON 字符串和字段名必须是有效 UTF-8。直接读取和 DOM 解析都检查原始字节与转义字符。
+向 `json::writer` 写入非法字符串或字段名会返回错误，调用者可以在同一位置重试。
+
+JSON 写出入口：
+
+```cpp
+auto text = caors::serialization::json::encode(plan, instance);
+```
+
+用 `json::parse()` 取得不可变值。
+
+```cpp
+auto value = caors::serialization::json::parse(R"({"score":42})");
+if (value) {
+  const auto* score = value->find_field("score");
+}
+```
+
+按冻结计划将完整 JSON 恢复到原生对象：
+
+```cpp
+auto status = caors::serialization::json::restore_into(plan, instance, text);
+```
+
+文件与网络读取由宿主完成，解析入口只接收完整内存文本。
+
+当前 JSON parser 支持对象、数组、字符串、整数、浮点、`true`、`false` 和 `null`。字符串支持常见转义、
+完整 `\uXXXX` UTF-8 解码和 surrogate pair。JSON 对象按字段名匹配。
+
+`json::options` 同时影响 JSON writer 和 parser：
+
+- `pretty` / `indent`：writer 输出换行和缩进。
+- `max_parse_depth`：parser 最大对象 / 数组嵌套深度，`0` 表示不限制。
+- `allow_trailing_commas`：是否允许对象和数组末尾多一个逗号。
+- `duplicate_key_policy` 默认为 `reject`。直接使用 JSON 后端或普通解析器时，可以显式选择 `use_first` 或 `use_last`；冻结 Plan 的记录读取拒绝重复字段。
+
+类型化 `json::field_reader` 扫描对象时，解码后的字段名由本次读取的暂存资源持有。比较字段名称和检查重复键的过程不会将输入文本写入进程驻留池。`json::parse` 和 `messagepack::parse` 把记录字段名保存为拥有式字符串。
+
+## MessagePack
+
+MessagePack 的 `str` 值与对象字段名必须是有效 UTF-8。写入非法文本会返回错误；
+`messagepack::encode_plain` 失败时释放临时缓冲区，结果只保存错误。
+
+MessagePack 后端不依赖第三方库。`messagepack::writer` 实现通用 `serialization::writer`，对象字段按
+序列化名称写为 map，数组和字典分别写为 MessagePack array 和 map。原生对象的读写使用同一冻结计划。
+
+```cpp
+auto bytes = caors::serialization::messagepack::encode(plan, object);
+if (bytes) {
+  auto restored = caors::serialization::messagepack::restore_into(plan, decoded, bytes->view());
+}
+```
+
+`messagepack::options` 配置解析器的格式层限制。当前支持
+null、bool、整数、float32/float64、字符串、数组和 map；冻结 Plan 直接写出时保留原生 float32/float64 的宽度。bin、extension 和
+timestamp extension 尚未实现，遇到这些标记会返回 `serialization::errc::unsupported`。
+
+MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲区；不提供文件或流接口。
+
+`messagepack::options` 的 `max_parse_depth`、`max_string_size` 和 `max_container_size` 会在对应分配前
+限制嵌套深度、字符串字节数及单个 array/map 的元素数量，`0` 表示不限制。多字节整数和长度始终按
+MessagePack 规定的大端字节序处理。
+
+编码结果使用 `messagepack::encode_plain` 指定的结果资源。解析器只在调用期间借用输入和 scratch 资源，返回的不可变值可在资源释放后继续读取。多余字节、截断和超限在写入原生对象之前报错。冻结计划先完成结构与字段预检，再原地写入；原生 setter 失败可能留下先前成功的写入。
+
+## 读取不可变值
+
+`serialization::json::parse` 和 `serialization::messagepack::parse` 返回 `result<caors::value>`。保留根值即可借用字段，复制子值可独立持有其载荷。记录字段按名称规范排序，序列保留输入顺序。下面的代码读取配置里的分数。
+
+```cpp
+auto root = caors::serialization::json::parse(R"({"score":80})");
+if (root) {
+  if (const auto* field = root->find_field("score")) {
+    const auto* score = field->content.get_if<std::uint64_t>();
+  }
+}
+```
+
+缺省配置下，解析为不可变记录遇到重复名称会报错。JSON 调用方可显式选择 `use_first` 或 `use_last`。MessagePack 解析为映射时检查键类型和重复键。直接按类型读取普通存档仍可按登记的序列化字段名查找。需要保留类型 GUID、序列身份或分支标记时使用自描述格式。[离线契约与格式往返](schema.md#离线契约与格式往返)
