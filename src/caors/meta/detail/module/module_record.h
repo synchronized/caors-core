@@ -30,7 +30,7 @@ public:
 
 private:
   friend class caors::meta::module_builder;
-  friend class registry_state;
+  friend class module_store;
 
   [[nodiscard]] error add_property(property_record property);
   [[nodiscard]] error add_method(method_record method);

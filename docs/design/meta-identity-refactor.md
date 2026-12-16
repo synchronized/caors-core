@@ -110,6 +110,8 @@ builder.type<Player>(stable_id, "Player");
 | `detail/type/` | 原生描述、统一记录、登记详情 | 读取路径不依赖具体 Builder |
 | `detail/registration/` | 草稿、受限编辑、扩展事务 | 代理按存储层返回的下标定位成员，保留首个错误 |
 | `detail/registry/type_store` | 拥有记录及 ID、名称、持久身份索引 | 统一查重、插入、撤销与只读遍历，索引全部就绪才移交候选 |
+| `detail/registry/module_store` | 按名称拥有模块记录 | 同名声明追加到同一记录，扩容保持借用有效。每次冻结尝试都重新整理重载组 |
+| `detail/registry/registry_state` | 协调模块整理、索引构建和发布 | 仅在索引构建成功后置位私有冻结标记。失败后可继续登记并重试，宿主负责同步移交 |
 | `detail/build/` | 跨记录验证、转换路径和成员索引生成 | 构建函数返回详细诊断，禁止发布半成品 |
 | `detail/index/` 与 `detail/query/` | 保存派生索引、查询及地址调整 | 返回成员、声明类型和可选路径，视图层负责包装 |
 
@@ -147,6 +149,7 @@ builder.type<Player>(stable_id, "Player");
 | 记录所有权与三类键 | [type_store](../../src/caors/meta/detail/registry/type_store.cpp) |
 | 受限编辑、扩展应用与失败撤销 | [type_editor](../../src/caors/meta/detail/registration/type_editor.h)、[type_edit](../../src/caors/meta/detail/registration/type_edit.cpp)、[extension_transaction](../../src/caors/meta/detail/registration/extension_transaction.cpp) |
 | 发布顺序、跨记录校验与成员索引构建 | [publish](../../src/caors/meta/detail/build/publish.cpp)、[validation](../../src/caors/meta/detail/build/validation.cpp)、[member_index](../../src/caors/meta/detail/build/member_index.cpp) |
+| 模块存储和冻结 | [module_store](../../src/caors/meta/detail/registry/module_store.cpp)、[registry_state](../../src/caors/meta/detail/registry/registry_state.cpp) |
 | 派生索引和只读查询 | [runtime_index](../../src/caors/meta/detail/index/runtime_index.cpp)、[registry_query](../../src/caors/meta/detail/query/registry_query.cpp) |
 
 ### 运行结果

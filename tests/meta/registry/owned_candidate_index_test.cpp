@@ -137,7 +137,7 @@ TEST_CASE("枚举候选提交失败后原有枚举项和代理仍可用", "[meta
   CHECK(*second.find<int>() == 22);
 }
 
-TEST_CASE("多基类路径索引分配失败后可以重新冻结", "[meta][registry]") {
+TEST_CASE("多基类路径索引分配失败后可以追加模块重载并重新冻结", "[meta][registry]") {
   std::size_t allocations = 0;
   for (std::size_t step = 0; step <= allocations; ++step) {
     tests::failing_resource resource;
@@ -150,16 +150,35 @@ TEST_CASE("多基类路径索引分配失败后可以重新冻结", "[meta][regi
                   .base<right>()
                   .commit()
                   .ok());
+      auto draft = builder.module("retry");
+      REQUIRE(draft.function("read", [] { return 7; }).function("other", [] {}).succeeded());
       const auto before = resource.allocations;
       if (step) {
         resource.fail_at = before + step;
         REQUIRE_THROWS_AS(builder.build(), std::bad_alloc);
+        // 模块已整理过一次。追加交错重载使原区间失效，重试必须重新绑定。
+        REQUIRE(draft.function("read", [](int value) { return value; }).succeeded());
       }
       auto result = builder.build();
       REQUIRE(result);
-      if (!step)
+      if (!step) {
         allocations = resource.allocations - before;
+        REQUIRE(allocations > 0);
+      }
       CHECK(result->resolve<both>().bases().size() == 2);
+      const auto module = result->find_module("retry");
+      REQUIRE(module);
+      const auto group = module.find_overloads("read");
+      REQUIRE(group.size() == (step ? 2 : 1));
+      CHECK(group.at(0).parameter_count() == 0);
+      if (step) {
+        CHECK(group.at(1).parameter_count() == 1);
+        auto value = module.invoke("read", 42);
+        REQUIRE(value.try_cast<const int>());
+        CHECK(*value.try_cast<const int>() == 42);
+      }
+      CHECK(module.find_method("other"));
+      CHECK(draft.function("late", [] {}).result() == meta::registration_errc::frozen);
     }
     CHECK(resource.bytes_in_use == 0);
   }

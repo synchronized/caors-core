@@ -6,6 +6,7 @@
 
 #include <array>
 #include <memory>
+#include <string>
 
 #include <catch2/catch_all.hpp>
 
@@ -160,6 +161,9 @@ TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", 
   meta::registry_builder a;
   meta::registry_builder b;
   auto draft = a.module("game");
+  // 其他模块触发表扩容后，已有构建器仍须指向原记录。
+  for (int i = 0; i < 64; ++i)
+    REQUIRE(a.module("extra." + std::to_string(i)).succeeded());
   REQUIRE(draft.property("version", &first).succeeded());
   REQUIRE(a.module("game").function("add", &module_test_add).succeeded());
   REQUIRE(b.module("game").property("version", &second).succeeded());
