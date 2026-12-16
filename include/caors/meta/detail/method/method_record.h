@@ -59,7 +59,7 @@ struct method_record final {
   ~method_record() = default;
 
   [[nodiscard]] bool valid() const noexcept {
-    return !name.empty() && ops && (ops->signature.owner || callable());
+    return !name.empty() && ops && (ops->signature.is_member || callable());
   }
 
   [[nodiscard]] const metadata_set& metadata() const noexcept {
@@ -79,9 +79,6 @@ struct method_record final {
     return ops ? ops->signature : empty;
   }
 
-  [[nodiscard]] meta::type get_owner_type(const registry* context = nullptr) const noexcept {
-    return signature().owner ? signature().owner(context) : meta::type{};
-  }
   [[nodiscard]] meta::type get_return_type(const registry* context = nullptr) const noexcept {
     return signature().result ? signature().result(context) : meta::type{};
   }

@@ -48,14 +48,14 @@ public:
 private:
   friend class construction_range;
   friend struct detail::member_projection<construction, detail::construction_record>;
-  explicit construction(const detail::construction_record& data) noexcept : data_(&data) {}
+  explicit construction(const detail::construction_record& data) noexcept : record_(&data) {}
 
   [[nodiscard]] bool belongs_to(type target) const noexcept;
   [[nodiscard]] bool matches(std::span<const argument> args) const noexcept;
   [[nodiscard]] result<any> call_resource_factory(type target,
                                                   caors::memory_resource* resource) const;
 
-  const detail::construction_record* data_;
+  const detail::construction_record* record_;
 };
 
 /** @brief 借用唯一匹配的构造签名，或报告无匹配、歧义。 */

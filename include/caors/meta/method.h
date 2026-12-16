@@ -48,7 +48,8 @@ public:
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
 
   [[nodiscard]] string_name name() const noexcept;
-  [[nodiscard]] meta::type get_owner_type() const noexcept;
+  /** @brief 返回声明此方法的类型。模块函数或无效方法返回空视图。 */
+  [[nodiscard]] meta::type get_declaring_type() const noexcept;
   [[nodiscard]] meta::type get_return_type() const noexcept;
   /** @brief 查询声明的返回形式。无效方法返回 failed，返回 void 的方法返回 void_value。 */
   [[nodiscard]] invoke_result_kind return_kind() const noexcept;
@@ -128,7 +129,7 @@ private:
 
   meta::type owner_{};
   const detail::base_cast_path* path_ = nullptr;
-  const detail::method_record* method_ = nullptr;
+  const detail::method_record* record_ = nullptr;
 };
 
 /** @brief 同名方法重载集合的结构化匹配结果。 */
@@ -282,7 +283,7 @@ private:
 
   meta::type owner_{};
   const detail::base_cast_path* path_ = nullptr;
-  const detail::overloads_record* data_ = nullptr;
+  const detail::overloads_record* record_ = nullptr;
 };
 
 template <cap::access A, typename... Args>

@@ -45,7 +45,7 @@ template <typename Arg>
 bool preferred(const method_record& left, const method_record& right, std::span<const Arg> args,
                bool mutable_host) {
   bool better = false;
-  if (mutable_host && left.signature().owner && right.signature().owner) {
+  if (mutable_host && left.signature().is_member && right.signature().is_member) {
     if (left.signature().const_method && !right.signature().const_method)
       return false;
     better = !left.signature().const_method && right.signature().const_method;
@@ -68,7 +68,7 @@ method_resolution overloads_record::select(std::span<const Arg> args,
                                             argument_resolution_options options,
                                             host_access host) const {
   auto host_error = [host](const method_record& method) {
-    if (method.signature().owner) {
+    if (method.signature().is_member) {
       if (host == host_access::absent)
         return invoke_failure_reason::invalid_object;
       if (host == host_access::read_only && !method.signature().const_method)

@@ -547,7 +547,9 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 
 类型默认枚举可见成员。按直接基类的登记顺序逐支遍历，每支先列出祖先再列出派生类型，同一类型内保留登记顺序。
 派生声明隐藏祖先的整组同名方法。独立分支的同名方法组不出现在派生类型的枚举结果中，按名查询也返回空组。
-可从具体基类查询。继承成员的 `get_owner_type()` 返回声明类型，方法组可先用 `at(i)` 取得方法。
+可从具体基类查询。属性和方法的 `get_declaring_type()` 返回直接声明该成员的类型，方法组可先用 `at(i)` 取得方法。
+例如，`Player` 继承 `Actor` 声明的 `int health` 时，从 `Player` 查到的属性用 `get_declaring_type()` 得到 `Actor`，
+用 `get_type()` 得到 `int`。模块全局成员和无效句柄的 `get_declaring_type()` 返回空视图。
 
 `type.declared()` 借用同一注册代，支持上述五个接口和 `invoke()`，仅处理本类型直接登记的属性和方法。
 从旧 API 迁移时，原先显式查询基类的调用去掉第二个参数；需要保持原来仅查询本地成员的调用改用 `declared()`。
@@ -556,8 +558,8 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 `meta::property` 当前提供：
 
 - `valid()`：判断视图是否仍有效。
-- `name()` / `get_type()`：查询属性声明类型信息。`get_type()` 返回 `meta::type`。
-- `get_type().capability<C>()` 查询声明类型的能力，例如通过 `cap::sequence` 的 `element_type()` 查询元素。
+- `name()` 返回属性名，`get_type()` 返回属性值的类型视图，保留所属注册代。
+- `get_type().capability<C>()` 查询属性值类型的能力，例如通过 `cap::sequence` 的 `element_type()` 查询元素。
 - `size()`、`alignment()` 和 `writable()` 分别查询属性类型大小、对齐和可写性。
 - `offset()` 提供数据成员相对声明类的字节偏移。仅当宿主是可用 `T{}` 常量初始化且平凡可复制的标准布局聚合时计算，其他情况返回 0。首个成员的偏移也可能为 0，访问属性应使用属性接口。
 - 配置校验、编辑器提示和导入管线通过 `metadata().find<T>()` 查询各自的属性注解。

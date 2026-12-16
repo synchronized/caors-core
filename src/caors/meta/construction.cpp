@@ -53,24 +53,24 @@ construction_match_result construction_range::match(construction_source source,
   return selected;
 }
 
-type_id construction::owner() const noexcept { return data_->owner_; }
+type_id construction::owner() const noexcept { return record_->owner_; }
 
 std::span<const parameter_descriptor> construction::parameters() const noexcept {
-  return data_->parameters_;
+  return record_->parameters_;
 }
 
-construction_source construction::source() const noexcept { return data_->source_; }
+construction_source construction::source() const noexcept { return record_->source_; }
 
-const metadata_set& construction::metadata() const noexcept { return data_->metadata(); }
+const metadata_set& construction::metadata() const noexcept { return record_->metadata(); }
 
 bool construction::belongs_to(type target) const noexcept {
   const auto signatures = target.constructions();
-  return target.id() == owner() && data_->index_ < signatures.size() &&
-         signatures[data_->index_].data_ == data_;
+  return target.id() == owner() && record_->index_ < signatures.size() &&
+         signatures[record_->index_].record_ == record_;
 }
 
 bool construction::matches(std::span<const argument> args) const noexcept {
-  return data_->matches_ ? data_->matches_(args) : args.empty();
+  return record_->matches_ ? record_->matches_(args) : args.empty();
 }
 
 result<any> construction::invoke(type target, std::span<const argument> args,
@@ -79,30 +79,30 @@ result<any> construction::invoke(type target, std::span<const argument> args,
     return unexpected{error{registration_errc::invalid_argument}};
   if (!arguments_belong_to(detail::type_access::registry_of(target), args) || !matches(args))
     return unexpected{error{registration_errc::invalid_type}};
-  if (data_->resource_factory_)
+  if (record_->resource_factory_)
     return call_resource_factory(target, resource);
-  return data_->invoke_borrowed_(target, args, resource);
+  return record_->invoke_borrowed_(target, args, resource);
 }
 
 result<any> construction::invoke(const registry_ref& registry, type target,
                                  std::span<any> arguments, caors::memory_resource* resource) const {
   if (!registry.owns(target) || !belongs_to(target) ||
-      arguments.size() != data_->parameters_.size())
+      arguments.size() != record_->parameters_.size())
     return unexpected{error{registration_errc::invalid_argument}};
   for (std::size_t i = 0; i < arguments.size(); ++i) {
     const auto actual = arguments[i].get_type();
-    if (!registry.owns(actual) || actual.id() != data_->parameters_[i].native)
+    if (!registry.owns(actual) || actual.id() != record_->parameters_[i].native)
       return unexpected{error{registration_errc::invalid_type}};
   }
-  if (data_->resource_factory_)
+  if (record_->resource_factory_)
     return call_resource_factory(target, resource);
-  return data_->invoke_(std::move(target), arguments, resource);
+  return record_->invoke_(std::move(target), arguments, resource);
 }
 
 result<any> construction::call_resource_factory(type target,
                                                 caors::memory_resource* resource) const {
-  auto owned = detail::any_construction::adopt(target, data_->resource_factory_(resource), resource,
-                                               data_->destroy_);
+  auto owned = detail::any_construction::adopt(target, record_->resource_factory_(resource),
+                                               resource, record_->destroy_);
   if (!owned)
     return unexpected{error{registration_errc::invalid_argument}};
   return owned;

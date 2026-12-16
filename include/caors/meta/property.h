@@ -60,9 +60,9 @@ public:
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
 
   [[nodiscard]] string_name name() const noexcept;
-  /** @brief 查询属性所属类型视图。 */
-  [[nodiscard]] meta::type get_owner_type() const noexcept;
-  /** @brief 查询属性声明类型视图。 */
+  /** @brief 返回声明此属性的类型。模块属性或无效属性返回空视图。 */
+  [[nodiscard]] meta::type get_declaring_type() const noexcept;
+  /** @brief 返回属性值的类型。 */
   [[nodiscard]] meta::type get_type() const noexcept;
 
   [[nodiscard]] bool writable() const noexcept;
@@ -168,9 +168,10 @@ private:
   basic_value_ref<Mutable> bind_host(typename basic_value_ref<Mutable>::host_ref host) const;
   [[nodiscard]] const detail::property_record* info() const noexcept;
 
-  const detail::property_record* property_ = nullptr;
+  const detail::property_record* record_ = nullptr;
   meta::type owner_{};
-  meta::type frozen_value_type_{};
+  // 值类型和声明类型共用注册代，未登记的值类型也可借用原生记录。
+  const detail::type_record* value_type_ = nullptr;
   const detail::base_cast_path* path_{};
 };
 

@@ -23,6 +23,18 @@ struct setting {
   const mode& read() const { return current; }
 };
 
+TEST_CASE("未登记的属性值保留原生记录和所属注册代", "[meta][registry]") {
+  meta::registry_builder builder;
+  REQUIRE(builder.type<setting>().property<&setting::current>("current").commit().ok());
+  const auto registry = builder.build().value();
+  const auto field = registry.resolve<setting>().find_property("current");
+  REQUIRE(field);
+  CHECK(field.get_declaring_type().same_context_type(registry.resolve<setting>()));
+  CHECK_FALSE(registry.resolve(caors::type_id_of<mode>()));
+  CHECK(field.get_type().same_context_type(registry.resolve<mode>()));
+  CHECK(field.get_type().size() == sizeof(mode));
+}
+
 TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", "[meta][registry]") {
   auto build = [](mode selection) {
     meta::registry_builder builder;
@@ -42,7 +54,7 @@ TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", 
     setting object;
     auto host_ref = meta::make_any_ref(type, object);
     auto method = type.find_overloads("select").single();
-    CHECK(registry.owns(method.get_owner_type()));
+    CHECK(registry.owns(method.get_declaring_type()));
     CHECK(registry.owns(method.get_return_type()));
     REQUIRE(method.get_parameter_type(0));
     CHECK(registry.owns(*method.get_parameter_type(0)));

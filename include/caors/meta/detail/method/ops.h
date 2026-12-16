@@ -31,9 +31,9 @@ enum class argument_match_rank : unsigned char {
 struct method_signature {
   using resolve_type = meta::type (*)(const registry*) noexcept;
 
-  resolve_type owner = nullptr;
   resolve_type result = nullptr;
   invoke_result_kind return_kind = invoke_result_kind::failed;
+  bool is_member = false;
   bool const_method = false;
   std::span<const parameter_descriptor> parameters{};
   std::span<const resolve_type> parameter_types{};

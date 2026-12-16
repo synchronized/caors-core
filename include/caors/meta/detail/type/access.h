@@ -32,6 +32,9 @@ public:
   [[nodiscard]] static const type_descriptor* native_of(const type& value) noexcept {
     return value.record_ ? value.record_->descriptor : nullptr;
   }
+  [[nodiscard]] static const type_record* record_of(const type& value) noexcept {
+    return value.record_;
+  }
   [[nodiscard]] static const type_record* registered_record_of(const type& value) noexcept {
     const auto* record = value.record_;
     return record && record != &record->descriptor->native_record ? record : nullptr;

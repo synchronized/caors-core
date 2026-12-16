@@ -32,7 +32,7 @@ invoke_result method_record::invoke_impl(const void* object, bool mutable_object
                                          argument_resolution_options options) const {
   if (!valid())
     return invoke_result::failed(invoke_failure_reason::invalid_method);
-  if (signature().owner) {
+  if (signature().is_member) {
     if (!object)
       return invoke_result::failed(invoke_failure_reason::invalid_object);
     if (!signature().const_method && !mutable_object)

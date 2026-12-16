@@ -32,7 +32,6 @@ template <typename Owner, auto Member, auto Setter> constexpr property_ops make_
   using G = std::remove_cv_t<decltype(Member)>;
   using S = std::remove_cv_t<decltype(Setter)>;
   property_ops ops{};
-  ops.owner = &resolve_native_type<Owner>;
   if constexpr (std::is_member_object_pointer_v<G>) {
     static_assert(std::same_as<S, std::nullptr_t>);
     using P = std::remove_reference_t<decltype(std::declval<Owner&>().*std::declval<G>())>;

@@ -144,16 +144,17 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
   CHECK_FALSE(reflected_player.declared().find_property("id"));
   const caors::meta::property inherited_id = reflected_player.find_property("id");
   REQUIRE(inherited_id);
-  CHECK(inherited_id.get_owner_type().id() == reflected_actor.id());
+  CHECK(inherited_id.get_declaring_type().same_context_type(reflected_actor));
+  CHECK(inherited_id.get_type().same_context_type(test_registry_owner.resolve<int>()));
 
   CHECK_FALSE(reflected_player.declared().find_overloads("base_score"));
   const caors::meta::overloads inherited_base_score = reflected_player.find_overloads("base_score");
   REQUIRE(inherited_base_score);
-  CHECK(inherited_base_score.single().get_owner_type().id() == reflected_actor.id());
+  CHECK(inherited_base_score.single().get_declaring_type().id() == reflected_actor.id());
 
   const caors::meta::property local_level = reflected_player.find_property("level");
   REQUIRE(local_level);
-  CHECK(local_level.get_owner_type().id() == reflected_player.id());
+  CHECK(local_level.get_declaring_type().id() == reflected_player.id());
 
   child_player instance{};
   instance.id = 41;
@@ -340,7 +341,7 @@ TEST_CASE("可见成员保留最近声明和多层基类地址，declared 只枚
   REQUIRE(groups.size() == 3);
   CHECK(groups[0].name() == "increment");
   CHECK(groups[1].name() == "read");
-  CHECK(groups[2].single().get_owner_type().same_context_type(registry.resolve<middle>()));
+  CHECK(groups[2].single().get_declaring_type().same_context_type(registry.resolve<middle>()));
   CHECK_FALSE(groups.at(3));
   std::vector<caors::string_name> names;
   for (auto group : registry.resolve<root>().methods())
@@ -360,7 +361,7 @@ TEST_CASE("可见成员保留最近声明和多层基类地址，declared 只枚
   CHECK(type.invoke("read", host.as_const()));
   CHECK_FALSE(type.declared().invoke("read", host.as_const()));
   const auto field = type.find_property("value");
-  REQUIRE(field.get_owner_type().same_context_type(registry.resolve<root>()));
+  REQUIRE(field.get_declaring_type().same_context_type(registry.resolve<root>()));
   REQUIRE(field.permissions());
   CHECK(field.permissions()->borrow);
   CHECK(field.bind(host).try_borrow().data() == &object.value);
@@ -396,7 +397,7 @@ TEST_CASE("可见成员保留最近声明和多层基类地址，declared 只枚
   auto method = increment.resolve();
   REQUIRE(method);
   CHECK(method.invoke(foreign).failure_reason() == meta::invoke_failure_reason::invalid_object);
-  CHECK(method.get_owner_type().same_context_type(registry.resolve<root>()));
+  CHECK(method.get_declaring_type().same_context_type(registry.resolve<root>()));
   CHECK(method.invoke(host.as_const()).failure_reason() ==
         meta::invoke_failure_reason::const_violation);
   REQUIRE(method.invoke(host));
@@ -406,13 +407,13 @@ TEST_CASE("可见成员保留最近声明和多层基类地址，declared 只枚
   const auto read_name = caors::string_name::intern("read");
   const meta::method first = type.find_method(read_name);
   REQUIRE(first);
-  CHECK(first.get_owner_type().same_context_type(registry.resolve<root>()));
+  CHECK(first.get_declaring_type().same_context_type(registry.resolve<root>()));
   auto read = first.invoke(host.as_const());
   REQUIRE(read.try_cast<const int>());
   CHECK(*read.try_cast<const int>() == 8);
   const auto selected = type.find_overloads("select");
   REQUIRE(selected.single());
-  CHECK(selected.single().get_owner_type().same_context_type(registry.resolve<middle>()));
+  CHECK(selected.single().get_declaring_type().same_context_type(registry.resolve<middle>()));
   CHECK(selected.single().parameter_count() == 0);
   CHECK_FALSE(selected.match(
       std::array{meta::arg(meta::make_any_ref(registry.resolve<int>(), object.extra))}));

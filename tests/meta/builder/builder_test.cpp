@@ -156,7 +156,7 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   const caors::meta::property health = type.find_property("health");
   REQUIRE(health);
   CHECK(health.name() == "health");
-  CHECK(health.get_owner_type().id() == type.id());
+  CHECK(health.get_declaring_type().id() == type.id());
   CHECK(health.get_type().id() == caors::type_id_of<int>());
   CHECK_FALSE(health.metadata().find<category>());
   REQUIRE(health.metadata().find<display_name>());

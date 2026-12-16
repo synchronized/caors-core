@@ -43,7 +43,10 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
 
   const caors::meta::property counter = module.find_property("counter");
   REQUIRE(counter);
-  CHECK_FALSE(counter.get_owner_type());
+  CHECK_FALSE(counter.get_declaring_type());
+  CHECK(counter.get_type().same_context_type(registry.resolve<int>()));
+  CHECK_FALSE(caors::meta::property{}.get_declaring_type());
+  CHECK_FALSE(caors::meta::method{}.get_declaring_type());
   CHECK(counter.writable());
 
   const caors::meta::any counter_value = counter.get_any();
@@ -64,7 +67,7 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
   CHECK(add.size() == 1);
   const caors::meta::method add_method = add.single();
   REQUIRE(add_method);
-  CHECK_FALSE(add_method.get_owner_type());
+  CHECK_FALSE(add_method.get_declaring_type());
   REQUIRE(add_method.parameter_count() == 2);
 
   const auto input_1 = 3;

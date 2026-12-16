@@ -457,13 +457,13 @@ TEST_CASE("meta - property value write keeps accessor write access explicit", "[
 
   failing_setter_property_actor instance{};
   CHECK(value.writable());
-  CHECK_FALSE(value.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), instance),
+  CHECK_FALSE(value.try_set_any(caors::meta::make_any_ref(value.get_declaring_type(), instance),
                                 caors::meta::make_any<int>(9)));
   CHECK(instance.value == 3);
 
   const failing_setter_property_actor& readonly = instance;
   const auto readonly_ref =
-      value.get_ref(caors::meta::make_any_ref(value.get_owner_type(), readonly));
+      value.get_ref(caors::meta::make_any_ref(value.get_declaring_type(), readonly));
   CHECK_FALSE(readonly_ref.writable());
   static_assert(
       !std::convertible_to<decltype(caors::meta::make_any_ref(readonly)), caors::meta::any_ref>);
@@ -576,10 +576,10 @@ TEST_CASE("meta - property view rejects writes to readonly fields", "[meta]") {
   readonly_actor instance{};
   CHECK_FALSE(id.writable());
 
-  auto id_value = id.try_get<int>(caors::meta::make_any_ref(id.get_owner_type(), instance));
+  auto id_value = id.try_get<int>(caors::meta::make_any_ref(id.get_declaring_type(), instance));
   REQUIRE(id_value.has_value());
   CHECK(*id_value == 7);
-  CHECK_FALSE(id.try_set<int>(caors::meta::make_any_ref(id.get_owner_type(), instance), 8));
+  CHECK_FALSE(id.try_set<int>(caors::meta::make_any_ref(id.get_declaring_type(), instance), 8));
 }
 
 // 原测试文件：meta_property_type_view_stores_and_finds_fields_test.cpp

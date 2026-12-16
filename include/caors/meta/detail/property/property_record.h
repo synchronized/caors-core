@@ -23,7 +23,6 @@ namespace caors::meta::detail {
 /** @brief 对象地址已调整到声明类。state 仅供模块全局变量使用。 */
 struct property_ops {
   std::optional<any> (*convert)(type expected, const any& source, property_write_options options){};
-  type (*owner)(const registry*){};
   type (*value)(const registry*);
   const void* (*borrow_const)(const void* state, const void* object){};
   void* (*borrow)(const void* state, void* object){};

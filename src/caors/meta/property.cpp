@@ -40,15 +40,15 @@ namespace {
 
 property::property(const detail::property_record* property, meta::type owner,
                    const detail::base_cast_path* path) noexcept
-    : property_(property), owner_(owner), path_(path) {
+    : record_(property), owner_(owner), path_(path) {
   const auto* registry = detail::type_access::registry_of(owner);
   if (property && registry)
-    frozen_value_type_ = property->ops->value(registry);
+    value_type_ = detail::type_access::record_of(property->ops->value(registry));
 }
 
 bool property::valid() const noexcept {
-  // 登记属性在发布前已验证，构造视图时也已解析本代值类型。全局属性仍走原校验。
-  return property_ && (frozen_value_type_ || property_->valid());
+  // 发布前已校验的属性可直接使用缓存的值类型记录。
+  return record_ && (value_type_ || record_->valid());
 }
 
 caors::string_name property::name() const noexcept {
@@ -56,21 +56,16 @@ caors::string_name property::name() const noexcept {
   return property != nullptr ? property->name : caors::string_name{};
 }
 
-meta::type property::get_owner_type() const noexcept {
-  const detail::property_record* property = info();
-  if (!property)
-    return {};
-  if (owner_)
-    return owner_;
-  return property->ops->owner ? property->ops->owner(nullptr) : meta::type{};
+meta::type property::get_declaring_type() const noexcept {
+  return valid() && owner_ ? owner_ : meta::type{};
 }
 
 meta::type property::get_type() const noexcept {
-  if (frozen_value_type_)
-    return frozen_value_type_;
-  const detail::property_record* property = info();
-  return property ? property->ops->value(detail::type_access::registry_of(owner_))
-                  : meta::type{};
+  const auto* registry = detail::type_access::registry_of(owner_);
+  if (value_type_)
+    return detail::type_access::make(registry, value_type_);
+  const auto* property = info();
+  return property ? property->ops->value(registry) : meta::type{};
 }
 
 bool property::writable() const noexcept {
@@ -103,7 +98,7 @@ const detail::property_record* property::info() const noexcept {
     return nullptr;
   }
 
-  return property_;
+  return record_;
 }
 
 any property::get_any(const const_any_ref& object) const {
@@ -129,36 +124,36 @@ any_ref property::get_ref(const any_ref& object) const {
   auto* address = detail::member_address(owner_, object, path_);
   if (!address || !valid())
     return {};
-  return detail::any_ref_access::from_erased(get_type(), property_->borrow(address));
+  return detail::any_ref_access::from_erased(get_type(), record_->borrow(address));
 }
 
 const_any_ref property::get_ref(const const_any_ref& object) const {
   const auto* address = detail::member_address(owner_, object, path_);
   if (!address || !valid())
     return {};
-  return detail::any_ref_access::from_erased(get_type(), property_->borrow_const(address));
+  return detail::any_ref_access::from_erased(get_type(), record_->borrow_const(address));
 }
 
 const_any_ref property::get_ref_unchecked(const void* object) const {
   const auto native = get_type();
   if (!native)
     return {};
-  if (property_->kind == detail::property_storage_kind::member && object) {
-    const auto* address = static_cast<const unsigned char*>(object) + property_->offset;
+  if (record_->kind == detail::property_storage_kind::member && object) {
+    const auto* address = static_cast<const unsigned char*>(object) + record_->offset;
     return detail::any_ref_access::from_erased(native, address);
   }
-  return detail::any_ref_access::from_erased(native, property_->borrow_const(object));
+  return detail::any_ref_access::from_erased(native, record_->borrow_const(object));
 }
 
 any_ref property::get_ref_unchecked(void* object) const {
   const auto native = get_type();
-  if (!native || !property_->allows_mutable_borrow)
+  if (!native || !record_->allows_mutable_borrow)
     return {};
-  if (property_->kind == detail::property_storage_kind::member && object) {
-    auto* address = static_cast<unsigned char*>(object) + property_->offset;
+  if (record_->kind == detail::property_storage_kind::member && object) {
+    auto* address = static_cast<unsigned char*>(object) + record_->offset;
     return detail::any_ref_access::from_erased(native, address);
   }
-  return detail::any_ref_access::from_erased(native, property_->borrow(object));
+  return detail::any_ref_access::from_erased(native, record_->borrow(object));
 }
 
 const_any_ref property::get_ref() const {
