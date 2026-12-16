@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+## v0.16.0 — 2026-12-16（alpha 源码）
+
 - Meta 的 `type.properties()`、`methods()`、`find_property()`、`find_method()`、`find_overloads()` 和
   `invoke()` 默认包含可见的继承成员。已移除 `member_search`，原来传 `include_bases` 的调用删去第二个参数。
   **需要保持本地语义的调用即使能编译也要迁移**，例如手动遍历基类时改用 `type.declared().properties()`，
