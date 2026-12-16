@@ -14,12 +14,9 @@ template <typename M> error apply_method_entry(meta::detail::method_record& meth
   if constexpr (std::same_as<entry_type, registration::method_parameter_name_entry>) {
     if (entry.status.failed())
       return entry.status;
-    return method.add_parameter_name(entry.name) ? error{}
-                                                 : error{registration_errc::invalid_field};
+    return method.add_parameter_name(entry.name);
   } else if constexpr (std::same_as<entry_type, registration::method_default_argument_entry>)
-    return method.add_default_argument(std::forward<M>(entry).value)
-               ? error{}
-               : error{registration_errc::invalid_field};
+    return method.add_default_argument(std::forward<M>(entry).value);
   else
     return method.ensure_metadata().template emplace<M>(std::forward<M>(entry));
 }

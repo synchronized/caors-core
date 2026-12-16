@@ -41,12 +41,15 @@ public:
   type_draft(const type_draft&) = delete;
   type_draft& operator=(const type_draft&) = delete;
 
-  using property_proxy = detail::registration_proxy<type_draft, detail::proxy_target::property>;
+  using property_proxy = detail::registration_proxy<type_draft, detail::proxy_target::property,
+                                                    detail::property_index>;
   using method_proxy =
-      detail::registration_proxy<type_draft, detail::proxy_target::method, detail::method_position>;
+      detail::registration_proxy<type_draft, detail::proxy_target::method, detail::method_index>;
   using construction_proxy =
-      detail::registration_proxy<type_draft, detail::proxy_target::construction>;
-  using enum_value_proxy = detail::registration_proxy<type_draft, detail::proxy_target::enum_value>;
+      detail::registration_proxy<type_draft, detail::proxy_target::construction,
+                                 detail::construction_index>;
+  using enum_value_proxy = detail::registration_proxy<type_draft, detail::proxy_target::enum_value,
+                                                      detail::enum_value_index>;
 
   /** @brief 注册自定义 factory。 */
   type_draft& factory(meta::construction::resource_factory_fn construct,
@@ -132,7 +135,7 @@ public:
     if (status_.failed())
       return {*this, {}};
     auto record = detail::make_method_record<Method>(stored, pending_->resource());
-    const auto position = pending_->add_method_overload(std::move(record));
+    const auto position = pending_->add_method(std::move(record));
     if (!position) {
       status_ = position.error();
       return {*this, {}};
@@ -157,16 +160,23 @@ public:
     if (!can_edit())
       return {*this, 0};
     using registration = detail::enumeration_registration<T>;
-    if (!enumerators_)
-      enumerators_ = install_data(cap::contract_id<cap::enumeration>(), registration::make());
-    if (!enumerators_)
-      return {*this, 0};
-    const auto index = enumerators_->data.entries.size();
+    if (!enumerators_) {
+      auto installed = install_data(cap::contract_id<cap::enumeration>(), registration::make());
+      if (!installed) {
+        status_ = installed.error();
+        return {*this, 0};
+      }
+      enumerators_ = *installed;
+    }
     const auto stored = string_name::try_intern(name, status_);
     if (status_.failed())
       return {*this, 0};
-    status_ = registration::add(*enumerators_, stored, item);
-    return {*this, index};
+    auto index = registration::add(*enumerators_, stored, item);
+    if (!index) {
+      status_ = index.error();
+      return {*this, 0};
+    }
+    return {*this, *index};
   }
 
   template <typename M, typename... More>
@@ -193,10 +203,14 @@ public:
     using host = caors::owned_object<Base>;
     const auto key = type_id_of<host>();
     using declarations = cap::detail::owned_candidate_declarations;
-    if (!candidates_)
-      candidates_ = install_data(type_id_of<declarations>(), declarations{pending_->resource()});
-    if (!candidates_)
-      return *this;
+    if (!candidates_) {
+      auto installed = install_data(type_id_of<declarations>(), declarations{pending_->resource()});
+      if (!installed) {
+        status_ = installed.error();
+        return *this;
+      }
+      candidates_ = *installed;
+    }
     if (candidates_->find(key)) {
       status_ = registration_errc::duplicate_component;
     } else {
@@ -211,8 +225,8 @@ public:
       return *this;
     if (!registration::detail::valid_binding<C>(binding))
       status_ = registration_errc::invalid_argument;
-    else
-      install_data(cap::contract_id<C>(), std::move(binding));
+    else if (auto installed = install_data(cap::contract_id<C>(), std::move(binding)); !installed)
+      status_ = installed.error();
     return *this;
   }
   /** @brief 使用协议对 T 的默认适配或指定 Traits 构造完整绑定。 */
@@ -317,11 +331,12 @@ private:
     return {*this, *index};
   }
 
-  template <typename Data> Data* install_data(type_id key, Data data) {
+  template <typename Data> [[nodiscard]] result<Data*> install_data(type_id key, Data data) {
     auto owned = cap::detail::make_owned_capability(std::move(data), pending_->resource());
     auto* value = &owned->value();
-    status_ = pending_->add_owned_capability(key, std::move(owned));
-    return status_.failed() ? nullptr : value;
+    if (auto status = pending_->add_owned_capability(key, std::move(owned)); status.failed())
+      return unexpected{status};
+    return value;
   }
 
   construction_proxy add_construction(detail::construction_record signature) {
@@ -355,9 +370,7 @@ private:
                   "Method options require a method declaration");
     if constexpr (std::same_as<entry_type, allow_mutable_borrow>) {
       static_assert(Target == detail::proxy_target::property);
-      return pending_->property_at(index).enable_mutable_borrow()
-                 ? error{}
-                 : error{registration_errc::invalid_field};
+      return pending_->property_at(index).enable_mutable_borrow();
     } else if constexpr (Target == detail::proxy_target::method) {
       return registration::detail::apply_method_entry(pending_->method_at(index),
                                                       std::forward<M>(entry));

@@ -18,11 +18,11 @@ struct call_frame {
 
 } // namespace
 
-bool method_record::add_default_argument(any value) {
+error method_record::add_default_argument(any value) {
   return parameters.add_default(signature(), std::move(value));
 }
 
-bool method_record::add_parameter_name(string_name parameter_name) {
+error method_record::add_parameter_name(string_name parameter_name) {
   return parameters.add_name(signature(), parameter_name);
 }
 

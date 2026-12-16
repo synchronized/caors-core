@@ -7,26 +7,26 @@
 
 namespace caors::meta::detail {
 
-bool method_parameters::add_default(const method_signature& signature, any&& value) {
+error method_parameters::add_default(const method_signature& signature, any&& value) {
   const auto count = signature.parameters.size();
   if (!value || defaults_.size() >= count)
-    return false;
+    return registration_errc::invalid_field;
   const auto type = signature.parameter_type(count - defaults_.size() - 1);
   if (!type || type->id() != value.get_type().id() || type->size() != value.size() ||
       type->alignment() != value.alignment())
-    return false;
+    return registration_errc::invalid_field;
 
   // 默认值归登记记录所有，其原生描述不能借用提供默认值的注册代。
   value.type_ = *type;
   defaults_.push_back(std::move(value));
-  return true;
+  return {};
 }
 
-bool method_parameters::add_name(const method_signature& signature, string_name name) {
+error method_parameters::add_name(const method_signature& signature, string_name name) {
   if (!name || names_.size() >= signature.parameters.size() || find_name(name))
-    return false;
+    return registration_errc::invalid_field;
   names_.push_back(name);
-  return true;
+  return {};
 }
 
 std::optional<std::size_t> method_parameters::find_name(string_name name) const noexcept {

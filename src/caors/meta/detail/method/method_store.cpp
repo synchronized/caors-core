@@ -13,8 +13,10 @@
 
 namespace caors::meta::detail {
 
-result<method_position> method_store::add(method_record method) {
-  if (!method.valid() || records_.size() >= std::numeric_limits<std::uint32_t>::max())
+result<method_index> method_store::add(method_record method) {
+  if (!method.valid())
+    return unexpected{error{registration_errc::invalid_field}};
+  if (records_.size() >= std::numeric_limits<std::uint32_t>::max())
     return unexpected{error{registration_errc::invalid_argument}};
 
   auto group = std::ranges::find(groups_, method.name, &overload_set_record::name);
@@ -53,14 +55,14 @@ result<method_position> method_store::add(method_record method) {
     added.name_ = records_.back().name;
     added.first_ = pos;
     added.count_ = 1;
-    return method_position{index, 0};
+    return method_index{index, 0};
   }
   if (link)
     next_[tail] = pos;
-  return method_position{index, group->count_++};
+  return method_index{index, group->count_++};
 }
 
-method_record& method_store::at(method_position position) {
+method_record& method_store::at(method_index position) {
   const auto& group = groups_.at(position.group);
   if (next_.empty())
     return records_.at(group.first_ + position.overload);

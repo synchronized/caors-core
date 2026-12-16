@@ -7,6 +7,7 @@
 #include "caors/core/erased_storage.h"
 #include "caors/memory/default_resource.h"
 #include "caors/memory/unique_ptr.h"
+#include "caors/meta/error.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/any_ref.h"
@@ -62,11 +63,11 @@ struct property_record final {
   }
 
   bool valid() const noexcept { return name && ops && ops->value(nullptr); }
-  bool enable_mutable_borrow() noexcept {
+  [[nodiscard]] error enable_mutable_borrow() noexcept {
     if (!ops || !ops->borrow_mutable || mutable_borrow)
-      return false;
+      return registration_errc::invalid_field;
     mutable_borrow = true;
-    return true;
+    return {};
   }
 
   metadata_set& ensure_metadata() {

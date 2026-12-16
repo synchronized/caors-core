@@ -677,17 +677,18 @@ auto reflected = registry.resolve<actor>();
 注册失败返回 `caors::error`，可直接与 Meta 注册错误枚举比较。
 
 - `meta::registration_errc::invalid_type`：类型描述无效。
-- `meta::registration_errc::invalid_field`：属性描述无效。
+- `meta::registration_errc::invalid_argument`：传入无效实参，例如模块属性或函数的空指针。
+- `meta::registration_errc::invalid_field`：类型或模块成员描述无效，例如属性名、方法名为空，或方法形参选项不匹配。
 - `meta::registration_errc::duplicate_id`：同一个运行期类型 id 已注册。
 - `meta::registration_errc::duplicate_name`：同一个名称已注册。
 - `meta::registration_errc::duplicate_guid`：同一个非 nil 稳定 GUID 已注册。
-- `meta::registration_errc::duplicate_field`：同一个类型内存在重复属性名。
-- `meta::registration_errc::duplicate_method`：同一个类型内存在重复方法名。
+- `meta::registration_errc::duplicate_field`：同一个类型或模块内存在重复属性名。
+- `meta::registration_errc::duplicate_method`：同一个类型或模块内存在同名且签名相同的方法。不同签名可组成重载集。
 - `meta::registration_errc::inconsistent_type`：目标类型已存在，但 meta 类型信息不一致。
 - `meta::registration_errc::missing_parent`：父类型未注册。
 
 重复注册同一个类型时，如果 meta 类型信息一致通常返回 `duplicate_id` 或成功保留已有数据；
-如果属性或方法名重复，会返回 `duplicate_field` / `duplicate_method`；如果同名、同 GUID
+如果属性名或同名方法的签名重复，会返回 `duplicate_field` / `duplicate_method`；如果同名、同 GUID
 或同运行期类型 id 对应的 meta 类型信息不一致，会返回 `inconsistent_type` 或对应的重复错误。
 
 ## 当前已实现能力

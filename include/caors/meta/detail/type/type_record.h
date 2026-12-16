@@ -9,6 +9,7 @@
 #include "caors/memory/default_resource.h"
 #include "caors/meta/cap/detail/capability_storage.h"
 #include "caors/meta/detail/type/descriptor_fwd.h"
+#include "caors/meta/detail/type/member_indices.h"
 #include "caors/meta/detail/type/parent_cast_ops.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
@@ -26,12 +27,6 @@ struct method_record;
 class overload_set_record;
 struct property_record;
 struct type_details;
-
-/** @brief 类型候选中方法集及其具体重载的局部下标。 */
-struct method_position {
-  std::size_t group{};
-  std::size_t overload{};
-};
 
 /** @brief 注册类型内部声明的嵌套类型关系。 */
 struct nested_type_record {
@@ -111,13 +106,13 @@ private:
 
   [[nodiscard]] error add_base(parent_cast_ops base);
   [[nodiscard]] error set_static_data(const type_descriptor* fallback) noexcept;
-  [[nodiscard]] result<std::size_t> add_construction(construction_record&& signature);
-  [[nodiscard]] metadata_set& construction_metadata(std::size_t index);
+  [[nodiscard]] result<construction_index> add_construction(construction_record&& signature);
+  [[nodiscard]] metadata_set& construction_metadata(construction_index index);
   [[nodiscard]] metadata_set& annotations();
-  [[nodiscard]] property_record& property_at(std::size_t index);
-  [[nodiscard]] result<std::size_t> add_property(property_record property);
-  [[nodiscard]] method_record& method_at(method_position position);
-  [[nodiscard]] result<method_position> add_method_overload(method_record method);
+  [[nodiscard]] property_record& property_at(property_index index);
+  [[nodiscard]] result<property_index> add_property(property_record property);
+  [[nodiscard]] method_record& method_at(method_index position);
+  [[nodiscard]] result<method_index> add_method(method_record method);
   [[nodiscard]] error add_nested_type(nested_type_record nested_type);
   [[nodiscard]] error
   add_owned_capability(type_id key,

@@ -3,8 +3,9 @@
 
 #pragma once
 
+#include "caors/base/result.h"
 #include "caors/containers/vector.h"
-#include "caors/meta/detail/type/type_record.h"
+#include "caors/meta/detail/type/member_indices.h"
 #include "overload_set_record.h"
 
 namespace caors::meta::detail {
@@ -17,8 +18,8 @@ public:
         records_(0, caors::allocator<method_record>{resource}),
         next_(0, caors::allocator<std::uint32_t>{resource}) {}
 
-  [[nodiscard]] result<method_position> add(method_record method);
-  [[nodiscard]] method_record& at(method_position position);
+  [[nodiscard]] result<method_index> add(method_record method);
+  [[nodiscard]] method_record& at(method_index position);
   [[nodiscard]] bool valid() const noexcept;
   void finish();
   [[nodiscard]] std::span<const overload_set_record> groups() const noexcept { return groups_; }

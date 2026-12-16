@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include "caors/meta/detail/method/ops.h"
 #include "caors/memory/default_resource.h"
+#include "caors/meta/detail/method/ops.h"
+#include "caors/meta/error.h"
 
 namespace caors::meta::detail {
 
@@ -15,8 +16,8 @@ public:
       : defaults_(caors::allocator<any>{resource}),
         names_(caors::allocator<string_name>{resource}) {}
 
-  [[nodiscard]] bool add_name(const method_signature& signature, string_name name);
-  [[nodiscard]] bool add_default(const method_signature& signature, any&& value);
+  [[nodiscard]] error add_name(const method_signature& signature, string_name name);
+  [[nodiscard]] error add_default(const method_signature& signature, any&& value);
   [[nodiscard]] std::size_t default_count() const noexcept { return defaults_.size(); }
   [[nodiscard]] string_name name_at(std::size_t index) const noexcept {
     return index < names_.size() ? names_[index] : string_name{};

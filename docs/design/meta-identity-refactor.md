@@ -92,10 +92,17 @@ builder.type<Player>(stable_id, "Player");
 
 ### 3.3 实现分工
 
+登记写入需要区分失败原因。调用方需要成功值时用 `result<T>`，否则用 `error`。
+[成员下标](../../include/caors/meta/detail/type/member_indices.h)由存储层在插入成功后返回，方法下标包含重载组和组内位置。
+无效成员返回 `invalid_field`，只有同名方法的签名重复才返回 `duplicate_method`。上层不得用固定错误代替底层诊断。
+
+只读查询用 `std::optional<T>` 表达可缺省的值，用 `const T*` 表达可缺省的借用对象，
+用 `std::span<const T>` 返回连续区间。条件判断返回 `bool`。冻结失败需要定位目标和冲突来源时保留 `build_diagnostic`。
+
 | 位置建议 | 唯一职责 | 约束 |
 | --- | --- | --- |
 | `detail/type/` | 原生描述、统一记录、登记详情 | 读取路径不依赖具体 Builder |
-| `detail/registration/` | 草稿、受限编辑、扩展事务 | 添加成员返回 `result<成员索引>`，无输出操作返回 `error`，存储层产生准确失败原因 |
+| `detail/registration/` | 草稿、受限编辑、扩展事务 | 代理按存储层返回的下标定位成员，保留首个错误 |
 | `detail/registry/type_store` | 拥有记录及 ID、名称、持久身份索引 | 统一查重、插入、撤销与只读遍历，索引全部就绪才移交候选 |
 | `detail/build/` | 跨记录验证、转换路径和成员索引生成 | 构建函数返回详细诊断，禁止发布半成品 |
 | `detail/index/` 与 `detail/query/` | 保存派生索引、查询及地址调整 | 返回成员、声明类型和可选路径，视图层负责包装 |

@@ -22,7 +22,7 @@ const overload_set_record* module_record::find_overloads(string_name name) const
 
 error module_record::add_property(property_record property) {
   if (!property.valid())
-    return registration_errc::invalid_argument;
+    return registration_errc::invalid_field;
   if (find_property(property.name))
     return registration_errc::duplicate_field;
 
@@ -31,8 +31,6 @@ error module_record::add_property(property_record property) {
 }
 
 error module_record::add_method(method_record method) {
-  if (!method.valid())
-    return registration_errc::invalid_argument;
   auto position = methods_.add(std::move(method));
   return position ? error{} : position.error();
 }

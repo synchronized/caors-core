@@ -231,7 +231,13 @@ TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册
   CHECK(draft.property("counter", &counter).result() == errc::duplicate_field);
   CHECK(draft.function("ignored", &module_test_add).result() == errc::duplicate_field);
   CHECK(types.module("game").function("add", &module_test_add).result() == errc::duplicate_method);
-  CHECK(types.module("game").function("", &module_test_add).result() == errc::invalid_argument);
+  CHECK(types.module("game").function("", &module_test_add).result() == errc::invalid_field);
+  CHECK(types.module("game").function("", [] {}).result() == errc::invalid_field);
+  CHECK(types.module("game").property("", &counter).result() == errc::invalid_field);
+  auto invalid = types.module("game");
+  CHECK(invalid.function("missing", static_cast<decltype(&module_test_add)>(nullptr)).result() ==
+        errc::invalid_argument);
+  CHECK(invalid.function("add", &module_test_add).result() == errc::invalid_argument);
   CHECK(types.module("game").property("invalid", static_cast<int*>(nullptr)).result() ==
         errc::invalid_argument);
   REQUIRE(types.module("game").function("add", [](int value) { return value; }).succeeded());
@@ -240,6 +246,7 @@ TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册
   const auto registry = types.build().value();
   const auto game = registry.find_module("game");
   REQUIRE(game);
+  CHECK_FALSE(game.find_overloads("missing"));
   CHECK(game.properties().size() == 1);
   const auto methods = game.methods();
   REQUIRE(methods.size() == 2);

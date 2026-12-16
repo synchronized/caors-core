@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/meta/construction.h"
+#include "caors/meta/detail/type/member_indices.h"
 
 namespace caors::meta::detail {
 
@@ -43,7 +44,7 @@ struct construction_record {
   construction::resource_factory_fn resource_factory_{};
   construction::resource_destroy_fn destroy_{};
   construction_source source_;
-  std::size_t index_{};
+  construction_index index_{};
   metadata_set metadata_;
 };
 } // namespace caors::meta::detail

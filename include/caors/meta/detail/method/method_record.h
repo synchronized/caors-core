@@ -122,8 +122,8 @@ struct method_record final {
                                                std::span<const named_argument> arguments,
                                                argument_resolution_options options = {}) const;
 
-  [[nodiscard]] CAORS_API bool add_default_argument(any value);
-  [[nodiscard]] CAORS_API bool add_parameter_name(string_name parameter_name);
+  [[nodiscard]] CAORS_API error add_default_argument(any value);
+  [[nodiscard]] CAORS_API error add_parameter_name(string_name parameter_name);
 
 private:
   template <typename Arg>

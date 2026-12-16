@@ -50,11 +50,11 @@ error type_record::set_static_data(const type_descriptor* fallback) noexcept {
   return {};
 }
 
-metadata_set& type_record::construction_metadata(std::size_t index) {
+metadata_set& type_record::construction_metadata(construction_index index) {
   return details_->construction_records.at(index).metadata_;
 }
 
-result<std::size_t> type_record::add_construction(construction_record&& signature) {
+result<construction_index> type_record::add_construction(construction_record&& signature) {
   auto& entries = ensure_details().construction_records;
   for (const auto& entry : entries) {
     if (entry.source_ != signature.source_)
@@ -74,11 +74,11 @@ result<std::size_t> type_record::add_construction(construction_record&& signatur
 
 metadata_set& type_record::annotations() { return ensure_details().annotations; }
 
-property_record& type_record::property_at(std::size_t index) {
+property_record& type_record::property_at(property_index index) {
   return details_->properties.at(index);
 }
 
-result<std::size_t> type_record::add_property(property_record property) {
+result<property_index> type_record::add_property(property_record property) {
   if (!property.valid())
     return unexpected{error{registration_errc::invalid_field}};
   if (find_property(property.name))
@@ -88,11 +88,11 @@ result<std::size_t> type_record::add_property(property_record property) {
   return entries.size() - 1;
 }
 
-method_record& type_record::method_at(method_position position) {
+method_record& type_record::method_at(method_index position) {
   return details_->methods->at(position);
 }
 
-result<method_position> type_record::add_method_overload(method_record method) {
+result<method_index> type_record::add_method(method_record method) {
   if (!method.valid())
     return unexpected{error{registration_errc::invalid_field}};
   auto& store = ensure_details().methods;

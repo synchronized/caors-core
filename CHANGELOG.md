@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- 模块登记空属性名或空函数名时，错误码从 `invalid_argument` 改为 `invalid_field`，与类型成员登记一致。
+  传入空函数指针时立即返回 `invalid_argument`，不登记该函数。重复方法仅在同名且签名相同时返回 `duplicate_method`。
+
 - Meta 访问接口有源码不兼容变化。`any_ref`、`argument`、`invoke_result` 的 `try_get<T>()` 改用
   `try_cast<const T>()`，`try_get_mutable<T>()` 改用 `try_cast<T>()`。请传入对象类型，去掉引用限定。
   属性按值读取的 `property::try_get` 保留。`invoke_result::mutable_value()` 和 `metadata_set::find_mutable<T>()`
