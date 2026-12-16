@@ -13,8 +13,8 @@ struct associative_ops : detail::keyed_container_ops {
   bool operator==(const associative_ops&) const = default;
   bool (*contains)(const void*, const void*) = nullptr;
   bool (*erase)(void*, const void*) = nullptr;
-  const void* (*find)(const void*, const void*) = nullptr;
-  void* (*find_mutable)(void*, const void*) = nullptr;
+  const void* (*find_const)(const void*, const void*) = nullptr;
+  void* (*find)(void*, const void*) = nullptr;
   bool (*insert)(void*, const void*, void*) = nullptr;
 };
 struct associative;
@@ -39,7 +39,7 @@ struct associative {
   using facade_type = associative_facade;
   template <access A> using view_type = associative_view<A>;
   static bool validate(const binding<associative>& b) noexcept {
-    return b.data.key_type && b.ops.contains && b.ops.visit && b.ops.size && b.ops.find &&
+    return b.data.key_type && b.ops.contains && b.ops.visit && b.ops.size && b.ops.find_const &&
            b.data.mapped_type;
   }
 };

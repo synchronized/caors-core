@@ -10,13 +10,14 @@ property_permissions property_record::permissions(type native) const noexcept {
   const auto* storage = native.storage_ops();
   const auto* native_ops = native.native_ops();
   const bool setter = ops->set_copy || ops->set_move;
-  return {
-      ops->borrow_const ? storage && storage->copy_construct : ops->read != nullptr,
-      ops->borrow_const != nullptr,
-      mutable_borrow,
-      setter ? ops->set_copy != nullptr : mutable_borrow && native_ops && native_ops->copy_assign,
-      setter ? ops->set_move != nullptr : mutable_borrow && native_ops && native_ops->move_assign,
-      setter};
+  return {ops->borrow_const ? storage && storage->copy_construct : ops->read != nullptr,
+          ops->borrow_const != nullptr,
+          allows_mutable_borrow,
+          setter ? ops->set_copy != nullptr
+                 : allows_mutable_borrow && native_ops && native_ops->copy_assign,
+          setter ? ops->set_move != nullptr
+                 : allows_mutable_borrow && native_ops && native_ops->move_assign,
+          setter};
 }
 
 result<any> property_record::read(const void* object, type native,
@@ -37,7 +38,7 @@ result<void> property_record::set_copy(void* object, const void* source, type na
   if (ops->set_copy)
     return ops->set_copy(global_, object, source);
   if (!ops->set_move) {
-    if (auto* dest = borrow_mutable(object))
+    if (auto* dest = borrow(object))
       if (auto* native_ops = native.native_ops();
           native_ops && native_ops->copy_assign &&
           (dest == source || native_ops->copy_assign(dest, source)))
@@ -50,7 +51,7 @@ result<void> property_record::set_move(void* object, void* source, type native) 
   if (ops->set_move)
     return ops->set_move(global_, object, source);
   if (!ops->set_copy) {
-    if (auto* dest = borrow_mutable(object))
+    if (auto* dest = borrow(object))
       if (auto* native_ops = native.native_ops();
           native_ops && native_ops->move_assign && native_ops->move_assign(dest, source))
         return {};

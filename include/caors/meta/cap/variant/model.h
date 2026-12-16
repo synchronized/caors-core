@@ -23,21 +23,21 @@ struct model<variant, Traits> {
       requires(host& h, element<I>& e) { Traits::template install<I>(h, e); };
   template <std::size_t... I> static binding<variant> assemble(std::index_sequence<I...>) {
     static constexpr std::array types{&detail::related_type<element<I>>...};
-    static constexpr std::array values{
+    static constexpr std::array values_const{
         +[](const host& h) -> const void* { return Traits::template alternative<I>(h); }...};
     variant_ops ops{};
     ops.index = [](const void* p) -> std::optional<std::size_t> {
       auto i = Traits::index(*static_cast<const host*>(p));
       return i < Traits::size ? std::optional<std::size_t>(i) : std::nullopt;
     };
-    ops.value = [](const void* p, std::size_t i) {
-      return i < values.size() ? values[i](*static_cast<const host*>(p)) : nullptr;
+    ops.value_const = [](const void* p, std::size_t i) {
+      return i < values_const.size() ? values_const[i](*static_cast<const host*>(p)) : nullptr;
     };
     if constexpr ((installable<I> && ...)) {
       static constexpr std::array writers{+[](host& h, void* p) {
         return Traits::template install<I>(h, *static_cast<element<I>*>(p));
       }...};
-      static constexpr std::array mutable_values{+[](host& h) -> void* {
+      static constexpr std::array values{+[](host& h) -> void* {
         if constexpr (requires {
                         {
                           Traits::template alternative<I>(h)
@@ -50,8 +50,8 @@ struct model<variant, Traits> {
       ops.emplace = [](void* p, std::size_t i, void* v) {
         return i < writers.size() && writers[i](*static_cast<host*>(p), v);
       };
-      ops.mutable_value = [](void* p, std::size_t i) {
-        return i < mutable_values.size() ? mutable_values[i](*static_cast<host*>(p)) : nullptr;
+      ops.value = [](void* p, std::size_t i) {
+        return i < values.size() ? values[i](*static_cast<host*>(p)) : nullptr;
       };
     }
     return {ops, {Traits::size, [](const meta::type& owner, std::size_t i) noexcept {

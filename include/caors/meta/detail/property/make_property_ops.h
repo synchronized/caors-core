@@ -42,7 +42,7 @@ template <typename Owner, auto Member, auto Setter> constexpr property_ops make_
       return std::addressof(static_cast<const Owner*>(host)->*Member);
     };
     if constexpr (!std::is_const_v<P>)
-      ops.borrow_mutable = [](const void*, void* host) -> void* {
+      ops.borrow = [](const void*, void* host) -> void* {
         return std::addressof(static_cast<Owner*>(host)->*Member);
       };
   } else {
@@ -59,7 +59,7 @@ template <typename Owner, auto Member, auto Setter> constexpr property_ops make_
           return std::addressof(std::invoke(Member, *static_cast<const Owner*>(host)));
         };
         if constexpr (!std::is_const_v<std::remove_reference_t<R>>)
-          ops.borrow_mutable = [](const void*, void* host) -> void* {
+          ops.borrow = [](const void*, void* host) -> void* {
             return std::addressof(std::invoke(Member, *static_cast<Owner*>(host)));
           };
       } else {
@@ -98,8 +98,7 @@ template <typename Owner, auto Member, auto Setter = nullptr> struct property_mo
   static property_record make(string_name name, caors::memory_resource* resource) {
     static_assert(valid_property_binding<Owner, Member, Setter>());
     static constexpr auto ops = make_property_ops<Owner, Member, Setter>();
-    constexpr bool mutable_member =
-        std::is_member_object_pointer_v<decltype(Member)> && ops.borrow_mutable;
+    constexpr bool mutable_member = std::is_member_object_pointer_v<decltype(Member)> && ops.borrow;
     // 只用可常量初始化的真实对象计算偏移，不在登记时运行用户构造函数。
     if constexpr (std::is_member_object_pointer_v<decltype(Member)> &&
                   std::is_standard_layout_v<Owner> && std::is_aggregate_v<Owner> &&

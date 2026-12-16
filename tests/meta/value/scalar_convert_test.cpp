@@ -64,7 +64,7 @@ TEST_CASE("标量转换经过正式 setter，预检和只写位置均不读旧�
   auto target = location("write");
   CHECK(target.writable());
   CHECK_FALSE(target.readable());
-  CHECK_FALSE(target.const_borrowable());
+  CHECK_FALSE(target.borrowable_const());
   CHECK_FALSE(target.read());
   auto convert = [&](const meta::value_ref& slot, double n) {
     return meta::scalar_convert(slot, meta::make_any_ref(registry.resolve<double>(), n));

@@ -26,7 +26,7 @@ struct property_ops {
   type (*owner)(const registry*){};
   type (*value)(const registry*);
   const void* (*borrow_const)(const void* state, const void* object){};
-  void* (*borrow_mutable)(const void* state, void* object){};
+  void* (*borrow)(const void* state, void* object){};
   result<any> (*read)(const void* state, const void* object, type native,
                       caors::memory_resource*){};
   result<void> (*set_copy)(const void* state, void* object, const void* source){};
@@ -41,7 +41,7 @@ struct property_record final {
   const property_ops* ops{};
   std::size_t offset{};
   property_storage_kind kind = property_storage_kind::accessor;
-  bool mutable_borrow{};
+  bool allows_mutable_borrow{};
 
   property_record() = default;
   property_record(string_name field_name, const property_ops& operations,
@@ -49,14 +49,14 @@ struct property_record final {
                   caors::memory_resource* resource, std::size_t member_offset = 0,
                   const void* global = nullptr)
       : name(field_name), ops(&operations), offset(member_offset), kind(storage),
-        mutable_borrow(writable_borrow), global_(global),
+        allows_mutable_borrow(writable_borrow), global_(global),
         resource_(resource ? resource : &caors::default_resource()) {}
 
   bool valid() const noexcept { return name && ops && ops->value(nullptr); }
   [[nodiscard]] error enable_mutable_borrow() noexcept {
-    if (!ops || !ops->borrow_mutable || mutable_borrow)
+    if (!ops || !ops->borrow || allows_mutable_borrow)
       return registration_errc::invalid_field;
-    mutable_borrow = true;
+    allows_mutable_borrow = true;
     return {};
   }
 
@@ -71,7 +71,7 @@ struct property_record final {
   }
 
   bool writable() const noexcept {
-    return ops && (ops->set_copy || ops->set_move || mutable_borrow);
+    return ops && (ops->set_copy || ops->set_move || allows_mutable_borrow);
   }
   property_permissions permissions(type native) const noexcept;
   const void* borrow_const(const void* object) const {
@@ -79,9 +79,9 @@ struct property_record final {
                ? ops->borrow_const(global_, object)
                : nullptr;
   }
-  void* borrow_mutable(void* object) const {
-    return mutable_borrow && (object || kind == property_storage_kind::global)
-               ? ops->borrow_mutable(global_, object)
+  void* borrow(void* object) const {
+    return allows_mutable_borrow && (object || kind == property_storage_kind::global)
+               ? ops->borrow(global_, object)
                : nullptr;
   }
   result<any> read(const void* object, type native,

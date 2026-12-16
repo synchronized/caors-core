@@ -131,7 +131,7 @@ inline bool constructs_for_field(const plan_node& child, const meta::property_pe
   if (child.representation)
     return access.has_setter;
   if (!child.codec || !child.codec.can_construct() ||
-      ((!access.has_setter && access.mutable_borrow) && child.codec.can_restore_into()))
+      ((!access.has_setter && access.borrow) && child.codec.can_restore_into()))
     return false;
   return access.move_write || access.copy_write;
 }

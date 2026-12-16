@@ -10,10 +10,10 @@ namespace caors::meta::detail {
 
 /** @brief 沿一条原生继承关系调整地址，保留宿主的只读性。 */
 struct base_cast_ops {
-  const void* (*const_upcast)(const void*) noexcept = nullptr;
-  void* (*mutable_upcast)(void*) noexcept = nullptr;
+  const void* (*upcast_const)(const void*) noexcept = nullptr;
+  void* (*upcast)(void*) noexcept = nullptr;
 
-  [[nodiscard]] constexpr bool valid() const noexcept { return const_upcast && mutable_upcast; }
+  [[nodiscard]] constexpr bool valid() const noexcept { return upcast_const && upcast; }
 };
 
 /** @brief 为可公开、无歧义转换的原生基类生成只读和可写的转换入口。 */

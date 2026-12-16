@@ -40,11 +40,11 @@ TEST_CASE("基类声明必须提供有效身份和完整转换", "[meta][registr
   const auto cast = meta::detail::base_cast_ops_for<player, actor>();
   const base_record native{id, cast};
   REQUIRE(native.valid());
-  CHECK_FALSE(cast.const_upcast(nullptr));
-  CHECK_FALSE(cast.mutable_upcast(nullptr));
-  for (const auto& invalid : {base_record{}, base_record{id}, base_record{{}, cast},
-                              base_record{id, {cast.const_upcast, nullptr}},
-                              base_record{id, {nullptr, cast.mutable_upcast}}}) {
+  CHECK_FALSE(cast.upcast_const(nullptr));
+  CHECK_FALSE(cast.upcast(nullptr));
+  for (const auto& invalid :
+       {base_record{}, base_record{id}, base_record{{}, cast},
+        base_record{id, {cast.upcast_const, nullptr}}, base_record{id, {nullptr, cast.upcast}}}) {
     CHECK_FALSE(invalid.valid());
   }
 }

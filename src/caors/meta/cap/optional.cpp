@@ -18,10 +18,10 @@ template <typename Ref> struct optional_address {
     if (!data || !ops->has_value(data))
       return {};
     if constexpr (Write) {
-      auto* value = ops->mutable_value ? ops->mutable_value(host.data()) : nullptr;
+      auto* value = ops->value ? ops->value(host.data()) : nullptr;
       return meta::detail::any_ref_access::from_erased(element, value);
     } else {
-      return meta::detail::any_ref_access::from_erased(element, ops->value(data));
+      return meta::detail::any_ref_access::from_erased(element, ops->value_const(data));
     }
   }
 };

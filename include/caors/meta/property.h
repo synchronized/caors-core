@@ -19,8 +19,10 @@ namespace caors::meta {
 /** @brief 类型级权限；具体位置还受宿主只读性约束。 */
 struct property_permissions {
   bool readable{};
-  bool const_borrow{};
-  bool mutable_borrow{};
+  /** @brief 是否允许只读借用。 */
+  bool borrow_const{};
+  /** @brief 是否允许可写借用，独立于赋值权限。 */
+  bool borrow{};
   bool copy_write{};
   bool move_write{};
   bool has_setter{};

@@ -17,10 +17,11 @@ template <typename Ref> struct variant_address {
     if (!host.valid() || ops->index(host.data()) != index)
       return {};
     if constexpr (Write) {
-      auto* value = ops->mutable_value ? ops->mutable_value(host.data(), index) : nullptr;
+      auto* value = ops->value ? ops->value(host.data(), index) : nullptr;
       return meta::detail::any_ref_access::from_erased(element, value);
     } else {
-      return meta::detail::any_ref_access::from_erased(element, ops->value(host.data(), index));
+      return meta::detail::any_ref_access::from_erased(element,
+                                                       ops->value_const(host.data(), index));
     }
   }
 };

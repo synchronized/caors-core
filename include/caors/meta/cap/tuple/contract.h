@@ -11,8 +11,8 @@ namespace caors::meta::cap {
 /** @brief 单个固定位置的原生类型和地址访问。只读位置可以省略可写回调。 */
 struct tuple_element_ops {
   meta::type (*type)(const meta::type&) noexcept {};
-  const void* (*element)(const void*) noexcept {};
-  void* (*mutable_element)(void*) noexcept {};
+  const void* (*element_const)(const void*) noexcept {};
+  void* (*element)(void*) noexcept {};
 };
 /** @brief 按下标排列的固定操作表，元素描述的存储须活过绑定。空表代表零元组。 */
 struct tuple_ops {
@@ -31,7 +31,7 @@ struct tuple {
   template <access A> using view_type = tuple_view<A>;
   static bool validate(const binding<tuple>& b) noexcept {
     for (const auto& slot : b.ops.elements)
-      if (!slot.type || !slot.element)
+      if (!slot.type || !slot.element_const)
         return false;
     return true;
   }

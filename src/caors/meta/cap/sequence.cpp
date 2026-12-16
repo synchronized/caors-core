@@ -29,12 +29,11 @@ template <typename Ref> struct indexed_address {
     if (!at)
       return {};
     if constexpr (Write) {
-      auto* value =
-          sequence->mutable_element ? sequence->mutable_element(host.data(), *at) : nullptr;
+      auto* value = sequence->element ? sequence->element(host.data(), *at) : nullptr;
       return meta::detail::any_ref_access::from_erased(element, value);
     } else {
       return meta::detail::any_ref_access::from_erased(element,
-                                                       sequence->element(host.data(), *at));
+                                                       sequence->element_const(host.data(), *at));
     }
   }
 };
@@ -51,7 +50,7 @@ template <typename Ref> struct proxy_location {
             false};
   }
   const_any_ref borrow_const() const { return {}; }
-  any_ref borrow_mutable() const { return {}; }
+  any_ref borrow() const { return {}; }
   bool aliases_owner(const any& owner) const {
     return meta::detail::contains_host(owner, address.host.data());
   }

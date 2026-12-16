@@ -35,7 +35,7 @@ template <typename Ref> struct direct_location {
   }
   bool aliases_owner(const any& owner) const { return contains_host(owner, target.data()); }
   const_any_ref borrow_const() const { return target; }
-  any_ref borrow_mutable() const { return target; }
+  any_ref borrow() const { return target; }
   result<any> read(caors::memory_resource* r) const {
     return any::copy_from_raw(target.get_type(), target.data(), r);
   }
@@ -60,7 +60,7 @@ template <typename Address> struct located_element {
     return direct_location<const_any_ref>{address.template current<false>()}.access();
   }
   const_any_ref borrow_const() const { return address.template current<false>(); }
-  any_ref borrow_mutable() const { return address.template current<true>(); }
+  any_ref borrow() const { return address.template current<true>(); }
   bool aliases_owner(const any& owner) const {
     return contains_host(owner, address.host.data()) ||
            owner.data() == address.template current<false>().data();

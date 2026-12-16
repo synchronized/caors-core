@@ -18,11 +18,11 @@ template <typename Ref> struct mapped_address {
     if (!host.valid())
       return {};
     if constexpr (Write) {
-      auto* value = ops->find_mutable ? ops->find_mutable(host.data(), key.ref().data()) : nullptr;
+      auto* value = ops->find ? ops->find(host.data(), key.ref().data()) : nullptr;
       return meta::detail::any_ref_access::from_erased(element, value);
     } else {
-      return meta::detail::any_ref_access::from_erased(element,
-                                                       ops->find(host.data(), key.ref().data()));
+      return meta::detail::any_ref_access::from_erased(
+          element, ops->find_const(host.data(), key.ref().data()));
     }
   }
 };

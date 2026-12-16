@@ -18,13 +18,13 @@ struct model<optional, Traits> {
   static binding<optional> make() {
     optional_ops ops{};
     ops.has_value = [](const void* p) { return Traits::has_value(*static_cast<const host*>(p)); };
-    ops.value = [](const void* p) -> const void* {
+    ops.value_const = [](const void* p) -> const void* {
       return Traits::value(*static_cast<const host*>(p));
     };
     if constexpr (requires(host& h) {
                     { Traits::value(h) } -> detail::writable_element_pointer<element>;
                   })
-      ops.mutable_value = [](void* p) -> void* { return Traits::value(*static_cast<host*>(p)); };
+      ops.value = [](void* p) -> void* { return Traits::value(*static_cast<host*>(p)); };
     if constexpr (requires(host& h) { Traits::reset(h); })
       ops.reset = [](void* p) { return Traits::reset(*static_cast<host*>(p)); };
     if constexpr ((std::is_move_constructible_v<element> ||

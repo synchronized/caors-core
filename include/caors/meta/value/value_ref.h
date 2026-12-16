@@ -14,8 +14,10 @@ namespace caors::meta {
 struct location_access {
   bool available = false;
   bool readable = false;
-  bool const_borrow = false;
-  bool mutable_borrow = false;
+  /** @brief 是否允许只读借用。 */
+  bool borrow_const = false;
+  /** @brief 是否允许可写借用，独立于赋值权限。 */
+  bool borrow = false;
   bool copy_write = false;
   bool move_write = false;
 };
@@ -25,7 +27,7 @@ struct value_path_access;
 struct location_ops {
   location_access (*access)(const void*);
   const_any_ref (*borrow_const)(const void*);
-  any_ref (*borrow_mutable)(const void*);
+  any_ref (*borrow)(const void*);
   bool (*aliases_owner)(const void*, const any&);
   result<any> (*read)(const void*, caors::memory_resource*);
   result<void> (*write_copy)(const void*, const const_any_ref&);
@@ -41,7 +43,7 @@ public:
   /** @brief 创建直接位置。源引用的只读性始终生效。 */
   [[nodiscard]] static CAORS_API basic_value_ref direct(host_ref object);
   /** @brief 拥有自定义定位模型。模型在每次操作时定位对象，宿主和资源须活过句柄。
-   * 只读模型提供 access、borrow_const、read。可写模型另提供 borrow_mutable、write_copy 和
+   * 只读模型提供 access、borrow_const、read。可写模型另提供 borrow、write_copy 和
    * write_move。 若候选可能拥有宿主，模型须提供 aliases_owner(any) 检查。写入模型只修改对象，
    * 句柄负责在成功后消费候选。
    */
@@ -59,9 +61,7 @@ public:
         return static_cast<const Model*>(p)->read(r);
       };
       if constexpr (Mutable) {
-        table.borrow_mutable = [](const void* p) {
-          return static_cast<const Model*>(p)->borrow_mutable();
-        };
+        table.borrow = [](const void* p) { return static_cast<const Model*>(p)->borrow(); };
         table.aliases_owner = [](const void* p, const any& owner) {
           if constexpr (requires(const Model& m) { m.aliases_owner(owner); })
             return static_cast<const Model*>(p)->aliases_owner(owner);
@@ -94,13 +94,15 @@ public:
     auto a = access();
     return a.available && a.readable;
   }
-  [[nodiscard]] bool const_borrowable() const {
+  /** @brief 当前位置是否允许只读借用。 */
+  [[nodiscard]] bool borrowable_const() const {
     auto a = access();
-    return a.available && a.const_borrow;
+    return a.available && a.borrow_const;
   }
+  /** @brief 当前位置是否允许可写借用。 */
   [[nodiscard]] bool borrowable() const {
     auto a = access();
-    return Mutable && a.available && a.mutable_borrow;
+    return Mutable && a.available && a.borrow;
   }
   [[nodiscard]] bool writable() const {
     auto a = access();
@@ -109,17 +111,18 @@ public:
 
   /** @brief 返回真实对象的只读借用。宿主销毁或位置变化后借用失效。 */
   [[nodiscard]] const_any_ref try_borrow_const() const {
-    if (!const_borrowable())
+    if (!borrowable_const())
       return {};
     auto ref = ops_->borrow_const(storage_.data());
     return type_.same_context_type(ref.get_type()) ? ref : const_any_ref{};
   }
+  /** @brief 请求可写借用，权限不足或位置失效时返回空引用。 */
   [[nodiscard]] any_ref try_borrow() const
     requires Mutable
   {
     if (!borrowable())
       return {};
-    auto ref = ops_->borrow_mutable(storage_.data());
+    auto ref = ops_->borrow(storage_.data());
     return ref.data() && type_.same_context_type(ref.get_type()) ? ref : any_ref{};
   }
   /** @brief 返回拥有的值。原生 getter 的异常原样传播。 */

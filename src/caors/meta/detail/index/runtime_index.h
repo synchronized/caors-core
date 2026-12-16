@@ -51,9 +51,9 @@ public:
   template <typename T> T* upcast(const member_path& path, T* address) const {
     for (const auto& edge : std::span{member_casts}.subspan(path.path_start, path.depth)) {
       if constexpr (std::is_const_v<T>)
-        address = edge.const_upcast(address);
+        address = edge.upcast_const(address);
       else
-        address = edge.mutable_upcast(address);
+        address = edge.upcast(address);
       if (!address)
         break;
     }

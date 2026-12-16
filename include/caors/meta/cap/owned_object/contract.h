@@ -12,8 +12,8 @@ namespace caors::meta::cap {
 /** @brief 借用完整对象、查询实际类型和移交独占句柄的操作表。 */
 struct owned_object_ops {
   caors::type_id (*dynamic_id)(const void*) noexcept = nullptr;
-  const void* (*address)(const void*) noexcept = nullptr;
-  void* (*mutable_address)(void*) noexcept = nullptr;
+  const void* (*address_const)(const void*) noexcept = nullptr;
+  void* (*address)(void*) noexcept = nullptr;
   void (*reset)(void*) noexcept = nullptr;
   void (*install)(void*, void*) noexcept = nullptr;
 };
@@ -51,7 +51,7 @@ struct owned_object {
   using facade_type = owned_object_facade;
   template <access A> using view_type = owned_object_view<A>;
   static bool validate(const binding<owned_object>& b) noexcept {
-    return b.ops.dynamic_id && b.ops.address && b.data.base_type && b.data.candidate_key;
+    return b.ops.dynamic_id && b.ops.address_const && b.data.base_type && b.data.candidate_key;
   }
 };
 } // namespace caors::meta::cap

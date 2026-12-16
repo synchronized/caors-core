@@ -14,8 +14,20 @@ TEST_CASE("可写 optional 中的只读元素不提供可写借用", "[meta][opt
   std::optional<const int> value{42};
   using traits = cap::optional_traits<decltype(value)>;
   const auto binding = cap::model<cap::optional, traits>::make();
+  CHECK(binding.ops.value_const(&value) == &*value);
+  CHECK(binding.ops.value == nullptr);
+}
+
+TEST_CASE("optional 只读和可写入口分别接受对应宿主", "[meta][optional]") {
+  namespace cap = caors::meta::cap;
+  std::optional<int> value{42};
+  using traits = cap::optional_traits<decltype(value)>;
+  const auto binding = cap::model<cap::optional, traits>::make();
+  const auto& readonly = value;
+  REQUIRE(binding.ops.value_const);
+  REQUIRE(binding.ops.value);
+  CHECK(binding.ops.value_const(&readonly) == &*value);
   CHECK(binding.ops.value(&value) == &*value);
-  CHECK(binding.ops.mutable_value == nullptr);
 }
 
 TEST_CASE("只有可空值协议宿主提供 optional 视图", "[meta]") {

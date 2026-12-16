@@ -40,13 +40,13 @@ struct model<associative, Traits> {
       ops.erase = [](void* p, const void* k) {
         return Traits::erase(*static_cast<C*>(p), *static_cast<const key*>(k));
       };
-    ops.find = [](const void* p, const void* k) -> const void* {
+    ops.find_const = [](const void* p, const void* k) -> const void* {
       return Traits::find(*static_cast<const C*>(p), *static_cast<const key*>(k));
     };
     if constexpr (requires(C& c, const key& k) {
                     { Traits::find(c, k) } -> detail::writable_element_pointer<mapped>;
                   })
-      ops.find_mutable = [](void* p, const void* k) -> void* {
+      ops.find = [](void* p, const void* k) -> void* {
         return Traits::find(*static_cast<C*>(p), *static_cast<const key*>(k));
       };
     if constexpr ((std::is_move_constructible_v<mapped> ||

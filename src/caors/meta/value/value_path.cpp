@@ -102,7 +102,7 @@ result<location<A>> descend(const registry_ref& registry,
       else if (!current.writable())
         return unexpected{error{registration_errc::invalid_field}};
     } else {
-      borrow = current.const_borrowable();
+      borrow = current.borrowable_const();
       if (borrow)
         host = current.try_borrow_const();
     }

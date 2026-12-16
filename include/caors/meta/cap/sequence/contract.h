@@ -23,11 +23,11 @@ struct sequence_bulk_ops {
 struct sequence_ops {
   bool operator==(const sequence_ops&) const = default;
   using size_fn = std::size_t (*)(const void*) noexcept;
-  using const_element_fn = const void* (*)(const void*, std::size_t) noexcept;
-  using mutable_element_fn = void* (*)(void*, std::size_t) noexcept;
+  using element_const_fn = const void* (*)(const void*, std::size_t) noexcept;
+  using element_fn = void* (*)(void*, std::size_t) noexcept;
   size_fn size = nullptr;
-  const_element_fn element = nullptr;
-  mutable_element_fn mutable_element = nullptr;
+  element_const_fn element_const = nullptr;
+  element_fn element = nullptr;
   using element_visitor = void (*)(void*, const void*);
   /** @brief 同步读取无地址的代理值。下标有效时调用一次 visitor，传入的地址仅在回调期间有效。 */
   bool (*read_proxy)(const void*, std::size_t, void*, element_visitor) = nullptr;
@@ -42,7 +42,7 @@ struct sequence_ops {
   bool (*move)(void*, std::size_t, std::size_t) = nullptr;
 
   [[nodiscard]] bool valid() const noexcept {
-    return size && (element ? !read_proxy && !write_proxy : read_proxy && !mutable_element);
+    return size && (element_const ? !read_proxy && !write_proxy : read_proxy && !element);
   }
 };
 

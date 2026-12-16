@@ -99,7 +99,7 @@ status qualify(const plan_set_data& plans, std::size_t index, caors::vector<unsi
     return failure(errc::unsupported);
   if (node.owner) {
     const bool capture = operation == plan_operation::capture;
-    if (!capture && (!node.owner->reset || !node.owner->install || !node.owner->mutable_address ||
+    if (!capture && (!node.owner->reset || !node.owner->install || !node.owner->address ||
                      !can_construct(node)))
       return failure(errc::unsupported);
     for (const auto& c : node.candidates) {
@@ -167,7 +167,7 @@ status qualify(const plan_set_data& plans, std::size_t index, caors::vector<unsi
         const auto* element = plans.nodes[node.element_node].native_ops;
         const bool assignable = element && (element->copy_assign || element->move_assign);
         if (node.sequence->data.fixed_extent == meta::cap::dynamic_sequence_size ||
-            !(ops.write_proxy || (ops.mutable_element && assignable)))
+            !(ops.write_proxy || (ops.element && assignable)))
           return failure(errc::unsupported);
       }
     }
@@ -180,14 +180,14 @@ status qualify(const plan_set_data& plans, std::size_t index, caors::vector<unsi
     auto child_operation = plan_operation::restore_into;
     const auto& access = field.access;
     if (operation == plan_operation::capture) {
-      if (!access.readable && !access.const_borrow)
+      if (!access.readable && !access.borrow_const)
         return at_field(plan_error{errc::unsupported}, field.name);
       child_operation = plan_operation::capture;
     } else if (construct && field.constructor_argument) {
       child_operation = plan_operation::construct;
     } else if (detail::constructs_for_field(child, field.access)) {
       child_operation = plan_operation::construct;
-    } else if (access.has_setter || !access.mutable_borrow) {
+    } else if (access.has_setter || !access.borrow) {
       if ((!access.copy_write && !access.move_write) || !storage ||
           (child.complete_value() ? !can_construct(child) : !access.readable))
         return at_field(plan_error{errc::unsupported}, field.name);
@@ -666,8 +666,8 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     const auto& actual = plans.nodes[candidate->child].native;
     if (node.owner->dynamic_id(owner.data()) != actual.id())
       return failure(errc::invalid_type);
-    auto object = meta::detail::any_ref_access::from_erased(
-        actual, node.owner->mutable_address(owner.data()));
+    auto object =
+        meta::detail::any_ref_access::from_erased(actual, node.owner->address(owner.data()));
     auto written = restore(plans, candidate->child, object, *input.content(), options);
     if (!written)
       return written;

@@ -146,7 +146,7 @@ TEST_CASE("可写 span 对象的只读元素保持可读并拒绝写入", "[meta
   REQUIRE(sequence);
   auto slot = sequence->at(0);
   REQUIRE(slot.available());
-  REQUIRE(slot.const_borrowable());
+  REQUIRE(slot.borrowable_const());
   REQUIRE(slot.readable());
   CHECK_FALSE(slot.writable());
   CHECK_FALSE(slot.borrowable());

@@ -54,7 +54,7 @@ struct model<tuple, Traits> {
   template <std::size_t I> static constexpr tuple_element_ops slot() {
     tuple_element_ops ops{};
     ops.type = &detail::related_type<typename Traits::template element_type<I>>;
-    ops.element = [](const void* p) noexcept -> const void* {
+    ops.element_const = [](const void* p) noexcept -> const void* {
       return Traits::template element<I>(*static_cast<const host*>(p));
     };
     if constexpr (requires(host& h) {
@@ -63,7 +63,7 @@ struct model<tuple, Traits> {
                     }
                     -> detail::writable_element_pointer<typename Traits::template element_type<I>>;
                   })
-      ops.mutable_element = [](void* p) noexcept -> void* {
+      ops.element = [](void* p) noexcept -> void* {
         return Traits::template element<I>(*static_cast<host*>(p));
       };
     return ops;

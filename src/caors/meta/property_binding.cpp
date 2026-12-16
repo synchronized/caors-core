@@ -20,8 +20,8 @@ template <typename Ref> struct property_location {
     const bool mut = object.writable();
     return {true,
             permissions.readable,
-            permissions.const_borrow,
-            mut && permissions.mutable_borrow,
+            permissions.borrow_const,
+            mut && permissions.borrow,
             mut && permissions.copy_write,
             mut && permissions.move_write};
   }
@@ -35,8 +35,8 @@ template <typename Ref> struct property_location {
   const_any_ref borrow_const() const {
     return detail::any_ref_access::from_erased(native, record->borrow_const(object.data()));
   }
-  any_ref borrow_mutable() const {
-    return detail::any_ref_access::from_erased(native, record->borrow_mutable(object.data()));
+  any_ref borrow() const {
+    return detail::any_ref_access::from_erased(native, record->borrow(object.data()));
   }
   result<any> read(caors::memory_resource* r) const {
     return record->read(object.data(), native, r);

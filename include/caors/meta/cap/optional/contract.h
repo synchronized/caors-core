@@ -10,8 +10,8 @@ namespace caors::meta::cap {
 /** @brief 可空值的运行期访问表。指针借用只在当前元素寿命内有效。 */
 struct optional_ops {
   bool (*has_value)(const void*) = nullptr;
-  const void* (*value)(const void*) = nullptr;
-  void* (*mutable_value)(void*) = nullptr;
+  const void* (*value_const)(const void*) = nullptr;
+  void* (*value)(void*) = nullptr;
   bool (*emplace)(void*, void*) = nullptr;
   bool (*reset)(void*) = nullptr;
 };
@@ -30,7 +30,7 @@ struct optional {
   using facade_type = optional_facade;
   template <access A> using view_type = optional_view<A>;
   static bool validate(const binding<optional>& b) noexcept {
-    return b.ops.has_value && b.ops.value && b.data.value_type;
+    return b.ops.has_value && b.ops.value_const && b.data.value_type;
   }
 };
 } // namespace caors::meta::cap

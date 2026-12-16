@@ -33,8 +33,8 @@ TEST_CASE("只读序列重载不会为可写宿主生成写入入口", "[meta]")
   namespace cap = caors::meta::cap;
   const auto ops = cap::model<cap::sequence, read_only_sequence_traits>::make_ops();
   read_only_sequence_traits::value_type values{42};
-  CHECK(ops.element(&values, 0) == values.data());
-  CHECK(ops.mutable_element == nullptr);
+  CHECK(ops.element_const(&values, 0) == values.data());
+  CHECK(ops.element == nullptr);
 }
 
 struct move_only_sequence : custom_sequence<int> {
@@ -405,11 +405,11 @@ TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][c
   binding.ops.erase = nullptr;
   binding.ops.move = nullptr;
   binding.ops.size = [](const void*) noexcept -> std::size_t { return 1; };
-  binding.ops.element = [](const void* p, std::size_t i) noexcept -> const void* {
+  binding.ops.element_const = [](const void* p, std::size_t i) noexcept -> const void* {
     const auto& values = *static_cast<const native*>(p);
     return i == 0 && !values.empty() ? &values.back() : nullptr;
   };
-  binding.ops.mutable_element = nullptr;
+  binding.ops.element = nullptr;
   constexpr auto id = caors::guid::literal("65993271-36be-4bcf-991d-6078c3aca623");
   caors::meta::registry_builder builder;
   REQUIRE(builder.type<native>(caors::stable_type_id{id})
@@ -544,7 +544,7 @@ TEST_CASE("身份批量替换同时校验位置和 GUID 绑定", "[meta][capabil
   auto identity = *caors::meta::cap::detail::selected_binding<cap::sequence_identity>(type);
   REQUIRE(identity.data.select_replace);
   REQUIRE(identity.data.select_replace(sequence, identity));
-  SECTION("位置操作被覆盖") { sequence.ops.mutable_element = nullptr; }
+  SECTION("位置操作被覆盖") { sequence.ops.element = nullptr; }
   SECTION("身份操作被覆盖") { identity.ops.insert = nullptr; }
   CHECK_FALSE(identity.data.select_replace(sequence, identity));
 }

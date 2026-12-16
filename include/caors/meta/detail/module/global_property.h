@@ -21,14 +21,13 @@ property_record make_global_property_record(string_name name, Property* pointer,
     table.convert = &convert_property<V>;
     table.borrow_const = [](const void* state, const void*) -> const void* { return state; };
     if constexpr (!std::is_const_v<Property>)
-      table.borrow_mutable = [](const void* state, void*) -> void* {
+      table.borrow = [](const void* state, void*) -> void* {
         // 仅为非 const 全局变量安装此入口。
         return const_cast<void*>(state);
       };
     return table;
   }();
-  return {name, ops,    property_storage_kind::global, ops.borrow_mutable != nullptr, resource,
-          0,    pointer};
+  return {name, ops, property_storage_kind::global, ops.borrow != nullptr, resource, 0, pointer};
 }
 
 } // namespace caors::meta::detail

@@ -129,7 +129,7 @@ any_ref property::get_ref(const any_ref& object) const {
   auto* address = detail::member_address(owner_, object, path_);
   if (!address || !valid())
     return {};
-  return detail::any_ref_access::from_erased(get_type(), property_->borrow_mutable(address));
+  return detail::any_ref_access::from_erased(get_type(), property_->borrow(address));
 }
 
 const_any_ref property::get_ref(const const_any_ref& object) const {
@@ -152,13 +152,13 @@ const_any_ref property::get_ref_unchecked(const void* object) const {
 
 any_ref property::get_ref_unchecked(void* object) const {
   const auto native = get_type();
-  if (!native || !property_->mutable_borrow)
+  if (!native || !property_->allows_mutable_borrow)
     return {};
   if (property_->kind == detail::property_storage_kind::member && object) {
     auto* address = static_cast<unsigned char*>(object) + property_->offset;
     return detail::any_ref_access::from_erased(native, address);
   }
-  return detail::any_ref_access::from_erased(native, property_->borrow_mutable(object));
+  return detail::any_ref_access::from_erased(native, property_->borrow(object));
 }
 
 const_any_ref property::get_ref() const {

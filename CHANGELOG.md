@@ -9,6 +9,23 @@
 
 ## Unreleased
 
+Meta 的成对访问入口有源码不兼容变化。自定义能力绑定请按下表迁移。**旧的无后缀只读回调现已改名，可写回调沿用无后缀名称**，请同时检查读取和写入调用点。容器 Traits 的同名重载保持不变。
+
+| 接口 | 原只读 / 可写 | 新只读 / 可写 |
+|---|---|---|
+| sequence、tuple 操作表 | `element` / `mutable_element` | `element_const` / `element` |
+| optional、variant 操作表 | `value` / `mutable_value` | `value_const` / `value` |
+| associative 操作表 | `find` / `find_mutable` | `find_const` / `find` |
+| owned_object 操作表 | `address` / `mutable_address` | `address_const` / `address` |
+| proxy 成员调用槽 | `const_call` / `mutable_call` | `call_const` / `call` |
+| 自定义位置模型 | `borrow_const()` / `borrow_mutable()` | `borrow_const()` / `borrow()` |
+| 属性和位置权限 | `const_borrow` / `mutable_borrow` | `borrow_const` / `borrow` |
+| 位置权限查询 | `const_borrowable()` / `borrowable()` | `borrowable_const()` / `borrowable()` |
+
+顺序容器回调类型 `const_element_fn`、`mutable_element_fn` 改为 `element_const_fn`、`element_fn`。
+proxy 成员调用槽的 `const_function_type`、`mutable_function_type` 改为 `call_const_fn`、`call_fn`。
+详见[读写访问命名](docs/design/naming.md#meta-读写访问命名)。
+
 - Meta 删除仅按 ID 登记基类的 `.base(type_id)`。原生继承请将 `.base(type_id_of<Actor>())` 改为
   `.base<Actor>()`，确保登记时生成只读和可写的向上转换。
 

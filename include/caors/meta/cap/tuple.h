@@ -45,10 +45,10 @@ public:
     const auto& slot = this->binding_->ops.elements[index];
     const auto type = slot.type(this->get_type());
     if constexpr (A == cap::access::read_write) {
-      auto* value = slot.mutable_element ? slot.mutable_element(this->host_.data()) : nullptr;
+      auto* value = slot.element ? slot.element(this->host_.data()) : nullptr;
       return meta::detail::any_ref_access::from_erased(type, value);
     } else
-      return meta::detail::any_ref_access::from_erased(type, slot.element(this->data()));
+      return meta::detail::any_ref_access::from_erased(type, slot.element_const(this->data()));
   }
   [[nodiscard]] tuple_view<cap::access::read_only> as_const() const noexcept {
     return {this->host_, this->binding_};

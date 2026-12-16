@@ -344,7 +344,7 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   const auto field = type.find_property("value", inherited);
   REQUIRE(field.get_owner_type().same_context_type(registry.resolve<root>()));
   REQUIRE(field.permissions());
-  CHECK(field.permissions()->mutable_borrow);
+  CHECK(field.permissions()->borrow);
   CHECK(field.bind(host).try_borrow().data() == &object.value);
   leaf second{};
   const auto second_host = meta::make_any_ref(type, second);
