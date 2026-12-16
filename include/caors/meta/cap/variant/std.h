@@ -46,15 +46,10 @@ template <typename... Types> struct variant_traits<std::variant<Types...>> {
   }
 
   template <std::size_t Index>
-  [[nodiscard]] static alternative_type<Index>*
-  alternative(std::variant<Types...>& value) noexcept {
-    using raw_alternative_type = std::variant_alternative_t<Index, std::variant<Types...>>;
-    if constexpr (std::is_const_v<raw_alternative_type>) {
-      (void)value;
-      return nullptr;
-    } else {
-      return std::get_if<Index>(&value);
-    }
+  [[nodiscard]] static alternative_type<Index>* alternative(std::variant<Types...>& value) noexcept
+    requires(!std::is_const_v<std::variant_alternative_t<Index, std::variant<Types...>>>)
+  {
+    return std::get_if<Index>(&value);
   }
 };
 

@@ -9,7 +9,6 @@
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/detail/type/resolve_native_type.h"
 
-#include <concepts>
 #include <cstddef>
 #include <memory>
 #include <type_traits>
@@ -70,7 +69,9 @@ struct model<sequence, Traits> {
     } else {
       result.element = &element;
       if constexpr (requires(type& c) {
-                      { Traits::element(c, std::size_t{}) } -> std::same_as<element_type*>;
+                      {
+                        Traits::element(c, std::size_t{})
+                      } -> detail::writable_element_pointer<element_type>;
                     })
         result.mutable_element = &mutable_element;
     }

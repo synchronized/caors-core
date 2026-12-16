@@ -3,10 +3,17 @@
 
 #pragma once
 
+#include <concepts>
+#include <type_traits>
+
 namespace caors::meta::cap {
 /** @brief 按 Contract 偏特化，将强类型 Traits 装配为 binding。 */
 template <typename Contract, typename Traits> struct model;
 namespace detail {
+// 只读重载也能接受可写宿主，只有精确返回可写元素地址才能装配写入入口。
+template <typename Pointer, typename Element>
+concept writable_element_pointer = std::same_as<Pointer, std::remove_cv_t<Element>*>;
+
 template <typename Contract, typename Traits> const auto& intrinsic_binding() {
   static const auto binding = model<Contract, Traits>::make();
   return binding;

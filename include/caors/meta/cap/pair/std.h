@@ -25,26 +25,20 @@ template <typename First, typename Second> struct pair_traits<std::pair<First, S
     return std::addressof(values.first);
   }
 
-  [[nodiscard]] static first_type* first(std::pair<First, Second>& values) noexcept {
-    if constexpr (std::is_const_v<std::remove_reference_t<First>>) {
-      (void)values;
-      return nullptr;
-    } else {
-      return std::addressof(values.first);
-    }
+  [[nodiscard]] static first_type* first(std::pair<First, Second>& values) noexcept
+    requires(!std::is_const_v<std::remove_reference_t<First>>)
+  {
+    return std::addressof(values.first);
   }
 
   [[nodiscard]] static const second_type* second(const std::pair<First, Second>& values) noexcept {
     return std::addressof(values.second);
   }
 
-  [[nodiscard]] static second_type* second(std::pair<First, Second>& values) noexcept {
-    if constexpr (std::is_const_v<std::remove_reference_t<Second>>) {
-      (void)values;
-      return nullptr;
-    } else {
-      return std::addressof(values.second);
-    }
+  [[nodiscard]] static second_type* second(std::pair<First, Second>& values) noexcept
+    requires(!std::is_const_v<std::remove_reference_t<Second>>)
+  {
+    return std::addressof(values.second);
   }
 };
 

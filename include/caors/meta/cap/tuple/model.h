@@ -10,7 +10,6 @@
 #include "caors/meta/cap/tuple/traits.h"
 
 #include <array>
-#include <concepts>
 #include <utility>
 
 namespace caors::meta::cap {
@@ -61,7 +60,8 @@ struct model<tuple, Traits> {
     if constexpr (requires(host& h) {
                     {
                       Traits::template element<I>(h)
-                    } -> std::same_as<typename Traits::template element_type<I>*>;
+                    }
+                    -> detail::writable_element_pointer<typename Traits::template element_type<I>>;
                   })
       ops.mutable_element = [](void* p) noexcept -> void* {
         return Traits::template element<I>(*static_cast<host*>(p));

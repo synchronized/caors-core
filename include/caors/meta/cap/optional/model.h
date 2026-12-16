@@ -8,8 +8,6 @@
 #include "caors/meta/cap/optional/contract.h"
 #include "caors/meta/detail/type/native_ops_model.h"
 
-#include <concepts>
-
 namespace caors::meta::cap {
 /** @brief 将可空对象的强类型操作装配成不可变绑定。 */
 template <typename Traits>
@@ -24,7 +22,7 @@ struct model<optional, Traits> {
       return Traits::value(*static_cast<const host*>(p));
     };
     if constexpr (requires(host& h) {
-                    { Traits::value(h) } -> std::same_as<element*>;
+                    { Traits::value(h) } -> detail::writable_element_pointer<element>;
                   })
       ops.mutable_value = [](void* p) -> void* { return Traits::value(*static_cast<host*>(p)); };
     if constexpr (requires(host& h) { Traits::reset(h); })
