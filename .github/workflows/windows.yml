@@ -108,7 +108,7 @@ jobs:
           $env:PATH = (Resolve-Path build/windows-msvc-release/src).Path + ';' + $env:PATH
           & build/windows-msvc-release/benchmarks/caors_benchmarks.exe 1 > build/ctrack-smoke.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --preset windows-msvc-release -DCAORS_DEPENDENCY_OFFLINE=ON
+          cmake --preset windows-msvc-release -DCAORS_BUILD_OFFLINE=ON
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: 上传通用基准 smoke 日志

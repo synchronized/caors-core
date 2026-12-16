@@ -113,8 +113,8 @@ def verify(args):
     shared = args.linkage == "SHARED"
     run("cmake", "-S", source, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
         "-DCAORS_LIBRARY_TYPE=" + args.linkage, "-DCAORS_BUILD_TESTING=OFF",
-        "-DCAORS_BUILD_EXAMPLES=OFF", "-DCAORS_DEPENDENCY_OFFLINE=ON",
-        "-DCAORS_DEPENDENCY_SOURCE_CACHE_DIR:PATH=" + (root / "cache").as_posix())
+        "-DCAORS_BUILD_EXAMPLES=OFF", "-DCAORS_BUILD_OFFLINE=ON",
+        "-DCAORS_BUILD_CACHE_DIR:PATH=" + (root / "cache").as_posix())
     compiler, = (build / "CMakeFiles").glob("*/CMakeCXXCompiler.cmake")
     require(setting(compiler, "CMAKE_CXX_COMPILER_ID") == "MSVC", "当前验证仅覆盖 MSVC")
     run("cmake", "--build", build)

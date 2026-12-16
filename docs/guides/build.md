@@ -281,7 +281,7 @@ consumer 覆盖基础 API 与序列化、Execution、Async 协程、共享宿主
 
 ### 单独使用 CaorsBuild
 
-[caors-build](https://github.com/synchronized/caors-build/tree/e7295ee58d8e452f765204504f71fd8eba404bbc) 独立发布构建工具。其版本独立于运行库。
+[caors-build](https://github.com/synchronized/caors-build/tree/4844cc7c6863d0cfac948580cfbafc36be7fcdc3) 独立发布构建工具。其版本独立于运行库。
 可单独配置该工程并执行安装，或从已配置的 CAORS 构建目录运行
 `cmake --install build/windows-msvc-debug --component CaorsBuild --prefix build/tools`。
 用安装前缀配置消费者的 `CMAKE_PREFIX_PATH`。原先按运行库版本执行 EXACT 查找的宿主需改用工具自己的版本范围。

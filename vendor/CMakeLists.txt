@@ -1,27 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
-set(CAORS_DEPENDENCY_SOURCE_CACHE_DIR "${CAORS_ROOT_DIR}/vendor/cache" CACHE PATH
-    "第三方归档及只读源码缓存，不包含编译产物")
-option(CAORS_DEPENDENCY_OFFLINE "依赖只使用已有缓存，不访问网络" OFF)
-set(CAORS_DEPENDENCY_LOCK_TIMEOUT "300" CACHE STRING "等待单项依赖缓存锁的秒数")
-
-# 只有项目适配层读取本仓库选项。公共缓存函数也可由纯 CMake 工程独立调用。
-function(caors_prepare_source_cache package key output)
-  get_filename_component(root "${CAORS_DEPENDENCY_SOURCE_CACHE_DIR}" ABSOLUTE
-                         BASE_DIR "${CAORS_ROOT_DIR}")
-  # 保留工程显式禁网的约束，其他选项作为没有全局策略时的默认值。
-  if(CAORS_DEPENDENCY_OFFLINE)
-    set(_caors_vendor_OFFLINE ON)
-  endif()
-  _caors_cache_policy(_caors_vendor "${root}" OFF "${CAORS_DEPENDENCY_LOCK_TIMEOUT}")
-  string(TOLOWER "${package}" cache_name)
-  caors_cache_source(prepared NAME "${package}" CACHE_NAME "${cache_name}"
-    ROOT "${_caors_vendor_ROOT}" OFFLINE "${_caors_vendor_OFFLINE}" TIMEOUT "${_caors_vendor_TIMEOUT}"
-    MARKER "${CAORS_${key}_MARKER}")
-  set(${output} "${prepared}" PARENT_SCOPE)
-endfunction()
-
 add_library(caors_glm INTERFACE)
 target_compile_definitions(caors_glm INTERFACE GLM_FORCE_DEPTH_ZERO_TO_ONE)
 if(TARGET glm::glm-header-only OR TARGET glm::glm)
@@ -34,7 +13,7 @@ if(TARGET glm::glm-header-only OR TARGET glm::glm)
     "$<BUILD_INTERFACE:glm::glm-header-only>" "$<INSTALL_INTERFACE:glm::glm-header-only>")
   set(CAORS_EXTERNAL_GLM_VERSION "${CAORS_SELECTED_GLM_VERSION}" PARENT_SCOPE)
 else()
-  caors_prepare_source_cache(glm GLM glm_source)
+  caors_cache_source(glm_source NAME glm MARKER "${CAORS_GLM_MARKER}")
   target_include_directories(caors_glm SYSTEM INTERFACE
     "$<BUILD_INTERFACE:${glm_source}>" "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/caors-deps>")
   install(DIRECTORY "${glm_source}/glm" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/caors-deps"
@@ -57,7 +36,7 @@ if(CAORS_BUILD_TESTING AND BUILD_TESTING)
     if(TARGET Catch2::Catch2WithMain)
       message(FATAL_ERROR "已有 Catch2WithMain 但缺少 Catch2::Catch2")
     endif()
-    caors_prepare_source_cache(Catch2 CATCH2 catch_source)
+    caors_cache_source(catch_source NAME Catch2 CACHE_NAME catch2 MARKER "${CAORS_CATCH2_MARKER}")
     if(NOT EXISTS "${catch_source}/extras/catch_amalgamated.hpp" OR NOT EXISTS "${catch_source}/LICENSE.txt")
       message(FATAL_ERROR "Catch2 缓存缺少聚合头或许可证：${catch_source}")
     endif()
@@ -85,7 +64,7 @@ if(CAORS_BUILD_BENCHMARKS)
       message(FATAL_ERROR "复用外部 ctrack 需要已验证版本 ${CAORS_SELECTED_CTRACK_VERSION}；请设置 ctrack_VERSION")
     endif()
   else()
-    caors_prepare_source_cache(ctrack CTRACK ctrack_source)
+    caors_cache_source(ctrack_source NAME ctrack MARKER "${CAORS_CTRACK_MARKER}")
     if(NOT EXISTS "${ctrack_source}/LICENSE")
       message(FATAL_ERROR "ctrack 缓存缺少许可证：${ctrack_source}")
     endif()

@@ -9,7 +9,9 @@
 
 ## Unreleased
 
-- 构建工具迁至 [caors-build](https://github.com/synchronized/caors-build/tree/e7295ee58d8e452f765204504f71fd8eba404bbc)，CAORS 仍提供同名安装组件。父工程应先用
+- 内置依赖采用目录级默认值，按需检查父工程指定的版本。自举和依赖缓存共用
+  `CAORS_BUILD_CACHE_DIR`、`CAORS_BUILD_OFFLINE` 和 `CAORS_BUILD_LOCK_TIMEOUT`，兼容原有选项。
+- 构建工具迁至 [caors-build](https://github.com/synchronized/caors-build/tree/4844cc7c6863d0cfac948580cfbafc36be7fcdc3)，CAORS 仍提供同名安装组件。父工程应先用
   `find_package(CaorsBuild 0.1...<0.2 CONFIG REQUIRED)` 加载工具，移除与运行库版本相同的要求。
   离线构建请按[依赖指南](docs/guides/third-party-dependencies.md#首次准备和离线构建)额外准备工具归档或指定安装包。
 

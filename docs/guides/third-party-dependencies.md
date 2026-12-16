@@ -55,7 +55,7 @@ Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安
 
 ## 独立构建模块
 
-通用缓存、版本解析、子工程引入与测试助手由 [caors-build](https://github.com/synchronized/caors-build/tree/e7295ee58d8e452f765204504f71fd8eba404bbc) 维护。
+通用缓存、版本解析、子工程引入与测试助手由 [caors-build](https://github.com/synchronized/caors-build/tree/4844cc7c6863d0cfac948580cfbafc36be7fcdc3) 维护。
 [构建指南](build.md#单独使用-caorsbuild)说明如何在父工程加载工具。
 源码入口 [CaorsBuild.cmake](../../cmake/CaorsBuild.cmake) 只负责 CAORS 自举和兼容检查。
 
@@ -71,14 +71,17 @@ caors_add_dependency(caors OPTIONS CAORS_BUILD_TESTING OFF CAORS_BUILD_EXAMPLES 
 target_link_libraries(app PRIVATE caors::caors)
 ```
 
-内置依赖逐项使用全局值，未设置的字段回退到[工程选项](#配置与布局)。
-若显式开启 `CAORS_DEPENDENCY_OFFLINE`，内置依赖始终离线。
+CAORS 调用 `caors_configure_dependencies(DEFAULTS ...)`，默认值只作用于当前目录及子目录。
+内置依赖按字段依次采用[命令行选项](#配置与布局)、父工程全局配置、继承或本地提供的默认值。
+若显式开启 `CAORS_BUILD_OFFLINE`，内置依赖始终离线。
 CAORS 按 `NAME Catch2` 选择版本，用 `CACHE_NAME catch2` 复用已有小写归档。
 
 ## 父子工程统一版本
 
+CAORS 通过 `caors_declare_dependency(... DEFAULTS ...)` 登记 GLM、Catch2 和 ctrack 的默认来源。
+启用时才核对父工程锁定的版本，禁用测试和基准时不会因未使用的依赖发生版本冲突。
 在调用 `caors_add_dependency(caors ...)` 前，父工程可以声明[允许替换的依赖](#在父工程锁定-caors-的依赖)。
-全局策略、兼容范围和单次覆盖的完整说明见[上游接口](https://github.com/synchronized/caors-build/tree/e7295ee58d8e452f765204504f71fd8eba404bbc#父子工程统一版本)。
+全局策略、兼容范围和单次覆盖的完整说明见[上游接口](https://github.com/synchronized/caors-build/tree/4844cc7c6863d0cfac948580cfbafc36be7fcdc3#父子工程统一版本)。
 
 ## 引入 CMake 子工程
 
@@ -90,9 +93,13 @@ CAORS 按 `NAME Catch2` 选择版本，用 `CACHE_NAME catch2` 复用已有小�
 
 | 选项 | 默认值 | 含义 |
 | --- | --- | --- |
-| CAORS_DEPENDENCY_SOURCE_CACHE_DIR | 本仓库 vendor/cache | 可指定另一源码缓存根目录 |
-| CAORS_DEPENDENCY_OFFLINE | OFF | ON 时不下载，缺少可用源码或归档即失败 |
-| CAORS_DEPENDENCY_LOCK_TIMEOUT | 300 | 等待当前依赖锁的秒数，0 表示不等待 |
+| CAORS_BUILD_CACHE_DIR | 本仓库 vendor/cache | 自举工具与内置依赖共用的缓存根目录，须为绝对路径 |
+| CAORS_BUILD_OFFLINE | OFF | ON 时不下载，缺少可用源码或归档即失败 |
+| CAORS_BUILD_LOCK_TIMEOUT | 300 | 等待当前依赖锁的秒数，0 表示不等待 |
+
+旧选项 `CAORS_DEPENDENCY_SOURCE_CACHE_DIR` 和 `CAORS_DEPENDENCY_LOCK_TIMEOUT` 仍提供回退值。
+`CAORS_DEPENDENCY_OFFLINE` 与 `CAORS_BUILD_OFFLINE` 任一为 ON 都会禁止 CAORS 下载。
+已安装早期 0.1.0 开发快照的父工程需更新到上文链接的工具提交以支持 `DEFAULTS`。
 
 ```text
 vendor/
@@ -120,7 +127,7 @@ vendor/
 
 ```sh
 cmake --preset linux-clang-release -DCAORS_BUILD_BENCHMARKS=ON
-cmake --preset linux-clang-release -DCAORS_DEPENDENCY_OFFLINE=ON
+cmake --preset linux-clang-release -DCAORS_BUILD_OFFLINE=ON
 ```
 
 其他 preset 指向相同缓存后即可离线配置；Windows 工具链初始化仍遵循[构建指南](build.md)。
@@ -130,7 +137,7 @@ cmake --preset linux-clang-release -DCAORS_DEPENDENCY_OFFLINE=ON
 仅构建核心库和示例、完全不获取测试与基准依赖：
 
 ```sh
-cmake --preset linux-clang-release -DCAORS_BUILD_TESTING=OFF -DCAORS_BUILD_BENCHMARKS=OFF -DCAORS_DEPENDENCY_OFFLINE=ON
+cmake --preset linux-clang-release -DCAORS_BUILD_TESTING=OFF -DCAORS_BUILD_BENCHMARKS=OFF -DCAORS_BUILD_OFFLINE=ON
 ```
 
 源码发布归档不包含被忽略的 vendor/cache；单独源码包不承诺首次离线运行测试。
