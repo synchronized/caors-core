@@ -3,7 +3,7 @@
 
 # CAORS 路线图
 
-当前交付见 [v0.14.0](versions/v0.14.0.md)，可用接口见[模块参考](reference/README.md)。
+当前交付见 [v0.15.0](versions/v0.15.0.md)，可用接口见[模块参考](reference/README.md)。
 以下方向尚未排期，不阻塞已交付版本。确定实施时用 Issue 或 PR 明确范围和验收条件。
 
 ## 下游接入
