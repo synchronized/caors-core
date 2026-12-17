@@ -61,6 +61,8 @@ class CompatibilityTests(unittest.TestCase):
         self.assertEqual([(r["compiler"], r["mode"]) for r in rows],
                          [("msvc", "cache"), ("clang-cl", "cache")])
         self.assertTrue(compatibility.matrix("msvc", "14.38", "shared"))
+        self.assertEqual(rows[0]["version"], "14.41")
+        self.assertTrue(compatibility.matrix("msvc", "14.44", "static"))
 
     def test_filters(self):
         self.assertEqual(len(compatibility.matrix("clang", "")["include"]), 3)

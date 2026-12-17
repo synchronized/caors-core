@@ -3,6 +3,12 @@
 
 #include <coroutine>
 #include <cstdio>
+#if defined(CAORS_FORCE_DISABLE_EXCEPTIONS) || (!defined(__cpp_exceptions) && !defined(_CPPUNWIND))
+int main() {
+  std::puts("CAORS_NO_EXCEPTIONS");
+  return 77;
+}
+#else
 #include <cstring>
 #include <new>
 #include <stdexcept>
@@ -52,10 +58,10 @@ struct task {
 };
 
 task create(resource, parameter) { co_return; }
-} // namespace
 
-int main(int argc, char**) {
-  fill = argc > 1 ? 255 : 0;
+int check(int pattern) {
+  allocations = releases = moves = 0;
+  fill = pattern;
   // 间接调用避免内联消除分配。先验证正常销毁，再让移动构造抛异常。
   auto* volatile call = &create;
   parameter arg{false};
@@ -69,8 +75,23 @@ int main(int argc, char**) {
     auto pending = call({}, arg);
     return 3;
   } catch (const std::runtime_error&) {
-    std::printf("allocations=%d moves=%d releases=%d live=%d\n", allocations, moves, releases,
-                block != nullptr);
-    return allocations == 2 && releases == 2 && !block ? 0 : 1;
+    std::printf("fill=%d allocations=%d moves=%d releases=%d live=%d\n", fill, allocations, moves,
+                releases, block != nullptr);
+    if (allocations == 2 && releases == 1 && block) {
+      std::puts("CAORS_FRAME_LEAK");
+      return 1;
+    }
+    return allocations == 2 && releases == 2 && !block ? 0 : 4;
   }
 }
+} // namespace
+
+int main() {
+  if (const int result = check(0))
+    return result;
+  if (const int result = check(255))
+    return result;
+  std::puts("CAORS_CHECK_PASSED");
+  return 0;
+}
+#endif
