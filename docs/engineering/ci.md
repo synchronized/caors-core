@@ -12,6 +12,7 @@
 | 入口 | 触发 | 实际覆盖 |
 | --- | --- | --- |
 | [Linux](../../.github/workflows/linux.yml) | 手动；每周一北京时间 02:00 | 下列 6 组；普通 Release 验证安装迁移，动态 Release 审计符号与依赖 |
+| Tracy 专项 | 手动运行 Linux 的 full 矩阵 | 静态 DETAILED、动态 BASIC 安装迁移和真实采集，Web 工作流单独检查拒绝开启 |
 | [Windows](../../.github/workflows/windows.yml) | 手动；每周一北京时间 02:00 | 下列 4 组，均验证安装与迁移 consumer |
 | [Emscripten](../../.github/workflows/emscripten.yml) | 手动；每周一北京时间 02:00 | 单组静态 Release：完整库、公共头、Node 协议测试、浏览器与安装迁移 consumer |
 | [Linux Stress](../../.github/workflows/linux-stress.yml) | 手动 | Clang Shared ASan 检查卸载、任务、内存及 MessagePack；Clang TSan 检查 Execution、Async、Jobs 和 Diagnostics 的并发契约 |

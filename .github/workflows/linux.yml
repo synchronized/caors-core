@@ -189,3 +189,62 @@ jobs:
           cmake -S tests/cmake/toolchain_consumer -B build/static "${android[@]}" \
             -DCAORS_BUILD_SOURCE="$PWD" -DBUILD_SHARED_LIBS=OFF -DEXPECTED_LINKAGE=STATIC
           cmake --build build/static
+
+  profiling:
+    if: github.event_name == 'workflow_dispatch' && inputs.preset == 'full'
+    name: Tracy ${{ matrix.linkage }} ${{ matrix.level }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - linkage: STATIC
+            level: DETAILED
+          - linkage: SHARED
+            level: BASIC
+    steps:
+      - uses: actions/checkout@v5
+      - name: 构建并迁移插桩安装包
+        run: |
+          set -euo pipefail
+          cmake -G Ninja -S . -B build/profile -DCMAKE_BUILD_TYPE=Release \
+            -DCAORS_LIBRARY_TYPE=${{ matrix.linkage }} -DCAORS_PROFILING_BACKEND=TRACY \
+            -DCAORS_PROFILING_LEVEL=${{ matrix.level }} -DCAORS_BUILD_TESTING=OFF \
+            -DCAORS_BUILD_EXAMPLES=OFF -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build build/profile
+          cmake --install build/profile --prefix "$PWD/build/prefix"
+          mv build/prefix build/relocated
+          cmake -G Ninja -S tests/profiling -B build/consumer -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/build/relocated" -DBASE_FIRST=${{ matrix.linkage == 'SHARED' }}
+          cmake --build build/consumer
+          ctest --test-dir build/consumer --no-tests=error --output-on-failure --timeout 30
+      - name: 核验采集工具并检查真实区间
+        working-directory: build/consumer
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 3 https://github.com/wolfpld/tracy/releases/download/v0.15.0/linux-0.15.0.zip -o tracy.zip
+          echo '62e6208655d857659cc79e1bea24a190241b10fa88a7f7f88ae2d434725bce39  tracy.zip' | sha256sum -c -
+          unzip -q tracy.zip tracy-capture tracy-csvexport
+          chmod +x tracy-capture tracy-csvexport
+          ./caors_profile_host capture "$PWD/libcaors_profile_plugin.so" &
+          host=$!
+          timeout 20 ./tracy-capture -a 127.0.0.1 -o sample.tracy -s 8
+          wait "$host"
+          ./tracy-csvexport sample.tracy > zones.csv
+          python3 - <<'PY'
+          import csv
+          from collections import Counter
+          counts = Counter()
+          with open("zones.csv", newline="") as stream:
+              for row in csv.DictReader(stream):
+                  counts[row["name"]] += int(row["counts"])
+          print(counts)
+          detailed = "${{ matrix.level }}" == "DETAILED"
+          expected = {"host.manual": 1, "host.shared": 1, "host.plugin": 1, "host.worker": 1,
+                      "jobs.node": 6 if detailed else 0, "execution.work_item": int(detailed)}
+          if any(counts[key] != value for key, value in expected.items()) or not all(
+              counts[key] for key in ("jobs.pump", "execution.driver", "execution.poll_batch")
+          ):
+              raise SystemExit("采集区间与宿主负载不符")
+          PY
