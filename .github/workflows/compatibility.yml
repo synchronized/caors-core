@@ -64,13 +64,14 @@ jobs:
       - name: 记录实验环境
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          # checkout 使用的临时 Git 配置不保留到容器后续步骤，仅信任本次检出目录。
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
           echo "## $PRESET · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "START_TIME=$(date +%s)" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup-msvc
         if: runner.os == 'Windows'
         with:
-          version: ${{ matrix.compiler == 'msvc' && matrix.version || '14.44' }}
+          version: ${{ matrix.toolset }}
           install-if-missing: 'true'
       - uses: ./.github/actions/setup-gcc
         if: matrix.compiler == 'gcc'
