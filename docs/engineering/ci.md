@@ -42,11 +42,23 @@ gh workflow run compatibility.yml --ref <branch> -f experiment=transfer
 gh workflow run compatibility.yml --ref <branch> -f compiler=msvc -f version=14.44
 ```
 
-四种实验均使用 Release。`static` 是静态全量矩阵，`shared` 覆盖最低候选和日常候选的动态库组合，Web 只支持静态。两者都验证安装与迁移。
+兼容性和缓存实验均使用 Release。`static` 是静态全量矩阵，`shared` 覆盖最低候选和日常候选的动态库组合，Web 只支持静态。两者都验证安装与迁移。
 
 `performance` 在 Windows 上对 MSVC 和 clang-cl 的日常候选比较静态构建。每种编译器各跑一组 `-j2`、一组 `-j4` 和一组 `-j4` 加 sccache。缓存组校验固定版本下载摘要，首次构建后清理 Ninja 输出、重置统计并在同一台机器重新编译，随后运行测试。此模式不做安装验收。比较构建步骤耗时和实际缓存命中数；热缓存不包含跨 Runner 的缓存传输成本，单次结果不能证明稳定提速。
 
 `transfer` 用相同的 Windows 缓存配置，每个作业只构建一次。首次成功后用 `gh run rerun <运行ID>` 在新 Runner 上复测同一提交。缓存键包含编译器、版本和 SHA，先核实首次未命中且成功保存，再比较恢复时间、编译命中率和整个作业耗时。该实验不衡量不同提交间的增量收益，常规矩阵不启用编译缓存。
+
+跨提交实验使用 Windows MSVC 14.41 和 clang-cl 20.1.8，静态 Release，编译并行度 4。选择已审查、包含相同环境 Action 和兼容性脚本入口的祖先提交。两次运行必须使用同一分支、同一目标 SHA 和同一基线完整 SHA。
+
+```sh
+gh workflow run compatibility.yml --ref <branch> -f experiment=incremental -f baseline=<基线完整SHA>
+# 等待 seed 测试通过且缓存成功保存后执行
+gh workflow run compatibility.yml --ref <branch> -f experiment=reuse -f baseline=<基线完整SHA>
+```
+
+- `incremental` 的 `seed` 作业检出基线，使用空 sccache 构建并测试。工作流显示的 SHA 属于目标提交，实际构建的基线 SHA 见作业摘要。`j4` 作业直接构建目标提交，不启用编译缓存。
+- `reuse` 在新 Runner 上构建目标提交，精确恢复对应编译器和提交对的缓存，找不到缓存时失败。只读使用缓存，不回写基线。
+- 比较同一目标的 `j4` 与 `reuse`，分别记录编译时间、作业总耗时和命中数。单独记录 `seed` 的成本，不能将不同源码的构建耗时直接视为增量收益。各组均执行测试，不验证安装。
 
 核对运行 SHA、镜像版本、编译器和标准库，按 Job 摘要和日志区分环境准备、C++20 探针、配置、构建、运行测试、安装及迁移消费。未能准备环境的组合没有兼容性结论；探针会实际实例化 Meta 所需的 `iota_view` 和 `transform_view`，通过后仍需运行协程等测试。不同平台、标准库和缓存状态的耗时不能直接归因于编译器版本。支持起点见[构建指南](../guides/build.md#环境要求)。
 
