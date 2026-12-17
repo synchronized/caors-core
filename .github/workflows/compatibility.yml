@@ -9,8 +9,12 @@ on:
       experiment:
         description: 静态全量、动态候选或 Windows 构建性能对照
         type: choice
-        options: [static, shared, performance, transfer]
+        options: [static, shared, performance, transfer, incremental, reuse]
         default: static
+      baseline:
+        description: incremental 和 reuse 必填，指定已知可信的祖先提交完整 SHA
+        type: string
+        default: ''
       compiler:
         description: 编译器系列
         type: choice
@@ -37,12 +41,19 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: ${{ (inputs.experiment == 'incremental' || inputs.experiment == 'reuse') && '0' || '1' }}
       - id: plan
         env:
+          BASELINE: ${{ inputs.baseline }}
           EXPERIMENT: ${{ inputs.experiment }}
           COMPILER: ${{ inputs.compiler }}
           VERSION: ${{ inputs.version }}
         run: |
+          if [[ "$EXPERIMENT" == incremental || "$EXPERIMENT" == reuse ]]; then
+            [[ "$BASELINE" =~ ^[0-9a-f]{40}$ && "$BASELINE" != "$GITHUB_SHA" ]]
+            git merge-base --is-ancestor "$BASELINE" "$GITHUB_SHA"
+            git diff --stat "$BASELINE" "$GITHUB_SHA" -- include src tests
+          fi
           matrix=$(python3 scripts/compatibility.py matrix)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
@@ -56,8 +67,10 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
+      SOURCE_SHA: ${{ matrix.mode == 'seed' && inputs.baseline || github.sha }}
+      CACHE_KEY: incremental-v1-${{ matrix.compiler }}-${{ matrix.version }}-${{ inputs.baseline }}-${{ github.sha }}
       PRESET: ${{ matrix.preset }}
-      CMAKE_BUILD_PARALLEL_LEVEL: ${{ (matrix.mode == 'j4' || matrix.mode == 'cache') && '4' || '2' }}
+      CMAKE_BUILD_PARALLEL_LEVEL: ${{ (matrix.mode == 'j4' || matrix.mode == 'seed' || matrix.mode == 'cache') && '4' || '2' }}
     steps:
       - name: 准备 Debian 基础工具
         if: matrix.container != ''
@@ -67,12 +80,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          ref: ${{ env.SOURCE_SHA }}
       - name: 记录实验环境
         shell: bash
         run: |
           # checkout 使用的临时 Git 配置不保留到容器后续步骤，仅信任本次检出目录。
-          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "## $PRESET · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$SOURCE_SHA"
+          echo "## $PRESET · $SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "START_TIME=$(date +%s)" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup-msvc
         if: runner.os == 'Windows'
@@ -101,14 +115,14 @@ jobs:
         id: probe
         run: python scripts/compatibility.py probe
       - name: 记录对照环境
-        if: inputs.experiment == 'performance'
+        if: inputs.experiment == 'performance' || inputs.experiment == 'incremental' || inputs.experiment == 'reuse'
         shell: pwsh
         run: |
           Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors
           Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
           Write-Output "并行度 $env:CMAKE_BUILD_PARALLEL_LEVEL"
       - name: 准备独立的空 sccache
-        if: matrix.mode == 'cache'
+        if: matrix.mode == 'cache' || matrix.mode == 'seed'
         shell: pwsh
         run: |
           $name = 'sccache-v0.21.0-x86_64-pc-windows-msvc'
@@ -127,6 +141,17 @@ jobs:
         with:
           path: ${{ env.SCCACHE_DIR }}
           key: transfer-${{ matrix.compiler }}-${{ matrix.version }}-${{ github.sha }}
+      - uses: actions/cache/restore@v5
+        if: inputs.experiment == 'reuse'
+        id: restore
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: ${{ env.CACHE_KEY }}
+          fail-on-cache-miss: true
+      - name: 核对增量缓存精确命中
+        if: inputs.experiment == 'reuse'
+        shell: bash
+        run: test "${{ steps.restore.outputs.cache-hit }}" = true
       - name: 配置
         id: configure
         run: python scripts/compatibility.py configure
@@ -154,7 +179,7 @@ jobs:
         run: |
           & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
       - name: 记录跨机器命中并停止缓存服务
-        if: inputs.experiment == 'transfer'
+        if: matrix.mode == 'seed' || inputs.experiment == 'transfer' || inputs.experiment == 'reuse'
         shell: pwsh
         run: |
           & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
@@ -163,6 +188,11 @@ jobs:
       - name: 测试
         id: test
         run: python scripts/compatibility.py test
+      - uses: actions/cache/save@v5
+        if: matrix.mode == 'seed'
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: ${{ env.CACHE_KEY }}
       - name: 安装与迁移消费
         if: matrix.mode == 'static' || matrix.mode == 'shared'
         id: install

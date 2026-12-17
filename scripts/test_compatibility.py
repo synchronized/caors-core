@@ -62,6 +62,15 @@ class CompatibilityTests(unittest.TestCase):
                          [("msvc", "cache"), ("clang-cl", "cache")])
         self.assertTrue(compatibility.matrix("msvc", "14.38", "shared"))
 
+    def test_incremental(self):
+        seed = compatibility.matrix("all", "", "incremental")["include"]
+        reuse = compatibility.matrix("all", "", "reuse")["include"]
+        self.assertEqual([(r["compiler"], r["version"]) for r in reuse],
+                         [("msvc", "14.41"), ("clang-cl", "20.1.8")])
+        self.assertEqual(seed, [dict(row, mode=mode) for row in reuse for mode in ("seed", "j4")])
+        with self.assertRaises(ValueError):
+            compatibility.matrix("msvc", "14.44", "reuse")
+
     def test_filters(self):
         self.assertEqual(len(compatibility.matrix("clang", "")["include"]), 3)
         for compiler, version in [("clang", "17"), ("all", "$(false)"), ("unknown", "")]:

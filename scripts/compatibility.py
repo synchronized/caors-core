@@ -26,7 +26,7 @@ SHARED = {"msvc": ("14.38", "14.44"), "clang-cl": ("18.1.8", "20.1.8"),
 
 
 def matrix(compiler, version, experiment="static"):
-    if experiment not in ("static", "shared", "performance", "transfer"):
+    if experiment not in ("static", "shared", "performance", "transfer", "incremental", "reuse"):
         raise ValueError("未知实验类型")
     rows = []
     for name, versions in VERSIONS.items():
@@ -45,7 +45,11 @@ def matrix(compiler, version, experiment="static"):
             if experiment == "shared" and value not in SHARED.get(name, ()):
                 continue
             modes = [experiment]
-            if experiment in ("performance", "transfer"):
+            if experiment in ("incremental", "reuse"):
+                if (name, value) not in (("msvc", "14.41"), ("clang-cl", "20.1.8")):
+                    continue
+                modes = ["seed", "j4"] if experiment == "incremental" else ["cache"]
+            elif experiment in ("performance", "transfer"):
                 if not windows or value != SHARED[name][-1]:
                     continue
                 modes = ["cache"] if experiment == "transfer" else ["j2", "j4", "cache"]
