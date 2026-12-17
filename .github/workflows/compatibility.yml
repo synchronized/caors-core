@@ -74,22 +74,22 @@ jobs:
           test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
           echo "## $PRESET · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "START_TIME=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: ./.github/actions/setup-msvc
+      - uses: synchronized/caors-ci/actions/setup-msvc@dbec1077960e0b88f635217a708ad9dd69022ab8 # v0.1.0
         if: runner.os == 'Windows'
         with:
           version: ${{ matrix.toolset }}
           install-if-missing: 'true'
-      - uses: ./.github/actions/setup-gcc
+      - uses: synchronized/caors-ci/actions/setup-gcc@dbec1077960e0b88f635217a708ad9dd69022ab8 # v0.1.0
         if: matrix.compiler == 'gcc'
         with:
           version: ${{ matrix.version }}
           install-if-missing: 'true'
-      - uses: ./.github/actions/setup-llvm
+      - uses: synchronized/caors-ci/actions/setup-llvm@dbec1077960e0b88f635217a708ad9dd69022ab8 # v0.1.0
         if: matrix.compiler == 'clang-cl' || matrix.compiler == 'clang'
         with:
           version: ${{ matrix.version }}
           install-if-missing: 'true'
-      - uses: ./.github/actions/setup-emscripten
+      - uses: synchronized/caors-ci/actions/setup-emscripten@dbec1077960e0b88f635217a708ad9dd69022ab8 # v0.1.0
         if: matrix.compiler == 'emscripten'
         with:
           version: ${{ matrix.version }}

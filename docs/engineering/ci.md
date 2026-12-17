@@ -20,7 +20,7 @@
 | [MSVC 包装脚本](../../scripts/msvc.ps1) | 本地调用 | 初始化 Visual Studio 环境，按 preset 配置、构建与测试 |
 | [安装包验证](../../cmake/caors_verify_installed_package.cmake) | 本地或 Linux 工作流调用 | 基础、Execution、Async 协程、共享宿主、静态宿主五类 consumer，原始与迁移前缀 |
 
-统一入口按范围调用平台工作流，平台工作流负责矩阵和验收步骤，[环境 Action](../../.github/actions) 负责准备编译器、SDK 和依赖。单一平台或预设可直接调用对应工作流。
+统一入口按范围调用平台工作流，平台工作流负责矩阵和验收步骤，[caors-ci](https://github.com/synchronized/caors-ci) 负责准备编译器与 SDK，[项目 Action](../../.github/actions/setup-dependencies) 负责依赖缓存。单一平台或预设可直接调用对应工作流。
 
 - 手动默认的 `quick` 运行 Linux Clang 动态、Windows MSVC 动态和 Web 静态 Release。
 - `full` 覆盖 6 组 Linux、4 组 Windows 和 Web。手动运行时还包含两组 Tracy，每周定时运行不含 Tracy。
