@@ -1,20 +1,16 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
-"""在本地验证实验矩阵、版本选择和工具链拒绝路径，无需安装编译器。"""
+"""在本地验证实验矩阵和共享工具链引用，无需安装编译器。"""
 
 import json
-import os
+import re
 from pathlib import Path
-import sys
 import unittest
-from unittest.mock import patch
 
 import compatibility
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / ".github/actions"))
-import toolchain
 
 
 class CompatibilityTests(unittest.TestCase):
@@ -28,11 +24,11 @@ class CompatibilityTests(unittest.TestCase):
                 self.assertIn(row["preset"], [p["name"] for p in presets[kind]])
             self.assertEqual([row], compatibility.matrix(row["compiler"], row["version"])["include"])
             if row["compiler"] == "clang-cl":
-                self.assertIn(row["version"], toolchain.LLVM)
+                self.assertRegex(row["version"], r"^\d+\.\d+\.\d+$")
                 expected = "14.41" if row["version"] == "18.1.8" else "14.44"
                 self.assertEqual(row["toolset"], expected)
             if row["compiler"] == "msvc":
-                self.assertIn(row["version"], toolchain.MSVC)
+                self.assertRegex(row["version"], r"^14\.\d+$")
                 self.assertEqual(row["toolset"], row["version"])
 
     def test_shared_candidates(self):
@@ -70,30 +66,18 @@ class CompatibilityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compatibility.matrix(compiler, version)
 
-    def test_version_boundaries(self):
-        self.assertTrue(toolchain.matches("14.44.35207", "14.44", "14.38"))
-        self.assertTrue(toolchain.matches("20.1.8", "", "18"))
-        self.assertTrue(toolchain.matches("12.4", "12", "12.4.0"))
-        self.assertFalse(toolchain.matches("12.2.0", "12", "12.4"))
-        self.assertFalse(toolchain.matches("19.1.6", "19.1.7", "18"))
-        self.assertFalse(toolchain.matches("14.41", "14.4", ""))
-        for version in ("1 2", "18;exit", "14.", "-1", "1.2.3.4"):
-            with self.assertRaises(ValueError):
-                toolchain.numbers(version)
-
-    def test_no_implicit_install(self):
-        with patch.dict(os.environ, VERSION="18", MINIMUM="", INSTALL="false"), \
-                patch.object(toolchain, "find", return_value=None), \
-                patch.object(toolchain.subprocess, "run") as run:
-            with self.assertRaises(RuntimeError):
-                toolchain.setup("llvm")
-            run.assert_not_called()
-
-    def test_wrong_compiler_rejected(self):
-        with patch.dict(os.environ, VERSION="18", MINIMUM="", INSTALL="true"), \
-                patch.object(toolchain, "find", return_value=("19.1.7", "clang", "clang++")):
-            with self.assertRaises(RuntimeError):
-                toolchain.setup("llvm")
+    def test_shared_actions(self):
+        actions = set()
+        commits = set()
+        for workflow in (ROOT / ".github/workflows").glob("*.yml"):
+            for line in workflow.read_text(encoding="utf-8").splitlines():
+                if "uses: synchronized/caors-ci/" in line:
+                    match = re.search(r"actions/setup-([a-z]+)@([a-f0-9]{40})(?:\s|$)", line)
+                    self.assertIsNotNone(match, line)
+                    actions.add(match[1])
+                    commits.add(match[2])
+        self.assertEqual(actions, {"msvc", "gcc", "llvm", "emscripten"})
+        self.assertEqual(len(commits), 1)
 
 
 if __name__ == "__main__":
