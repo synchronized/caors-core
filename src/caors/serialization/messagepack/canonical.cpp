@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <tuple>
 
-namespace caors::serialization::canonical_v1 {
+namespace caors::serialization::canonical {
 namespace {
 auto tag_key(const schema_case& branch) {
   if (auto* global = std::get_if<global_tag>(&branch.tag))
@@ -69,7 +69,7 @@ result<caors::sha256_digest> fingerprint(const data_schema& schema) {
   auto document = encode_schema(*graph);
   if (!document)
     return unexpected{document.error()};
-  auto bytes = canonical_v1::encode(*document);
+  auto bytes = canonical::encode(*document);
   if (!bytes)
     return unexpected{bytes.error()};
   caors::sha256_hasher hash;
@@ -89,4 +89,4 @@ error check_fingerprint(const data_schema& schema, const caors::sha256_digest& e
     return errc::schema_mismatch;
   return {};
 }
-} // namespace caors::serialization::canonical_v1
+} // namespace caors::serialization::canonical

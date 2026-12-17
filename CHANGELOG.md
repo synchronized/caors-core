@@ -7,6 +7,7 @@
 
 ## Unreleased
 
+- 规范编码和契约指纹统一使用 `serialization::canonical`。`encode` 支持集合及其嵌套值。
 - 普通 JSON 将 GUID 和整数键的映射写成对象，读取时也接受键值对数组。
 - Data、Schema 和冻结计划独立表示 Set。普通 JSON 和带契约的 MessagePack 使用元素数组。含集合的自描述值和含集合节点的契约快照分别使用 v2。
 - 逻辑 `writer` 增加 `begin_set` 和 `end_set`，默认返回 `unsupported`。宿主与插件需使用一致的头文件和运行库重新构建。

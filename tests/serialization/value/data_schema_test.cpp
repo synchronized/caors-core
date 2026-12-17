@@ -216,9 +216,9 @@ TEST_CASE("集合契约、普通格式和自描述文档均保留唯一键语义
   CHECK_FALSE(
       ser::data_schema::build(std::array<ser::schema_node, 2>{ser::schema_set{1}, kind::boolean}));
   CHECK_FALSE(ser::data_schema::build(std::array<ser::schema_node, 1>{ser::schema_set{1}}));
-  CHECK(ser::canonical_v1::fingerprint(schema).value() ==
-        ser::canonical_v1::fingerprint(recovered).value());
-  CHECK_FALSE(ser::canonical_v1::encode(v));
+  CHECK(ser::canonical::fingerprint(schema).value() ==
+        ser::canonical::fingerprint(recovered).value());
+  CHECK(ser::canonical::encode(v));
   CHECK(ser::json::encode(schema, v).value() == "[-3,5]");
   CHECK(ser::json::decode(schema, "[5,-3]").value() == v);
   CHECK_FALSE(ser::json::decode(schema, "[5,5]"));

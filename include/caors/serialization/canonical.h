@@ -6,9 +6,9 @@
 #include "caors/base/sha256.h"
 #include "caors/serialization/data_schema.h"
 
-namespace caors::serialization::canonical_v1 {
-/** @brief 按逻辑相等规则生成自描述 MessagePack v1，含集合时返回
- * unsupported。结果拥有字节。限额与普通自描述编码相同。 */
+namespace caors::serialization::canonical {
+/** @brief 按逻辑相等规则生成自描述 MessagePack，自动选择文档版本。
+ * 结果拥有字节。限额与普通自描述编码相同。 */
 [[nodiscard]] CAORS_API result<shared_byte_buffer> encode(const value& input,
                                                           value_format_limits limits = {});
 
@@ -18,4 +18,4 @@ namespace caors::serialization::canonical_v1 {
 /** @brief 即使版本相同也核对契约摘要。不符返回 schema_mismatch，计算失败保留原错误。 */
 [[nodiscard]] CAORS_API error check_fingerprint(const data_schema& schema,
                                                 const caors::sha256_digest& expected);
-} // namespace caors::serialization::canonical_v1
+} // namespace caors::serialization::canonical

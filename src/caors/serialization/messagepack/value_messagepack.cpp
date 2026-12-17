@@ -241,8 +241,6 @@ private:
           return e;
       }
     } else if (auto* set = v.as_set()) {
-      if (canonical_)
-        return errc::unsupported;
       has_set_ = true;
       wrapped(wrapper::set, 2);
       if (auto e = container(false, set->elements.size()); e.failed())
@@ -765,7 +763,7 @@ private:
   value_format_error failure_{errc::invalid_argument, 0};
 };
 } // namespace
-result<shared_byte_buffer> canonical_v1::encode(const value& input, value_format_limits limits) {
+result<shared_byte_buffer> canonical::encode(const value& input, value_format_limits limits) {
   return encoder{limits, true}.run(input);
 }
 result<caors::shared_byte_buffer> messagepack::encode(const value& v, value_format_limits limits) {

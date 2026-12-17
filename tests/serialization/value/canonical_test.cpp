@@ -10,7 +10,7 @@
 namespace {
 using namespace caors;
 namespace ser = caors::serialization;
-namespace profile = ser::canonical_v1;
+namespace profile = ser::canonical;
 std::string hex_bytes(std::span<const std::byte> input) {
   constexpr std::string_view digits = "0123456789abcdef";
   std::string out;
@@ -30,7 +30,7 @@ std::string encoded(const value& input) {
   return hex_bytes(bytes->view());
 }
 
-TEST_CASE("规范 v1 固定浮点位并区分逻辑种类、身份和标记", "[serialization][canonical]") {
+TEST_CASE("规范编码固定浮点位并区分逻辑种类、身份和标记", "[serialization][canonical]") {
   const value nan{std::bit_cast<float>(std::uint32_t{0xffc00123})};
   CHECK(encoded(nan) == "93ab63616f72732e76616c756501ca7fc00000");
   CHECK(hex_bytes(ser::messagepack::encode(nan)->view()).ends_with("caffc00123"));
@@ -52,6 +52,23 @@ TEST_CASE("规范 v1 固定浮点位并区分逻辑种类、身份和标记", "[
   CHECK(encoded(*value::tagged(global_tag{id}, {})) !=
         encoded(*value::tagged(scoped_tag{id, 0}, {})));
   CHECK_FALSE(profile::encode(value{}, {.max_bytes = 1}));
+}
+
+TEST_CASE("规范编码保留集合种类并消除输入顺序差异", "[serialization][canonical]") {
+  const auto empty = value::set({}).value();
+  CHECK(encoded(empty) == "93ab63616f72732e76616c756502920590");
+  CHECK(encoded(empty) != encoded(*value::map({})));
+  CHECK(encoded(empty) != encoded(*value::sequence(sequence_mode::positional, {})));
+  std::array items{value{2U}, value{1U}};
+  const auto ids = value::set(items).value();
+  std::swap(items[0], items[1]);
+  CHECK(encoded(ids) == encoded(*value::set(items)));
+  CHECK_FALSE(profile::encode(ids, {.max_nodes = 2}));
+  auto nested =
+      value::record({}, std::array{record_field{"ids", ids}, record_field{"x", value{-0.0}}});
+  REQUIRE(nested);
+  CHECK(encoded(*nested).starts_with("93ab63616f72732e76616c756502"));
+  CHECK(encoded(*nested).ends_with("cb0000000000000000"));
 }
 
 TEST_CASE("规范契约忽略节点编号和不可达节点，保留递归和相同版本下的解释差异",
