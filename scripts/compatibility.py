@@ -124,7 +124,8 @@ def execute(stage, preset):
         fields = re.findall(r'set\(CMAKE_CXX_COMPILER(?:_ID|_VERSION)? "([^"]+)"', config)
         summary("- CMake C++ " + " · ".join(fields))
     elif stage == "build":
-        run("cmake", "--build", "--preset", preset)
+        # Ninja 收集多个独立编译错误，最终非零退出仍会阻止测试和安装。
+        run("cmake", "--build", "--preset", preset, "--", "-k", "0")
     elif stage == "test":
         run("ctest", "--preset", preset, "--timeout", "120", "--no-tests=error", "--output-on-failure")
     elif stage == "install" and web:

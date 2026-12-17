@@ -145,7 +145,7 @@ std::size_t debug_tracking_resource::dropped_events() const noexcept {
 }
 
 debug_tracking_resource::debug_tracking_resource(memory_resource* upstream)
-    : debug_tracking_resource(upstream, {}) {}
+    : debug_tracking_resource(upstream, memory_debug_options{}) {}
 
 debug_tracking_resource::debug_tracking_resource(memory_resource* upstream,
                                                  memory_debug_options options)
