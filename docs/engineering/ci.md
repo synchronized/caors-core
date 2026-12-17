@@ -19,7 +19,7 @@
 | [MSVC 包装脚本](../../scripts/msvc.ps1) | 本地调用 | 初始化 Visual Studio 环境，按 preset 配置、构建与测试 |
 | [安装包验证](../../cmake/caors_verify_installed_package.cmake) | 本地或 Linux 工作流调用 | 基础、Execution、Async 协程、共享宿主、静态宿主五类 consumer，原始与迁移前缀 |
 
-当前没有 Documentation 或 Release workflow，没有版本准备和正式发布脚本。
+文档与发布均不另设工作流。Tag、Release 和发布准备 PR 不触发矩阵。
 普通分支 push、PR 更新及 main push 不自动运行 Linux/Windows CI；本页不引入新的自动触发。
 无异常公共头探针不等于完整无异常运行矩阵，ASan 不等于 UBSan，consumer 检查不等于成品 SDK 发布。
 
@@ -41,20 +41,24 @@ Debug、Windows 的 clang++ 驱动和 Visual Studio generator presets 可在本�
 | 改动 | 最低相关验证 | 扩大验证的条件 |
 | --- | --- | --- |
 | 纯 Markdown | 文件链接、锚点、分类可达性、命名、UTF-8/LF、`git diff --check` | 改了操作命令时核对实际脚本/目标；不触发完整 Linux CI |
+| 共享规范与工程脚本 | 规范 check、verify、diff，相关脚本测试和文档检查 | 修改工作流时跑 actionlint；改变构建行为时按受影响平台验证 |
 | 局部实现或缺陷 | 相关构建与行为测试，必要时补失败路径 | 跨模块影响或本地无法覆盖的平台进入 Linux CI |
-| 公共头、ABI、插件、内存、并发、序列化或构建 | 按实际影响运行相关配置、失败路径及必要 consumer；仅改注释不扩大测试 | 核心机制改变、跨平台行为或关键集成批次完成时，合并前运行受影响平台的常规 CI；卸载等风险按需增加 Stress |
+| 普通功能或公共 API | 本地行为测试与调用方编译，按差异补代表性 preset | 涉及下列风险时扩大验证 |
+| ABI、公共头跨平台契约、插件、内存、并发、序列化或构建 | 按实际影响运行相关配置、失败路径及必要 consumer；仅改注释不扩大测试 | 核心机制改变、跨平台行为或关键集成批次完成时，合并前运行受影响平台的常规 CI；卸载等风险按需增加 Stress |
 | 仅版本号或包元数据 | 版本常量/运行时查询、包版本及受影响安装 consumer | 改变链接、导出或依赖契约时扩大到常规 CI |
 | 发布候选 | 发布清单规定的最终提交验证，默认使用常规矩阵 | 宣布支持但无法验证的平台阻塞该发布范围；不得用历史结果充数 |
 
 ## 手动运行与记录
 
+PR 按相对目标分支的累计差异选择验证。提交、推送、开 PR 本身不增加检查。修复后优先重测失败路径，合并前补齐累计范围。复用旧证据时记录原 SHA、配置和仍适用的原因。
 先核对目标提交和已有运行。等效检查已排队或正在运行时，跟踪该次结果。
 本机无法覆盖某项风险时，可在授权范围内针对已推送的分支选择单项。Linux 和 Windows
 使用 `preset` 指定[常规矩阵](#常规矩阵)中的完整预设名，Linux Stress 使用 `suite` 选择 `asan` 或 `tsan`。
 以下命令按需选用，`<branch>` 替换为实际分支。
 
 ```sh
-gh run list --workflow linux.yml --branch <branch>
+gh run list --commit <完整SHA>
+gh workflow run linux.yml --ref <branch> -f preset=profiling
 gh workflow run linux.yml --ref <branch> -f preset=linux-clang-ubsan
 gh workflow run windows.yml --ref <branch> -f preset=windows-msvc-static-release
 gh workflow run linux-stress.yml --ref <branch> -f suite=tsan
@@ -100,8 +104,7 @@ Linux、Windows 和 Linux Stress 按工作流、分支或标签、触发方式�
 
 日常合并记录实际测试过的提交；若之后修改了代码、配置或依赖，应按影响补验证。
 纯文档收口可以说明与已验证提交的差异，不把它描述为重新运行过测试。
-发布要求更严格：最终 main SHA 必须有对应验收证据；功能分支通过后仍不能自动声称合并 SHA 已验证。
-当前没有发布工作流，发布者需在最终 SHA 的干净工作树完成验证和制品检查。
+发布按[发布流程](release.md)冻结提交。仅当实际测试、制品和进入主线的提交 SHA 一致时复用完整验收。临时合并提交、相同文件树或分支名均不足以证明身份。
 
 自动化目标与未实施项见[发布自动化方向](../roadmap.md#发布自动化)。
 

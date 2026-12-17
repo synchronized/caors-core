@@ -8,8 +8,9 @@ on:
     # 每周一北京时间 02:00，与原生常规矩阵独立。
     - cron: "0 18 * * 0"
 concurrency:
-  group: emscripten-${{ github.ref }}
-  cancel-in-progress: true
+  group: emscripten-${{ github.ref }}-${{ github.event_name }}
+  # 保护正在验收的主线和版本候选。
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
 permissions:
   contents: read
 env:
