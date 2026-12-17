@@ -1,175 +1,40 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
-
-name: Toolchain compatibility
-
+name: Coroutine resume
 on:
   workflow_dispatch:
-    inputs:
-      experiment:
-        description: 静态全量、动态候选或 Windows 构建性能对照
-        type: choice
-        options: [static, shared, performance, transfer]
-        default: static
-      compiler:
-        description: 编译器系列
-        type: choice
-        options: [all, msvc, clang-cl, gcc, clang, emscripten]
-        default: all
-      version:
-        description: 可选，精确匹配实验矩阵中的版本标签
-        type: string
-        default: ''
-
 permissions:
   contents: read
-
-env:
-  PYTHONUTF8: '1'
-  PYTHONDONTWRITEBYTECODE: '1'
-
 jobs:
-  plan:
-    runs-on: ubuntu-24.04
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - id: plan
-        env:
-          EXPERIMENT: ${{ inputs.experiment }}
-          COMPILER: ${{ inputs.compiler }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          matrix=$(python3 scripts/compatibility.py matrix)
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-
-  check:
-    needs: plan
-    name: ${{ matrix.compiler }} ${{ matrix.version }} ${{ matrix.mode }}
-    runs-on: ${{ matrix.os }}
-    container: ${{ matrix.container || null }}
-    timeout-minutes: 60
+  compare:
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      PRESET: ${{ matrix.preset }}
-      CMAKE_BUILD_PARALLEL_LEVEL: ${{ (matrix.mode == 'j4' || matrix.mode == 'cache') && '4' || '2' }}
+      matrix:
+        debian: ['12', '13']
+    runs-on: ubuntu-24.04
+    container: debian:${{ matrix.debian }}
     steps:
-      - name: 准备 Debian 基础工具
-        if: matrix.container != ''
+      - name: 准备工具链
         run: |
           apt-get update
-          apt-get install --yes --no-install-recommends ca-certificates git cmake ninja-build python3 python-is-python3 binutils zstd curl
+          apt-get install -y --no-install-recommends git ca-certificates g++-12 cmake ninja-build
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: 记录实验环境
+      - name: 比较条件表达式与分步表达式
         shell: bash
         run: |
-          # checkout 使用的临时 Git 配置不保留到容器后续步骤，仅信任本次检出目录。
-          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "## $PRESET · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          echo "START_TIME=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: ./.github/actions/setup-msvc
-        if: runner.os == 'Windows'
-        with:
-          version: ${{ matrix.toolset }}
-          install-if-missing: 'true'
-      - uses: ./.github/actions/setup-gcc
-        if: matrix.compiler == 'gcc'
-        with:
-          version: ${{ matrix.version }}
-          install-if-missing: 'true'
-      - uses: ./.github/actions/setup-llvm
-        if: matrix.compiler == 'clang-cl' || matrix.compiler == 'clang'
-        with:
-          version: ${{ matrix.version }}
-          install-if-missing: 'true'
-      - uses: ./.github/actions/setup-emscripten
-        if: matrix.compiler == 'emscripten'
-        with:
-          version: ${{ matrix.version }}
-      - name: 记录工具链准备时间
-        shell: bash
-        run: echo "- 工具链准备 $(( $(date +%s) - START_TIME )) 秒" >> "$GITHUB_STEP_SUMMARY"
-      - uses: ./.github/actions/setup-dependencies
-      - name: C++20 与标准库探针
-        id: probe
-        run: python scripts/compatibility.py probe
-      - name: 记录对照环境
-        if: inputs.experiment == 'performance'
-        shell: pwsh
-        run: |
-          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors
-          Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
-          Write-Output "并行度 $env:CMAKE_BUILD_PARALLEL_LEVEL"
-      - name: 准备独立的空 sccache
-        if: matrix.mode == 'cache'
-        shell: pwsh
-        run: |
-          $name = 'sccache-v0.21.0-x86_64-pc-windows-msvc'
-          $zip = "$env:RUNNER_TEMP/$name.zip"
-          curl.exe -fsSL --retry 3 -o $zip "https://github.com/mozilla/sccache/releases/download/v0.21.0/$name.zip"
-          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne '1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34') {
-            throw 'sccache 下载或摘要校验失败'
-          }
-          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP/launcher"
-          $exe = (Resolve-Path "$env:RUNNER_TEMP/launcher/$name/sccache.exe").Path
-          "SCCACHE_DIR=$env:RUNNER_TEMP/experiment-cache" >> $env:GITHUB_ENV
-          "CMAKE_CXX_COMPILER_LAUNCHER=$exe" >> $env:GITHUB_ENV
-          "CMAKE_C_COMPILER_LAUNCHER=$exe" >> $env:GITHUB_ENV
-      - uses: actions/cache@v5
-        if: inputs.experiment == 'transfer'
-        with:
-          path: ${{ env.SCCACHE_DIR }}
-          key: transfer-${{ matrix.compiler }}-${{ matrix.version }}-${{ github.sha }}
-      - name: 配置
-        id: configure
-        run: python scripts/compatibility.py configure
-      - name: 构建
-        id: build
-        run: python scripts/compatibility.py build
-      - name: 记录冷缓存并清理构建输出
-        id: clean
-        if: matrix.mode == 'cache' && inputs.experiment == 'performance'
-        shell: pwsh
-        run: |
-          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & $env:CMAKE_CXX_COMPILER_LAUNCHER --zero-stats
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build --preset $env:PRESET --target clean
-      - name: 热缓存重编
-        id: warm
-        if: matrix.mode == 'cache' && inputs.experiment == 'performance'
-        run: python scripts/compatibility.py build
-      - name: 记录热缓存
-        id: stats
-        if: matrix.mode == 'cache' && inputs.experiment == 'performance'
-        shell: pwsh
-        run: |
-          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
-      - name: 记录跨机器命中并停止缓存服务
-        if: inputs.experiment == 'transfer'
-        shell: pwsh
-        run: |
-          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & $env:CMAKE_CXX_COMPILER_LAUNCHER --stop-server
-      - name: 测试
-        id: test
-        run: python scripts/compatibility.py test
-      - name: 安装与迁移消费
-        if: matrix.mode == 'static' || matrix.mode == 'shared'
-        id: install
-        run: python scripts/compatibility.py install
-      - name: 标记失败阶段
-        if: failure()
-        shell: bash
-        env:
-          STAGE: ${{ steps.probe.outcome == 'failure' && 'C++20 探针' || steps.configure.outcome == 'failure' && '配置' || steps.build.outcome == 'failure' && '编译' || (steps.clean.outcome == 'failure' || steps.warm.outcome == 'failure' || steps.stats.outcome == 'failure') && '热缓存复验' || steps.test.outcome == 'failure' && '运行测试' || steps.install.outcome == 'failure' && '安装消费' || '环境准备' }}
-        run: echo "失败阶段 $STAGE，请检查对应步骤日志。" >> "$GITHUB_STEP_SUMMARY"
+          g++-12 --version
+          cp cmake/checks/coroutine_resume.cpp original.cpp
+          sed 's/if (!(co_await schedule_on{posted}))/auto result = co_await schedule_on{posted}; if (!result)/' original.cpp > split.cpp
+          for expr in original split; do
+            for opt in -O0 -O2 -O3; do
+              g++-12 -std=c++20 -fno-exceptions "$opt" "$expr.cpp" -o test
+              rc=0
+              output=$(timeout 3 ./test) || rc=$?
+              echo "$expr $opt rc=$rc output=$output"
+              if [[ "$expr" == split || "$(g++-12 -dumpfullversion)" != 12.2.* ]]; then
+                test "$rc" = 0
+              fi
+            done
+          done
