@@ -76,25 +76,7 @@ def probe():
     source.write_text("""#define STR(x) #x
 #define STRINGIFY(x) STR(x)
 #include <version>
-#include <coroutine>
-#include <source_location>
-#include <span>
-#include <ranges>
-#include <bit>
-#include <concepts>
-static_assert(std::integral<int>);
-static_assert(std::ranges::range<std::span<int>>);
-#if !defined(__cpp_lib_ranges)
-#error CAORS Meta requires C++20 ranges views (iota_view and transform_view)
-#else
-using indices = std::ranges::iota_view<unsigned, unsigned>;
-using members = std::ranges::transform_view<indices, decltype([](unsigned i) { return i; })>;
-static_assert(std::ranges::range<members>);
-#endif
-static_assert(std::source_location::current().line() > 0);
-static_assert(sizeof(std::coroutine_handle<>) > 0);
-static_assert(std::bit_cast<unsigned>(1) == 1);
-#if defined(_MSVC_STL_VERSION)
+""" + Path("cmake/caors_cxx20.cpp").read_text(encoding="utf-8") + """#if defined(_MSVC_STL_VERSION)
 #pragma message("CAORS_STL MSVC " STRINGIFY(_MSVC_STL_VERSION) "." STRINGIFY(_MSVC_STL_UPDATE))
 #elif defined(_LIBCPP_VERSION)
 #pragma message("CAORS_STL libc++ " STRINGIFY(_LIBCPP_VERSION))
