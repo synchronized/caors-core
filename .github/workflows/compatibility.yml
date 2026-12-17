@@ -6,6 +6,11 @@ name: Toolchain compatibility
 on:
   workflow_dispatch:
     inputs:
+      experiment:
+        description: 静态全量、动态候选或 Windows 构建性能对照
+        type: choice
+        options: [static, shared, performance]
+        default: static
       compiler:
         description: 编译器系列
         type: choice
@@ -20,7 +25,6 @@ permissions:
   contents: read
 
 env:
-  CMAKE_BUILD_PARALLEL_LEVEL: '2'
   PYTHONUTF8: '1'
   PYTHONDONTWRITEBYTECODE: '1'
 
@@ -35,6 +39,7 @@ jobs:
           persist-credentials: false
       - id: plan
         env:
+          EXPERIMENT: ${{ inputs.experiment }}
           COMPILER: ${{ inputs.compiler }}
           VERSION: ${{ inputs.version }}
         run: |
@@ -43,7 +48,7 @@ jobs:
 
   check:
     needs: plan
-    name: ${{ matrix.compiler }} ${{ matrix.version }} static
+    name: ${{ matrix.compiler }} ${{ matrix.version }} ${{ matrix.mode }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container || null }}
     timeout-minutes: 60
@@ -52,6 +57,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       PRESET: ${{ matrix.preset }}
+      CMAKE_BUILD_PARALLEL_LEVEL: ${{ (matrix.mode == 'j4' || matrix.mode == 'cache') && '4' || '2' }}
     steps:
       - name: 准备 Debian 基础工具
         if: matrix.container != ''
@@ -94,16 +100,56 @@ jobs:
       - name: C++20 与标准库探针
         id: probe
         run: python scripts/compatibility.py probe
+      - name: 记录对照环境
+        if: inputs.experiment == 'performance'
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors
+          Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
+          Write-Output "并行度 $env:CMAKE_BUILD_PARALLEL_LEVEL"
+      - name: 准备独立的空 sccache
+        if: matrix.mode == 'cache'
+        shell: pwsh
+        run: |
+          $name = 'sccache-v0.21.0-x86_64-pc-windows-msvc'
+          $zip = "$env:RUNNER_TEMP/$name.zip"
+          curl.exe -fsSL --retry 3 -o $zip "https://github.com/mozilla/sccache/releases/download/v0.21.0/$name.zip"
+          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne '1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34') {
+            throw 'sccache 下载或摘要校验失败'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP/launcher"
+          $exe = (Resolve-Path "$env:RUNNER_TEMP/launcher/$name/sccache.exe").Path
+          "SCCACHE_DIR=$env:RUNNER_TEMP/experiment-cache" >> $env:GITHUB_ENV
+          "CMAKE_CXX_COMPILER_LAUNCHER=$exe" >> $env:GITHUB_ENV
+          "CMAKE_C_COMPILER_LAUNCHER=$exe" >> $env:GITHUB_ENV
       - name: 配置
         id: configure
         run: python scripts/compatibility.py configure
       - name: 构建
         id: build
         run: python scripts/compatibility.py build
+      - name: 记录冷缓存并清理构建输出
+        if: matrix.mode == 'cache'
+        shell: pwsh
+        run: |
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --zero-stats
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build --preset $env:PRESET --target clean
+      - name: 热缓存重编
+        if: matrix.mode == 'cache'
+        run: python scripts/compatibility.py build
+      - name: 记录热缓存
+        if: matrix.mode == 'cache'
+        shell: pwsh
+        run: |
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
       - name: 测试
         id: test
         run: python scripts/compatibility.py test
       - name: 安装与迁移消费
+        if: inputs.experiment != 'performance'
         id: install
         run: python scripts/compatibility.py install
       - name: 标记失败阶段

@@ -20,7 +20,14 @@ VERSIONS = {
 }
 
 
-def matrix(compiler, version):
+# 最低候选和日常候选只代表实验范围，尚不足以声明正式支持。
+SHARED = {"msvc": ("14.41", "14.44"), "clang-cl": ("18.1.8", "20.1.8"),
+          "gcc": ("12.4", "14"), "clang": ("18", "19")}
+
+
+def matrix(compiler, version, experiment="static"):
+    if experiment not in ("static", "shared", "performance"):
+        raise ValueError("未知实验类型")
     rows = []
     for name, versions in VERSIONS.items():
         if compiler not in ("all", name):
@@ -35,9 +42,18 @@ def matrix(compiler, version):
             toolset = value if name == "msvc" else ""
             if name == "clang-cl":
                 toolset = "14.41" if value == "18.1.8" else "14.44"
-            rows.append(dict(compiler=name, version=value, toolset=toolset, preset=preset + "-static-release",
-                             os="windows-2022" if windows else "ubuntu-24.04",
-                             container="debian:13" if (name, value) == ("gcc", "12.4") else ""))
+            if experiment == "shared" and value not in SHARED.get(name, ()):
+                continue
+            modes = [experiment]
+            if experiment == "performance":
+                if not windows or value != SHARED[name][-1]:
+                    continue
+                modes = ["j2", "j4", "cache"]
+            for mode in modes:
+                suffix = "-release" if mode == "shared" else "-static-release"
+                rows.append(dict(compiler=name, version=value, toolset=toolset, preset=preset + suffix,
+                                 mode=mode, os="windows-2022" if windows else "ubuntu-24.04",
+                                 container="debian:13" if (name, value) == ("gcc", "12.4") else ""))
     if not rows:
         raise ValueError("无此实验组合，请使用矩阵中列出的版本")
     return {"include": rows}
@@ -129,7 +145,7 @@ def execute(stage, preset):
             "-DCAORS_CONSUMER_BUILD_DIR=build/installed-package/consumer",
             "-DCAORS_RELOCATION_PREFIX=build/installed-package/relocated-prefix",
             "-DCAORS_RELOCATED_CONSUMER_BUILD_DIR=build/installed-package/relocated-consumer",
-            "-DCAORS_BUILD_CONFIG=Release", "-DCAORS_SHARED=OFF",
+            "-DCAORS_BUILD_CONFIG=Release", "-DCAORS_SHARED=" + ("OFF" if "-static-" in preset else "ON"),
             "-P", "cmake/caors_verify_installed_package.cmake")
     else:
         raise ValueError(stage)
@@ -138,7 +154,7 @@ def execute(stage, preset):
 if __name__ == "__main__":
     stage = sys.argv[1]
     if stage == "matrix":
-        print(json.dumps(matrix(os.environ["COMPILER"], os.environ["VERSION"])))
+        print(json.dumps(matrix(os.environ["COMPILER"], os.environ["VERSION"], os.environ["EXPERIMENT"])))
     else:
         start = time.monotonic()
         result = "失败"
