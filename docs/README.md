@@ -17,4 +17,4 @@
 
 尚未交付的方向见[路线图](roadmap.md)和[目标设计](design/README.md)。
 
-性能分析的候选方案见 [Tracy 目标设计](design/profiling.md)与[接入验收](design/profiling-validation.md)。
+[Tracy 性能分析](guides/profiling.md)介绍构建、采集和跨模块部署。

@@ -72,6 +72,7 @@ include(caors_warnings)
 include(caors_sanitizers)
 
 include(caors_dependency_providers)
+include(caors_profiling)
 add_subdirectory(vendor)
 add_subdirectory(src)
 

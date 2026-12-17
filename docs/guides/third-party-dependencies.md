@@ -5,7 +5,7 @@
 
 本页维护 CAORS C++ 公共依赖和开发依赖的获取、复用、离线、并发和缓存恢复规则。
 默认版本、可接受范围、上游提交、下载地址、SHA-256、入口和许可证标识唯一维护在
-[依赖清单](../../cmake/caors_dependency_catalog.cmake)，目标组装在 [vendor](../../vendor/CMakeLists.txt)。
+[依赖清单](../../cmake/caors_dependency_catalog.cmake)，目标组装见 [vendor](../../vendor/CMakeLists.txt) 和 [profiling](../../cmake/caors_profiling.cmake)。
 
 浏览器测试驱动独立使用 tests/web/package.json 与 package-lock.json 锁定，不进入 CMake 源码缓存或安装包；
 用途与获取方式见 [Web 指南](emscripten.md)。
@@ -16,6 +16,8 @@ GLM 是 Math 的公共头文件依赖。链接 `caors::caors` 会取得 GLM 头�
 没有父工程目标时，默认从锁定归档准备头文件，随 CAORS 安装头文件和上游许可证。离线首次构建需要预填 GLM 缓存。
 父工程也可提供同版本的 `glm::glm-header-only` 目标和 `glm_VERSION`，此时安装包在请求数学组件或聚合入口时优先核对已有目标，缺少目标时调用
 `find_package(glm ... EXACT CONFIG)`。显式冲突的坐标系、默认对齐或四元数宏会被拒绝，实际布局仍由数学头文件校验。仅请求[基础组件](build.md#安装)时无需查找 GLM。两种方式均使用纯头文件实现。
+
+Tracy 仅在启用 [CPU 性能分析](profiling.md) 时参与解析、链接和部署。
 
 Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安装包的传递依赖。
 父项目已提供对应目标时优先复用；Catch2 必须同时有 Catch2::Catch2 与 Catch2::Catch2WithMain，

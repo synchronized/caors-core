@@ -70,6 +70,7 @@ target_compile_definitions(
 )
 
 target_compile_definitions(${TARGET_NAME} PRIVATE CAORS_BUILDING_LIBRARY)
+target_link_libraries(${TARGET_NAME} PRIVATE caors_profiling)
 target_link_libraries(${TARGET_NAME} PUBLIC
   caors_compile_settings
   "$<BUILD_INTERFACE:caors_glm>"

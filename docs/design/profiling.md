@@ -3,7 +3,7 @@
 
 # Tracy 性能分析目标设计
 
-本文描述 CAORS 拟提供的可选 CPU 性能分析能力。组件、宏和构建选项均为候选接口，尚未交付。
+本文记录可选 CPU 性能分析的设计约束和待验证边界。配置、消费与示例见[性能分析指南](../guides/profiling.md)。
 现有能力见[诊断与追踪](../reference/diagnostics.md)和[作业调度](../reference/jobs.md)。
 如何判定方案可用，见[接入与验收条件](profiling-validation.md)。
 
@@ -26,9 +26,9 @@
 
 ### PRF05　独立的 caors::profiling
 
-拟提供可独立消费的 INTERFACE 目标，候选头文件为 `include/caors/profiling/profiling.h`。最小消费者只请求 profiling 即可编译、链接及运行，无需链接 Caors Runtime、Diagnostics、GLM 或 ctrack。首版不新增物理 Profiler 库、运行时管理器、虚接口或注册表。
+提供可独立消费的 INTERFACE 目标，头文件为 `include/caors/profiling/profiling.h`。最小消费者只请求 profiling 即可编译、链接及运行，无需链接 Caors Runtime、Diagnostics、GLM 或 ctrack。首版不新增物理 Profiler 库、运行时管理器、虚接口或注册表。
 
-候选消费方式如下，当前安装包尚未导出该组件。
+独立消费方式如下。
 
 ```cmake
 find_package(caors CONFIG REQUIRED COMPONENTS profiling)
@@ -42,7 +42,7 @@ target_link_libraries(probe PRIVATE caors::profiling)
 
 [caors-build](https://github.com/synchronized/caors-build) 继续只提供通用解析、缓存和离线机制。caors-core 在其 [catalog](../../cmake/caors_dependency_catalog.cmake) 维护默认固定版本、提交、归档摘要与许可记录，沿用 [provider](../../cmake/caors_dependency_providers.cmake) 机制。宿主在进入子目录前协调共同版本、来源、Client 类型及选项。
 
-先复用已验证兼容的目标。若已有目标的版本、头文件、启用状态、连接方式或链接类型冲突，报告实际值与预期值，禁止再创建一份。缺证据时通过固定来源、配置元数据及探针补证。不得默认信任同名目标。安装消费者不在配置时联网下载。具体 Tracy 版本由实施时核验并锁定。
+先复用已验证兼容的目标。若已有目标的版本、头文件、启用状态、连接方式或链接类型冲突，报告实际值与预期值，禁止再创建一份。缺证据时通过固定来源、配置元数据及探针补证。不得默认信任同名目标。安装消费者不在配置时联网下载。具体版本见依赖清单。
 
 ### PRF07　构建配置
 
@@ -80,14 +80,14 @@ Client 类型由最终部署决定，不能简单跟随 CAORS_LIBRARY_TYPE。Cli
 
 ## PRF10　有限封装
 
-所有项目使用同一组宏。名称为长期有效的静态字符串，首版名称参数使用字符串字面量。实现将源码位置保留在调用点。禁止在业务公共接口暴露 Tracy 类型。以下映射为候选，必须对锁定版本编译核验。
+接入方统一使用同一组宏。名称为长期有效的静态字符串，首版名称参数使用字符串字面量。实现将源码位置保留在调用点。禁止在业务公共接口暴露 Tracy 类型。各映射须对锁定版本编译核验。
 
-| 宏 | BASIC | DETAILED | 语义及候选映射 |
+| 宏 | BASIC | DETAILED | 语义及映射 |
 |---|---|---|---|
 | CAORS_PROFILE_FUNCTION() | 开 | 开 | 当前函数区间，ZoneScoped |
 | CAORS_PROFILE_SCOPE(name) | 开 | 开 | 同步命名区间，ZoneScopedN |
 | CAORS_PROFILE_DETAIL_SCOPE(name) | 关 | 开 | 单次细粒度同步调用，ZoneScopedN |
-| CAORS_PROFILE_FRAME() | 开 | 开 | 唯一宿主主帧标记，FrameMark |
+| CAORS_PROFILE_FRAME_MARK() | 开 | 开 | 唯一宿主主帧标记，FrameMark |
 | CAORS_PROFILE_PLOT(name, value) | 开 | 开 | 已有数值快照，TracyPlot |
 | CAORS_PROFILE_THREAD(name) | 开 | 开 | 线程入口命名，核实原生接口复制及长度语义 |
 | CAORS_PROFILE_MESSAGE(text) | 开 | 开 | 低频、静态文本事件，TracyMessageL |
@@ -121,7 +121,7 @@ void process_batch() {
 | 位置 | 等级 | 精确范围 |
 |---|---|---|
 | Worker 入口 | BASIC | 复用已有线程名，启动时一次。禁止覆盖常驻线程整个循环 |
-| manual_executor 的 poll_batch | BASIC | 一次批次，含批次内部调度。不再给 poll、poll_n、poll_for 逐层加区间 |
+| manual_executor 的 poll_batch | BASIC | 一次批次尝试，包括取锁、空批次和重入返回。实际调用数以详细区间为准。不再给 poll、poll_n、poll_for 逐层加区间 |
 | bounded_queue 的 driver callback | BASIC | 锁外调用 callback 的区间，名为 execution.driver。若内部仅转发同一 Shared Driver 批次，首版沿用这一层 |
 | 手动 pump 与自动 pump | BASIC | 每次实际推进循环一个 jobs.pump。转发包装和执行器外层不重复标同一个批次 |
 | 普通 item() | DETAILED | execution.work_item。覆盖有无 observer 两条路径，排除席位回收、捕获析构和 completed 回调 |
@@ -139,7 +139,7 @@ BASIC 不保证每一条普通工作项都在时间线上单独可见。执行�
 
 - 内存首版只允许宿主读取现有 tracking_resource 统计并低频发布。逻辑申请、池保留、系统提交分别命名，禁止相加。暂缓逐次 Alloc/Free、全局分配器替换、锁追踪与调用栈专项。无对应实现时不增加空配置。
 - Granit 持有 GPU Context、时间戳、查询回收与校准。不得用 CPU 提交耗时代替 GPU 数据，也不让普通帧等待结果。专有 API 限实际适配层。
-- Gneiss 在唯一真实宿主帧边界调用一次 FRAME。固定步数、视图数、额外 poll、关闭推进均不新增帧。无帧服务无须伪造帧。具体业务埋点由下游独立交付。
+- Gneiss 在唯一真实宿主帧边界调用一次 FRAME_MARK。固定步数、视图数、额外 poll、关闭推进均不新增帧。无帧服务无须伪造帧。具体业务埋点由下游独立交付。
 
 ## PRF15　验收依据
 

@@ -3,7 +3,7 @@
 
 # Tracy 接入边界与验收条件
 
-本页定义[性能分析目标设计](profiling.md)的验证方法。以下均为待验证条件。
+本页定义[性能分析目标设计](profiling.md)的验证方法。各项通过情况以相应提交的实际验证结果为准。
 当前构建行为见[构建指南](../guides/build.md)，运行库与插件遵循[跨编译模块边界](../concepts/module-boundary.md)。
 
 ## 验证范围
@@ -18,7 +18,7 @@
 | CP05 Jobs 与异步边界 | CP04 | [scheduler.cpp](../../src/caors/jobs/scheduler.cpp)、[task.h](../../include/caors/async/task.h) | PRF02、PRF04、PRF12、PRF13 |
 | CP06 真实采集与部署 | CP03、CP05 | tests、examples、独立宿主和常驻测试库 | PRF07–PRF14 |
 | CP07 成本对照 | CP00、CP06 | [benchmarks/CMakeLists.txt](../../benchmarks/CMakeLists.txt)、[基准指南](../../docs/engineering/benchmarking.md) | PRF03、PRF14、PRF15 |
-| CP08 回退与兼容 | CP03、CP06 | [安装消费](../../tests/installed_package/CMakeLists.txt)、[基准记录](../../benchmarks/results/README.md) | PRF01–PRF15 |
+| CP08 回退与兼容 | CP03、CP06 | [安装消费](../../tests/profiling/CMakeLists.txt)、[基准记录](../../benchmarks/results/README.md) | PRF01–PRF15 |
 
 ## 接入与观测边界
 
@@ -53,7 +53,7 @@
 | 符号 | 变更 | 不变量 |
 |---|---|---|
 | thread_pool 的 worker 入口 | BASIC 复用已有命名来源一次 | 保留系统线程名、worker 身份与 join 次序 |
-| bounded_queue::poll_batch | BASIC 覆盖真实推进批次 | 不在 poll、poll_n、poll_for 重复记录。区间开闭置于持锁区外，不改变预算起点 |
+| bounded_queue::poll_batch | BASIC 覆盖一次轮询尝试，含空轮询与重入返回 | 不在 poll、poll_n、poll_for 重复记录。区间开闭置于持锁区外，不改变预算起点 |
 | Driver 的 execute | BASIC 仅包围解锁后的 callback() | stopping 路径不伪造调用。完成观察与重排逻辑保持原顺序 |
 | bounded_queue::execute_front | DETAILED 只包围 item() | observer 有无都覆盖。不得把 recycle、捕获对象析构或 completed 放进工作项区间 |
 
@@ -68,7 +68,7 @@
 
 ### CP06　采集样例与跨模块验证
 
-在独立测试宿主中驱动以下序列。按需模式先建立连接并预热，再进入可识别的样本区间。连接等待只允许由测试工具在外部控制，不得引入生产路径。
+使用[独立测试宿主](../../tests/profiling/host.cpp)驱动以下序列，操作见[采集指南](../guides/profiling.md)。按需模式先建立连接并预热，再进入可识别的样本区间。连接等待只允许由测试工具在外部控制，不得引入生产路径。
 
 1. 真实推进两轮，每轮由宿主发一次主帧标记。加入额外 poll 和关闭推进，均不打主帧标记。按标记次数验收，不用查看器上首尾可能不完整的帧数代替。
 2. 用一个受控手动批次运行三个实际节点，另走一次 Shared Driver。BASIC 能看到批次，看不到 jobs.node。DETAILED 中受控三节点批次恰有三个节点区间。工作项数量按实际调度记录，不假设与节点一一对应。

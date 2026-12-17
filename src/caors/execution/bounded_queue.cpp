@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/profiling/profiling.h"
 #include "caors/execution/detail/bounded_queue.h"
 #include "caors/execution/current.h"
 #include "caors/memory/resource.h"
@@ -77,7 +78,10 @@ struct driver_state {
       scoped_binding context{active_executor, owner.executor_};
       const auto start =
           observer ? bounded_queue::clock::now() : bounded_queue::clock::time_point{};
-      action = callback();
+      {
+        CAORS_PROFILE_SCOPE("execution.driver");
+        action = callback();
+      }
       if (observer)
         observer->completed(start, bounded_queue::clock::now());
     }
@@ -405,9 +409,13 @@ void bounded_queue::execute_front(std::unique_lock<std::mutex>& lock) noexcept {
     lock.unlock();
     if (observer) {
       const auto begin = clock::now();
-      item();
+      {
+        CAORS_PROFILE_DETAIL_SCOPE("execution.work_item");
+        item();
+      }
       observer->completed(begin, clock::now());
     } else {
+      CAORS_PROFILE_DETAIL_SCOPE("execution.work_item");
       item();
     }
   }
@@ -464,6 +472,8 @@ void bounded_queue::run_worker() noexcept {
 }
 #endif
 std::size_t bounded_queue::poll_batch(std::size_t count, const clock::duration* budget) noexcept {
+  // 计入取锁及空轮询成本，区间析构发生在解锁之后。
+  CAORS_PROFILE_SCOPE("execution.poll_batch");
   const auto start = budget ? clock::now() : clock::time_point{};
   std::unique_lock lock{mutex_};
   if (polling_)
