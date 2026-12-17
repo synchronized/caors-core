@@ -34,16 +34,14 @@ template <typename... Parameters> struct method_arguments {
       return {};
     }
 
+    // 参数个数已知，按签名顺序直接填充，避免在准备借用参数时扩容。
     caors::vector<argument> result(
-        0, caors::allocator<argument>{options.scratch_resource});
-    result.reserve(sizeof...(Parameters));
+        sizeof...(Parameters), caors::allocator<argument>{options.scratch_resource});
     [[maybe_unused]] std::size_t index = 0;
-    [[maybe_unused]] auto append = [&](argument prepared) {
-      if (prepared)
-        result.push_back(std::move(prepared));
-    };
-    (append(prepare_one<Parameters>(arguments[index++], options, owners, arguments.size())), ...);
-    if (result.size() != sizeof...(Parameters))
+    ((result[index] = prepare_one<Parameters>(arguments[index], options, owners, arguments.size()),
+      ++index),
+     ...);
+    if (std::any_of(result.begin(), result.end(), [](const argument& value) { return !value; }))
       result.clear();
     return result;
   }
