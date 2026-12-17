@@ -29,8 +29,11 @@ class CompatibilityTests(unittest.TestCase):
             self.assertEqual([row], compatibility.matrix(row["compiler"], row["version"])["include"])
             if row["compiler"] == "clang-cl":
                 self.assertIn(row["version"], toolchain.LLVM)
+                expected = "14.41" if row["version"] == "18.1.8" else "14.44"
+                self.assertEqual(row["toolset"], expected)
             if row["compiler"] == "msvc":
                 self.assertIn(row["version"], toolchain.MSVC)
+                self.assertEqual(row["toolset"], row["version"])
 
     def test_filters(self):
         self.assertEqual(len(compatibility.matrix("clang", "")["include"]), 3)

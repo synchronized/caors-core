@@ -31,7 +31,11 @@ def matrix(compiler, version):
         for value in versions:
             if version and value != version:
                 continue
-            rows.append(dict(compiler=name, version=value, preset=preset + "-static-release",
+            # 14.44 STL 要求 Clang 19+。保留 clang-cl 18 搭配 14.41 的独立验证。
+            toolset = value if name == "msvc" else ""
+            if name == "clang-cl":
+                toolset = "14.41" if value == "18.1.8" else "14.44"
+            rows.append(dict(compiler=name, version=value, toolset=toolset, preset=preset + "-static-release",
                              os="windows-2022" if windows else "ubuntu-24.04",
                              container="debian:13" if (name, value) == ("gcc", "12.4") else ""))
     if not rows:
