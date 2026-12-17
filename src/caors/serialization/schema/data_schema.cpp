@@ -37,6 +37,11 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
     if (!valid(seq->element) || (seq->mode != caors::sequence_mode::positional &&
                                  seq->mode != caors::sequence_mode::identified))
       return errc::invalid_type;
+  } else if (auto* set = std::get_if<schema_set>(&node)) {
+    if (!valid(set->element))
+      return errc::missing_type;
+    if (!detail::is_map_key_schema(nodes[set->element]))
+      return errc::invalid_type;
   } else if (auto* map = std::get_if<schema_map>(&node)) {
     if (!valid(map->key) || !valid(map->mapped))
       return errc::missing_type;
@@ -154,6 +159,7 @@ private:
           return fail(errc::invalid_type, index);
       } else if ((std::holds_alternative<schema_record>(*shape) && !v.as_record()) ||
                  (std::holds_alternative<schema_sequence>(*shape) && !v.as_sequence()) ||
+                 (std::holds_alternative<schema_set>(*shape) && !v.as_set()) ||
                  (std::holds_alternative<schema_map>(*shape) && !v.as_map()) ||
                  (std::holds_alternative<schema_tagged>(*shape) && !v.as_tagged()))
         return fail(errc::invalid_type, index);
@@ -221,6 +227,20 @@ private:
           } else {
             issue_.path.emplace_back(std::to_string(i));
           }
+          return false;
+        }
+      }
+    } else if (auto* set = v.as_set()) {
+      const auto* contract = shape ? std::get_if<schema_set>(shape) : nullptr;
+      if (set->elements.size() > limits_.max_container_items)
+        return fail(large, index);
+      for (std::size_t i = 0; i < set->elements.size(); ++i) {
+        const auto& e = set->elements[i];
+        if (!visit(contract ? contract->element : any, e, depth + 1)) {
+          if constexpr (std::same_as<Error, schema_error>)
+            issue_.path.emplace_back(caors::key_step{e});
+          else
+            issue_.path.emplace_back(std::to_string(i));
           return false;
         }
       }

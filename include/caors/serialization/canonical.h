@@ -7,7 +7,8 @@
 #include "caors/serialization/data_schema.h"
 
 namespace caors::serialization::canonical_v1 {
-/** @brief 按逻辑相等规则生成自描述 MessagePack v1，结果拥有字节。限额与普通自描述编码相同。 */
+/** @brief 按逻辑相等规则生成自描述 MessagePack v1，含集合时返回
+ * unsupported。结果拥有字节。限额与普通自描述编码相同。 */
 [[nodiscard]] CAORS_API result<shared_byte_buffer> encode(const value& input,
                                                           value_format_limits limits = {});
 

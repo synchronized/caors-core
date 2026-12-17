@@ -95,11 +95,11 @@ int main() {
 错误路径的序列下标从零开始。借用的 span 和使用代理的 `vector<bool>` 尚无这一默认策略。
 
 有序和无序的唯一键映射（`map`、`unordered_map`）编码为 Core Map；对应的 `set` 和
-`unordered_set` 编码为值全为 Null 的 Core Map。键的逻辑表示限于有符号整数、
+`unordered_set` 编码为独立的 Core Set。映射键和集合元素的逻辑表示限于有符号整数、
 无符号整数、拥有的文本（含枚举名称）及 GUID。显式注册的 Codec 也可用作键，其 Schema 根须是这些标量或枚举，写出时需要写入能力，恢复容器时需要构造键的能力。逻辑键严格区分种类，结果按 Core 键序排列。
 
 `restore_into` 完整替换内容，保留现有容器的分配器、比较器或哈希与相等策略。
-若两个输入键转换后在目标上等价，恢复在调用本容器的映射值工厂前失败。键或值的错误路径
+若两个输入键转换后在目标上等价，恢复在调用本容器的映射值工厂前失败。集合元素的错误路径使用下标，映射键或值的错误路径
 以条目下标及 `key` 或 `value` 标示。没有默认构造函数的比较器可用于现有容器的采集和恢复；
 独立构造还要求容器本身具有构造资格。能够无异常交换策略的容器在全部候选就绪后交换结果；
 其他容器逐节点安装，安装期间原生比较器抛异常可能留下部分内容。
@@ -125,7 +125,7 @@ auto status = types.type<ticket>(ticket_id)
 
 使用工厂时改为 `.factory<&make_ticket>()(caors::serialization::factory_binding{"id"})`。同一类型可以登记多个构造签名和工厂。计划只选择带有对应绑定的签名，多个签名带绑定或绑定种类与来源不符都会使计划构建失败。返回 `T` 的工厂可在最终地址生成不可移动对象；返回 `result<T,E>` 时，成功值须可移动或复制到目标，`E` 须可转换为 `caors::error`。工厂失败保留错误分类及所在字段路径，原生异常传播。参数句柄容器使用暂存资源，可转入最终对象的参数值使用结果资源。
 
-这条入口目前支持标量、GUID 和嵌套记录。`json::encode()` 可将 Core 的十三类值写成 `caors.value` v1 文档，`json::decode()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_format_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`execution_options` 独立控制原生操作的预算、暂存资源与新对象资源。采用该格式的读写双方需同时切换入口。普通业务 JSON 通过对应契约的 `json::restore_into(plan, object, text)` 读取。
+这条入口目前支持标量、GUID 和嵌套记录。`json::encode()` 可将 Core 值写成 `caors.value` 自描述文档，`json::decode()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_format_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`execution_options` 独立控制原生操作的预算、暂存资源与新对象资源。采用该格式的读写双方需同时切换入口。普通业务 JSON 通过对应契约的 `json::restore_into(plan, object, text)` 读取。
 
 ## 查询原生记录和字段配置
 
@@ -170,7 +170,7 @@ struct sequence_traits<my_sequence<T>> {
 }
 ```
 
-游戏保存或加载原生映射时，通过冻结 Plan 处理；已有 `caors::value` Map 可直接交给 JSON 或 MessagePack 的值编解码接口。
+游戏保存或加载原生映射时，通过冻结 Plan 处理；已有 `caors::value` Map 或 Set 可直接交给 JSON 或 MessagePack 的值编解码接口。
 独立 pair 和 tuple 的存档形状见[元组的持久化](#元组的持久化)。
 
 冻结 Plan 的分支存档使用稳定标签。[Variant](codec.md#plan-中的-variant) 说明类型登记和分支切换。

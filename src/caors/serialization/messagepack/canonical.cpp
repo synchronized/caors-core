@@ -40,6 +40,8 @@ result<data_schema> normalize(const data_schema& schema) {
         remap(field.child);
     } else if (auto* sequence = std::get_if<schema_sequence>(&node)) {
       remap(sequence->element);
+    } else if (auto* set = std::get_if<schema_set>(&node)) {
+      remap(set->element);
     } else if (auto* mapping = std::get_if<schema_map>(&node)) {
       remap(mapping->key);
       remap(mapping->mapped);

@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <map>
+#include <set>
 
 using namespace caors::tests::serialization;
 
@@ -226,6 +227,32 @@ template <class T> struct wrapped_id {
   auto operator<=>(const wrapped_id&) const = default;
 };
 } // namespace
+
+TEST_CASE("强类型 GUID 集合按数组往返，重复元素不替换目标", "[serialization][codec]") {
+  namespace ser = caors::serialization;
+  using id = wrapped_id<caors::guid>;
+  using collection = std::set<id>;
+  caors::meta::registry_builder types;
+  REQUIRE(types.extend<id>().capability(ser::cap::codec::member<&id::value>()).commit().ok());
+  auto [plans, type] = record_plans<collection>(types);
+  const auto plan = plans.find(type).value();
+  const collection source{id{actor_guid}};
+  const auto text = ser::json::encode(plan, source);
+  REQUIRE(text);
+  CHECK(*text == R"(["78618fa3-3339-46df-a002-93245574c021"])");
+  collection target;
+  REQUIRE(ser::json::restore_into(plan, target, *text));
+  CHECK(target == source);
+  CHECK_FALSE(ser::json::restore_into(
+      plan, target,
+      R"(["00000000-0000-0000-0000-000000000000","00000000-0000-0000-0000-000000000000"])"));
+  CHECK(target == source);
+  const auto binary = ser::messagepack::encode(plan, source);
+  REQUIRE(binary);
+  target.clear();
+  REQUIRE(ser::messagepack::restore_into(plan, target, *binary));
+  CHECK(target == source);
+}
 
 TEST_CASE("显式成员 Codec 可构造强类型键，整数越界不替换原容器", "[serialization][codec]") {
   namespace ser = caors::serialization;

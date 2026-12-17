@@ -58,7 +58,8 @@ public:
     caors::string format;
     if (!string_at(doc.at("$format"), format))
       return unexpected{error_};
-    if (format != "caors.value" || raw(doc.at("$version")) != "1")
+    allow_set_ = raw(doc.at("$version")) == "2";
+    if (format != "caors.value" || (!allow_set_ && raw(doc.at("$version")) != "1"))
       return unexpected{value_format_error{
           errc::unsupported,
           offset(format != "caors.value" ? doc.at("$format") : doc.at("$version"))}};
@@ -410,13 +411,16 @@ private:
       stack.push_back({caors::value_sequence{order, {}}, &out, v, v + 1, tokens_[v].next, {}});
       return true;
     }
-    if (kind == "map") {
+    if (kind == "map" || (kind == "set" && allow_set_)) {
       if (!shape(i, env, {"$kind", "$value"}))
         return false;
       const auto v = env.at("$value");
       if (raw(v) != "[")
         return fail(v);
-      stack.push_back({caors::value_map{}, &out, v, v + 1, tokens_[v].next, {}});
+      if (kind == "set")
+        stack.push_back({caors::value_set{}, &out, v, v + 1, tokens_[v].next, {}});
+      else
+        stack.push_back({caors::value_map{}, &out, v, v + 1, tokens_[v].next, {}});
       return true;
     }
     if (!shape(i, env, {"$kind", "$value"}))
@@ -480,6 +484,12 @@ private:
       }
       parent.next = tokens_[k].next;
       output = &element.content;
+    } else if (auto* set = std::get_if<caors::value_set>(&parent.data)) {
+      if (set->elements.size() >= limits_.max_container_items)
+        return fail(k, too_large());
+      child = k;
+      parent.next = tokens_[k].next;
+      output = &set->elements.emplace_back();
     } else if (auto* map = std::get_if<caors::value_map>(&parent.data)) {
       if (parent.mapped) {
         child = *parent.mapped;
@@ -751,6 +761,18 @@ private:
       return guided_record(i, *r, depth, out);
     if (auto* s = std::get_if<schema_sequence>(shape_node))
       return guided_sequence(i, *s, depth, out);
+    if (auto* set = std::get_if<schema_set>(shape_node)) {
+      if (raw(i) != "[")
+        return fail(i);
+      caors::vector<caors::value> elements;
+      for (auto k = i + 1; k < tokens_[i].next; k = tokens_[k].next) {
+        if (elements.size() >= limits_.max_container_items)
+          return fail(k, too_large());
+        if (!guided(k, set->element, depth + 1, elements.emplace_back()))
+          return path_.index(elements.size() - 1);
+      }
+      return publish(i, caors::value::set(elements), out);
+    }
     if (auto* m = std::get_if<schema_map>(shape_node))
       return guided_map(i, *m, depth, out);
     if (auto* e = std::get_if<schema_enum>(shape_node)) {
@@ -784,6 +806,7 @@ private:
       return path_.branch(tag);
     return publish(i, caors::value::tagged(tag, std::move(child)), out);
   }
+  bool allow_set_ = true;
   std::span<const schema_node> schema_;
   std::string_view input_;
   detail::json_cursor cursor_;

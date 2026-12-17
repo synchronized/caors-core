@@ -28,7 +28,8 @@ enum class value_kind {
   record,
   sequence,
   map,
-  tagged
+  tagged,
+  set
 };
 /** @brief 判断逻辑种类能否作为映射键，Schema 与原生存档计划共用此规则。 */
 [[nodiscard]] constexpr bool is_map_key_kind(value_kind kind) noexcept {
@@ -56,6 +57,7 @@ struct sequence_element;
 struct map_entry;
 struct value_record;
 struct value_sequence;
+struct value_set;
 struct value_map;
 struct tagged_value;
 
@@ -89,6 +91,8 @@ public:
   /** @brief 复制有序元素。身份模式要求每项有唯一非 nil GUID，位置模式要求所有 GUID 为 nil。 */
   [[nodiscard]] static CAORS_API result<value> sequence(sequence_mode mode,
                                                         std::span<const sequence_element> elements);
+  /** @brief 按严格键序发布集合。重复元素或不合法的键种类会失败。 */
+  [[nodiscard]] static CAORS_API result<value> set(std::span<const value> elements);
   /** @brief 复制映射并规范排序。键限于有符号或无符号整数、字符串和
    * GUID，大小写和整数种类参与判等。 */
   [[nodiscard]] static CAORS_API result<value> map(std::span<const map_entry> entries);
@@ -114,6 +118,8 @@ public:
   [[nodiscard]] const value_sequence* as_sequence() const noexcept {
     return payload<value_sequence>();
   }
+  /** @brief 借用规范排序的集合，其他种类返回空指针。 */
+  [[nodiscard]] const value_set* as_set() const noexcept { return payload<value_set>(); }
   [[nodiscard]] const value_map* as_map() const noexcept { return payload<value_map>(); }
   [[nodiscard]] const tagged_value* as_tagged() const noexcept { return payload<tagged_value>(); }
   /** @brief 按名称借用记录字段；非记录或字段缺失时返回空指针。 */
@@ -132,7 +138,8 @@ private:
   std::variant<std::monostate, bool, std::int64_t, std::uint64_t, float, double, caors::guid,
                std::shared_ptr<const caors::string>, caors::shared_byte_buffer,
                std::shared_ptr<const value_record>, std::shared_ptr<const value_sequence>,
-               std::shared_ptr<const value_map>, std::shared_ptr<const tagged_value>>
+               std::shared_ptr<const value_map>, std::shared_ptr<const tagged_value>,
+               std::shared_ptr<const value_set>>
       data_;
 };
 
@@ -170,6 +177,12 @@ struct value_sequence {
 struct value_map {
   caors::vector<map_entry> entries;
   bool operator==(const value_map&) const = default;
+};
+
+/** @brief 不可变集合载荷，元素唯一且按逻辑键序排列。 */
+struct value_set {
+  caors::vector<value> elements;
+  bool operator==(const value_set&) const = default;
 };
 /** @brief 标记分支及其不可变内容。 */
 struct tagged_value {

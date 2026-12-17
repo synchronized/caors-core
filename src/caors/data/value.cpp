@@ -65,6 +65,17 @@ result<value> value::sequence(sequence_mode mode, std::span<const sequence_eleme
   return value{publish<value_sequence>(value_sequence{mode, {elements.begin(), elements.end()}})};
 }
 
+result<value> value::set(std::span<const value> elements) {
+  value_set node{{elements.begin(), elements.end()}};
+  for (const auto& element : node.elements)
+    if (!element.is_map_key())
+      return unexpected{error{errc::invalid_argument}};
+  std::ranges::sort(node.elements, detail::map_key_less);
+  if (std::ranges::adjacent_find(node.elements) != node.elements.end())
+    return unexpected{error{errc::invalid_argument}};
+  return value{publish<value_set>(std::move(node))};
+}
+
 result<value> value::map(std::span<const map_entry> entries) {
   value_map node{{entries.begin(), entries.end()}};
   for (const auto& item : node.entries)
@@ -110,6 +121,8 @@ bool value::operator==(const value& other) const noexcept {
     return as_record() == other.as_record() || *as_record() == *other.as_record();
   case value_kind::sequence:
     return as_sequence() == other.as_sequence() || *as_sequence() == *other.as_sequence();
+  case value_kind::set:
+    return as_set() == other.as_set() || *as_set() == *other.as_set();
   case value_kind::map:
     return as_map() == other.as_map() || *as_map() == *other.as_map();
   case value_kind::tagged:
@@ -161,6 +174,10 @@ std::size_t value::hash() const noexcept {
       mix(seed, caors::guid_hash{}(item.identity));
       mix(seed, item.content.hash());
     }
+    break;
+  case value_kind::set:
+    for (const auto& e : as_set()->elements)
+      mix(seed, e.hash());
     break;
   case value_kind::map:
     for (const auto& item : as_map()->entries) {

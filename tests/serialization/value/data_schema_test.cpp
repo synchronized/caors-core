@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/canonical.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/messagepack.h"
@@ -197,4 +198,54 @@ TEST_CASE("普通 JSON 映射的整数键使用精确十进制文本", "[seriali
   CHECK_FALSE(json::decode(signed_map, R"({"12":null})", {.max_string_bytes = 1}));
   CHECK_FALSE(json::encode(signed_map, *v, {.max_string_bytes = 1}));
   CHECK(json::encode(unsigned_map, json::decode(unsigned_map, "[]").value()).value() == "{}");
+}
+
+TEST_CASE("集合契约、普通格式和自描述文档均保留唯一键语义", "[serialization][set]") {
+  namespace ser = caors::serialization;
+  using namespace caors;
+  using kind = caors::value_kind;
+  const std::array<ser::schema_node, 2> nodes{kind::int64, ser::schema_set{0}};
+  const auto schema = ser::data_schema::build(nodes, 1).value();
+  const auto doc = ser::encode_schema(schema).value();
+  CHECK(doc.as_sequence()->elements[1].content == value{2U});
+  const auto recovered = ser::decode_schema(doc).value();
+  const auto v = value::set(std::array{value{5}, value{-3}}).value();
+  REQUIRE(recovered.validate(v));
+  CHECK_FALSE(recovered.validate(value::map({}).value()));
+  CHECK_FALSE(recovered.validate(value::sequence(sequence_mode::positional, {}).value()));
+  CHECK_FALSE(
+      ser::data_schema::build(std::array<ser::schema_node, 2>{ser::schema_set{1}, kind::boolean}));
+  CHECK_FALSE(ser::data_schema::build(std::array<ser::schema_node, 1>{ser::schema_set{1}}));
+  CHECK(ser::canonical_v1::fingerprint(schema).value() ==
+        ser::canonical_v1::fingerprint(recovered).value());
+  CHECK_FALSE(ser::canonical_v1::encode(v));
+  CHECK(ser::json::encode(schema, v).value() == "[-3,5]");
+  CHECK(ser::json::decode(schema, "[5,-3]").value() == v);
+  CHECK_FALSE(ser::json::decode(schema, "[5,5]"));
+  CHECK_FALSE(ser::json::decode(schema, "[5,-3]", {.max_nodes = 2}));
+  CHECK_FALSE(ser::json::decode(schema, "[5,-3]", {.max_container_items = 1}));
+  const auto plain = ser::messagepack::encode(schema, v).value();
+  CHECK(ser::messagepack::decode(schema, plain.view()).value() == v);
+  const std::array duplicate{std::byte{0x92}, std::byte{5}, std::byte{5}};
+  CHECK_FALSE(ser::messagepack::decode(schema, duplicate));
+
+  const auto empty = value::set({}).value();
+  CHECK(ser::json::encode(schema, empty).value() == "[]");
+  auto nested = value::record({}, std::array{record_field{"ids", v}}).value();
+  for (const auto& item : {empty, v, nested}) {
+    auto json = ser::json::encode(item).value();
+    REQUIRE(json.find(R"("$version":2)") != caors::string::npos);
+    CHECK(json.find(R"("$kind":"set")") != caors::string::npos);
+    CHECK(ser::json::decode(json).value() == item);
+    json[json.find(R"("$version":2)") + 11] = '1';
+    CHECK_FALSE(ser::json::decode(json));
+    const auto bytes = ser::messagepack::encode(item).value();
+    CHECK(ser::messagepack::decode(bytes.view()).value() == item);
+    auto view = bytes.view();
+    caors::vector<std::byte> copy{view.begin(), view.end()};
+    constexpr std::size_t version = 2 + std::string_view{"caors.value"}.size();
+    REQUIRE(copy[version] == std::byte{2});
+    copy[version] = std::byte{1};
+    CHECK_FALSE(ser::messagepack::decode(copy));
+  }
 }

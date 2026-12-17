@@ -42,7 +42,7 @@ public:
   }
   /** @brief 按逻辑名称查记录字段，缺失与值为 null 可区分。 */
   [[nodiscard]] std::optional<reader_node> find(std::string_view name) const noexcept;
-  /** @brief 返回记录、序列或映射的项数，其他种类返回空。 */
+  /** @brief 返回记录、序列、集合或映射的项数，其他种类返回空。 */
   [[nodiscard]] std::optional<std::size_t> size() const noexcept;
   /** @brief 记录的类型 GUID；无类型记录返回 nil，非记录返回空。 */
   [[nodiscard]] std::optional<caors::guid> record_type() const noexcept;
@@ -51,7 +51,7 @@ public:
   /** @brief 读取序列模式及元素身份；位置序列的元素身份为 nil。 */
   [[nodiscard]] std::optional<caors::sequence_mode> sequence_mode() const noexcept;
   [[nodiscard]] std::optional<caors::guid> identity_at(std::size_t i) const noexcept;
-  /** @brief 访问记录字段、序列元素或映射条目的值。错误种类或越界返回空。 */
+  /** @brief 访问记录字段、序列元素、集合元素或映射条目的值。错误种类或越界返回空。 */
   [[nodiscard]] std::optional<reader_node> at(std::size_t i) const noexcept;
   /** @brief 借用映射条目的逻辑键。 */
   [[nodiscard]] std::optional<reader_node> key_at(std::size_t i) const noexcept;
@@ -102,6 +102,8 @@ inline std::optional<std::size_t> reader_node::size() const noexcept {
     return r->fields.size();
   if (auto* s = value_->as_sequence())
     return s->elements.size();
+  if (auto* set = value_->as_set())
+    return set->elements.size();
   if (auto* m = value_->as_map())
     return m->entries.size();
   return {};
@@ -152,6 +154,8 @@ inline std::optional<reader_node> reader_node::at(std::size_t i) const noexcept 
     return reader_node{r->fields[i].content};
   if (auto* s = value_->as_sequence(); s && i < s->elements.size())
     return reader_node{s->elements[i].content};
+  if (auto* set = value_->as_set(); set && i < set->elements.size())
+    return reader_node{set->elements[i]};
   if (auto* m = value_->as_map(); m && i < m->entries.size())
     return reader_node{m->entries[i].content};
   return {};

@@ -29,7 +29,7 @@ MessagePack 的解析深度、字符串和集合大小，不能假设所有入�
 ## 规范编码 v1
 
 `caors/serialization/canonical.h` 中的 `serialization::canonical_v1::encode` 复用
-`caors.value` 自描述 MessagePack v1。浮点零取正零，NaN 按宽度取大端
+`caors.value` 自描述 MessagePack v1。含集合的值返回 `errc::unsupported`。浮点零取正零，NaN 按宽度取大端
 `7fc00000` 或 `7ff8000000000000`，保留无穷的符号。整数符号、浮点宽度、
 严格键种类、序列模式与元素身份、Tag 域及分支均参与编码。沿用 Value 的字段字节序和
 严格键排序，合法 UTF-8 不做 Unicode 归一化。普通 MessagePack 写出仍保留浮点位。
@@ -38,7 +38,7 @@ MessagePack 的解析深度、字符串和集合大小，不能假设所有入�
 字段按名称、映射按键再值、分支按全局 GUID 或域和局部编号访问，保留共享与递归边。
 枚举名称及别名使用冻结契约的排序。对 ASCII 字节 `caors.schema.fingerprint.v1`
 （无尾零）和重编号后 `encode_schema` 文档的规范字节依次计算 SHA-256。
-文档 v1 自身可保留任意节点编号，不能直接当作摘要。
+文档自身可保留任意节点编号，不能直接当作摘要。
 
 摘要覆盖快照内的类型、版本、必需性、长度、身份和可空性等约束。
 快照未表达的领域默认值、引用解析规则和 opaque 回调行为由宿主另行版本化；

@@ -3,6 +3,7 @@
 
 #include "caors/data/path.h"
 
+#include "map_key_order.h"
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -106,6 +107,14 @@ result<edge, path_errc> locate(const value& parent, const value_step& step) {
     return edge{&it->content, static_cast<std::size_t>(it - seq->elements.begin())};
   }
   if (auto* key = std::get_if<key_step>(&step)) {
+    if (auto* set = parent.as_set()) {
+      if (!key->key.is_map_key())
+        return unexpected{path_errc::invalid_key};
+      auto it = std::ranges::lower_bound(set->elements, key->key, detail::map_key_less);
+      if (it == set->elements.end() || *it != key->key)
+        return unexpected{path_errc::missing};
+      return edge{&*it, static_cast<std::size_t>(it - set->elements.begin())};
+    }
     auto* table = parent.as_map();
     if (!table)
       return unexpected{path_errc::wrong_kind};
@@ -197,6 +206,9 @@ result<value, value_path_error> replace_path(const value& root, std::span<const 
     auto found = locate(*current, path[i]);
     if (!found)
       return unexpected{value_path_error{i, found.error()}};
+    // 集合元素本身就是键，不能沿路径改写其身份。
+    if (current->as_set())
+      return unexpected{value_path_error{i, path_errc::invalid_key}};
     parents.push_back({current, found->index});
     current = found->child;
   }

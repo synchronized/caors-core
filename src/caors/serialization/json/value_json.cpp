@@ -22,9 +22,12 @@ public:
   result<caors::string> encode(const caors::value& root) {
     if (limits_.max_depth > 256)
       return unexpected{error{errc::invalid_argument}};
-    if (!append(R"({"$format":"caors.value","$version":1,"$value":)") || !node(root, 1) ||
-        !append("}"))
+    constexpr std::string_view prefix = R"({"$format":"caors.value","$version":)";
+    if (!append(prefix) || !append(R"(1,"$value":)") || !node(root, 1) || !append("}"))
       return unexpected{failure_};
+    // 只有树中实际出现集合才提升文档版本，不再预遍历整棵树。
+    if (has_set_)
+      output_[prefix.size()] = '2';
     return std::move(output_);
   }
 
@@ -211,6 +214,15 @@ private:
       }
       return append("]");
     }
+    if (auto* set = v.as_set()) {
+      if (!append("["))
+        return false;
+      const auto element = std::get<schema_set>(schema).element;
+      for (const auto& item : set->elements)
+        if ((&item != &set->elements.front() && !append(",")) || !guided(element, item, depth + 1))
+          return false;
+      return append("]");
+    }
     if (auto* map = v.as_map()) {
       const auto& def = std::get<schema_map>(schema);
       if (!append("{"))
@@ -252,6 +264,7 @@ private:
     return append("null");
   }
 
+  bool has_set_ = false;
   std::span<const schema_node> schema_;
   bool node(const caors::value& v, std::size_t depth) {
     if (depth > limits_.max_depth)
@@ -288,6 +301,18 @@ private:
       return append(R"("record")") && this->record(*v.as_record(), depth);
     case sequence:
       return append(R"("sequence")") && this->sequence(*v.as_sequence(), depth);
+    case set: {
+      has_set_ = true;
+      const auto& items = v.as_set()->elements;
+      if (items.size() > limits_.max_container_items)
+        return fail(std::make_error_code(std::errc::value_too_large));
+      if (!append(R"("set","$value":[)"))
+        return false;
+      for (const auto& item : items)
+        if ((&item != &items.front() && !append(",")) || !node(item, depth + 1))
+          return false;
+      return append("]");
+    }
     case map:
       return append(R"("map")") && this->map(*v.as_map(), depth);
     case tagged:

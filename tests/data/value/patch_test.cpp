@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/config.h"
+#include "caors/data/builder.h"
 #include "caors/data/identified_sequence.h"
 #include "caors/data/patch.h"
 #include "caors/memory/tracking.h"
@@ -344,4 +345,36 @@ TEST_CASE("只读补丁保留节点共享并按浮点逻辑值校验", "[core]")
   REQUIRE(applied);
   CHECK(applied->inverse.empty());
   CHECK(applied->output.as_record() == root.as_record());
+}
+
+TEST_CASE("集合按严格键排序，差异可逆且不能直接改写元素身份", "[data][set]") {
+  using namespace caors;
+  auto builder = value_builder{}.set();
+  REQUIRE(builder.insert(value{2}));
+  REQUIRE(builder.insert(value{1}));
+  CHECK_FALSE(builder.insert(value{1}));
+  CHECK_FALSE(builder.insert(value{false}));
+  REQUIRE(builder.insert(value{1U}));
+  REQUIRE(builder.erase(value{1U}));
+  CHECK_FALSE(builder.erase(value{1U}));
+  auto before = std::move(builder).build().value();
+  auto same = value::set(std::array{value{1}, value{2}}).value();
+  CHECK(before == same);
+  CHECK(before.hash() == same.hash());
+  CHECK_FALSE(value::set(std::array{value{1}, value{1}}));
+  CHECK_FALSE(value::set(std::array{value{1.0}}));
+  value_path path{key_step{value{1}}};
+  CHECK(read_path(before, path).value() == value{1});
+  CHECK_FALSE(read_path(before, value_path{index_step{0}}));
+  CHECK_FALSE(replace_path(before, path, value{3}));
+  auto after = value::set(std::array{value{3}, value{2}}).value();
+  auto delta = diff(before, after);
+  REQUIRE(delta.size() == 2);
+  CHECK(std::holds_alternative<set_remove>(delta.front().action));
+  CHECK(std::holds_alternative<set_insert>(delta.back().action));
+  auto applied = apply_patch_with_inverse(before, delta).value();
+  CHECK(applied.output == after);
+  CHECK(apply_patch(after, applied.inverse).value() == before);
+  CHECK_FALSE(apply_patch(before, value_patch{{{}, set_insert{value{2}}}}));
+  CHECK_FALSE(apply_patch(before, value_patch{{{}, set_remove{value{3}}}}));
 }

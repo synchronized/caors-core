@@ -73,7 +73,7 @@ auto saved = caors::serialization::json::encode(plan, config);
 
 | 调用 | 写出的格式或读取效果 |
 | --- | --- |
-| `encode(value)` / `decode(input)` | 完整往返 caors.value v1 自描述文档。读取时严格校验信封。 |
+| `encode(value)` / `decode(input)` | 完整往返 [caors.value 自描述文档](schema.md)。读取时严格校验信封。 |
 | `parse(input)` | 从普通 JSON 或 MessagePack 输入推导逻辑值。 |
 | `encode(schema, value)` / `decode(schema, input)` | 使用显式离线契约读写普通格式。 |
 | `encode(plan, object)` / `restore_into(plan, target, input)` | 保存原生对象，或原地恢复已有对象。 |
