@@ -52,7 +52,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-msvc
         with:
-          version: '14.44'
+          # cl 14.44 的协程异常释放复验结果不一致，clang-cl 可使用预装 STL。
+          version: ${{ startsWith(matrix.preset, 'windows-clang-cl-') && '14.44' || '14.41' }}
           install-if-missing: 'true'
       - uses: ./.github/actions/setup-llvm
         if: startsWith(matrix.preset, 'windows-clang-cl-')
