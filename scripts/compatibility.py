@@ -61,8 +61,9 @@ def matrix(compiler, version, experiment="static"):
 
 def summary(text):
     print(text, flush=True)
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-        print(text, file=file)
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as file:
+            print(text, file=file)
 
 
 def run(*args):

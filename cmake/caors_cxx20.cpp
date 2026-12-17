@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include <coroutine>
-#include <source_location>
-#include <span>
-#include <ranges>
 #include <bit>
 #include <concepts>
+#include <coroutine>
+#include <ranges>
+#include <source_location>
+#include <span>
 static_assert(std::integral<int>);
 static_assert(std::ranges::range<std::span<int>>);
 #if !defined(__cpp_lib_ranges)

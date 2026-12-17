@@ -5,8 +5,8 @@
 
 #include "caors/math/geometry/aabb.h"
 #include "caors/math/geometry/frustum.h"
-#include "caors/math/geometry/sphere.h"
 #include "caors/math/geometry/ray.h"
+#include "caors/math/geometry/sphere.h"
 #include "caors/math/geometry/triangle.h"
 
 #include <algorithm>

@@ -35,8 +35,8 @@ template <typename... Parameters> struct method_arguments {
     }
 
     // 参数个数已知，按签名顺序直接填充，避免在准备借用参数时扩容。
-    caors::vector<argument> result(
-        sizeof...(Parameters), caors::allocator<argument>{options.scratch_resource});
+    caors::vector<argument> result(sizeof...(Parameters),
+                                   caors::allocator<argument>{options.scratch_resource});
     [[maybe_unused]] std::size_t index = 0;
     ((result[index] = prepare_one<Parameters>(arguments[index], options, owners, arguments.size()),
       ++index),
