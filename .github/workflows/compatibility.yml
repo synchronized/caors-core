@@ -1,74 +1,175 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
-name: Compiler check validation
+
+name: Toolchain compatibility
+
 on:
   workflow_dispatch:
+    inputs:
+      experiment:
+        description: 静态全量、动态候选或 Windows 构建性能对照
+        type: choice
+        options: [static, shared, performance, transfer]
+        default: static
+      compiler:
+        description: 编译器系列
+        type: choice
+        options: [all, msvc, clang-cl, gcc, clang, emscripten]
+        default: all
+      version:
+        description: 可选，精确匹配实验矩阵中的版本标签
+        type: string
+        default: ''
+
 permissions:
   contents: read
+
+env:
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+
 jobs:
-  check:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: windows-2022, compiler: msvc, toolset: '14.38' }
-          - { runner: windows-2022, compiler: msvc, toolset: '14.41' }
-          - { runner: windows-2022, compiler: msvc, toolset: '14.44' }
-          - { runner: windows-2022, compiler: clang-cl, toolset: '14.44' }
-          - { runner: ubuntu-24.04, compiler: gcc }
-          - { runner: ubuntu-24.04, compiler: clang }
-          - { runner: ubuntu-24.04, compiler: web }
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    env:
-      KIND: ${{ matrix.compiler }}
-      TOOLSET: ${{ matrix.toolset }}
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - id: plan
+        env:
+          EXPERIMENT: ${{ inputs.experiment }}
+          COMPILER: ${{ inputs.compiler }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          matrix=$(python3 scripts/compatibility.py matrix)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: plan
+    name: ${{ matrix.compiler }} ${{ matrix.version }} ${{ matrix.mode }}
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container || null }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PRESET: ${{ matrix.preset }}
+      CMAKE_BUILD_PARALLEL_LEVEL: ${{ (matrix.mode == 'j4' || matrix.mode == 'cache') && '4' || '2' }}
+    steps:
+      - name: 准备 Debian 基础工具
+        if: matrix.container != ''
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends ca-certificates git cmake ninja-build python3 python-is-python3 binutils zstd curl
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: 记录实验环境
+        shell: bash
+        run: |
+          # checkout 使用的临时 Git 配置不保留到容器后续步骤，仅信任本次检出目录。
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "## $PRESET · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "START_TIME=$(date +%s)" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup-msvc
         if: runner.os == 'Windows'
         with:
           version: ${{ matrix.toolset }}
           install-if-missing: 'true'
-      - uses: ./.github/actions/setup-llvm
-        if: matrix.compiler == 'clang-cl' || matrix.compiler == 'clang'
-        with:
-          version: ${{ matrix.compiler == 'clang' && '19' || '20.1.8' }}
-          install-if-missing: 'true'
       - uses: ./.github/actions/setup-gcc
         if: matrix.compiler == 'gcc'
         with:
-          version: '14'
+          version: ${{ matrix.version }}
+          install-if-missing: 'true'
+      - uses: ./.github/actions/setup-llvm
+        if: matrix.compiler == 'clang-cl' || matrix.compiler == 'clang'
+        with:
+          version: ${{ matrix.version }}
           install-if-missing: 'true'
       - uses: ./.github/actions/setup-emscripten
-        if: matrix.compiler == 'web'
+        if: matrix.compiler == 'emscripten'
         with:
-          version: '5.0.6'
-      - uses: ./.github/actions/setup-dependencies
-      - name: 配置、拒绝路径与缓存
+          version: ${{ matrix.version }}
+      - name: 记录工具链准备时间
         shell: bash
+        run: echo "- 工具链准备 $(( $(date +%s) - START_TIME )) 秒" >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/setup-dependencies
+      - name: C++20 与标准库探针
+        id: probe
+        run: python scripts/compatibility.py probe
+      - name: 记录对照环境
+        if: inputs.experiment == 'performance'
+        shell: pwsh
         run: |
-          set -euo pipefail
-          opts=(-G Ninja -B build/check -DCMAKE_BUILD_TYPE=Release -DCAORS_LIBRARY_TYPE=STATIC -DCAORS_BUILD_EXAMPLES=OFF)
-          command=(cmake)
-          if [[ "$KIND" == web ]]; then command=(emcmake cmake); fi
-          if [[ "$KIND" == gcc ]]; then opts+=(-DCMAKE_CXX_FLAGS=-fno-exceptions); fi
-          if [[ "$KIND-$TOOLSET" == msvc-14.44 ]]; then
-            if cmake "${opts[@]}" > configure.log 2>&1; then cat configure.log; exit 1; fi
-            cat configure.log
-            grep -F CAORS_FRAME_LEAK configure.log
-            grep -F 'fill=0 allocations=2 moves=2 releases=1 live=1' configure.log
-            exit 0
-          fi
-          "${command[@]}" "${opts[@]}" | tee first.log
-          "${command[@]}" "${opts[@]}" | tee second.log
-          grep -F 'CAORS cxx20 通过（缓存）' second.log
-          if [[ "$KIND" == msvc ]]; then
-            grep -F 'coroutine_frame_cleanup 通过（缓存）' second.log
-            cmake --build build/check --target caors_async_runtime_test -j 4
-            ctest --test-dir build/check --no-tests=error -R '^caors[.]async[.]runtime$' --output-on-failure
-          else
-            ! grep -F 'coroutine_frame_cleanup' first.log || exit 1
-          fi
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors
+          Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
+          Write-Output "并行度 $env:CMAKE_BUILD_PARALLEL_LEVEL"
+      - name: 准备独立的空 sccache
+        if: matrix.mode == 'cache'
+        shell: pwsh
+        run: |
+          $name = 'sccache-v0.21.0-x86_64-pc-windows-msvc'
+          $zip = "$env:RUNNER_TEMP/$name.zip"
+          curl.exe -fsSL --retry 3 -o $zip "https://github.com/mozilla/sccache/releases/download/v0.21.0/$name.zip"
+          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne '1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34') {
+            throw 'sccache 下载或摘要校验失败'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP/launcher"
+          $exe = (Resolve-Path "$env:RUNNER_TEMP/launcher/$name/sccache.exe").Path
+          "SCCACHE_DIR=$env:RUNNER_TEMP/experiment-cache" >> $env:GITHUB_ENV
+          "CMAKE_CXX_COMPILER_LAUNCHER=$exe" >> $env:GITHUB_ENV
+          "CMAKE_C_COMPILER_LAUNCHER=$exe" >> $env:GITHUB_ENV
+      - uses: actions/cache@v5
+        if: inputs.experiment == 'transfer'
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: transfer-${{ matrix.compiler }}-${{ matrix.version }}-${{ github.sha }}
+      - name: 配置
+        id: configure
+        run: python scripts/compatibility.py configure
+      - name: 构建
+        id: build
+        run: python scripts/compatibility.py build
+      - name: 记录冷缓存并清理构建输出
+        id: clean
+        if: matrix.mode == 'cache' && inputs.experiment == 'performance'
+        shell: pwsh
+        run: |
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --zero-stats
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build --preset $env:PRESET --target clean
+      - name: 热缓存重编
+        id: warm
+        if: matrix.mode == 'cache' && inputs.experiment == 'performance'
+        run: python scripts/compatibility.py build
+      - name: 记录热缓存
+        id: stats
+        if: matrix.mode == 'cache' && inputs.experiment == 'performance'
+        shell: pwsh
+        run: |
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
+      - name: 记录跨机器命中并停止缓存服务
+        if: inputs.experiment == 'transfer'
+        shell: pwsh
+        run: |
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --stop-server
+      - name: 测试
+        id: test
+        run: python scripts/compatibility.py test
+      - name: 安装与迁移消费
+        if: matrix.mode == 'static' || matrix.mode == 'shared'
+        id: install
+        run: python scripts/compatibility.py install
+      - name: 标记失败阶段
+        if: failure()
+        shell: bash
+        env:
+          STAGE: ${{ steps.probe.outcome == 'failure' && 'C++20 探针' || steps.configure.outcome == 'failure' && '配置' || steps.build.outcome == 'failure' && '编译' || (steps.clean.outcome == 'failure' || steps.warm.outcome == 'failure' || steps.stats.outcome == 'failure') && '热缓存复验' || steps.test.outcome == 'failure' && '运行测试' || steps.install.outcome == 'failure' && '安装消费' || '环境准备' }}
+        run: echo "失败阶段 $STAGE，请检查对应步骤日志。" >> "$GITHUB_STEP_SUMMARY"
