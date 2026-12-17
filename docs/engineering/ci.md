@@ -38,7 +38,7 @@ gh workflow run compatibility.yml --ref <branch> -f compiler=msvc -f version=14.
 
 `performance` 在 Windows 上对 MSVC 和 clang-cl 的日常候选比较静态构建。每种编译器各跑一组 `-j2`、一组 `-j4` 和一组 `-j4` 加 sccache。缓存组校验固定版本下载摘要，首次构建后清理 Ninja 输出、重置统计并在同一台机器重新编译，随后运行测试。此模式不做安装验收。比较构建步骤耗时和实际缓存命中数；热缓存不包含跨 Runner 的缓存传输成本，单次结果不能证明稳定提速。
 
-核对运行 SHA、镜像版本、编译器和标准库，按 Job 摘要和日志区分环境准备、C++20 探针、配置、构建、运行测试、安装及迁移消费。未能准备环境的组合没有兼容性结论；探针通过仍需运行协程等测试。不同平台、标准库和缓存状态的耗时不能直接归因于编译器版本。正式调整基线前还要补验动态库及相关专项。
+核对运行 SHA、镜像版本、编译器和标准库，按 Job 摘要和日志区分环境准备、C++20 探针、配置、构建、运行测试、安装及迁移消费。未能准备环境的组合没有兼容性结论；探针会实际实例化 Meta 所需的 `iota_view` 和 `transform_view`，通过后仍需运行协程等测试。不同平台、标准库和缓存状态的耗时不能直接归因于编译器版本。正式调整基线前还要补验动态库及相关专项。
 
 原生 setup Action 先探测本机，`version` 按数字段前缀选择，`minimum-version` 设最低要求。默认禁止安装，显式启用 `install-if-missing` 后才尝试获取缺失工具集。Windows 的 clang-cl 复用先前初始化的 MSVC STL 和 SDK。Linux 优先用系统包，Ubuntu 24.04 缺少 Clang 包时按需使用 [LLVM 官方签名源](https://apt.llvm.org/)。Web 使用 Linux 宿主和指定版本 emsdk。依赖缓存只复用第三方归档和源码，不共享编译结果。
 

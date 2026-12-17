@@ -129,6 +129,7 @@ jobs:
         id: build
         run: python scripts/compatibility.py build
       - name: 记录冷缓存并清理构建输出
+        id: clean
         if: matrix.mode == 'cache'
         shell: pwsh
         run: |
@@ -138,9 +139,11 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build --preset $env:PRESET --target clean
       - name: 热缓存重编
+        id: warm
         if: matrix.mode == 'cache'
         run: python scripts/compatibility.py build
       - name: 记录热缓存
+        id: stats
         if: matrix.mode == 'cache'
         shell: pwsh
         run: |
@@ -156,5 +159,5 @@ jobs:
         if: failure()
         shell: bash
         env:
-          STAGE: ${{ steps.probe.outcome == 'failure' && 'C++20 探针' || steps.configure.outcome == 'failure' && '配置' || steps.build.outcome == 'failure' && '编译' || steps.test.outcome == 'failure' && '运行测试' || steps.install.outcome == 'failure' && '安装消费' || '环境准备' }}
+          STAGE: ${{ steps.probe.outcome == 'failure' && 'C++20 探针' || steps.configure.outcome == 'failure' && '配置' || steps.build.outcome == 'failure' && '编译' || (steps.clean.outcome == 'failure' || steps.warm.outcome == 'failure' || steps.stats.outcome == 'failure') && '热缓存复验' || steps.test.outcome == 'failure' && '运行测试' || steps.install.outcome == 'failure' && '安装消费' || '环境准备' }}
         run: echo "失败阶段 $STAGE，请检查对应步骤日志。" >> "$GITHUB_STEP_SUMMARY"
