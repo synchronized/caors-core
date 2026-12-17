@@ -119,8 +119,8 @@ TEST_CASE("serialization - reports missing serialization metadata", "[serializat
 }
 
 TEST_CASE("冻结计划拒绝缺少持久化策略的字段", "[serialization]") {
-  namespace ser = caors::serialization;
   auto check = []<class T>(caors::guid id) {
+    namespace ser = caors::serialization;
     caors::meta::registry_builder types;
     REQUIRE(types.type<T>(caors::stable_type_id{id})
                 .template property<&T::value>("value")
