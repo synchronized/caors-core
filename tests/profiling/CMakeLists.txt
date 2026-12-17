@@ -34,6 +34,14 @@ else()
   add_test(NAME profiling.host COMMAND caors_profile_host test "$<TARGET_FILE:caors_profile_plugin>")
 endif()
 
+# 探针和插件不链接 Runtime，在仓库内单独启用相同的检测参数。
+if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  caors_target_asan(caors_profile_probe PRIVATE)
+  if(TARGET caors_profile_plugin)
+    caors_target_asan(caors_profile_plugin PRIVATE)
+  endif()
+endif()
+
 # 普通消费目标只需要最终链接依赖，不应继承埋点宏。
 add_executable(caors_profile_runtime runtime.cpp)
 target_link_libraries(caors_profile_runtime PRIVATE caors::jobs)
