@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+name: Toolchain compatibility
+
+on:
+  workflow_dispatch:
+    inputs:
+      compiler:
+        description: 编译器系列
+        type: choice
+        options: [all, msvc, clang-cl, gcc, clang, emscripten]
+        default: all
+      version:
+        description: 可选，精确匹配实验矩阵中的版本标签
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: '2'
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          COMPILER: ${{ inputs.compiler }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          matrix=$(python3 scripts/compatibility.py matrix)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: plan
+    name: ${{ matrix.compiler }} ${{ matrix.version }} static
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container || null }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PRESET: ${{ matrix.preset }}
+    steps:
+      - name: 准备 Debian 基础工具
+        if: matrix.container != ''
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends ca-certificates git cmake ninja-build python3 python-is-python3 binutils zstd curl
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: 记录实验环境
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "## $PRESET · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "START_TIME=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup-msvc
+        if: runner.os == 'Windows'
+        with:
+          version: ${{ matrix.compiler == 'msvc' && matrix.version || '14.44' }}
+          install-if-missing: 'true'
+      - uses: ./.github/actions/setup-gcc
+        if: matrix.compiler == 'gcc'
+        with:
+          version: ${{ matrix.version }}
+          install-if-missing: 'true'
+      - uses: ./.github/actions/setup-llvm
+        if: matrix.compiler == 'clang-cl' || matrix.compiler == 'clang'
+        with:
+          version: ${{ matrix.version }}
+          install-if-missing: 'true'
+      - uses: ./.github/actions/setup-emscripten
+        if: matrix.compiler == 'emscripten'
+        with:
+          version: ${{ matrix.version }}
+      - name: 记录工具链准备时间
+        shell: bash
+        run: echo "- 工具链准备 $(( $(date +%s) - START_TIME )) 秒" >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/setup-dependencies
+      - name: C++20 与标准库探针
+        id: probe
+        run: python scripts/compatibility.py probe
+      - name: 配置
+        id: configure
+        run: python scripts/compatibility.py configure
+      - name: 构建
+        id: build
+        run: python scripts/compatibility.py build
+      - name: 测试
+        id: test
+        run: python scripts/compatibility.py test
+      - name: 安装与迁移消费
+        id: install
+        run: python scripts/compatibility.py install
+      - name: 标记失败阶段
+        if: failure()
+        shell: bash
+        env:
+          STAGE: ${{ steps.probe.outcome == 'failure' && 'C++20 探针' || steps.configure.outcome == 'failure' && '配置' || steps.build.outcome == 'failure' && '编译' || steps.test.outcome == 'failure' && '运行测试' || steps.install.outcome == 'failure' && '安装消费' || '环境准备' }}
+        run: echo "失败阶段 $STAGE，请检查对应步骤日志。" >> "$GITHUB_STEP_SUMMARY"

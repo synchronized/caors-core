@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+name: 恢复 CAORS 依赖
+description: 缓存锁定的第三方归档和只读源码
+inputs:
+  benchmarks:
+    description: 是否包含 ctrack
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v5
+      with:
+        path: |
+          vendor/cache/archives
+          vendor/cache/sources
+        key: ${{ runner.os }}-caors-source-${{ inputs.benchmarks == 'true' && 'with-ctrack' || 'catch2' }}-${{ hashFiles('cmake/caors_dependency_catalog.cmake', 'cmake/CaorsBuild.cmake') }}

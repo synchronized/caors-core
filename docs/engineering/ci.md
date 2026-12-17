@@ -23,6 +23,21 @@
 普通分支 push、PR 更新及 main push 不自动运行 Linux/Windows CI；本页不引入新的自动触发。
 无异常公共头探针不等于完整无异常运行矩阵，ASan 不等于 UBSan，consumer 检查不等于成品 SDK 发布。
 
+## 工具链兼容性实验
+
+[实验工作流](../../.github/workflows/compatibility.yml)仅按授权手动触发，不参与每周任务和发布验收。工作流文件需已进入默认分支。实验版本和平台组合由 [矩阵脚本](../../scripts/compatibility.py)维护。默认选择全部，$compiler$ 可取 $msvc$、$clang-cl$、$gcc$、$clang$、$emscripten$ 或 $all$。可选的 $version$ 精确匹配矩阵标签。
+
+$$$sh
+gh workflow run compatibility.yml --ref <branch> -f compiler=clang
+gh workflow run compatibility.yml --ref <branch> -f compiler=msvc -f version=14.44
+$$$
+
+每组使用静态 Release。核对运行 SHA、镜像版本、编译器和标准库，按 Job 摘要和日志区分环境准备、C++20 探针、配置、构建、运行测试、安装及迁移消费。未能准备环境的组合没有兼容性结论；探针通过仍需运行协程等测试。不同平台、标准库和缓存状态的耗时不能直接归因于编译器版本。正式调整基线前还要补验动态库及相关专项。
+
+原生 setup Action 先探测本机，$version$ 按数字段前缀选择，$minimum-version$ 设最低要求。默认禁止安装，显式启用 $install-if-missing$ 后才尝试获取缺失工具集。Windows 的 clang-cl 复用先前初始化的 MSVC STL 和 SDK。Linux 优先用系统包，Ubuntu 24.04 缺少 Clang 包时按需使用 [LLVM 官方签名源](https://apt.llvm.org/)。Web 使用 Linux 宿主和指定版本 emsdk。依赖缓存只复用第三方归档和源码，不共享编译结果。
+
+本地用 $python -B scripts/test_compatibility.py$ 检查矩阵和版本选择，用 $actionlint$ 检查工作流。
+
 ## 常规矩阵
 
 Linux 的 GCC 组合用 Debian 13 的 GCC 12.4 与配套 libstdc++ 头文件，Clang 组合用 Debian 12 的 Clang 19 与 libstdc++ 12。常规配置为

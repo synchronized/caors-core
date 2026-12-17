@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+name: 配置 GCC
+description: 选择已安装的 GCC，按需安装后核对实际版本
+inputs:
+  version:
+    description: 指定编译器版本前缀
+    default: ''
+  minimum-version:
+    description: 允许的最低版本
+    default: ''
+  install-if-missing:
+    description: 找不到匹配版本时允许安装
+    default: 'false'
+outputs:
+  version:
+    description: 实际版本
+    value: ${{ steps.select.outputs.version }}
+  path:
+    description: C++ 编译器路径
+    value: ${{ steps.select.outputs.path }}
+  source:
+    description: 工具链来源
+    value: ${{ steps.select.outputs.source }}
+runs:
+  using: composite
+  steps:
+    - id: select
+      shell: python
+      env:
+        VERSION: ${{ inputs.version }}
+        MINIMUM: ${{ inputs.minimum-version }}
+        INSTALL: ${{ inputs.install-if-missing }}
+      run: |
+        import os, sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(os.environ["GITHUB_ACTION_PATH"]).parent))
+        from toolchain import setup
+        setup("gcc")
