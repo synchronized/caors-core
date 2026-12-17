@@ -207,8 +207,8 @@ python scripts/pr_flow.py --base main --integration feature/foundation
 ## 版本准备与发布的边界
 
 功能和缺陷先经 PR 合入 main，不直接进入 release 分支。
-版本准备 PR 收口工程版本、CHANGELOG、固定范围与候选验收，合入 main 后固定最终发布 SHA。
-正式发布只读取该提交，执行干净验证、制品检查、tag/Release 和公开下载复核。
+版本准备 PR 收口工程版本、CHANGELOG、固定范围与候选验收，优先验收后快进 main，无法保留提交时合并后完整验收。
+公开发布只使用已进入主线的验收提交和同一批制品，完成 tag、Release 和下载复核。
 详细步骤统一由[发布流程](release.md)维护，检查条件由[发布清单](checklists/release-readiness.md)维护。
 
 发布任务必须明确目标版本和交付范围；整理流程文档本身不代表执行一次发布。

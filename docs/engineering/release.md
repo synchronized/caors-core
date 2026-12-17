@@ -11,19 +11,20 @@
 2. 按[模板](templates/README.md)将 [Unreleased](../../CHANGELOG.md#unreleased) 的完整内容复制到准备 PR，说明受影响的调用方、升级操作和范围。核对 PR 正文已保存后，在同一 PR 中清空已纳入本次的条目，保留标题和未纳入的变化。若放弃发布，将条目恢复到 Unreleased。
 3. 核对版本源、生成常量、运行时和安装包精确版本消费。合并后将最终 SHA、工作流和附件摘要记录在准备 PR。不要为记录自身 SHA 改动发布提交。
 
-## 验收最终 main 提交
+## 冻结提交与验收
 
-版本准备 PR 合并后，获取并固定最终 main SHA。确认最终提交已进入 origin/main；
-干净工作树中的源版本、生成版本与目标标签 `vX.Y.Z` 一致，标签尚未使用。
-可用 `git fetch origin main` 后的 `git rev-parse origin/main` 取得完整 SHA，核对它与版本准备 PR 的合并提交一致，再从主检出创建独立的干净工作树：
+优先在版本准备 PR 的候选分支验收。事先确认仓库允许保留提交的快进更新，且不违反保护规则、审批或必需检查。不能保证时先按正常 PR 流程合并，改在实际合并提交上完整验收。两种路径都需明确合并授权。
 
-```sh
-git worktree add --detach .worktrees/release-verify <最终完整SHA>
-```
+1. 刷新远端引用，记录准备 PR、起始 main SHA 和候选完整 SHA。合并后验收取准备 PR 实际合并 SHA，核实它在 `origin/main` 历史中。确认版本、分支、标签可用性及干净工作树。
+2. 固定验收提交，在独立工作树核对 `git rev-parse HEAD`、`git status --porcelain` 和工程版本。例：`git worktree add --detach .worktrees/release-verify <完整SHA>`。
+3. 按[CI 策略](ci.md)查重，按需在候选分支或 main 上手动运行 Linux（full 并启用 contracts）、Windows（full）、Emscripten 和 Linux Stress（full）。核实每次运行的实际 headSha、配置与作业结果，排除 PR 临时合并提交。失败先修复复验，缺少必要平台时阻塞发布。
+4. 完成[清单](checklists/release-readiness.md)及下述制品检查，在准备 PR 保存运行链接、验收提交和原始 manifest 摘要。制品独立保留至下载复核完成。
 
-若 main 已前进，从版本准备 PR 取得合并提交，用 `git merge-base --is-ancestor <最终完整SHA> origin/main` 核实它仍在主线历史中。在验证工作树运行 `git status --porcelain` 和 `git rev-parse HEAD`，确认没有待提交内容且 HEAD 与发布对象一致。按[CI 策略](ci.md)查验每个工作流实际运行的 `headSha`，归档、manifest 和标签始终使用这一 SHA。
+## 快进与回退
 
-按[CI 策略](ci.md)在固定提交上完成适用矩阵和专项。确认工作流实际运行的 SHA。失败时先修复并重新固定提交，保留失败和复验证据。
+只在候选验收模式下执行快进。重新读取远端主线和候选，确认与冻结值一致、主线是候选祖先、PR 指向正确且审批和检查仍有效。用普通非强制推送将 main 快进至已验收的精确提交，再读回远端 SHA 并核对准备 PR 的合并状态。不得强推、绕过规则或用 squash、rebase、合并提交代替快进。
+
+若分支移动、规则变化或快进失败，停止并检查远端实际状态。尚未合入时，更新候选重新验收，或按正常 PR 合并后验收。若已经合入，核实实际提交和主线历史。提交变化时重新完整验收和生成制品，即使文件树相同。丢失或损坏的制品不得直接发布，重新验收实际交付字节。相同 SHA 且制品完整时直接复用，不重复运行矩阵或打包。
 
 ## 制品与人工发布
 

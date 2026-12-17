@@ -17,6 +17,6 @@
 按发布指南（`docs/engineering/release.md`）区分本次委托的阶段：
 
 1. **准备候选**：明确版本号、源码或 SDK 交付范围、预发布标记及阻塞项。功能合入主线后，从最新 `origin/main` 创建 `release/X.Y.Z`，用同一 PR 收口版本元数据、CHANGELOG、范围和候选验收证据。
-2. **验收**：冻结准备 PR 合入主线的完整 SHA。按发布清单（`docs/engineering/checklists/release-readiness.md`）核对该 SHA 的 CI、安装消费和实际交付字节，留存原始 manifest 与 SHA-256。缺陷修复走开发流程，换提交后重新验收。
+2. **验收**：优先冻结准备 PR 候选完整 SHA，验收后在保护规则和授权允许时仅快进 main，核实远端结果。无法保持提交身份时改在实际合并 SHA 完整验收。按发布清单（`docs/engineering/checklists/release-readiness.md`）核对该 SHA 的 CI、安装消费和实际交付字节，留存原始 manifest 与 SHA-256。缺陷修复走开发流程，换提交后重新验收。
 3. **公开发布**：用户明确委托公开该版本时，核对标签可用、验收 SHA 和预发布标记，再创建标签并发布同一批附件。网络中断先查询远端状态；已公开内容有误时记录问题并发布修订版。
 4. **下载复核**：在仓库目录运行 `python scripts/verify_release_download.py --manifest <发布前留存的manifest路径>`。成功后将实际 Release 链接与复核结果写回准备 PR。缺少原始验收材料时如实标明证据缺口。
