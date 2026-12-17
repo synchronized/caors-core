@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+"""输出实验矩阵，或在 GitHub Runner 中执行单个兼容性验证步骤。"""
+
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+VERSIONS = {
+    "msvc": ["14.30", "14.38", "14.41", "14.44"],
+    "clang-cl": ["18.1.8", "19.1.7", "20.1.8"],
+    "gcc": ["12.4", "13", "14"],
+    "clang": ["18", "19", "20"],
+    "emscripten": ["5.0.6"],
+}
+
+
+def matrix(compiler, version):
+    rows = []
+    for name, versions in VERSIONS.items():
+        if compiler not in ("all", name):
+            continue
+        windows = name in ("msvc", "clang-cl")
+        platform = "windows" if windows else "linux"
+        preset = "emscripten" if name == "emscripten" else f"{platform}-{name}"
+        for value in versions:
+            if version and value != version:
+                continue
+            rows.append(dict(compiler=name, version=value, preset=preset + "-static-release",
+                             os="windows-2022" if windows else "ubuntu-24.04",
+                             container="debian:13" if (name, value) == ("gcc", "12.4") else ""))
+    if not rows:
+        raise ValueError("无此实验组合，请使用矩阵中列出的版本")
+    return {"include": rows}
+
+
+def summary(text):
+    print(text, flush=True)
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+        print(text, file=file)
+
+
+def run(*args):
+    subprocess.run(list(map(str, args)), check=True)
+
+
+def probe():
+    # 同一编译器搭配不同标准库时应能区分结果。
+    Path("build").mkdir(exist_ok=True)
+    source = Path("build/compatibility.cpp")
+    source.write_text("""#define STR(x) #x
+#define STRINGIFY(x) STR(x)
+#include <version>
+#include <coroutine>
+#include <source_location>
+#include <span>
+#include <ranges>
+#include <bit>
+#include <concepts>
+static_assert(std::integral<int>);
+static_assert(std::ranges::range<std::span<int>>);
+static_assert(std::source_location::current().line() > 0);
+static_assert(sizeof(std::coroutine_handle<>) > 0);
+static_assert(std::bit_cast<unsigned>(1) == 1);
+#if defined(_MSVC_STL_VERSION)
+#pragma message("CAORS_STL MSVC " STRINGIFY(_MSVC_STL_VERSION) "." STRINGIFY(_MSVC_STL_UPDATE))
+#elif defined(_LIBCPP_VERSION)
+#pragma message("CAORS_STL libc++ " STRINGIFY(_LIBCPP_VERSION))
+#elif defined(__GLIBCXX__)
+#pragma message("CAORS_STL libstdc++ " STRINGIFY(_GLIBCXX_RELEASE) "." STRINGIFY(__GLIBCXX__))
+#else
+#error unknown standard library
+#endif
+""", encoding="utf-8")
+    flags = ["/nologo", "/std:c++20", "/EHsc", "/Zs"] if os.name == "nt" else ["-std=c++20", "-fsyntax-only"]
+    compiler = "em++" if os.environ["PRESET"].startswith("emscripten") else os.environ["CXX"]
+    cmd = [compiler, *flags, str(source)]
+    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    print(result.stdout)
+    result.check_returncode()
+    info = re.search(r"CAORS_STL [a-zA-Z0-9+ .]+", result.stdout)
+    if not info:
+        raise RuntimeError("未能确认实际标准库")
+    summary("- " + info[0])
+
+
+def execute(stage, preset):
+    web = preset.startswith("emscripten")
+    build = Path("build") / preset
+    if stage == "probe":
+        probe()
+    elif stage == "configure":
+        if web:
+            run("emcmake", "cmake", "--preset", preset, "-G", "Ninja")
+        else:
+            run("cmake", "--preset", preset, "-DCMAKE_C_COMPILER:FILEPATH=" + os.environ["CC"],
+                "-DCMAKE_CXX_COMPILER:FILEPATH=" + os.environ["CXX"])
+        config = next((build / "CMakeFiles").glob("*/CMakeCXXCompiler.cmake")).read_text(encoding="utf-8")
+        fields = re.findall(r'set\(CMAKE_CXX_COMPILER(?:_ID|_VERSION)? "([^"]+)"', config)
+        summary("- CMake C++ " + " · ".join(fields))
+    elif stage == "build":
+        run("cmake", "--build", "--preset", preset)
+    elif stage == "test":
+        run("ctest", "--preset", preset, "--timeout", "120", "--no-tests=error", "--output-on-failure")
+    elif stage == "install" and web:
+        prefix = Path("build/web-installed").resolve()
+        run("cmake", "--install", build, "--prefix", prefix)
+        for phase in ("original", "relocated"):
+            if phase == "relocated":
+                prefix = prefix.rename(prefix.with_name("web-relocated"))
+            consumer = "build/web-consumer-" + phase
+            run("emcmake", "cmake", "-S", "tests/web/consumer", "-B", consumer, "-G", "Ninja",
+                f"-Dcaors_DIR={prefix}/lib/cmake/caors", "-DCMAKE_CXX_FLAGS=-fexceptions",
+                "-DCMAKE_EXE_LINKER_FLAGS=-sDISABLE_EXCEPTION_CATCHING=0")
+            run("cmake", "--build", consumer)
+            run("ctest", "--test-dir", consumer, "--output-on-failure", "--timeout", "60", "--no-tests=error")
+    elif stage == "install":
+        run("cmake", f"-DCAORS_PRODUCER_BUILD_DIR={build}",
+            "-DCAORS_INSTALL_PREFIX=build/installed-package/prefix",
+            "-DCAORS_CONSUMER_BUILD_DIR=build/installed-package/consumer",
+            "-DCAORS_RELOCATION_PREFIX=build/installed-package/relocated-prefix",
+            "-DCAORS_RELOCATED_CONSUMER_BUILD_DIR=build/installed-package/relocated-consumer",
+            "-DCAORS_BUILD_CONFIG=Release", "-DCAORS_SHARED=OFF",
+            "-P", "cmake/caors_verify_installed_package.cmake")
+    else:
+        raise ValueError(stage)
+
+
+if __name__ == "__main__":
+    stage = sys.argv[1]
+    if stage == "matrix":
+        print(json.dumps(matrix(os.environ["COMPILER"], os.environ["VERSION"])))
+    else:
+        start = time.monotonic()
+        result = "失败"
+        try:
+            execute(stage, os.environ["PRESET"])
+            result = "通过"
+        finally:
+            summary(f"- {stage} {result}，耗时 {time.monotonic() - start:.1f} 秒")
