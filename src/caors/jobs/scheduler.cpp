@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/profiling/profiling.h"
 #include "caors/jobs/scheduler.h"
 #include "caors/execution/current.h"
 #include "caors/memory/arena_resource.h"
@@ -353,7 +354,10 @@ struct run_state : std::enable_shared_from_this<run_state> {
       job_context ctx{cancel_requested, node};
       using clock = run_workspace::clock;
       const auto begin = work->observer ? clock::now() : clock::time_point{};
-      work->graph->jobs[id](ctx);
+      {
+        CAORS_PROFILE_DETAIL_SCOPE("jobs.node");
+        work->graph->jobs[id](ctx);
+      }
       failed = node.failed;
       if (work->observer) {
         const auto end = clock::now();
@@ -601,15 +605,18 @@ void dispatch(const std::shared_ptr<run_state>& requested) noexcept {
     }
     caors::work_item pump{[run, cursor]() mutable noexcept {
       auto& s = *run->owner;
-      for (std::size_t i = 0; i < s.automatic->budget; ++i) {
-        std::optional<job_id> id;
-        {
-          std::lock_guard lock{s.mutex};
-          id = run->claim(&cursor);
+      {
+        CAORS_PROFILE_SCOPE("jobs.pump");
+        for (std::size_t i = 0; i < s.automatic->budget; ++i) {
+          std::optional<job_id> id;
+          {
+            std::lock_guard lock{s.mutex};
+            id = run->claim(&cursor);
+          }
+          if (!id)
+            break;
+          run->execute(*id);
         }
-        if (!id)
-          break;
-        run->execute(*id);
       }
       {
         std::lock_guard lock{s.mutex};
@@ -1093,6 +1100,7 @@ std::size_t scheduler::pump(std::size_t budget) noexcept {
   if (executing_job)
     return 0;
   auto& s = *state_;
+  CAORS_PROFILE_SCOPE("jobs.pump");
   std::size_t done{};
   while (done < budget) {
     std::shared_ptr<detail::run_state> run;
@@ -1124,6 +1132,7 @@ result<std::size_t, job_error> scheduler::pump(const job_run& handle, std::size_
     return unexpected{job_error::invalid};
   if (executing_job)
     return unexpected{job_error::forbidden};
+  CAORS_PROFILE_SCOPE("jobs.pump");
   std::size_t done{};
   while (done < budget) {
     std::optional<job_id> id;

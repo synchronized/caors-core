@@ -16,3 +16,5 @@
 本页对应当前分支。使用固定版本时，请打开相同标签下的文档。[发布与下载](https://github.com/synchronized/caors-core/releases)
 
 尚未交付的方向见[路线图](roadmap.md)和[目标设计](design/README.md)。
+
+[Tracy 性能分析](guides/profiling.md)介绍构建、采集和跨模块部署。

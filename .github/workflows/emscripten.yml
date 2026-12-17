@@ -58,6 +58,11 @@ jobs:
         run: |
           set -euo pipefail
           source "$EMSDK_DIR/emsdk_env.sh"
+          if emcmake cmake -S . -B build/web-reject-tracy -G Ninja \
+            -DCAORS_LIBRARY_TYPE=STATIC -DCAORS_PROFILING_BACKEND=TRACY > build/web-reject-tracy.log 2>&1; then
+            echo "Unexpected Tracy acceptance"; exit 1
+          fi
+          grep -F 'CAORS_PROFILING_BACKEND=NONE' build/web-reject-tracy.log
           if emcmake cmake -S . -B build/web-reject-shared -G Ninja \
             -DCAORS_LIBRARY_TYPE=SHARED > build/web-reject-shared.log 2>&1; then
             echo "Unexpected shared library acceptance"; exit 1

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
-"""检查模块及适配器间的字面量 include，规则见 greenfield/architecture.md 和 integration.md。"""
+"""检查模块及适配器间的字面量 include，规则见 ALLOWED、ADAPTERS 与 EXTRA_INCLUDES。"""
 
 import argparse
 from pathlib import Path
@@ -11,6 +11,7 @@ import sys
 
 ALLOWED = {
     "base": set(),
+    "profiling": set(),
     "platform": {"base"},
     "memory": {"base", "platform"},
     "containers": {"base", "memory"},
@@ -44,6 +45,10 @@ ADAPTERS = {
 
 # 平台取熵与实际对象类型是两个局部例外，按发起引用的文件审核。
 EXTRA_INCLUDES = {
+    # 仅同步实现段可引用埋点头，禁止在公共模板和内联定义中传播采集配置。
+    "src/caors/execution/bounded_queue.cpp": {"include/caors/profiling/profiling.h"},
+    "src/caors/execution/thread_pool.cpp": {"include/caors/profiling/profiling.h"},
+    "src/caors/jobs/scheduler.cpp": {"include/caors/profiling/profiling.h"},
     "src/caors/identity/guid/guid.cpp": {"include/caors/platform/secure_random.h"},
     "include/caors/core/owned_object.h": {"include/caors/identity/type_id.h"},
 }

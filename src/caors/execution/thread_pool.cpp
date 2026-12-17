@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/profiling/profiling.h"
 #include "caors/execution/thread_pool.h"
 
 #include "caors/execution/current.h"
@@ -81,6 +82,10 @@ struct thread_pool::impl {
       for (std::size_t i = 0; i < workers.size(); ++i) {
         workers[i] = std::thread{[this, worker = worker_info{&pool, i}] {
           detail::scoped_binding context{active_worker, worker};
+#if defined(CAORS_PROFILE_TRACY)
+          if (name.front())
+            CAORS_PROFILE_THREAD(name.data());
+#endif
           set_worker_name(name);
           queue.run_worker();
         }};

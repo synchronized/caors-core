@@ -21,6 +21,19 @@ class FoundationIncludesTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
+    def test_profiling_is_independent_and_implementation_only(self):
+        header = '#include <caors/profiling/profiling.h>\n'
+        self.write("include/caors/profiling/profiling.h", "#include <caors/core/value.h>\n")
+        for path in ("execution/bounded_queue", "execution/thread_pool", "jobs/scheduler"):
+            self.write(f"src/caors/{path}.cpp", header)
+        self.write("include/caors/jobs/scheduler.h", header)
+        self.write("include/caors/execution/queue.h", header)
+        self.assertCountEqual(check(self.root), [
+            "include/caors/profiling/profiling.h:1: profiling -> core (#include caors/core/value.h)",
+            "include/caors/jobs/scheduler.h:1: jobs -> profiling (#include caors/profiling/profiling.h)",
+            "include/caors/execution/queue.h:1: execution -> profiling (#include caors/profiling/profiling.h)",
+        ])
+
     def test_public_and_private(self):
         self.write("include/caors/base/bad.h",
                    '// #include "caors/meta.h"\n#include <caors/serialization/native.h>\n')
