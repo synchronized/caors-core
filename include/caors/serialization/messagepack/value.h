@@ -10,7 +10,7 @@
 
 namespace caors::serialization::messagepack {
 
-/** @brief 将 DOM 值编码为标准 MessagePack 字节。 */
+/** @brief 将 DOM 值编码为标准 MessagePack 字节。集合写为数组，parse 按位置序列读回。 */
 [[nodiscard]] CAORS_API byte_buffer_result
 encode_plain(const caors::value& value, caors::memory_resource* result_resource = nullptr);
 
@@ -28,7 +28,7 @@ encode(const data_schema& schema, const caors::value& value, value_format_limits
 [[nodiscard]] CAORS_API result<caors::value, value_format_error>
 decode(const data_schema& schema, std::span<const std::byte> bytes,
        value_format_limits limits = {});
-/** @brief 写出 caors.value 第 1 版的自描述 MessagePack，返回独立持有的字节。 */
+/** @brief 写出自描述 MessagePack，含集合时使用 v2，其他使用 v1。结果独立持有字节。 */
 [[nodiscard]] CAORS_API result<caors::shared_byte_buffer> encode(const caors::value& value,
                                                                 value_format_limits limits = {});
 /** @brief 读取一个完整自描述 MessagePack 根。保留数值种类、GUID、序列身份及分支。 */

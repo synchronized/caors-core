@@ -22,9 +22,12 @@ public:
   result<caors::string> encode(const caors::value& root) {
     if (limits_.max_depth > 256)
       return unexpected{error{errc::invalid_argument}};
-    if (!append(R"({"$format":"caors.value","$version":1,"$value":)") || !node(root, 1) ||
-        !append("}"))
+    constexpr std::string_view prefix = R"({"$format":"caors.value","$version":)";
+    if (!append(prefix) || !append(R"(1,"$value":)") || !node(root, 1) || !append("}"))
       return unexpected{failure_};
+    // 只有树中实际出现集合才提升文档版本，不再预遍历整棵树。
+    if (has_set_)
+      output_[prefix.size()] = '2';
     return std::move(output_);
   }
 
@@ -63,12 +66,13 @@ private:
     return append("\"") && append(id.format_to(buffer)) && append("\"");
   }
 
-  template <typename T> bool number(T v) {
+  template <typename T> bool number(T v, bool as_key = false) {
     std::array<char, 64> buffer;
     const auto [end, ec] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), v);
     if (ec != std::errc{})
       return fail(std::make_error_code(ec));
-    return append({buffer.data(), static_cast<std::size_t>(end - buffer.data())});
+    const std::string_view text{buffer.data(), static_cast<std::size_t>(end - buffer.data())};
+    return as_key ? quoted(text) : append(text);
   }
 
   template <typename T> bool floating(T v) {
@@ -162,6 +166,21 @@ private:
     return append(R"(,"$value":)") && node(v.content, depth + 1);
   }
 
+  // 普通 JSON 的键已有 Schema，整数用十进制文本以保留全部 64 位精度。
+  bool map_key(const caors::value& key) {
+    if (auto* text = key.as_string())
+      return quoted(*text);
+    if (auto* id = key.get_if<caors::guid>()) {
+      std::array<char, caors::guid::text_size> buffer;
+      return quoted(id->format_to(buffer));
+    }
+    if (auto* n = key.get_if<std::int64_t>())
+      return number(*n, true);
+    if (auto* n = key.get_if<std::uint64_t>())
+      return number(*n, true);
+    return fail(errc::invalid_type);
+  }
+
   // 调用前已校验整个值，按同一快照解释字段与标记，不再查询原生类型。
   bool guided(std::size_t index, const caors::value& v, std::size_t depth) {
     const auto& schema = schema_[index];
@@ -195,21 +214,25 @@ private:
       }
       return append("]");
     }
+    if (auto* set = v.as_set()) {
+      if (!append("["))
+        return false;
+      const auto element = std::get<schema_set>(schema).element;
+      for (const auto& item : set->elements)
+        if ((&item != &set->elements.front() && !append(",")) || !guided(element, item, depth + 1))
+          return false;
+      return append("]");
+    }
     if (auto* map = v.as_map()) {
       const auto& def = std::get<schema_map>(schema);
-      const auto& key_schema = schema_[def.key];
-      const auto* k = std::get_if<caors::value_kind>(&key_schema);
-      const bool object =
-          (k && *k == caors::value_kind::string) || std::holds_alternative<schema_enum>(key_schema);
-      if (!append(object ? "{" : "["))
+      if (!append("{"))
         return false;
       for (const auto& e : map->entries) {
-        if ((&e != &map->entries.front() && !append(",")) || (!object && !append("[")) ||
-            !guided(def.key, e.key, depth + 1) || !append(object ? ":" : ",") ||
-            !guided(def.mapped, e.content, depth + 1) || (!object && !append("]")))
+        if ((&e != &map->entries.front() && !append(",")) || !map_key(e.key) || !append(":") ||
+            !guided(def.mapped, e.content, depth + 1))
           return false;
       }
-      return append(object ? "}" : "]");
+      return append("}");
     }
     if (auto* tagged = v.as_tagged()) {
       const auto& cases = std::get<schema_tagged>(schema).cases;
@@ -241,6 +264,7 @@ private:
     return append("null");
   }
 
+  bool has_set_ = false;
   std::span<const schema_node> schema_;
   bool node(const caors::value& v, std::size_t depth) {
     if (depth > limits_.max_depth)
@@ -277,6 +301,18 @@ private:
       return append(R"("record")") && this->record(*v.as_record(), depth);
     case sequence:
       return append(R"("sequence")") && this->sequence(*v.as_sequence(), depth);
+    case set: {
+      has_set_ = true;
+      const auto& items = v.as_set()->elements;
+      if (items.size() > limits_.max_container_items)
+        return fail(std::make_error_code(std::errc::value_too_large));
+      if (!append(R"("set","$value":[)"))
+        return false;
+      for (const auto& item : items)
+        if ((&item != &items.front() && !append(",")) || !node(item, depth + 1))
+          return false;
+      return append("]");
+    }
     case map:
       return append(R"("map")") && this->map(*v.as_map(), depth);
     case tagged:

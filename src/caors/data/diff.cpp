@@ -25,6 +25,8 @@ const void* shared_node(const value& item) noexcept {
     return item.as_sequence();
   case value_kind::record:
     return item.as_record();
+  case value_kind::set:
+    return item.as_set();
   case value_kind::map:
     return item.as_map();
   case value_kind::tagged:
@@ -209,6 +211,14 @@ private:
           return;
         if (r->type == other->type)
           return records(node.path, *r, *other);
+      } else if (auto* set = a.as_set()) {
+        if (set != b.as_set())
+          merge(
+              set->elements, b.as_set()->elements, detail::map_key_less,
+              [&](const value& v) { emit(node.path, set_insert{v}); },
+              [&](const value& v) { emit(node.path, set_remove{v}); },
+              [](const value&, const value&) {});
+        return;
       } else if (auto* m = a.as_map()) {
         if (m != b.as_map())
           maps(node.path, *m, *b.as_map());

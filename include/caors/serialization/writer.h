@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/serialization/error.h"
 #include "caors/serialization/types.h"
 
 #include <memory>
@@ -10,7 +11,7 @@
 namespace caors::serialization {
 
 /** @brief 格式无关的逻辑写出事件。一次调用写一个根，容器须声明准确数量。
- * field、key、element_identity 后跟对应的值；位置序列直接写元素。写入失败后丢弃本次输出。
+ * field、key、element_identity 后跟对应的值；位置序列和集合直接写元素。写入失败后丢弃本次输出。
  */
 class writer {
 public:
@@ -35,6 +36,10 @@ public:
   [[nodiscard]] virtual error end_map() = 0;
   [[nodiscard]] virtual error begin_tagged(caors::value_tag tag) = 0;
   [[nodiscard]] virtual error end_tagged() = 0;
+  /** @brief 开始集合，随后写入 count 个唯一键标量。 */
+  [[nodiscard]] virtual error begin_set(std::size_t) { return errc::unsupported; }
+  /** @brief 结束集合。 */
+  [[nodiscard]] virtual error end_set() { return errc::unsupported; }
 };
 
 /** @brief 接受一个根的逻辑事件，严格验证顺序、数量和预算。finish 成功后结果独立拥有数据。 */

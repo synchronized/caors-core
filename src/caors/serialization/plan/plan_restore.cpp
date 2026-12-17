@@ -466,6 +466,18 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     return {};
   }
   if (node.keyed) {
+    if (!node.mapped_node) {
+      if (input.kind() != caors::value_kind::set)
+        return failure(errc::invalid_type);
+      if (*input.size() > options.max_container_items || *input.size() > remaining)
+        return failure(std::make_error_code(std::errc::value_too_large));
+      for (std::size_t i = 0; i < *input.size(); ++i) {
+        auto checked = child(node.key_node, *input.at(i), true, i);
+        if (!checked)
+          return detail::at_index(std::move(checked).error(), i);
+      }
+      return {};
+    }
     if (input.kind() != caors::value_kind::map)
       return failure(errc::invalid_type);
     if (*input.size() > options.max_container_items || *input.size() > remaining / 2)
@@ -475,15 +487,9 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
       auto key = child(node.key_node, *input.key_at(i), true, i, "key");
       if (!key)
         return detail::at_entry(std::move(key).error(), i, true);
-      if (node.mapped_node) {
-        auto checked = child(*node.mapped_node, content, true, i, "value");
-        if (!checked)
-          return detail::at_entry(std::move(checked).error(), i, false);
-      } else {
-        if (content.kind() != caors::value_kind::null)
-          return detail::at_entry(plan_error{errc::invalid_type}, i, false);
-        --remaining;
-      }
+      auto checked = child(*node.mapped_node, content, true, i, "value");
+      if (!checked)
+        return detail::at_entry(std::move(checked).error(), i, false);
     }
     return {};
   }
@@ -723,16 +729,19 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     const auto count = *input.size();
     native_candidates keys(count, options.scratch_resource);
     for (std::size_t i = 0; i < count; ++i) {
-      auto key = construct_node(plans, node.key_node, *input.key_at(i), options);
+      const auto element = node.mapped_node ? input.key_at(i) : input.at(i);
+      auto key = construct_node(plans, node.key_node, *element, options);
       if (!key)
-        return detail::at_entry(std::move(key).error(), i, true);
+        return node.mapped_node ? detail::at_entry(std::move(key).error(), i, true)
+                                : detail::at_index(std::move(key).error(), i);
       keys.append(std::move(*key));
     }
     // 不同逻辑键在宿主上可能等价，先用目标的比较策略检查，再调用映射值的工厂。
     const auto conflict =
         node.keyed_bulk->first_duplicate(target.data(), keys.addresses, options.scratch_resource);
     if (conflict < count)
-      return detail::at_entry(plan_error{errc::already_exists}, conflict, true);
+      return node.mapped_node ? detail::at_entry(plan_error{errc::already_exists}, conflict, true)
+                              : detail::at_index(plan_error{errc::already_exists}, conflict);
     native_candidates mapped(node.mapped_node ? count : 0, options.scratch_resource);
     if (node.mapped_node) {
       for (std::size_t i = 0; i < count; ++i) {

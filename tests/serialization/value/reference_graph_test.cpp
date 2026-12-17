@@ -284,4 +284,13 @@ TEST_CASE("复合引用地址区分实例路径、对象身份和映射键", "[s
   REQUIRE(key);
   CHECK(key->map_key);
   CHECK(std::get<key_step>(key->path.back()).key == caors::value{id});
+  auto members = caors::value::set(std::array{caors::value{id}}).value();
+  CHECK_FALSE(hit.locate(ser::reader_node{members}));
+  hit.path = {"0"};
+  auto member = hit.locate(ser::reader_node{members});
+  REQUIRE(member);
+  CHECK_FALSE(member->map_key);
+  REQUIRE(member->path.size() == 1);
+  CHECK(std::get<key_step>(member->path.front()).key == caors::value{id});
+  CHECK(read_path(members, member->path).value() == caors::value{id});
 }

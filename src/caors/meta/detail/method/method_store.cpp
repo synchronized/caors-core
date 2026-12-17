@@ -83,9 +83,10 @@ void method_store::finish() {
     records_.shrink_to_fit();
   } else {
     // 所有分配先于下标改写，失败时草稿和代理仍可重试。
-    caors::vector<std::uint32_t> empty_links(next_.get_allocator());
+    // MSVC 调试迭代器会分配代理。用零长度构造让分配失败可传播，避免仅传分配器的 noexcept 重载。
+    caors::vector<std::uint32_t> empty_links(0, next_.get_allocator());
     const bool compact = records_.size() < records_.capacity();
-    caors::vector<method_record> ordered(records_.get_allocator());
+    caors::vector<method_record> ordered(0, records_.get_allocator());
     if (compact)
       ordered.reserve(records_.size());
 

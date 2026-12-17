@@ -20,7 +20,7 @@ struct index_step {
 struct identity_step {
   caors::guid identity;
 };
-/** @brief 按严格键定位映射。 */
+/** @brief 按严格键定位映射值或集合元素。集合元素只允许读取，修改须移除后插入。 */
 struct key_step {
   value key;
 };

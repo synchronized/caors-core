@@ -26,19 +26,19 @@ MessagePack 的解析深度、字符串和集合大小，不能假设所有入�
 这些限制无法约束累计分配、峰值内存或 CPU 时间。处理不可信数据时，宿主仍须限制输入、
 资源与执行时间。验证见[读写预算测试](../../../tests/serialization/value/format_limits_test.cpp)。
 
-## 规范编码 v1
+## 规范编码
 
-`caors/serialization/canonical.h` 中的 `serialization::canonical_v1::encode` 复用
-`caors.value` 自描述 MessagePack v1。浮点零取正零，NaN 按宽度取大端
+`caors/serialization/canonical.h` 中的 `serialization::canonical::encode` 复用
+`caors.value` 自描述 MessagePack 的[版本选择规则](schema.md)。集合按键序编码，输入顺序不影响结果。浮点零取正零，NaN 按宽度取大端
 `7fc00000` 或 `7ff8000000000000`，保留无穷的符号。整数符号、浮点宽度、
 严格键种类、序列模式与元素身份、Tag 域及分支均参与编码。沿用 Value 的字段字节序和
 严格键排序，合法 UTF-8 不做 Unicode 归一化。普通 MessagePack 写出仍保留浮点位。
 
-`canonical_v1::fingerprint` 从契约根按广度优先首次发现顺序编号，仅含可达节点。
+`canonical::fingerprint` 从契约根按广度优先首次发现顺序编号，仅含可达节点。
 字段按名称、映射按键再值、分支按全局 GUID 或域和局部编号访问，保留共享与递归边。
 枚举名称及别名使用冻结契约的排序。对 ASCII 字节 `caors.schema.fingerprint.v1`
 （无尾零）和重编号后 `encode_schema` 文档的规范字节依次计算 SHA-256。
-文档 v1 自身可保留任意节点编号，不能直接当作摘要。
+文档自身可保留任意节点编号，不能直接当作摘要。
 
 摘要覆盖快照内的类型、版本、必需性、长度、身份和可空性等约束。
 快照未表达的领域默认值、引用解析规则和 opaque 回调行为由宿主另行版本化；
@@ -105,6 +105,8 @@ if (bytes) {
 `messagepack::options` 配置解析器的格式层限制。当前支持
 null、bool、整数、float32/float64、字符串、数组和 map；冻结 Plan 直接写出时保留原生 float32/float64 的宽度。bin、extension 和
 timestamp extension 尚未实现，遇到这些标记会返回 `serialization::errc::unsupported`。
+
+`messagepack::encode_plain` 将整数和字符串集合写成数组。`parse` 将数组读成位置序列。需要保留集合类型或读写 GUID 集合时，使用[带契约或自描述的入口](schema.md)。
 
 MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲区；不提供文件或流接口。
 

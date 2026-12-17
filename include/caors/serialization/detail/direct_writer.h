@@ -79,6 +79,8 @@ public:
   // 这些种类的普通格式表示依赖冻结契约，由格式入口选择相应编码器。
   error element_identity(caors::guid) override { return fail(errc::unsupported); }
   error write_binary(std::span<const std::byte>) override { return fail(errc::unsupported); }
+  error begin_set(std::size_t) override { return fail(errc::unsupported); }
+  error end_set() override { return fail(errc::unsupported); }
   error begin_map(std::size_t) override { return fail(errc::unsupported); }
   error key(const caors::value&) override { return fail(errc::unsupported); }
   error end_map() override { return fail(errc::unsupported); }

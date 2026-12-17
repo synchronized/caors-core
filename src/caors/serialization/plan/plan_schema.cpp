@@ -26,6 +26,8 @@ template <typename F> void remap_children(schema_node& shape, F map) {
       f.child = map(f.child);
   else if (auto* s = std::get_if<schema_sequence>(&shape))
     s->element = map(s->element);
+  else if (auto* set = std::get_if<schema_set>(&shape))
+    set->element = map(set->element);
   else if (auto* m = std::get_if<schema_map>(&shape)) {
     m->key = map(m->key);
     m->mapped = map(m->mapped);
@@ -178,10 +180,10 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
       shape = sequence;
     } else if (n.keyed) {
       const auto key = link(n.key_node);
-      const auto mapped = n.mapped_node ? link(*n.mapped_node) : nodes.size();
-      if (!n.mapped_node)
-        nodes.emplace_back(caors::value_kind::null);
-      shape = schema_map{key, mapped};
+      if (n.mapped_node)
+        shape = schema_map{key, link(*n.mapped_node)};
+      else
+        shape = schema_set{key};
     } else {
       schema_record record{n.record_id.value(), n.record_version};
       for (const auto& f : n.fields)

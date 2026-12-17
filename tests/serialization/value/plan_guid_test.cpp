@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <map>
+#include <set>
 
 using namespace caors::tests::serialization;
 
@@ -88,6 +89,8 @@ TEST_CASE("类型标识可作为冻结映射的键并保留空 GUID", "[serializ
                        {caors::guid::literal("dba42bc9-a50d-425b-ae54-e34edeeabd64"), 7}};
   const auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
+  CHECK(*json ==
+        R"({"00000000-0000-0000-0000-000000000000":3,"dba42bc9-a50d-425b-ae54-e34edeeabd64":7})");
   mapping target;
   REQUIRE(caors::serialization::json::restore_into(plan, target, *json));
   CHECK(target == source);
@@ -186,4 +189,137 @@ TEST_CASE("定宽整数的持久身份不改变数值载荷和导出 Schema", "[
   target = 0;
   REQUIRE(ser::messagepack::restore_into(plan, target, *binary));
   CHECK(target == source);
+}
+
+TEST_CASE("持久类型身份按 Codec 的 GUID 表示用作映射键", "[serialization][stable]") {
+  namespace ser = caors::serialization;
+  using mapping = std::map<persistent_id, int>;
+  caors::meta::registry_builder types;
+  REQUIRE(
+      types.extend<persistent_id>().capability(ser::cap::codec::of<persistent_id>()).commit().ok());
+  auto [plans, type] = record_plans<mapping>(types);
+  const auto plan = plans.find(type).value();
+  const mapping source{{persistent_id{actor_guid}, 7}};
+  const auto json = ser::json::encode(plan, source);
+  REQUIRE(json);
+  CHECK(*json == R"({"78618fa3-3339-46df-a002-93245574c021":7})");
+  mapping target;
+  REQUIRE(ser::json::restore_into(plan, target, *json));
+  CHECK(target == source);
+  target.clear();
+  REQUIRE(ser::json::restore_into(plan, target, R"([["78618fa3-3339-46df-a002-93245574c021",7]])"));
+  CHECK(target == source);
+  CHECK_FALSE(ser::json::restore_into(plan, target, R"({"bad":1})"));
+  CHECK_FALSE(ser::json::restore_into(
+      plan, target,
+      R"({"78618fa3-3339-46df-a002-93245574c021":1,"78618fa3-3339-46df-a002-93245574c021":2})"));
+  CHECK(target == source);
+  const auto bytes = ser::messagepack::encode(plan, source);
+  REQUIRE(bytes);
+  target.clear();
+  REQUIRE(ser::messagepack::restore_into(plan, target, *bytes));
+  CHECK(target == source);
+}
+
+namespace {
+template <class T> struct wrapped_id {
+  T value{};
+  auto operator<=>(const wrapped_id&) const = default;
+};
+} // namespace
+
+TEST_CASE("强类型 GUID 集合按数组往返，重复元素不替换目标", "[serialization][codec]") {
+  namespace ser = caors::serialization;
+  using id = wrapped_id<caors::guid>;
+  using collection = std::set<id>;
+  caors::meta::registry_builder types;
+  REQUIRE(types.extend<id>().capability(ser::cap::codec::member<&id::value>()).commit().ok());
+  auto [plans, type] = record_plans<collection>(types);
+  const auto plan = plans.find(type).value();
+  const collection source{id{actor_guid}};
+  const auto text = ser::json::encode(plan, source);
+  REQUIRE(text);
+  CHECK(*text == R"(["78618fa3-3339-46df-a002-93245574c021"])");
+  collection target;
+  REQUIRE(ser::json::restore_into(plan, target, *text));
+  CHECK(target == source);
+  CHECK_FALSE(ser::json::restore_into(
+      plan, target,
+      R"(["00000000-0000-0000-0000-000000000000","00000000-0000-0000-0000-000000000000"])"));
+  CHECK(target == source);
+  const auto binary = ser::messagepack::encode(plan, source);
+  REQUIRE(binary);
+  target.clear();
+  REQUIRE(ser::messagepack::restore_into(plan, target, *binary));
+  CHECK(target == source);
+}
+
+TEST_CASE("显式成员 Codec 可构造强类型键，整数越界不替换原容器", "[serialization][codec]") {
+  namespace ser = caors::serialization;
+  using entity_id = wrapped_id<std::uint16_t>;
+  using asset_id = wrapped_id<caors::guid>;
+  using mapping = std::map<entity_id, std::map<asset_id, int>>;
+  caors::meta::registry_builder types;
+  REQUIRE(types.extend<entity_id>()
+              .capability(ser::cap::codec::member<&entity_id::value>())
+              .commit()
+              .ok());
+  REQUIRE(types.extend<asset_id>()
+              .capability(ser::cap::codec::member<&asset_id::value>())
+              .commit()
+              .ok());
+  auto [plans, type] = record_plans<mapping>(types);
+  const auto plan = plans.find(type).value();
+  const mapping source{{entity_id{65535}, {{asset_id{actor_guid}, 7}}}};
+  const auto text = ser::json::encode(plan, source);
+  REQUIRE(text);
+  CHECK(*text == R"({"65535":{"78618fa3-3339-46df-a002-93245574c021":7}})");
+  mapping target;
+  REQUIRE(ser::json::restore_into(plan, target, *text));
+  CHECK(target == source);
+  CHECK_FALSE(ser::json::restore_into(plan, target, R"({"65536":{}})"));
+  CHECK(target == source);
+  const auto binary = ser::messagepack::encode(plan, source);
+  REQUIRE(binary);
+  target.clear();
+  REQUIRE(ser::messagepack::restore_into(plan, target, *binary));
+  CHECK(target == source);
+}
+
+TEST_CASE("有符号成员 Codec 保留符号并拒绝越界原位恢复", "[serialization][codec]") {
+  namespace ser = caors::serialization;
+  using id = wrapped_id<std::int8_t>;
+  caors::meta::registry_builder types;
+  REQUIRE(types.extend<id>().capability(ser::cap::codec::member<&id::value>()).commit().ok());
+  auto [plans, type] = record_plans<id>(types);
+  const auto plan = plans.find(type).value();
+  id target{};
+  REQUIRE(ser::json::restore_into(plan, target, "-128"));
+  CHECK(ser::json::encode(plan, target).value() == "-128");
+  CHECK_FALSE(ser::json::restore_into(plan, target, "128"));
+  CHECK_FALSE(ser::json::restore_into(plan, target, "-129"));
+  CHECK(target.value == -128);
+}
+
+TEST_CASE("映射键按 Codec 的逻辑契约及操作方向检查资格", "[serialization][codec]") {
+  namespace ser = caors::serialization;
+  using id = wrapped_id<std::uint32_t>;
+  using mapping = std::map<id, int>;
+  auto binding = ser::cap::codec::member<&id::value>();
+  const auto supports = [&](ser::plan_operation operation) {
+    caors::meta::registry_builder types;
+    REQUIRE(types.extend<id>().capability(binding).commit().ok());
+    auto registry = types.build().value();
+    ser::plan_set_builder builder{registry};
+    REQUIRE(builder.add_root<mapping>(operation).ok());
+    return bool(builder.build());
+  };
+  binding.ops.construct = nullptr;
+  CHECK(supports(ser::plan_operation::capture));
+  CHECK_FALSE(supports(ser::plan_operation::restore_into));
+  binding.data.schema.reset();
+  CHECK_FALSE(supports(ser::plan_operation::capture));
+  binding.data.schema =
+      ser::data_schema::build(std::array<ser::schema_node, 1>{caors::value_kind::boolean}).value();
+  CHECK_FALSE(supports(ser::plan_operation::capture));
 }

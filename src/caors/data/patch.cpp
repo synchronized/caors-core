@@ -153,6 +153,32 @@ edited edit(const value& current, const sequence_move& op, patch_action* undo) {
   return *value::sequence(seq->mode, elements);
 }
 
+template <typename Op>
+  requires(std::same_as<Op, set_insert> || std::same_as<Op, set_remove>)
+edited edit(const value& current, const Op& op, patch_action* undo) {
+  auto* set = current.as_set();
+  if (!set)
+    return unexpected{path_errc::wrong_kind};
+  if (!op.element.is_map_key())
+    return unexpected{path_errc::invalid_key};
+  auto elements = set->elements;
+  auto it = std::ranges::find(elements, op.element);
+  if constexpr (std::same_as<Op, set_insert>) {
+    if (it != elements.end())
+      return unexpected{path_errc::duplicate};
+    elements.push_back(op.element);
+    if (undo)
+      *undo = set_remove{op.element};
+  } else {
+    if (it == elements.end())
+      return unexpected{path_errc::missing};
+    elements.erase(it);
+    if (undo)
+      *undo = set_insert{op.element};
+  }
+  return *value::set(elements);
+}
+
 edited edit(const value& current, const map_insert& op, patch_action* undo) {
   const auto* map = current.as_map();
   if (!map)
