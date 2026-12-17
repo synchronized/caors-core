@@ -7,6 +7,7 @@
 #include "caors/containers/small_vector.h"
 
 #include "../../base/utf8.h"
+#include "../detail/map_key.h"
 #include "../io/write_value.h"
 #include "caors/data/builder.h"
 #include "caors/meta/cap/associative/contract.h"
@@ -135,6 +136,10 @@ std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
 }
 
 bool key_strategy(const detail::plan_node& key) {
+  if (key.codec) {
+    const auto* schema = key.codec.schema();
+    return schema && detail::is_map_key_schema(schema->nodes()[schema->root()]);
+  }
   return key.enumeration || (key.is_scalar() && caors::is_map_key_kind(key.scalar_kind));
 }
 

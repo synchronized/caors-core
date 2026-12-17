@@ -110,7 +110,7 @@ TEST_CASE("serialization - generic associative traits work without type registra
 
   const auto json = caors::serialization::json::encode(plan, actor);
   REQUIRE(json);
-  CHECK(*json == R"({"labels":[[6,"six"]]})");
+  CHECK(*json == R"({"labels":{"6":"six"}})");
 
   caors::vector<caors::map_entry> entries;
   entries.push_back(caors::map_entry{
@@ -171,7 +171,7 @@ TEST_CASE("serialization - roundtrips std map fields", "[serialization]") {
 
   const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
-  CHECK(*text == R"({"labels":[[1,"one"],[2,"two"]]})");
+  CHECK(*text == R"({"labels":{"1":"one","2":"two"}})");
 
   ordered_map_actor decoded{};
   const auto result = caors::serialization::json::restore_into(
@@ -200,9 +200,11 @@ TEST_CASE("serialization - roundtrips std set fields", "[serialization]") {
 
   const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
-  CHECK(*text == R"({"ids":[[1,null],[3,null]]})");
+  CHECK(*text == R"({"ids":{"1":null,"3":null}})");
 
   ordered_set_actor decoded{};
+  REQUIRE(caors::serialization::json::restore_into(plan, decoded, *text));
+  CHECK(decoded.ids == actor.ids);
   const auto result =
       caors::serialization::json::restore_into(plan, decoded, R"({"ids":[[2,null],[4,null]]})");
 
@@ -228,7 +230,7 @@ TEST_CASE("serialization - serializes hash map fields as dictionaries", "[serial
 
   const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
-  CHECK(*text == R"({"labels":[[7,"seven"]]})");
+  CHECK(*text == R"({"labels":{"7":"seven"}})");
 
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.ok());
@@ -256,7 +258,7 @@ TEST_CASE("serialization - serializes hash set fields as arrays", "[serializatio
 
   const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
-  CHECK(*text == R"({"ids":[[7,null]]})");
+  CHECK(*text == R"({"ids":{"7":null}})");
 
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.ok());

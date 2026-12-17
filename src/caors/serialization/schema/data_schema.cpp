@@ -5,6 +5,7 @@
 #include "caors/containers/set.h"
 
 #include "../../base/utf8.h"
+#include "../detail/map_key.h"
 #include "../detail/validate_codec_schema.h"
 #include "caors/serialization/error.h"
 
@@ -39,11 +40,8 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
   } else if (auto* map = std::get_if<schema_map>(&node)) {
     if (!valid(map->key) || !valid(map->mapped))
       return errc::missing_type;
-    if (!std::holds_alternative<schema_enum>(nodes[map->key])) {
-      const auto* k = std::get_if<kind>(&nodes[map->key]);
-      if (!k || !caors::is_map_key_kind(*k))
-        return errc::invalid_type;
-    }
+    if (!detail::is_map_key_schema(nodes[map->key]))
+      return errc::invalid_type;
   } else if (auto* opt = std::get_if<schema_optional>(&node)) {
     if (!valid(opt->element))
       return errc::missing_type;

@@ -78,6 +78,7 @@ TEST_CASE("独立契约保存固定长度、身份、别名、严格键和分支
   CHECK(recovered.validate(*v).value() == ser::validation_status::contains_opaque);
   auto text = ser::json::encode(recovered, *v);
   REQUIRE(text);
+  CHECK(text->find(R"("overrides":{"18446744073709551615":null})") != caors::string::npos);
   CHECK(ser::json::decode(schema, *text).value() == *v);
   const auto bytes = ser::messagepack::encode(schema, *v);
   REQUIRE(bytes);
@@ -169,4 +170,31 @@ TEST_CASE("离线 Schema 按位置区分布尔键与布尔值", "[serialization]
   CHECK_FALSE(data_schema::build(nodes));
   nodes[0] = schema_map{2, 1};
   REQUIRE(data_schema::build(nodes));
+}
+
+TEST_CASE("普通 JSON 映射的整数键使用精确十进制文本", "[serialization][schema]") {
+  using namespace caors::serialization;
+  using kind = caors::value_kind;
+  const auto schema = [](kind key) {
+    return data_schema::build(std::array<schema_node, 3>{schema_map{1, 2}, key, kind::null})
+        .value();
+  };
+  const auto signed_map = schema(kind::int64);
+  const auto unsigned_map = schema(kind::uint64);
+  const auto v = json::decode(signed_map, "[[-9223372036854775808,null],[0,null]]");
+  REQUIRE(v);
+  const auto text = json::encode(signed_map, *v);
+  REQUIRE(text);
+  CHECK(*text == R"({"-9223372036854775808":null,"0":null})");
+  CHECK(json::decode(signed_map, *text).value() == *v);
+  CHECK_FALSE(json::decode(unsigned_map, R"({"-1":null})"));
+  CHECK_FALSE(json::decode(unsigned_map, R"({"18446744073709551616":null})"));
+  for (auto bad : {R"({"01":null})", R"({"-0":null})", R"({"+1":null})", R"({"1.0":null})",
+                   R"({"9223372036854775808":null})", R"({"1":null,"\u0031":null})",
+                   R"([["1",null]])", R"([[1,null,null]])"})
+    CHECK_FALSE(json::decode(signed_map, bad));
+  CHECK_FALSE(json::decode(schema(kind::string), R"([["a",null]])"));
+  CHECK_FALSE(json::decode(signed_map, R"({"12":null})", {.max_string_bytes = 1}));
+  CHECK_FALSE(json::encode(signed_map, *v, {.max_string_bytes = 1}));
+  CHECK(json::encode(unsigned_map, json::decode(unsigned_map, "[]").value()).value() == "{}");
 }

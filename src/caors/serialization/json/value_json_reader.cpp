@@ -254,10 +254,14 @@ private:
     return (ec == std::errc{} && end == text.data() + text.size()) || fail(i);
   }
 
-  template <typename T> bool integer(std::size_t i, caors::value& result) {
+  template <typename T> bool integer(std::size_t i, caors::value& result, bool object_key = false) {
     caors::string text;
     if (!string_at(i, text))
       return false;
+    if (object_key && text.size() > limits_.max_string_bytes)
+      return fail(i, too_large());
+    if (object_key && text == "-0")
+      return fail(i);
     std::string_view digits{text};
     if (digits.starts_with('-'))
       digits.remove_prefix(1);
@@ -690,9 +694,12 @@ private:
   bool guided_map(std::size_t i, const schema_map& schema, std::size_t depth, caors::value& out) {
     const auto& key_schema = schema_[schema.key];
     const auto* scalar = std::get_if<caors::value_kind>(&key_schema);
-    const bool object = (scalar && *scalar == caors::value_kind::string) ||
-                        std::holds_alternative<schema_enum>(key_schema);
-    if (raw(i) != (object ? "{" : "["))
+    // 旧格式仅对整数和 GUID 键使用二元数组。
+    const bool object = raw(i) == "{";
+    const bool legacy =
+        scalar && (*scalar == caors::value_kind::int64 || *scalar == caors::value_kind::uint64 ||
+                   *scalar == caors::value_kind::guid);
+    if (!object && (raw(i) != "[" || !legacy))
       return fail(i);
     caors::vector<caors::map_entry> entries;
     for (auto k = i + 1; k < tokens_[i].next;) {
@@ -705,7 +712,7 @@ private:
       if (!object && (v >= tokens_[k].next || tokens_[v].next != tokens_[k].next))
         return fail(k);
       auto& e = entries.emplace_back();
-      if (!guided(key, schema.key, depth + 1, e.key))
+      if (!guided(key, schema.key, depth + 1, e.key, object))
         return path_.entry(entries.size() - 1, true);
       if (!guided(v, schema.mapped, depth + 1, e.content))
         return path_.entry(entries.size() - 1, false);
@@ -713,7 +720,8 @@ private:
     }
     return publish(i, caors::value::map(entries), out);
   }
-  bool guided(std::size_t i, std::size_t index, std::size_t depth, caors::value& out) {
+  bool guided(std::size_t i, std::size_t index, std::size_t depth, caors::value& out,
+              bool object_key = false) {
     if (depth > limits_.max_depth)
       return fail(i, errc::recursion_limit);
     const schema_node* shape_node = &schema_[index];
@@ -729,8 +737,16 @@ private:
       return fail(i, too_large());
     if (std::holds_alternative<schema_optional>(*shape_node))
       return true;
-    if (auto* k = std::get_if<caors::value_kind>(shape_node))
+    if (auto* k = std::get_if<caors::value_kind>(shape_node)) {
+      if (object_key && *k == caors::value_kind::guid &&
+          limits_.max_string_bytes < caors::guid::text_size)
+        return fail(i, too_large());
+      if (object_key && *k == caors::value_kind::int64)
+        return integer<std::int64_t>(i, out, true);
+      if (object_key && *k == caors::value_kind::uint64)
+        return integer<std::uint64_t>(i, out, true);
       return guided_scalar(i, *k, out);
+    }
     if (auto* r = std::get_if<schema_record>(shape_node))
       return guided_record(i, *r, depth, out);
     if (auto* s = std::get_if<schema_sequence>(shape_node))
