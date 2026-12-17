@@ -4,26 +4,6 @@
 include_guard(GLOBAL)
 include(CheckCXXSourceCompiles)
 
-function(caors_check_cxx20)
-  # 与库目标使用相同的最低语言标准，不改变父工程或其他目标的编译选项。
-  if(NOT DEFINED CMAKE_CXX_STANDARD OR CMAKE_CXX_STANDARD LESS 20)
-    set(CMAKE_CXX_STANDARD 20)
-  endif()
-  set(CMAKE_CXX_STANDARD_REQUIRED ON)
-  set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
-  unset(CAORS_HAS_REQUIRED_CXX20 CACHE)
-  file(READ "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/caors_cxx20.cpp" probe)
-  check_cxx_source_compiles("${probe}" CAORS_HAS_REQUIRED_CXX20)
-  if(NOT CAORS_HAS_REQUIRED_CXX20)
-    message(FATAL_ERROR
-      "CAORS 需要 C++20 concepts、span、source_location、bit_cast、coroutine_handle 和 ranges 的 iota_view、transform_view。请检查编译器与标准库组合。"
-      " 当前编译器: ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
-      " (${CMAKE_CXX_COMPILER})")
-  endif()
-endfunction()
-
-caors_check_cxx20()
-
 if(EMSCRIPTEN)
   if(CAORS_BUILD_SHARED)
     message(FATAL_ERROR "Emscripten 基线仅支持静态库，请设置 CAORS_LIBRARY_TYPE=STATIC")

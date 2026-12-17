@@ -21,7 +21,7 @@ VERSIONS = {
 
 
 # 最低候选和日常候选只代表实验范围，尚不足以声明正式支持。
-SHARED = {"msvc": ("14.38", "14.44"), "clang-cl": ("18.1.8", "20.1.8"),
+SHARED = {"msvc": ("14.38", "14.41"), "clang-cl": ("18.1.8", "20.1.8"),
           "gcc": ("12.4", "14"), "clang": ("18", "19")}
 
 
@@ -77,7 +77,7 @@ def probe():
     source.write_text("""#define STR(x) #x
 #define STRINGIFY(x) STR(x)
 #include <version>
-""" + Path("cmake/caors_cxx20.cpp").read_text(encoding="utf-8") + """#if defined(_MSVC_STL_VERSION)
+""" + Path("cmake/checks/cxx20.cpp").read_text(encoding="utf-8") + """#if defined(_MSVC_STL_VERSION)
 #pragma message("CAORS_STL MSVC " STRINGIFY(_MSVC_STL_VERSION) "." STRINGIFY(_MSVC_STL_UPDATE))
 #elif defined(_LIBCPP_VERSION)
 #pragma message("CAORS_STL libc++ " STRINGIFY(_LIBCPP_VERSION))

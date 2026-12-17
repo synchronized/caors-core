@@ -5,6 +5,7 @@
 #include "caors/execution/manual_executor.h"
 #include "caors/memory/memory_tag.h"
 #include <catch2/catch_all.hpp>
+#include <cstring>
 
 #if CAORS_HAS_BACKGROUND_THREADS
 #include "caors/execution/thread_pool.h"
@@ -19,12 +20,15 @@ struct frame_probe final : caors::memory_resource {
   void* block{};
   std::size_t size{}, alignment{}, releases{};
   bool matched{};
+  int fill = -1;
 #if CAORS_HAS_BACKGROUND_THREADS
   std::thread::id released_on{};
 #endif
 
   void* do_allocate(std::size_t bytes, std::size_t align) override {
     block = std::pmr::new_delete_resource()->allocate(bytes, align);
+    if (fill >= 0)
+      std::memset(block, fill, bytes);
     size = bytes;
     alignment = align;
     return block;
@@ -113,6 +117,9 @@ task<void> with_parameter(frame_resource, frame_parameter) { co_return; }
 
 TEST_CASE("创建帧后移动参数失败仍向原资源归还整块存储", "[p05][frame]") {
   frame_probe frames;
+  // 帧参数构造失败时，释放不能依赖分配器返回的原始字节。
+  frames.fill = GENERATE(0, 255);
+  CAPTURE(frames.fill);
   bool fail = false;
   frame_parameter arg{frames, fail};
   auto* volatile create = &with_parameter;

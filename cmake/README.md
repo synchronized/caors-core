@@ -9,7 +9,8 @@
 | 文件 | 职责 |
 | --- | --- |
 | [caors_version.cmake](caors_version.cmake) | 唯一维护工程版本；根 `project()` 读取 `CAORS_PROJECT_VERSION`，派生版本组件、生成头和包版本 |
-| [caors_platform.cmake](caors_platform.cmake) | 通过 [C++20 探针](caors_cxx20.cpp) 检查编译器与标准库能力，并检查 Emscripten 静态单线程平台约束 |
+| [caors_platform.cmake](caors_platform.cmake) | 检查 Emscripten 静态单线程平台约束 |
+| [caors_compiler_checks.cmake](caors_compiler_checks.cmake) | 运行 [C++20 编译检查](checks/cxx20.cpp)、[GCC 首次恢复检查](checks/coroutine_resume.cpp) 和 [MSVC 协程帧释放检查](checks/coroutine_frame_cleanup.cpp)，适用范围见[构建指南](../docs/guides/build.md#环境要求) |
 | [caors_dependency_catalog.cmake](caors_dependency_catalog.cmake) | 唯一维护 C++ 开发依赖版本、固定提交、下载地址、摘要及许可证 |
 | [caors_dependency_providers.cmake](caors_dependency_providers.cmake) | 在工程根目录统一解析启用的依赖、已有目标与 Config 包 |
 | [CaorsBuild.cmake](CaorsBuild.cmake) | 复用父工程的 [caors-build](https://github.com/synchronized/caors-build/tree/v0.1.0) 或按固定标签与 SHA-256 获取独立工具 |

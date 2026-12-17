@@ -55,6 +55,7 @@ endif()
 
 set(CAORS_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 include("${CAORS_ROOT_DIR}/cmake/caors_platform.cmake")
+include("${CAORS_ROOT_DIR}/cmake/caors_compiler_checks.cmake")
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
