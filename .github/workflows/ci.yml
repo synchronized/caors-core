@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+name: CI
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 快速检查、常规矩阵或完整发布验收
+        type: choice
+        options: [quick, full, release]
+        default: quick
+  schedule:
+    # 每周一北京时间 02:00，仅运行常规矩阵。
+    - cron: "0 18 * * 0"
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    uses: ./.github/workflows/linux.yml
+    with:
+      preset: ${{ inputs.profile == 'quick' && 'linux-clang-release' || 'full' }}
+      contracts: ${{ inputs.profile == 'release' }}
+  windows:
+    uses: ./.github/workflows/windows.yml
+    with:
+      preset: ${{ inputs.profile == 'quick' && 'windows-msvc-release' || 'full' }}
+  emscripten:
+    uses: ./.github/workflows/emscripten.yml
+  linux-stress:
+    if: inputs.profile == 'release'
+    uses: ./.github/workflows/linux-stress.yml

@@ -1,6 +1,14 @@
 name: Linux
 
 on:
+  workflow_call:
+    inputs:
+      preset:
+        type: string
+        default: full
+      contracts:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       contracts:
@@ -20,10 +28,6 @@ on:
           - linux-clang-asan
           - linux-clang-ubsan
           - linux-clang-static-release
-  schedule:
-    # 每周一北京时间 02:00，执行精简常规矩阵。
-    - cron: "0 18 * * 0"
-
 concurrency:
   group: linux-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.preset || 'full' }}-${{ inputs.contracts || false }}
   # 保护正在验收的主线和版本候选。
@@ -51,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 只将固定预设传给构建步骤。定时运行没有输入，沿用完整矩阵。
+        # 只将固定预设传给构建步骤。
         preset: >-
           ${{ fromJSON(
             inputs.preset == 'linux-clang-release' && '["linux-clang-release"]' ||
@@ -63,37 +67,33 @@ jobs:
             '["linux-clang-release", "linux-gcc-release", "linux-gcc-static-release", "linux-clang-asan", "linux-clang-ubsan", "linux-clang-static-release"]'
           )}}
     steps:
-      - name: 准备固定的编译器与标准库
+      - name: 准备 Debian 基础工具
         run: |
           apt-get update
-          apt-get install --yes --no-install-recommends ca-certificates git cmake ninja-build python3 binutils zstd curl gcc-12 g++-12 clang-19 libclang-rt-19-dev
-          for tool in gcc g++; do ln -sf "/usr/bin/$tool-12" "/usr/local/bin/$tool"; done
-          for tool in clang clang++; do ln -sf "/usr/bin/$tool-19" "/usr/local/bin/$tool"; done
+          apt-get install --yes --no-install-recommends ca-certificates git cmake ninja-build python3 python-is-python3 binutils zstd curl
       - uses: actions/checkout@v5
-      - name: 恢复第三方归档与只读源码缓存
-        uses: actions/cache@v5
         with:
-          path: |
-            vendor/cache/archives
-            vendor/cache/sources
-          # 按依赖集合分键，避免只含 Catch2 的快任务占据完整基准缓存键。
-          key: ${{ runner.os }}-caors-source-${{ matrix.preset == 'linux-clang-release' && 'with-ctrack' || 'catch2' }}-${{ hashFiles('cmake/caors_dependency_catalog.cmake', 'cmake/CaorsBuild.cmake') }}
-      - name: 记录环境
-        run: |
-          uname -a
-          cmake --version
-          ninja --version
-          clang --version
-          gcc --version
+          persist-credentials: false
+      - uses: ./.github/actions/setup-gcc
+        if: startsWith(matrix.preset, 'linux-gcc-')
+        with:
+          version: ${{ inputs.contracts && '12.4' || '14' }}
+          install-if-missing: 'true'
+      - uses: ./.github/actions/setup-llvm
+        if: startsWith(matrix.preset, 'linux-clang-')
+        with:
+          version: '19'
+          install-if-missing: 'true'
+      - uses: ./.github/actions/setup-dependencies
+        with:
+          benchmarks: ${{ matrix.preset == 'linux-clang-release' }}
       - name: 配置
-        run: cmake --preset "${{ matrix.preset }}"
+        run: cmake --preset "${{ matrix.preset }}" -DCMAKE_C_COMPILER:FILEPATH="$CC" -DCMAKE_CXX_COMPILER:FILEPATH="$CXX"
       - name: 验证无异常协程公共头
         if: matrix.preset == 'linux-clang-static-release' || matrix.preset == 'linux-gcc-release'
         run: |
-          compiler=clang++
-          case "${{ matrix.preset }}" in linux-gcc-*) compiler=g++ ;; esac
           for probe in tests/async/runtime/no_exceptions_probe.cpp; do
-            "$compiler" -std=c++20 -fno-exceptions -DCAORS_FORCE_DISABLE_EXCEPTIONS -DCAORS_STATIC_DEFINE -I include -fsyntax-only "$probe"
+            "$CXX" -std=c++20 -fno-exceptions -DCAORS_FORCE_DISABLE_EXCEPTIONS -DCAORS_STATIC_DEFINE -I include -fsyntax-only "$probe"
           done
       - name: 验证 ASan 覆盖
         if: matrix.preset == 'linux-clang-asan'
@@ -105,10 +105,10 @@ jobs:
       - name: 通用基准可运行性（不作为性能验收）
         if: matrix.preset == 'linux-clang-release'
         run: |
-          cmake --preset linux-clang-release -DCAORS_BUILD_BENCHMARKS=ON
+          cmake --preset linux-clang-release -DCMAKE_C_COMPILER:FILEPATH="$CC" -DCMAKE_CXX_COMPILER:FILEPATH="$CXX" -DCAORS_BUILD_BENCHMARKS=ON
           cmake --build --preset linux-clang-release --target caors_benchmarks
           build/linux-clang-release/benchmarks/caors_benchmarks 1 > build/ctrack-smoke.log
-          cmake --preset linux-clang-release -DCAORS_BUILD_OFFLINE=ON
+          cmake --preset linux-clang-release -DCMAKE_C_COMPILER:FILEPATH="$CC" -DCMAKE_CXX_COMPILER:FILEPATH="$CXX" -DCAORS_BUILD_OFFLINE=ON
       - name: 上传通用基准 smoke 日志
         if: matrix.preset == 'linux-clang-release'
         uses: actions/upload-artifact@v6
@@ -150,15 +150,17 @@ jobs:
     name: GCC 静态 Debug 无异常与 C/C++ 链接
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      CC: gcc-14
-      CXX: g++-14
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: 准备编译器
         run: |
           sudo apt-get update
           sudo apt-get install --yes ninja-build gcc-14 g++-14
+      - uses: ./.github/actions/setup-gcc
+        with:
+          version: '14'
       - name: 整库禁用异常并验证合法、拒绝与致命路径
         run: |
           cmake -S . -B build/noexcept -G Ninja -DCMAKE_BUILD_TYPE=Debug \
@@ -182,6 +184,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: 验证宿主与目标探测、默认共享及宿主静态覆盖
         run: |
           cat "$ANDROID_NDK_HOME/source.properties"
@@ -208,6 +212,8 @@ jobs:
             level: BASIC
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: 构建并迁移插桩安装包
         run: |
           set -euo pipefail

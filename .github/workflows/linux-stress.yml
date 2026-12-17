@@ -1,6 +1,11 @@
 name: Linux Stress
 
 on:
+  workflow_call:
+    inputs:
+      suite:
+        type: string
+        default: full
   workflow_dispatch:
     inputs:
       suite:
@@ -13,7 +18,7 @@ on:
           - tsan
 
 concurrency:
-  group: linux-stress-${{ github.ref }}-${{ github.event_name }}-${{ inputs.suite || 'full' }}
+  group: linux-stress-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.suite || 'full' }}
   # 保护正在验收的主线和版本候选。
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
 
@@ -33,30 +38,28 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - name: 恢复第三方归档与只读源码缓存
-        uses: actions/cache@v5
         with:
-          path: |
-            vendor/cache/archives
-            vendor/cache/sources
-          # 按依赖集合分键，避免只含 Catch2 的快任务占据完整基准缓存键。
-          key: ${{ runner.os }}-caors-source-catch2-${{ hashFiles('cmake/caors_dependency_catalog.cmake', 'cmake/CaorsBuild.cmake') }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-dependencies
       - name: 安装构建工具
         run: |
           sudo apt-get update
-          sudo apt-get install --yes ninja-build clang
+          sudo apt-get install --yes ninja-build clang-19 libclang-rt-19-dev
+      - uses: ./.github/actions/setup-llvm
+        with:
+          version: '19'
       - name: 记录环境
         run: |
           uname -a
           cmake --version
           ninja --version
-          clang --version
+          "$CXX" --version
           gcc --version
           ld --version
           ldd --version
           g++ -print-file-name=libstdc++.so
       - name: 配置
-        run: cmake --preset linux-clang-asan
+        run: cmake --preset linux-clang-asan -DCMAKE_C_COMPILER:FILEPATH="$CC" -DCMAKE_CXX_COMPILER:FILEPATH="$CXX"
       - name: 验证 ASan 覆盖
         run: python3 scripts/verify_asan_coverage.py build/linux-clang-asan
       - name: 构建
@@ -94,13 +97,18 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: 准备 ThreadSanitizer 与构建工具
         run: |
           sudo apt-get update
           sudo apt-get install --yes ninja-build clang-19 libclang-rt-19-dev
+      - uses: ./.github/actions/setup-llvm
+        with:
+          version: '19'
       - name: 构建插桩运行时与并发测试
         run: |
-          cmake -S . -B build/tsan -G Ninja -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 \
+          cmake -S . -B build/tsan -G Ninja -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
             -DCMAKE_BUILD_TYPE=Debug -DCAORS_LIBRARY_TYPE=SHARED -DCAORS_BUILD_EXAMPLES=OFF \
             -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
           cmake --build build/tsan --target caors_async_runtime_test caors_execution_manual_executor_test \

@@ -3,19 +3,16 @@
 
 name: Emscripten
 on:
+  workflow_call:
   workflow_dispatch:
-  schedule:
-    # 每周一北京时间 02:00，与原生常规矩阵独立。
-    - cron: "0 18 * * 0"
 concurrency:
-  group: emscripten-${{ github.ref }}-${{ github.event_name }}
+  group: emscripten-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   # 保护正在验收的主线和版本候选。
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
 permissions:
   contents: read
 env:
   EMSCRIPTEN_VERSION: "5.0.6"
-  EMSDK_DIR: ${{ github.workspace }}/build/emsdk-5.0.6
   CMAKE_BUILD_PARALLEL_LEVEL: "2"
 jobs:
   web:
@@ -23,29 +20,12 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/cache@v5
         with:
-          path: ${{ env.EMSDK_DIR }}
-          key: caors-emsdk-${{ runner.os }}-${{ env.EMSCRIPTEN_VERSION }}
-      - uses: actions/cache@v5
+          persist-credentials: false
+      - uses: ./.github/actions/setup-emscripten
         with:
-          path: |
-            vendor/cache/archives
-            vendor/cache/sources
-          key: ${{ runner.os }}-caors-source-catch2-${{ hashFiles('cmake/caors_dependency_catalog.cmake', 'cmake/CaorsBuild.cmake') }}
-      - name: 安装并记录工具链
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! -x "$EMSDK_DIR/upstream/emscripten/emcc" ]]; then
-            mkdir -p "$(dirname "$EMSDK_DIR")"
-            git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$EMSDK_DIR"
-            "$EMSDK_DIR/emsdk" install "$EMSCRIPTEN_VERSION"
-          fi
-          "$EMSDK_DIR/emsdk" activate "$EMSCRIPTEN_VERSION"
-          source "$EMSDK_DIR/emsdk_env.sh"
-          emcc --version
-          node --version
+          version: ${{ env.EMSCRIPTEN_VERSION }}
+      - uses: ./.github/actions/setup-dependencies
       - name: 完整静态库、公共头和 Node 协议
         shell: bash
         run: |

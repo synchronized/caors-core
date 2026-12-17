@@ -135,6 +135,28 @@ class ReleaseTests(unittest.TestCase):
                 release.check_pr(dict(version=VERSION, commit=self.sha), 1, None)
             release.check_pr(dict(version=VERSION, commit=merged), 1, None)
 
+    def test_unified_release(self):
+        run = self.api("api", "test/runs/1")
+        run["path"] = ".github/workflows/ci.yml"
+        jobs = []
+        for i, name in enumerate(candidate.WORKFLOWS, 1):
+            for job in self.api("api", f"test/runs/{i}/jobs")["jobs"]:
+                jobs.append(dict(job, name=name + " / " + job["name"]))
+        self.assertEqual(len(jobs), 17)
+
+        def verify(rows):
+            with patch.object(candidate, "gh_json", side_effect=[run, dict(total_count=len(rows), jobs=rows)]):
+                return candidate.verify_runs(self.sha, [5])
+
+        self.assertEqual(verify(jobs)["ci"]["id"], 5)
+        for rows in (jobs[:-1], jobs + jobs[:1], [dict(jobs[0], conclusion="skipped"), *jobs[1:]],
+                     [dict(jobs[0], head_sha=self.base), *jobs[1:]]):
+            with self.assertRaises(ValueError):
+                verify(rows)
+        run["event"] = "schedule"
+        with self.assertRaises(ValueError):
+            verify(jobs)
+
     def test_failed_or_incomplete_workflows(self):
         with patch.object(candidate, "gh_json", self.api):
             for sha, ids in [(self.base, range(1, 5)), (self.sha, [1, 2, 3, 3]), (self.sha, [1])]:
