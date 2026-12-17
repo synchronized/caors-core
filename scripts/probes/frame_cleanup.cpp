@@ -3,6 +3,8 @@
 
 #include <coroutine>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <new>
 #include <stdexcept>
 
@@ -26,7 +28,10 @@ struct task {
   struct promise_type {
     template <class... Args> static void* operator new(std::size_t n, const Args&...) {
       ++allocations;
-      return block = ::operator new(n);
+      block = ::operator new(n);
+      if (auto* fill = std::getenv("FRAME_FILL"))
+        std::memset(block, std::atoi(fill), n);
+      return block;
     }
     static void operator delete(void* ptr) noexcept {
       if (ptr != block)

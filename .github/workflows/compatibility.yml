@@ -28,10 +28,6 @@ jobs:
   frame:
     if: inputs.experiment == 'frame'
     runs-on: windows-2022
-    strategy:
-      fail-fast: false
-      matrix:
-        source: [890a687e7ea82cd114f950de190663db220ee348, 54d8d735872caf64e792d9132bfc04139c817423]
     timeout-minutes: 25
     env:
       PRESET: windows-msvc-static-release
@@ -40,23 +36,17 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: 固定原始失败提交
-        run: |
-          git switch --detach ${{ matrix.source }}
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors
       - uses: ./.github/actions/setup-msvc
         with:
           version: '14.44'
       - uses: ./.github/actions/setup-dependencies
       - name: 配置
         run: cmake --preset $env:PRESET "-DCMAKE_C_COMPILER:FILEPATH=$env:CC" "-DCMAKE_CXX_COMPILER:FILEPATH=$env:CXX"
-      - name: 逐项对照
-        run: |
-          git restore --source=$env:GITHUB_SHA -- scripts/compare_frame.ps1
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./scripts/compare_frame.ps1
+      - name: 独立探针
+        run: ./scripts/probe_frame.ps1
+      - name: 运行时对照
+        if: ${{ !cancelled() }}
+        run: ./scripts/compare_frame.ps1
 
   plan:
     if: inputs.experiment != 'frame'
