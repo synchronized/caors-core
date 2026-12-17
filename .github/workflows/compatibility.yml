@@ -9,7 +9,7 @@ on:
       experiment:
         description: 静态全量、动态候选或 Windows 构建性能对照
         type: choice
-        options: [static, shared, performance, transfer, frame]
+        options: [static, shared, performance, transfer]
         default: static
       compiler:
         description: 编译器系列
@@ -24,46 +24,13 @@ on:
 permissions:
   contents: read
 
-jobs:
-  frame:
-    if: inputs.experiment == 'frame'
-    runs-on: windows-2022
-    strategy:
-      fail-fast: false
-      matrix:
-        toolset: ['14.38', '14.41', '14.44']
-    timeout-minutes: 25
-    env:
-      PRESET: windows-msvc-static-release
-      CMAKE_BUILD_PARALLEL_LEVEL: '4'
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-msvc
-        with:
-          version: ${{ matrix.toolset }}
-          install-if-missing: 'true'
-      - uses: ./.github/actions/setup-dependencies
-      - name: 配置
-        run: cmake --preset $env:PRESET "-DCMAKE_C_COMPILER:FILEPATH=$env:CC" "-DCMAKE_CXX_COMPILER:FILEPATH=$env:CXX"
-      - name: 独立探针
-        run: ./scripts/probe_frame.ps1
-      - name: 运行时对照
-        if: ${{ !cancelled() }}
-        run: |
-          cmake --build --preset $env:PRESET --target caors_async_runtime_test
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $obj = "build/$env:PRESET/tests/CMakeFiles/caors_async_runtime_test.dir/async/runtime/frame_resource_test.cpp.obj"
-          dumpbin /disasm $obj | Select-String '^\?dtor.*with_parameter|^\?with_parameter@' -Context 0,58
-          ctest --preset $env:PRESET -R '^caors[.]async[.]runtime$' --no-tests=error --output-on-failure
+env:
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
 
+jobs:
   plan:
-    if: inputs.experiment != 'frame'
     runs-on: ubuntu-24.04
-    env:
-      PYTHONUTF8: '1'
-      PYTHONDONTWRITEBYTECODE: '1'
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
@@ -89,8 +56,6 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      PYTHONUTF8: '1'
-      PYTHONDONTWRITEBYTECODE: '1'
       PRESET: ${{ matrix.preset }}
       CMAKE_BUILD_PARALLEL_LEVEL: ${{ (matrix.mode == 'j4' || matrix.mode == 'cache') && '4' || '2' }}
     steps:

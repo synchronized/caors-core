@@ -7,6 +7,7 @@
 #include <new>
 #include <stdexcept>
 
+// 独立于 CAORS 和测试框架，观察编译器在协程形参初始化失败时是否调用释放函数。
 namespace {
 void* block;
 int allocations, releases, moves, fill;
@@ -55,6 +56,7 @@ task create(resource, parameter) { co_return; }
 
 int main(int argc, char**) {
   fill = argc > 1 ? 255 : 0;
+  // 间接调用避免内联消除分配。先验证正常销毁，再让移动构造抛异常。
   auto* volatile call = &create;
   parameter arg{false};
   {
