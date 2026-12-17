@@ -9,8 +9,21 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <type_traits>
 
 namespace caors::math {
+
+namespace detail {
+
+template <typename T> [[nodiscard]] inline bool finite_vector(const vec3_t<T>& v) noexcept {
+  // 整数分量始终有限，避免旧版 UCRT 将整数传给浮点分类重载。
+  if constexpr (std::is_integral_v<T>)
+    return true;
+  else
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+} // namespace detail
 
 /** @brief 三维轴对齐包围盒模板，使用最小点和最大点表示。 */
 template <typename T> struct aabb_t {
@@ -153,10 +166,7 @@ try_transform_aabb(const mat4_t<T>& matrix, aabb_t<U> bounds) noexcept {
       return std::nullopt;
   }
   const auto finite = [](const auto& box) {
-    for (glm::length_t i = 0; i < 3; ++i)
-      if (!std::isfinite(box.min[i]) || !std::isfinite(box.max[i]))
-        return false;
-    return true;
+    return detail::finite_vector(box.min) && detail::finite_vector(box.max);
   };
   if (!finite(bounds))
     return std::nullopt;

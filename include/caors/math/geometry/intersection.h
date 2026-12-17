@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/math/geometry/aabb.h"
 #include "caors/math/geometry/frustum.h"
 #include "caors/math/geometry/sphere.h"
 #include "caors/math/geometry/ray.h"
@@ -24,10 +25,6 @@ using ray_hit = ray_hit_t<float>;
 using dray_hit = ray_hit_t<double>;
 
 namespace detail {
-
-template <typename T> [[nodiscard]] inline bool finite_vector(const vec3_t<T>& v) noexcept {
-  return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
-}
 
 template <typename T> [[nodiscard]] inline bool valid_ray(const ray_t<T>& ray) noexcept {
   return finite_vector(ray.origin) && finite_vector(ray.direction) && ray.direction != vec3_t<T>{0};
