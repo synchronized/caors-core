@@ -31,10 +31,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [windows-msvc-static-release, windows-msvc-release]
+        source: [890a687e7ea82cd114f950de190663db220ee348, 54d8d735872caf64e792d9132bfc04139c817423]
     timeout-minutes: 25
     env:
-      PRESET: ${{ matrix.preset }}
+      PRESET: windows-msvc-static-release
       CMAKE_BUILD_PARALLEL_LEVEL: '4'
     steps:
       - uses: actions/checkout@v5
@@ -43,7 +43,7 @@ jobs:
           fetch-depth: 0
       - name: 固定原始失败提交
         run: |
-          git switch --detach 890a687e7ea82cd114f950de190663db220ee348
+          git switch --detach ${{ matrix.source }}
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors
       - uses: ./.github/actions/setup-msvc
@@ -52,22 +52,11 @@ jobs:
       - uses: ./.github/actions/setup-dependencies
       - name: 配置
         run: cmake --preset $env:PRESET "-DCMAKE_C_COMPILER:FILEPATH=$env:CC" "-DCMAKE_CXX_COMPILER:FILEPATH=$env:CXX"
-      - name: 构建运行时测试
+      - name: 逐项对照
         run: |
-          Select-String -Path build/$env:PRESET/build.ninja -Pattern 'frame_resource_test.cpp.obj:' -Context 0,3
-          cmake --build --preset $env:PRESET --target caors_async_runtime_test
-      - name: 检查异常清理符号
-        run: |
-          $obj = "build/$env:PRESET/tests/CMakeFiles/caors_async_runtime_test.dir/async/runtime/frame_resource_test.cpp.obj"
-          dumpbin /symbols $obj | Select-String 'with_parameter|deallocate_frame'
-      - name: 复验原始断言
-        run: ctest --preset $env:PRESET -R '^caors[.]async[.]runtime$' --repeat until-fail:10 --no-tests=error --output-on-failure
-      - name: 最小复现
-        if: ${{ !cancelled() }}
-        run: |
-          git restore --source=$env:GITHUB_SHA -- scripts/probe_frame.ps1 scripts/probes/frame_cleanup.cpp
+          git restore --source=$env:GITHUB_SHA -- scripts/compare_frame.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./scripts/probe_frame.ps1
+          ./scripts/compare_frame.ps1
 
   plan:
     if: inputs.experiment != 'frame'
