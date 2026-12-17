@@ -1,40 +1,47 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
-name: Coroutine resume
+name: GCC configure
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  compare:
+  configure:
     strategy:
       fail-fast: false
       matrix:
-        debian: ['12', '13']
+        include:
+          - { debian: '12', gcc: '12' }
+          - { debian: '13', gcc: '12' }
+          - { debian: '13', gcc: '14' }
     runs-on: ubuntu-24.04
     container: debian:${{ matrix.debian }}
+    env:
+      CC: gcc-${{ matrix.gcc }}
+      CXX: g++-${{ matrix.gcc }}
     steps:
-      - name: 准备工具链
+      - name: 工具链
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates g++-12 cmake ninja-build
+          apt-get install -y --no-install-recommends git ca-certificates "$CXX" cmake ninja-build python3
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: 比较条件表达式与分步表达式
+      - name: 核对 GCC 探针
         shell: bash
         run: |
-          g++-12 --version
-          cp cmake/checks/coroutine_resume.cpp original.cpp
-          sed 's/if (!(co_await schedule_on{posted}))/auto result = co_await schedule_on{posted}; if (!result)/' original.cpp > split.cpp
-          for expr in original split; do
-            for opt in -O0 -O2 -O3; do
-              g++-12 -std=c++20 -fno-exceptions "$opt" "$expr.cpp" -o test
-              rc=0
-              output=$(timeout 3 ./test) || rc=$?
-              echo "$expr $opt rc=$rc output=$output"
-              if [[ "$expr" == split || "$(g++-12 -dumpfullversion)" != 12.2.* ]]; then
-                test "$rc" = 0
-              fi
-            done
+          set -euo pipefail
+          "$CXX" --version
+          for flags in '' '-fno-exceptions'; do
+            opts=(-S tests/cmake/parent_project -G Ninja -B build/parent "-DCAORS_SOURCE_DIR=$PWD" -DCMAKE_BUILD_TYPE=Release "-DCMAKE_CXX_FLAGS=$flags")
+            if [[ "$("$CXX" -dumpfullversion)" == 12.2.* ]]; then
+              if cmake "${opts[@]}" > log 2>&1; then cat log; exit 1; fi
+              cat log
+              grep CAORS_COROUTINE_NOT_POSTED log
+            else
+              cmake "${opts[@]}" | tee log
+              grep 'coroutine_resume 通过$' log
+              cmake "${opts[@]}" | grep 'coroutine_resume 通过（缓存）'
+            fi
           done
+          if [[ "$CXX" == g++-14 ]]; then python3 -B scripts/test_compiler_checks.py; fi

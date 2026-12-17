@@ -105,4 +105,9 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     NAME coroutine_frame_cleanup SOURCE checks/coroutine_frame_cleanup.cpp
     FAILURE_MARKER CAORS_FRAME_LEAK
     FAILURE_MESSAGE "参数移动构造抛异常时未归还协程帧存储，建议选用 MSVC 14.41 工具集。")
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  caors_check_run(
+    NAME coroutine_resume SOURCE checks/coroutine_resume.cpp
+    FAILURE_MARKER CAORS_COROUTINE_NOT_POSTED
+    FAILURE_MESSAGE "首次恢复未进入条件表达式中的协程等待点，建议选用 GCC 12.4 或更新版本。")
 endif()
