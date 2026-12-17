@@ -28,6 +28,8 @@
 
 ## 源码预发布工具
 
+工具维护时运行 `python -B scripts/test_release.py`。测试使用临时 Git 仓库和模拟的 GitHub 操作，不需要发布权限。
+
 在干净的验收工作树根目录执行。需要 Python 3.12+、Git、已登录的 GitHub CLI、CMake、Ninja 和原生编译环境。Windows 使用已加载 VsDevCmd 的开发终端。以下变量表示固定版本、验收提交、准备 PR 编号及独立的新输出目录。工作流 ID 来自该提交的四次手动运行，顺序不限。先执行版本准备和文档审核，脚本不修改版本文件、不触发 Actions。
 
 ```sh

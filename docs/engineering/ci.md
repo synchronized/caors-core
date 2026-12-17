@@ -64,7 +64,7 @@ gh workflow run windows.yml --ref <branch> -f preset=windows-msvc-static-release
 gh workflow run linux-stress.yml --ref <branch> -f suite=tsan
 ```
 
-省略选择参数或选择 `full` 运行该工作流的全部任务。每周定时运行保留全部常规组合。
+省略选择参数或选择 `full` 运行该工作流的默认完整组合。Linux 发布验收还需显式添加 `-f contracts=true`，补齐无异常、最终链接与 Android 检查。每周定时运行保留全部常规组合。
 Web 仍只有一个任务。单项复验不能替代项目要求的完整验收。
 
 ```sh
@@ -76,7 +76,7 @@ gh workflow run emscripten.yml --ref <branch>
 
 记录运行 URL、head SHA、环境、通过/失败和未验证范围。
 Linux、Windows 和 Linux Stress 按工作流、分支或标签、触发方式和选择范围分组。
-同组新运行会取消未完成的旧运行，单项与全量互不取消。Web 仍按工作流和引用分组。
+Linux 额外按 contracts 分组，Web 按引用和触发方式分组。普通分支同组新运行取消执行中的旧运行。main 与 release/* 保留执行中的运行，排队任务仍可能被替换，发起前先查重。
 旧运行的取消或部分通过不代表新提交通过。
 需要等待时使用已确认的 run ID 查看结果，不通过空提交反复触发观察 CI。
 
