@@ -3,14 +3,13 @@
 
 #include <coroutine>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <new>
 #include <stdexcept>
 
 namespace {
 void* block;
-int allocations, releases, moves;
+int allocations, releases, moves, fill;
 
 struct resource {};
 struct parameter {
@@ -29,8 +28,7 @@ struct task {
     template <class... Args> static void* operator new(std::size_t n, const Args&...) {
       ++allocations;
       block = ::operator new(n);
-      if (auto* fill = std::getenv("FRAME_FILL"))
-        std::memset(block, std::atoi(fill), n);
+      std::memset(block, fill, n);
       return block;
     }
     static void operator delete(void* ptr) noexcept {
@@ -55,7 +53,8 @@ struct task {
 task create(resource, parameter) { co_return; }
 } // namespace
 
-int main() {
+int main(int argc, char**) {
+  fill = argc > 1 ? 255 : 0;
   auto* volatile call = &create;
   parameter arg{false};
   {

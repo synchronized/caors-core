@@ -8,9 +8,8 @@ foreach ($opt in @('/O2', '/Od')) {
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     Write-Output "frame probe $opt"
     foreach ($fill in @('0','255')) {
-        $env:FRAME_FILL = $fill
         Write-Output "fill $fill"
-        & .\build\frame_probe.exe
+        if ($fill -eq 255) { & .\build\frame_probe.exe nonzero } else { & .\build\frame_probe.exe }
         if ($LASTEXITCODE) { $failed = $true }
     }
 }

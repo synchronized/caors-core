@@ -28,6 +28,10 @@ jobs:
   frame:
     if: inputs.experiment == 'frame'
     runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        toolset: ['14.38', '14.41', '14.44']
     timeout-minutes: 25
     env:
       PRESET: windows-msvc-static-release
@@ -38,7 +42,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-msvc
         with:
-          version: '14.44'
+          version: ${{ matrix.toolset }}
+          install-if-missing: 'true'
       - uses: ./.github/actions/setup-dependencies
       - name: 配置
         run: cmake --preset $env:PRESET "-DCMAKE_C_COMPILER:FILEPATH=$env:CC" "-DCMAKE_CXX_COMPILER:FILEPATH=$env:CXX"
@@ -46,7 +51,12 @@ jobs:
         run: ./scripts/probe_frame.ps1
       - name: 运行时对照
         if: ${{ !cancelled() }}
-        run: ./scripts/compare_frame.ps1
+        run: |
+          cmake --build --preset $env:PRESET --target caors_async_runtime_test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $obj = "build/$env:PRESET/tests/CMakeFiles/caors_async_runtime_test.dir/async/runtime/frame_resource_test.cpp.obj"
+          dumpbin /disasm $obj | Select-String '^\?dtor.*with_parameter|^\?with_parameter@' -Context 0,58
+          ctest --preset $env:PRESET -R '^caors[.]async[.]runtime$' --no-tests=error --output-on-failure
 
   plan:
     if: inputs.experiment != 'frame'
