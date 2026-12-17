@@ -26,6 +26,30 @@
 
 若分支移动、规则变化或快进失败，停止并检查远端实际状态。尚未合入时，更新候选重新验收，或按正常 PR 合并后验收。若已经合入，核实实际提交和主线历史。提交变化时重新完整验收和生成制品，即使文件树相同。丢失或损坏的制品不得直接发布，重新验收实际交付字节。相同 SHA 且制品完整时直接复用，不重复运行矩阵或打包。
 
+## 源码预发布工具
+
+在干净的验收工作树根目录执行。需要 Python 3.12+、Git、已登录的 GitHub CLI、CMake、Ninja 和原生编译环境。Windows 使用已加载 VsDevCmd 的开发终端。以下变量表示固定版本、验收提交、准备 PR 编号及独立的新输出目录。工作流 ID 来自该提交的四次手动运行，顺序不限。先执行版本准备和文档审核，脚本不修改版本文件、不触发 Actions。
+
+```sh
+python -B scripts/prepare_release.py --version "$version" --commit "$sha" --out "$out"
+python -B scripts/verify_release_candidate.py --out "$out" --runs "$linux" "$windows" "$web" "$stress"
+```
+
+第一步按 Git 树逐项核对归档。第二步核对四个工作流的实际提交、作业集合和成功状态，执行文档检查、源码包联网及离线配置、离线静态构建、Tracy 探针与安装消费，生成 `release-manifest.json` 和 `SHA256SUMS`。仅对可信提交运行。保存整个目录，将输出的 manifest SHA-256 独立记录在准备 PR。验收脚本不能代替清单中的人工审查。调整工作流名称或作业时同步维护 `verify_release_candidate.py` 的验收集合。
+
+仅在获准合并且准备 PR 满足快进条件时执行下一条命令。`base` 是冻结的 main 完整 SHA，`digest` 必须取自先前留存的准备 PR 记录。脚本使用标准 GitHub origin 地址，遇到受保护主线即停止，按正常 PR 合并后验收。合并后验收路径跳过此命令。
+
+```sh
+python -B scripts/publish_release.py --out "$out" --manifest-sha256 "$digest" --pr "$pr" --fast-forward "$base"
+```
+
+确认 GitHub 已将准备 PR 标为合并且合并 SHA 一致，刷新本地远端引用。先运行只读复核。只有用户明确授权公开该源码预发布版后，才执行带 `--publish` 的命令。脚本重新核对工作流记录，使用相同附件创建带注释的标签和 Release，并自动下载复核。任一步失败先检查实际状态；已有标签会阻止再次执行，不能重建或移动标签。
+
+```sh
+python -B scripts/publish_release.py --out "$out" --manifest-sha256 "$digest" --pr "$pr"
+python -B scripts/publish_release.py --out "$out" --manifest-sha256 "$digest" --pr "$pr" --publish "v$version" --notes "$notes"
+```
+
 ## 制品与人工发布
 
 当前可使用经验证提交对应的源码发布；二进制 SDK 只有在完成该批实际文件的干净构建、安装、

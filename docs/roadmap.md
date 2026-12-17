@@ -11,4 +11,4 @@
 
 ## 发布自动化
 
-[下载复核](../scripts/verify_release_download.py)可检查已发布文件。候选准备、固定提交、生成清单和发布仍按[人工流程](engineering/release.md)执行。后续自动化应保留公开发布授权和制品一致性检查。
+[源码预发布](engineering/release.md)提供本地验收和发布工具。二进制 SDK 自动打包和远端发布工作流仍需单独设计，并保留公开发布授权和制品一致性检查。
