@@ -18,7 +18,11 @@
 #include "caors/serialization/reader.h"
 #include "caors/serialization/writer.h"
 
+#include <array>
+#include <cstdint>
+#include <limits>
 #include <memory>
+#include <type_traits>
 
 namespace caors::serialization {
 
@@ -125,6 +129,11 @@ struct codec {
    * 冻结计划优先使用接收上下文的重载。构造结果使用的资源须活过结果对象。 */
   template <typename T, typename Codec = detail::standard_codec<T>, typename... Children>
   [[nodiscard]] static meta::cap::binding<codec> of();
+
+  /** @brief 将强类型包装的指定成员作为整个逻辑值，支持 GUID 和不超过 64 位的非布尔整数。
+   * 构造时先默认初始化宿主，再写入该成员。原位恢复仅修改此成员，类型不符或越界时保留原值。
+   * 仅适用于没有其他持久状态、无需额外校验的包装类型。 */
+  template <auto Member> [[nodiscard]] static meta::cap::binding<codec> member();
 };
 
 /** @brief 借用实例执行逻辑 Codec。宿主须活过调用，恢复只对可写借用开放。 */
@@ -194,6 +203,52 @@ public:
 };
 
 namespace detail {
+template <typename T, typename M, M T::* Member> struct member_codec {
+  static_assert(Member != nullptr && !std::is_const_v<M> && !std::is_volatile_v<M>);
+  static_assert(std::is_default_constructible_v<T>);
+  static_assert(std::is_same_v<M, caors::guid> ||
+                (std::is_integral_v<M> && !std::is_same_v<M, bool> && sizeof(M) <= 8));
+
+  static constexpr bool nullable = false;
+  static data_schema schema() {
+    constexpr auto kind = std::is_same_v<M, caors::guid> ? value_kind::guid
+                          : std::is_signed_v<M>          ? value_kind::int64
+                                                         : value_kind::uint64;
+    return data_schema::build(std::array<schema_node, 1>{kind}).value();
+  }
+
+  static error write(writer& out, const T& source) {
+    if constexpr (std::is_same_v<M, caors::guid>)
+      return out.write_guid(source.*Member);
+    else if constexpr (std::is_signed_v<M>)
+      return out.write_i64(source.*Member);
+    else
+      return out.write_u64(source.*Member);
+  }
+
+  static error restore_into(reader_node in, T& target) {
+    using scalar =
+        std::conditional_t<std::is_same_v<M, caors::guid>, caors::guid,
+                           std::conditional_t<std::is_signed_v<M>, std::int64_t, std::uint64_t>>;
+    const auto* value = in.get_if<scalar>();
+    if (!value)
+      return errc::invalid_argument;
+    if constexpr (std::is_integral_v<M>) {
+      if (*value < (std::numeric_limits<M>::min)() || *value > (std::numeric_limits<M>::max)())
+        return errc::invalid_argument;
+    }
+    target.*Member = static_cast<M>(*value);
+    return {};
+  }
+
+  static result<T> construct(reader_node in) {
+    T target{};
+    if (auto e = restore_into(in, target); e.failed())
+      return unexpected{e};
+    return target;
+  }
+};
+
 template <typename T, typename C> struct typed_codec {
   using value_type = T;
   using implementation_type = C;
@@ -288,6 +343,12 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
 } // namespace caors::meta::cap
 
 namespace caors::serialization::cap {
+template <auto Member> meta::cap::binding<codec> codec::member() {
+  return []<typename T, typename M>(M T::*) {
+    return codec::of<T, detail::member_codec<T, M, Member>>();
+  }(Member);
+}
+
 template <typename T, typename Codec, typename... Children> meta::cap::binding<codec> codec::of() {
   auto binding = meta::cap::model<codec, detail::typed_codec<T, Codec>>::make();
   binding.data.dependencies = {&meta::cap::detail::related_type<Children>...};
