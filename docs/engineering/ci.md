@@ -52,7 +52,7 @@ gh workflow run compatibility.yml --ref <branch> -f compiler=msvc -f version=14.
 
 原生 setup Action 先探测本机，`version` 按数字段前缀选择，`minimum-version` 设最低要求。默认禁止安装，显式启用 `install-if-missing` 后才尝试获取缺失工具集。Windows 的 clang-cl 复用先前初始化的 MSVC STL 和 SDK。Linux 优先用系统包，Ubuntu 24.04 缺少 Clang 包时按需使用 [LLVM 官方签名源](https://apt.llvm.org/)。Web 使用 Linux 宿主和指定版本 emsdk。依赖缓存只复用第三方归档和源码，不共享编译结果。
 
-在已初始化的原生工具链和 Ninja 环境中，用 `python -B scripts/test_compiler_checks.py` 验证配置缓存、交叉运行和失败诊断。MSVC 的帧释放检测见[构建指南](../guides/build.md#环境要求)。
+在已初始化的原生工具链和 Ninja 环境中，用 `python -B scripts/test_compiler_checks.py` 验证配置缓存、交叉运行和失败诊断。MSVC 的帧释放和 GCC 的首次恢复检测见[构建指南](../guides/build.md#环境要求)。
 
 本地用 `python -B scripts/test_compatibility.py` 检查矩阵和版本选择，用 `actionlint` 检查工作流。
 

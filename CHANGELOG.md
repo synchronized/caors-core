@@ -7,4 +7,4 @@
 
 ## Unreleased
 
-- 使用 MSVC 从源码构建时，CMake 会检查协程形参构造失败后的帧释放行为。检测到泄漏时停止配置，工具集选择见[构建指南](docs/guides/build.md#环境要求)。
+- 从源码构建时，CMake 对 MSVC 检查协程帧异常释放，对 GCC 检查协程首次恢复。检测到缺陷时停止配置，工具集选择见[构建指南](docs/guides/build.md#环境要求)。
