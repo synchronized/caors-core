@@ -9,7 +9,7 @@ on:
       experiment:
         description: 静态全量、动态候选或 Windows 构建性能对照
         type: choice
-        options: [static, shared, performance]
+        options: [static, shared, performance, transfer]
         default: static
       compiler:
         description: 编译器系列
@@ -122,6 +122,11 @@ jobs:
           "SCCACHE_DIR=$env:RUNNER_TEMP/experiment-cache" >> $env:GITHUB_ENV
           "CMAKE_CXX_COMPILER_LAUNCHER=$exe" >> $env:GITHUB_ENV
           "CMAKE_C_COMPILER_LAUNCHER=$exe" >> $env:GITHUB_ENV
+      - uses: actions/cache@v5
+        if: inputs.experiment == 'transfer'
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: transfer-${{ matrix.compiler }}-${{ matrix.version }}-${{ github.sha }}
       - name: 配置
         id: configure
         run: python scripts/compatibility.py configure
@@ -130,7 +135,7 @@ jobs:
         run: python scripts/compatibility.py build
       - name: 记录冷缓存并清理构建输出
         id: clean
-        if: matrix.mode == 'cache'
+        if: matrix.mode == 'cache' && inputs.experiment == 'performance'
         shell: pwsh
         run: |
           & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
@@ -140,19 +145,26 @@ jobs:
           cmake --build --preset $env:PRESET --target clean
       - name: 热缓存重编
         id: warm
-        if: matrix.mode == 'cache'
+        if: matrix.mode == 'cache' && inputs.experiment == 'performance'
         run: python scripts/compatibility.py build
       - name: 记录热缓存
         id: stats
-        if: matrix.mode == 'cache'
+        if: matrix.mode == 'cache' && inputs.experiment == 'performance'
         shell: pwsh
         run: |
           & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
+      - name: 记录跨机器命中并停止缓存服务
+        if: inputs.experiment == 'transfer'
+        shell: pwsh
+        run: |
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --stop-server
       - name: 测试
         id: test
         run: python scripts/compatibility.py test
       - name: 安装与迁移消费
-        if: inputs.experiment != 'performance'
+        if: matrix.mode == 'static' || matrix.mode == 'shared'
         id: install
         run: python scripts/compatibility.py install
       - name: 标记失败阶段

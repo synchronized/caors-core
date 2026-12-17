@@ -21,12 +21,12 @@ VERSIONS = {
 
 
 # 最低候选和日常候选只代表实验范围，尚不足以声明正式支持。
-SHARED = {"msvc": ("14.41", "14.44"), "clang-cl": ("18.1.8", "20.1.8"),
+SHARED = {"msvc": ("14.38", "14.44"), "clang-cl": ("18.1.8", "20.1.8"),
           "gcc": ("12.4", "14"), "clang": ("18", "19")}
 
 
 def matrix(compiler, version, experiment="static"):
-    if experiment not in ("static", "shared", "performance"):
+    if experiment not in ("static", "shared", "performance", "transfer"):
         raise ValueError("未知实验类型")
     rows = []
     for name, versions in VERSIONS.items():
@@ -45,10 +45,10 @@ def matrix(compiler, version, experiment="static"):
             if experiment == "shared" and value not in SHARED.get(name, ()):
                 continue
             modes = [experiment]
-            if experiment == "performance":
+            if experiment in ("performance", "transfer"):
                 if not windows or value != SHARED[name][-1]:
                     continue
-                modes = ["j2", "j4", "cache"]
+                modes = ["cache"] if experiment == "transfer" else ["j2", "j4", "cache"]
             for mode in modes:
                 suffix = "-release" if mode == "shared" else "-static-release"
                 rows.append(dict(compiler=name, version=value, toolset=toolset, preset=preset + suffix,

@@ -56,6 +56,12 @@ class CompatibilityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compatibility.matrix("gcc", "14", "performance")
 
+    def test_transfer(self):
+        rows = compatibility.matrix("all", "", "transfer")["include"]
+        self.assertEqual([(r["compiler"], r["mode"]) for r in rows],
+                         [("msvc", "cache"), ("clang-cl", "cache")])
+        self.assertTrue(compatibility.matrix("msvc", "14.38", "shared"))
+
     def test_filters(self):
         self.assertEqual(len(compatibility.matrix("clang", "")["include"]), 3)
         for compiler, version in [("clang", "17"), ("all", "$(false)"), ("unknown", "")]:
