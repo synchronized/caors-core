@@ -78,6 +78,12 @@ TEST_CASE("普通 MessagePack 按键序写出整数集合", "[serialization][mes
   CHECK(byte_at(*bytes, 0) == 0x92);
   CHECK(byte_at(*bytes, 1) == 1);
   CHECK(byte_at(*bytes, 2) == 2);
+  const auto parsed = caors::serialization::messagepack::parse(bytes->view());
+  REQUIRE(parsed);
+  REQUIRE(parsed->as_sequence());
+  CHECK(parsed->as_sequence()->mode == caors::sequence_mode::positional);
+  const caors::value ids[]{caors::value{caors::guid::nil()}};
+  CHECK_FALSE(caors::serialization::messagepack::encode_plain(caors::value::set(ids).value()));
 }
 
 TEST_CASE("serialization - MessagePack encodes scalar values with standard markers",

@@ -74,7 +74,7 @@ auto mapped = step->migrate_path(override_path);
 没有声明扫描契约的 Codec 返回 unsupported。可用 Record 或委托字段分别承载
 `instance_path` 和 `object_id`。对同一输入调用 `reference_occurrence::locate`，
 从字段、下标和分支恢复拥有型逻辑位置，核对最终 GUID。身份序列保存元素身份，
-映射保存严格键。若 `map_key` 为真，引用是末步的键本身，普通 `read_path` 则读取映射值。
+集合通过 `key_step` 保存元素本身，映射保存严格键。若 `map_key` 为真，引用是末步的键本身，普通 `read_path` 则读取映射值。
 原始扫描文本不能单独作为另一个快照的持久地址。见[引用图测试](../../../tests/serialization/value/reference_graph_test.cpp)。
 
 `record_migration::build` 按显式给出的相邻快照编译线性链。

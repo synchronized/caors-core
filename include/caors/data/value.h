@@ -31,7 +31,7 @@ enum class value_kind {
   tagged,
   set
 };
-/** @brief 判断逻辑种类能否作为映射键，Schema 与原生存档计划共用此规则。 */
+/** @brief 判断逻辑种类能否作为映射键或集合元素，Schema 与原生存档计划共用此规则。 */
 [[nodiscard]] constexpr bool is_map_key_kind(value_kind kind) noexcept {
   return kind == value_kind::int64 || kind == value_kind::uint64 || kind == value_kind::string ||
          kind == value_kind::guid;
@@ -100,7 +100,7 @@ public:
   [[nodiscard]] static CAORS_API result<value> tagged(value_tag tag, value content);
 
   [[nodiscard]] value_kind kind() const noexcept { return static_cast<value_kind>(data_.index()); }
-  /** @brief 判断当前种类是否可以作为映射键。 */
+  /** @brief 判断当前种类是否可以作为映射键或集合元素。 */
   [[nodiscard]] CAORS_API bool is_map_key() const noexcept;
   /** @brief 取得确切类型的标量或二进制值，种类不符时返回空指针。指针借用当前句柄。 */
   template <typename T>

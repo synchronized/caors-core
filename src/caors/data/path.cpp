@@ -120,8 +120,9 @@ result<edge, path_errc> locate(const value& parent, const value_step& step) {
       return unexpected{path_errc::wrong_kind};
     if (!key->key.is_map_key())
       return unexpected{path_errc::invalid_key};
-    auto it = std::ranges::find(table->entries, key->key, &map_entry::key);
-    if (it == table->entries.end())
+    auto it =
+        std::ranges::lower_bound(table->entries, key->key, detail::map_key_less, &map_entry::key);
+    if (it == table->entries.end() || it->key != key->key)
       return unexpected{path_errc::missing};
     return edge{&it->content, static_cast<std::size_t>(it - table->entries.begin())};
   }

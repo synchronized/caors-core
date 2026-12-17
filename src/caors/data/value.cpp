@@ -21,6 +21,14 @@ template <typename Float> bool same_float(Float a, Float b) noexcept {
 template <typename Float> std::size_t float_hash(Float v) noexcept {
   return std::isnan(v) ? 0x7fc00000U : std::hash<Float>{}(v);
 }
+template <class Items, class Projection = std::identity>
+bool normalize_keys(Items& items, Projection key = {}) {
+  if (!std::ranges::all_of(items, &value::is_map_key, key))
+    return false;
+  std::ranges::sort(items, detail::map_key_less, key);
+  return std::ranges::adjacent_find(items, {}, key) == items.end();
+}
+
 void mix(std::size_t& hash, std::size_t part) noexcept {
   hash ^= part + 0x9e3779b9U + (hash << 6) + (hash >> 2);
 }
@@ -67,22 +75,14 @@ result<value> value::sequence(sequence_mode mode, std::span<const sequence_eleme
 
 result<value> value::set(std::span<const value> elements) {
   value_set node{{elements.begin(), elements.end()}};
-  for (const auto& element : node.elements)
-    if (!element.is_map_key())
-      return unexpected{error{errc::invalid_argument}};
-  std::ranges::sort(node.elements, detail::map_key_less);
-  if (std::ranges::adjacent_find(node.elements) != node.elements.end())
+  if (!normalize_keys(node.elements))
     return unexpected{error{errc::invalid_argument}};
   return value{publish<value_set>(std::move(node))};
 }
 
 result<value> value::map(std::span<const map_entry> entries) {
   value_map node{{entries.begin(), entries.end()}};
-  for (const auto& item : node.entries)
-    if (!item.key.is_map_key())
-      return unexpected{error{errc::invalid_argument}};
-  std::ranges::sort(node.entries, detail::map_key_less, &map_entry::key);
-  if (std::ranges::adjacent_find(node.entries, {}, &map_entry::key) != node.entries.end())
+  if (!normalize_keys(node.entries, &map_entry::key))
     return unexpected{error{errc::invalid_argument}};
   return value{publish<value_map>(std::move(node))};
 }

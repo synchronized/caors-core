@@ -106,6 +106,8 @@ if (bytes) {
 null、bool、整数、float32/float64、字符串、数组和 map；冻结 Plan 直接写出时保留原生 float32/float64 的宽度。bin、extension 和
 timestamp extension 尚未实现，遇到这些标记会返回 `serialization::errc::unsupported`。
 
+`messagepack::encode_plain` 将整数和字符串集合写成数组。`parse` 将数组读成位置序列。需要保留集合类型或读写 GUID 集合时，使用[带契约或自描述的入口](schema.md)。
+
 MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲区；不提供文件或流接口。
 
 `messagepack::options` 的 `max_parse_depth`、`max_string_size` 和 `max_container_size` 会在对应分配前

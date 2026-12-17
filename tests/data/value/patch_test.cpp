@@ -378,3 +378,22 @@ TEST_CASE("集合按严格键排序，差异可逆且不能直接改写元素身
   CHECK_FALSE(apply_patch(before, value_patch{{{}, set_insert{value{2}}}}));
   CHECK_FALSE(apply_patch(before, value_patch{{{}, set_remove{value{3}}}}));
 }
+
+TEST_CASE("映射和集合路径按键种类精确匹配，缺失键不会选中后继", "[data][set]") {
+  using namespace caors;
+  std::array keys{value{3}, value{1U}, value{1}};
+  std::array entries{map_entry{keys[0], value{30}}, map_entry{keys[1], value{10U}},
+                     map_entry{keys[2], value{10}}};
+  auto mapping = value::map(entries).value();
+  auto members = value::set(keys).value();
+  for (const auto& entry : entries) {
+    value_path path{key_step{entry.key}};
+    CHECK(read_path(mapping, path).value() == entry.content);
+    CHECK(read_path(members, path).value() == entry.key);
+  }
+  for (const auto& key : {value{0}, value{2}, value{2U}}) {
+    value_path path{key_step{key}};
+    CHECK_FALSE(read_path(mapping, path));
+    CHECK_FALSE(read_path(members, path));
+  }
+}
