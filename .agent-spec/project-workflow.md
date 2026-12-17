@@ -124,5 +124,5 @@ ctest --preset linux-clang-debug
 - 日常开发与短期分支遵循 开发流程（`docs/engineering/development.md`），验证选择见 CI 策略（`docs/engineering/ci.md`）。
 - Feature/fix 先进入 main；release 分支只承载版本元数据和发布收口，不作为第二个功能集成分支。
 - 工程版本以 `cmake/caors_version.cmake` 为唯一来源；准备 PR 记录范围和验收，CHANGELOG 仅收集待发布变化，正式说明随 Release 发布。
-- 发布前执行 发布流程（`docs/engineering/release.md`） 和 发布清单（`docs/engineering/checklists/release-readiness.md`），固定最终 SHA，失败不得跳过；已公开标签和制品不静默覆盖。
-- 当前未实现 release/publish 脚本和 Release workflow，文档模板不代表版本已经验证或发布；实际发布任务需明确版本和交付范围。
+- 发布前执行 发布流程（`docs/engineering/release.md`） 和 发布清单（`docs/engineering/checklists/release-readiness.md`），优先候选完整验收后快进 main，无法保持提交时合并后完整验收。核实工作流、主线发布提交和标签指向同一 SHA，复用同一批制品，失败不得跳过；已公开标签和制品不静默覆盖。
+- 源码预发布脚本见发布流程。快进和公开发布分别授权；无 Release workflow。实际发布任务需明确版本和交付范围。
