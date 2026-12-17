@@ -9,7 +9,7 @@ on:
       experiment:
         description: 静态全量、动态候选或 Windows 构建性能对照
         type: choice
-        options: [static, shared, performance, transfer]
+        options: [static, shared, performance, transfer, frame]
         default: static
       compiler:
         description: 编译器系列
@@ -29,7 +29,34 @@ env:
   PYTHONDONTWRITEBYTECODE: '1'
 
 jobs:
+  frame:
+    if: inputs.experiment == 'frame'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-msvc
+        with:
+          version: '14.44'
+      - uses: ./.github/actions/setup-dependencies
+      - name: 配置
+        run: cmake --preset windows-msvc-static-release "-DCMAKE_C_COMPILER:FILEPATH=$env:CC" "-DCMAKE_CXX_COMPILER:FILEPATH=$env:CXX"
+      - name: 构建运行时测试
+        run: |
+          Select-String -Path build/windows-msvc-static-release/build.ninja -Pattern 'frame_resource_test.cpp.obj:' -Context 0,3
+          cmake --build --preset windows-msvc-static-release --target caors_async_runtime_test
+      - name: 复验原始断言
+        run: ctest --preset windows-msvc-static-release -R '^caors[.]async[.]runtime$' --repeat until-fail:10 --no-tests=error --output-on-failure
+      - name: 最小复现
+        if: ${{ !cancelled() }}
+        run: ./scripts/probe_frame.ps1
+
   plan:
+    if: inputs.experiment != 'frame'
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
