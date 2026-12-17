@@ -33,7 +33,7 @@ jobs:
           set -euo pipefail
           "$CXX" --version
           for flags in '' '-fno-exceptions'; do
-            opts=(-S tests/cmake/parent_project -G Ninja -B build/parent "-DCAORS_SOURCE_DIR=$PWD" -DCMAKE_BUILD_TYPE=Release "-DCMAKE_CXX_FLAGS=$flags")
+            opts=(-S . -G Ninja -B build/source -DCAORS_BUILD_TESTING=OFF -DCAORS_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release "-DCMAKE_CXX_FLAGS=$flags")
             if [[ "$("$CXX" -dumpfullversion)" == 12.2.* ]]; then
               if cmake "${opts[@]}" > log 2>&1; then cat log; exit 1; fi
               cat log
@@ -44,4 +44,7 @@ jobs:
               cmake "${opts[@]}" | grep 'coroutine_resume 通过（缓存）'
             fi
           done
+          if [[ "$("$CXX" -dumpfullversion)" != 12.2.* ]]; then
+            cmake -S tests/cmake/parent_project -G Ninja -B build/parent "-DCAORS_SOURCE_DIR=$PWD"
+          fi
           if [[ "$CXX" == g++-14 ]]; then python3 -B scripts/test_compiler_checks.py; fi
