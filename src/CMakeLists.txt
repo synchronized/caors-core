@@ -71,6 +71,11 @@ target_compile_definitions(
 
 target_compile_definitions(${TARGET_NAME} PRIVATE CAORS_BUILDING_LIBRARY)
 target_link_libraries(${TARGET_NAME} PRIVATE caors_profiling)
+# Linux 的 RUNPATH 只用于直接依赖。普通宿主只链接 CAORS，由运行库定位同目录的 Client。
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CAORS_BUILD_SHARED AND
+   CAORS_PROFILING_BACKEND STREQUAL "TRACY")
+  set_property(TARGET caors APPEND PROPERTY INSTALL_RPATH "$ORIGIN")
+endif()
 target_link_libraries(${TARGET_NAME} PUBLIC
   caors_compile_settings
   "$<BUILD_INTERFACE:caors_glm>"

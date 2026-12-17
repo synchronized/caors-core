@@ -13,6 +13,7 @@ on:
         default: full
         options:
           - full
+          - profiling
           - linux-clang-release
           - linux-gcc-release
           - linux-gcc-static-release
@@ -38,6 +39,7 @@ env:
 
 jobs:
   linux:
+    if: inputs.preset != 'profiling'
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
     container: ${{ startsWith(matrix.preset, 'linux-gcc-') && 'debian:13' || 'debian:12' }}
@@ -191,7 +193,7 @@ jobs:
           cmake --build build/static
 
   profiling:
-    if: github.event_name == 'workflow_dispatch' && inputs.preset == 'full'
+    if: github.event_name == 'workflow_dispatch' && (inputs.preset == 'full' || inputs.preset == 'profiling')
     name: Tracy ${{ matrix.linkage }} ${{ matrix.level }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
