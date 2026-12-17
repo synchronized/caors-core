@@ -56,15 +56,15 @@ private:
   }
 
 public:
-  template <typename Elements>
-  static bool replace_elements(Container& dest, Elements sources)
+  // 固定序列只需按下标读取。直接借用数组，避免旧版 STL 的 transform_view 推导出数组返回值。
+  static bool replace_from_pointers(Container& dest, std::span<void* const> sources)
     requires(!std::is_const_v<leaf_type> && (meta::detail::meta_move_assignable<leaf_type>() ||
                                              meta::detail::meta_copy_assignable<leaf_type>::value))
   {
     if (sources.size() != N)
       return false;
     for (std::size_t i = 0; i < N; ++i)
-      install(dest[i], sources[i]);
+      install(dest[i], *static_cast<T*>(sources[i]));
     return true;
   }
 };
@@ -103,9 +103,16 @@ template <typename Traits> const sequence_bulk_ops* sequence_bulk_for() {
         });
       };
     if constexpr (requires(C& dest, std::span<void* const> values) {
-                    Access::replace_elements(
-                        dest, values | std::views::transform(unpack_sequence_element<element>));
-                  })
+                    Access::replace_from_pointers(dest, values);
+                  }) {
+      result.replace = [](void* p, std::span<void* const> values) {
+        return Access::replace_from_pointers(*static_cast<C*>(p), values);
+      };
+    } else if constexpr (requires(C& dest, std::span<void* const> values) {
+                           Access::replace_elements(
+                               dest,
+                               values | std::views::transform(unpack_sequence_element<element>));
+                         })
       result.replace = [](void* p, std::span<void* const> values) {
         return Access::replace_elements(
             *static_cast<C*>(p), values | std::views::transform(unpack_sequence_element<element>));

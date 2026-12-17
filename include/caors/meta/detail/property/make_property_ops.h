@@ -107,8 +107,9 @@ template <typename Owner, auto Member, auto Setter = nullptr> struct property_mo
       const auto offset = reinterpret_cast<std::uintptr_t>(std::addressof(sample.*Member)) -
                           reinterpret_cast<std::uintptr_t>(std::addressof(sample));
       return {name, ops, property_storage_kind::member, mutable_member, resource, offset};
+    } else {
+      return {name, ops, property_storage_kind::accessor, mutable_member, resource};
     }
-    return {name, ops, property_storage_kind::accessor, mutable_member, resource};
   }
 };
 } // namespace caors::meta::detail

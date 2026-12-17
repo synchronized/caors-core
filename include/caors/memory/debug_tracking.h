@@ -42,10 +42,10 @@ struct memory_debug_statistics {
 /** @brief 调试资源的 guard 与内存填充选项。 */
 struct memory_debug_options {
   std::size_t guard_size = 16;
-  std::byte front_guard_pattern{0xF1};
-  std::byte back_guard_pattern{0xF2};
-  std::byte allocation_fill_pattern{0xCD};
-  std::byte deallocation_fill_pattern{0xDD};
+  std::byte front_guard_pattern = std::byte{0xF1};
+  std::byte back_guard_pattern = std::byte{0xF2};
+  std::byte allocation_fill_pattern = std::byte{0xCD};
+  std::byte deallocation_fill_pattern = std::byte{0xDD};
   bool fill_on_allocate = true;
   bool fill_on_deallocate = true;
 };

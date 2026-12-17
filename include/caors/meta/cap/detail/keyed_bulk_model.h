@@ -44,7 +44,7 @@ template <typename C> const keyed_bulk_ops& standard_keyed_bulk_ops() {
         return check(seen);
       }
     };
-    constexpr bool installable = [] {
+    [[maybe_unused]] constexpr bool installable = [] {
       if constexpr (map)
         return std::is_move_constructible_v<typename C::mapped_type> ||
                meta::detail::meta_copy_constructible<typename C::mapped_type>::value;

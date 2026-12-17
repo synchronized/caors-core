@@ -469,6 +469,12 @@ TEST_CASE("受检包围盒变换区分空盒、奇异仿射、投影及数值溢
   using namespace caors::math;
   const aabb box{vec3{-2}, vec3{2}};
   mat4 matrix{1};
+  const iaabb integer_box{{-1, -2, -3}, {1, 2, 3}};
+  const auto integral = try_transform_aabb(mat4{1.0F}, integer_box);
+  REQUIRE(integral);
+  CHECK(integral->min == vec3(-1, -2, -3));
+  CHECK(integral->max == vec3(1, 2, 3));
+
   const auto empty = try_transform_aabb(matrix, aabb::empty());
   REQUIRE(empty);
   CHECK(empty->is_empty());

@@ -35,25 +35,30 @@ WORKFLOWS = {
 
 
 def verify_runs(commit, ids):
+    require(len(ids) in (1, len(WORKFLOWS)), "需要一个统一验收 ID 或全部平台的 ID")
+    expected = WORKFLOWS
+    if len(ids) == 1:
+        expected = {"ci": {f"{platform} / {job}" for platform, jobs in WORKFLOWS.items()
+                           for job in jobs}}
     checks = {}
     for rid in ids:
         require(type(rid) is int and rid > 0, "无效工作流 ID")
         url = f"repos/{REPO}/actions/runs/{rid}"
         run = gh_json("api", url)
         name = Path(run["path"]).stem
-        require(name in WORKFLOWS and name not in checks and
+        require(name in expected and name not in checks and
                 run["path"] == f".github/workflows/{name}.yml", "工作流重复或不符")
         require(run["head_sha"] == commit and run["event"] == "workflow_dispatch" and
                 run["status"] == "completed" and run["conclusion"] == "success",
                 f"工作流 {rid} 的 SHA、事件或结果不符")
         jobs = gh_json("api", url + "/jobs?per_page=100")
         names = sorted(job["name"] for job in jobs["jobs"])
-        require(jobs["total_count"] == len(names) and names == sorted(WORKFLOWS[name]) and
+        require(jobs["total_count"] == len(names) and names == sorted(expected[name]) and
                 all(job["conclusion"] == "success" and job["head_sha"] == commit
                     for job in jobs["jobs"]), f"{name} 验收作业不完整或未通过")
         checks[name] = dict(id=rid, attempt=run["run_attempt"], url=run["html_url"],
                             commit=commit, jobs=names)
-    require(checks.keys() == WORKFLOWS.keys(), "缺少必需工作流")
+    require(checks.keys() == expected.keys(), "缺少必需工作流")
     return checks
 
 
@@ -145,7 +150,7 @@ def verify(out, ids, jobs):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--runs", type=int, nargs=4, required=True)
+    parser.add_argument("--runs", type=int, nargs="+", required=True)
     parser.add_argument("--jobs", type=int, default=4)
     args = parser.parse_args()
     verify(args.out.resolve(), args.runs, args.jobs)

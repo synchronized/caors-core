@@ -1,6 +1,11 @@
 name: Windows
 
 on:
+  workflow_call:
+    inputs:
+      preset:
+        type: string
+        default: full
   workflow_dispatch:
     inputs:
       preset:
@@ -13,10 +18,6 @@ on:
           - windows-msvc-release
           - windows-msvc-static-release
           - windows-clang-cl-static-release
-  schedule:
-    # 与 Linux 相同，每周一北京时间 02:00。
-    - cron: "0 18 * * 0"
-
 concurrency:
   group: windows-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.preset || 'full' }}
   # 保护正在验收的主线和版本候选。
@@ -26,7 +27,7 @@ permissions:
   contents: read
 
 env:
-  CMAKE_BUILD_PARALLEL_LEVEL: "2"
+  CMAKE_BUILD_PARALLEL_LEVEL: "4"
 
 jobs:
   windows:
@@ -36,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 只将固定预设传给构建步骤。定时运行没有输入，沿用完整矩阵。
+        # 只将固定预设传给构建步骤。
         preset: >-
           ${{ fromJSON(
             inputs.preset == 'windows-clang-cl-release' && '["windows-clang-cl-release"]' ||
@@ -47,45 +48,30 @@ jobs:
           )}}
     steps:
       - uses: actions/checkout@v5
-      - name: 准备 MSVC 14.41 工具集与配套标准库
-        shell: pwsh
-        run: |
-          $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer'
-          $vs = & "$installer/vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (!(Get-ChildItem "$vs/VC/Tools/MSVC/14.41.*" -Directory)) {
-            $arguments = "modify --installPath `"$vs`" --add Microsoft.VisualStudio.Component.VC.14.41.17.11.x86.x64 --quiet --norestart"
-            $setup = Start-Process "$installer/setup.exe" -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
-            if ($setup.ExitCode -notin 0,3010) { throw "安装 MSVC 工具集失败，退出码 $($setup.ExitCode)" }
-          }
-      - name: 准备 LLVM 19.1.7
-        if: startsWith(matrix.preset, 'windows-clang-cl-')
-        shell: pwsh
-        run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'LLVM-19.1.7-win64.exe'
-          curl.exe -fLsS --retry 3 -o $archive https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/LLVM-19.1.7-win64.exe
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if ((Get-FileHash $archive).Hash -ne 'F19AE5BC4823AC69EC01DC2DED503EC80A04AD2208DDA1595D1F0413C148EF90') {
-            throw 'LLVM 归档校验失败'
-          }
-          7z x -y "-o$env:RUNNER_TEMP/llvm19" $archive | Out-Null
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: 恢复第三方归档与只读源码缓存
-        uses: actions/cache@v5
         with:
-          path: |
-            vendor/cache/archives
-            vendor/cache/sources
-          # 按依赖集合分键，避免只含 Catch2 的快任务占据完整基准缓存键。
-          key: ${{ runner.os }}-caors-source-${{ matrix.preset == 'windows-msvc-release' && 'with-ctrack' || 'catch2' }}-${{ hashFiles('cmake/caors_dependency_catalog.cmake', 'cmake/CaorsBuild.cmake') }}
-      - name: 构建、测试及安装迁移验证
+          persist-credentials: false
+      - uses: ./.github/actions/setup-msvc
+        with:
+          # cl 14.44 的协程异常释放复验结果不一致，clang-cl 可使用预装 STL。
+          version: ${{ startsWith(matrix.preset, 'windows-clang-cl-') && '14.44' || '14.41' }}
+          install-if-missing: 'true'
+      - uses: ./.github/actions/setup-llvm
+        if: startsWith(matrix.preset, 'windows-clang-cl-')
+        with:
+          version: '20.1.8'
+          install-if-missing: 'true'
+      - uses: ./.github/actions/setup-dependencies
+        with:
+          benchmarks: ${{ matrix.preset == 'windows-msvc-release' }}
+      - name: 配置
+        run: cmake --preset "${{ matrix.preset }}" "-DCMAKE_C_COMPILER:FILEPATH=$env:CC" "-DCMAKE_CXX_COMPILER:FILEPATH=$env:CXX"
+      - name: 构建
+        run: cmake --build --preset "${{ matrix.preset }}"
+      - name: 测试
+        run: ctest --preset "${{ matrix.preset }}" --timeout 120 --no-tests=error --output-on-failure
+      - name: 安装与迁移消费
         shell: pwsh
         run: |
-          # 包装脚本加载 VS 环境；后续 consumer 在同一进程中使用该环境。
-          $options = @{ Preset = '${{ matrix.preset }}'; ToolsetVersion = '14.41' }
-          if ($options.Preset -like 'windows-clang-cl-*') { $options.ClangClPath = "$env:RUNNER_TEMP/llvm19/bin/clang-cl.exe" }
-          .\scripts\msvc.ps1 @options
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --version
           cmake `
             -DCAORS_PRODUCER_BUILD_DIR=build/${{ matrix.preset }} `
             -DCAORS_INSTALL_PREFIX=build/installed-package/prefix `
@@ -100,17 +86,14 @@ jobs:
         if: matrix.preset == 'windows-msvc-release'
         shell: pwsh
         run: |
-          .\scripts\msvc.ps1 -Action configure -Preset windows-msvc-release -ToolsetVersion 14.41
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --preset windows-msvc-release -DCAORS_BUILD_BENCHMARKS=ON
+          cmake --preset windows-msvc-release "-DCMAKE_C_COMPILER:FILEPATH=$env:CC" "-DCMAKE_CXX_COMPILER:FILEPATH=$env:CXX" -DCAORS_BUILD_BENCHMARKS=ON
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build --preset windows-msvc-release --target caors_benchmarks
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PATH = (Resolve-Path build/windows-msvc-release/src).Path + ';' + $env:PATH
           & build/windows-msvc-release/benchmarks/caors_benchmarks.exe 1 > build/ctrack-smoke.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --preset windows-msvc-release -DCAORS_BUILD_OFFLINE=ON
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --preset windows-msvc-release "-DCMAKE_C_COMPILER:FILEPATH=$env:CC" "-DCMAKE_CXX_COMPILER:FILEPATH=$env:CXX" -DCAORS_BUILD_OFFLINE=ON
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: 上传通用基准 smoke 日志
         if: matrix.preset == 'windows-msvc-release'

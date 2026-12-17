@@ -35,6 +35,33 @@ class CompatibilityTests(unittest.TestCase):
                 self.assertIn(row["version"], toolchain.MSVC)
                 self.assertEqual(row["toolset"], row["version"])
 
+    def test_shared_candidates(self):
+        rows = compatibility.matrix("all", "", "shared")["include"]
+        self.assertEqual(len(rows), 8)
+        presets = json.loads((ROOT / "CMakePresets.json").read_bytes())
+        for row in rows:
+            self.assertNotIn("static", row["preset"])
+            for kind in ("configurePresets", "buildPresets", "testPresets"):
+                self.assertIn(row["preset"], [p["name"] for p in presets[kind]])
+        with self.assertRaises(ValueError):
+            compatibility.matrix("emscripten", "", "shared")
+
+    def test_performance_controls(self):
+        rows = compatibility.matrix("all", "", "performance")["include"]
+        self.assertEqual(len(rows), 6)
+        for compiler in ("msvc", "clang-cl"):
+            group = [r for r in rows if r["compiler"] == compiler]
+            self.assertEqual({r["mode"] for r in group}, {"j2", "j4", "cache"})
+            self.assertEqual(len({(r["preset"], r["version"], r["toolset"]) for r in group}), 1)
+        with self.assertRaises(ValueError):
+            compatibility.matrix("gcc", "14", "performance")
+
+    def test_transfer(self):
+        rows = compatibility.matrix("all", "", "transfer")["include"]
+        self.assertEqual([(r["compiler"], r["mode"]) for r in rows],
+                         [("msvc", "cache"), ("clang-cl", "cache")])
+        self.assertTrue(compatibility.matrix("msvc", "14.38", "shared"))
+
     def test_filters(self):
         self.assertEqual(len(compatibility.matrix("clang", "")["include"]), 3)
         for compiler, version in [("clang", "17"), ("all", "$(false)"), ("unknown", "")]:

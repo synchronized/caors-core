@@ -9,18 +9,19 @@
 
 - CMake 3.23 或更新版本。
 - Ninja（使用 Ninja preset 时需要）。
-- 编译器和配套标准库都须支持项目使用的 C++20 功能。Base 的错误诊断依赖 `std::source_location::current()`。CMake 在配置阶段编译一个最小示例，交叉编译也能检查这项要求。
+- 编译器和配套标准库都须支持项目使用的 C++20 功能。CMake 在配置阶段编译[能力探针](../../cmake/caors_cxx20.cpp)，覆盖 concepts、span、source_location、bit_cast、协程句柄及 Meta 使用的 iota_view 和 transform_view。探针只编译静态库，交叉编译无需运行目标程序。
 
 | 工具链基线 | 标准库 | 链接方式 |
 | --- | --- | --- |
 | Linux x86_64，GCC 12.4.0（Debian 13） | libstdc++ 12 开发头文件 | 共享、静态 |
-| Linux x86_64，Clang 19.1.7（Debian 12） | libstdc++ 12 开发头文件 | 共享、静态 |
-| Windows x64，MSVC 19.41 或 clang-cl 19.1.7 | MSVC 工具集 14.41 配套 STL | 共享、静态 |
+| Linux x86_64，Clang 18.1.3（Ubuntu 24.04） | libstdc++ 14 开发头文件 | 共享、静态 |
+| Windows x64，MSVC 19.38 | MSVC 工具集 14.38 配套 STL | 共享、静态 |
+| Windows x64，clang-cl 18.1.8 | MSVC 工具集 14.41 配套 STL | 共享、静态 |
 | Web wasm32，Emscripten 5.0.6 | SDK 自带 libc++ | 单线程静态 |
 
-表中版本是本项目验证和维护的起点。其他组合可尝试构建。Debian 12 的 GCC 12.2 可通过配置检查，但 CAORS 的协程运行测试失败，使用 GCC 时请选择表中的基线或更新版本。
+表中版本是本项目验证和维护的起点。其他组合可尝试构建。请同时核对标准库，例如 clang-cl 18.1.8 需搭配表中的 STL，14.44 的 STL 要求 Clang 19 或更新版本。MSVC 19.44.35230 在协程参数移动抛异常时的帧释放测试结果不稳定，使用 cl 时建议选 14.41 工具集。Debian 12 的 GCC 12.2 可通过配置检查，但 CAORS 的协程运行测试失败，使用 GCC 时请选择表中的基线或更新版本。
 
-配置提示缺少 `std::source_location` 时，先核对错误中的编译器路径和版本，以及它实际选用的标准库。仅提高 `CMAKE_CXX_STANDARD` 无法补齐工具链缺失的实现。更换工具链后请用独立构建目录重新配置。
+配置提示缺少 C++20 能力时，先核对错误中的编译器路径和版本，以及它实际选用的标准库。仅提高 `CMAKE_CXX_STANDARD` 无法补齐工具链缺失的实现。更换工具链后请用独立构建目录重新配置。
 
 Windows 下推荐直接使用 Visual Studio 2022 generator preset，它会通过 Visual Studio 安装信息定位 MSVC，不要求当前终端的 `PATH` 中已有 `cl`：
 

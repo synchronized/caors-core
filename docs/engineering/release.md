@@ -17,7 +17,7 @@
 
 1. 刷新远端引用，记录准备 PR、起始 main SHA 和候选完整 SHA。合并后验收取准备 PR 实际合并 SHA，核实它在 `origin/main` 历史中。确认版本、分支、标签可用性及干净工作树。
 2. 固定验收提交，在独立工作树核对 `git rev-parse HEAD`、`git status --porcelain` 和工程版本。例：`git worktree add --detach .worktrees/release-verify <完整SHA>`。
-3. 按[CI 策略](ci.md)查重，按需在候选分支或 main 上手动运行 Linux（full 并启用 contracts）、Windows（full）、Emscripten 和 Linux Stress（full）。核实每次运行的实际 headSha、配置与作业结果，排除 PR 临时合并提交。失败先修复复验，缺少必要平台时阻塞发布。
+3. 按[CI 策略](ci.md)查重，按需执行 `gh workflow run ci.yml --ref <branch> -f profile=release`。也可分别在同一提交手动运行 Linux（full 并启用 contracts）、Windows（full）、Emscripten 和 Linux Stress（full）。核实每次运行的实际 headSha、配置与作业结果，排除 PR 临时合并提交。失败先修复复验，缺少必要平台时阻塞发布。
 4. 完成[清单](checklists/release-readiness.md)及下述制品检查，在准备 PR 保存运行链接、验收提交和原始 manifest 摘要。制品独立保留至下载复核完成。
 
 ## 快进与回退
@@ -30,14 +30,14 @@
 
 工具维护时运行 `python -B scripts/test_release.py`。测试使用临时 Git 仓库和模拟的 GitHub 操作，不需要发布权限。
 
-在干净的验收工作树根目录执行。需要 Python 3.12+、Git、已登录的 GitHub CLI、CMake、Ninja 和原生编译环境。Windows 使用已加载 VsDevCmd 的开发终端。以下变量表示固定版本、验收提交、准备 PR 编号及独立的新输出目录。工作流 ID 来自该提交的四次手动运行，顺序不限。先执行版本准备和文档审核，脚本不修改版本文件、不触发 Actions。
+在干净的验收工作树根目录执行。需要 Python 3.12+、Git、已登录的 GitHub CLI、CMake、Ninja 和原生编译环境。Windows 使用已加载 VsDevCmd 的开发终端。以下变量表示固定版本、验收提交、准备 PR 编号及独立的新输出目录。`ci` 是该提交统一发布验收的手动运行 ID。若按平台分别验收，将 `--runs "$ci"` 替换为 `--runs "$linux" "$windows" "$web" "$stress"`，顺序不限，两种方式不能混用。先执行版本准备和文档审核，脚本不修改版本文件、不触发 Actions。
 
 ```sh
 python -B scripts/prepare_release.py --version "$version" --commit "$sha" --out "$out"
-python -B scripts/verify_release_candidate.py --out "$out" --runs "$linux" "$windows" "$web" "$stress"
+python -B scripts/verify_release_candidate.py --out "$out" --runs "$ci"
 ```
 
-第一步按 Git 树逐项核对归档。第二步核对四个工作流的实际提交、作业集合和成功状态，执行文档检查、源码包联网及离线配置、离线静态构建、Tracy 探针与安装消费，生成 `release-manifest.json` 和 `SHA256SUMS`。仅对可信提交运行。保存整个目录，将输出的 manifest SHA-256 独立记录在准备 PR。验收脚本不能代替清单中的人工审查。调整工作流名称或作业时同步维护 `verify_release_candidate.py` 的验收集合。
+第一步按 Git 树逐项核对归档。第二步核对工作流路径、手动事件、实际提交、全部 17 个作业和成功状态，执行文档检查、源码包联网及离线配置、离线静态构建、Tracy 探针与安装消费，生成 `release-manifest.json` 和 `SHA256SUMS`。仅对可信提交运行。保存整个目录，将输出的 manifest SHA-256 独立记录在准备 PR。验收脚本不能代替清单中的人工审查。调整工作流名称或作业时同步维护 `verify_release_candidate.py` 的验收集合。
 
 仅在获准合并且准备 PR 满足快进条件时执行下一条命令。`base` 是冻结的 main 完整 SHA，`digest` 必须取自先前留存的准备 PR 记录。脚本使用标准 GitHub origin 地址，遇到受保护主线即停止，按正常 PR 合并后验收。合并后验收路径跳过此命令。
 

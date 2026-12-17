@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <stop_token>
 #include <utility>
 
 namespace caors::integration {
@@ -46,7 +47,7 @@ template <std::copy_constructible Event>
 [[nodiscard]] caors::task<std::shared_ptr<const Event>>
 await_event(caors::sink<void(const Event&)> source) {
   auto& runtime = co_await caors::this_coro::runtime{};
-  auto token = co_await caors::this_coro::cancellation_token{};
+  const std::stop_token token = co_await caors::this_coro::cancellation_token{};
   if (token.stop_requested())
     caors::detail::raise(caors::operation_cancelled{});
   auto pair = caors::make_completion<detail::event_snapshot<Event>>(runtime);

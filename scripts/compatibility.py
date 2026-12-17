@@ -20,7 +20,14 @@ VERSIONS = {
 }
 
 
-def matrix(compiler, version):
+# 最低候选和日常候选只代表实验范围，尚不足以声明正式支持。
+SHARED = {"msvc": ("14.38", "14.44"), "clang-cl": ("18.1.8", "20.1.8"),
+          "gcc": ("12.4", "14"), "clang": ("18", "19")}
+
+
+def matrix(compiler, version, experiment="static"):
+    if experiment not in ("static", "shared", "performance", "transfer"):
+        raise ValueError("未知实验类型")
     rows = []
     for name, versions in VERSIONS.items():
         if compiler not in ("all", name):
@@ -35,9 +42,18 @@ def matrix(compiler, version):
             toolset = value if name == "msvc" else ""
             if name == "clang-cl":
                 toolset = "14.41" if value == "18.1.8" else "14.44"
-            rows.append(dict(compiler=name, version=value, toolset=toolset, preset=preset + "-static-release",
-                             os="windows-2022" if windows else "ubuntu-24.04",
-                             container="debian:13" if (name, value) == ("gcc", "12.4") else ""))
+            if experiment == "shared" and value not in SHARED.get(name, ()):
+                continue
+            modes = [experiment]
+            if experiment in ("performance", "transfer"):
+                if not windows or value != SHARED[name][-1]:
+                    continue
+                modes = ["cache"] if experiment == "transfer" else ["j2", "j4", "cache"]
+            for mode in modes:
+                suffix = "-release" if mode == "shared" else "-static-release"
+                rows.append(dict(compiler=name, version=value, toolset=toolset, preset=preset + suffix,
+                                 mode=mode, os="windows-2022" if windows else "ubuntu-24.04",
+                                 container="debian:13" if (name, value) == ("gcc", "12.4") else ""))
     if not rows:
         raise ValueError("无此实验组合，请使用矩阵中列出的版本")
     return {"include": rows}
@@ -45,8 +61,9 @@ def matrix(compiler, version):
 
 def summary(text):
     print(text, flush=True)
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-        print(text, file=file)
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as file:
+            print(text, file=file)
 
 
 def run(*args):
@@ -60,18 +77,7 @@ def probe():
     source.write_text("""#define STR(x) #x
 #define STRINGIFY(x) STR(x)
 #include <version>
-#include <coroutine>
-#include <source_location>
-#include <span>
-#include <ranges>
-#include <bit>
-#include <concepts>
-static_assert(std::integral<int>);
-static_assert(std::ranges::range<std::span<int>>);
-static_assert(std::source_location::current().line() > 0);
-static_assert(sizeof(std::coroutine_handle<>) > 0);
-static_assert(std::bit_cast<unsigned>(1) == 1);
-#if defined(_MSVC_STL_VERSION)
+""" + Path("cmake/caors_cxx20.cpp").read_text(encoding="utf-8") + """#if defined(_MSVC_STL_VERSION)
 #pragma message("CAORS_STL MSVC " STRINGIFY(_MSVC_STL_VERSION) "." STRINGIFY(_MSVC_STL_UPDATE))
 #elif defined(_LIBCPP_VERSION)
 #pragma message("CAORS_STL libc++ " STRINGIFY(_LIBCPP_VERSION))
@@ -108,7 +114,8 @@ def execute(stage, preset):
         fields = re.findall(r'set\(CMAKE_CXX_COMPILER(?:_ID|_VERSION)? "([^"]+)"', config)
         summary("- CMake C++ " + " · ".join(fields))
     elif stage == "build":
-        run("cmake", "--build", "--preset", preset)
+        # Ninja 收集多个独立编译错误，最终非零退出仍会阻止测试和安装。
+        run("cmake", "--build", "--preset", preset, "--", "-k", "0")
     elif stage == "test":
         run("ctest", "--preset", preset, "--timeout", "120", "--no-tests=error", "--output-on-failure")
     elif stage == "install" and web:
@@ -129,7 +136,7 @@ def execute(stage, preset):
             "-DCAORS_CONSUMER_BUILD_DIR=build/installed-package/consumer",
             "-DCAORS_RELOCATION_PREFIX=build/installed-package/relocated-prefix",
             "-DCAORS_RELOCATED_CONSUMER_BUILD_DIR=build/installed-package/relocated-consumer",
-            "-DCAORS_BUILD_CONFIG=Release", "-DCAORS_SHARED=OFF",
+            "-DCAORS_BUILD_CONFIG=Release", "-DCAORS_SHARED=" + ("OFF" if "-static-" in preset else "ON"),
             "-P", "cmake/caors_verify_installed_package.cmake")
     else:
         raise ValueError(stage)
@@ -138,7 +145,7 @@ def execute(stage, preset):
 if __name__ == "__main__":
     stage = sys.argv[1]
     if stage == "matrix":
-        print(json.dumps(matrix(os.environ["COMPILER"], os.environ["VERSION"])))
+        print(json.dumps(matrix(os.environ["COMPILER"], os.environ["VERSION"], os.environ["EXPERIMENT"])))
     else:
         start = time.monotonic()
         result = "失败"

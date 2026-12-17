@@ -11,38 +11,54 @@
 
 | 入口 | 触发 | 实际覆盖 |
 | --- | --- | --- |
-| [Linux](../../.github/workflows/linux.yml) | 手动；每周一北京时间 02:00 | 下列 6 组；普通 Release 验证安装迁移，动态 Release 审计符号与依赖 |
+| [CI](../../.github/workflows/ci.yml) | 手动，或每周一北京时间 02:00 | 统一选择快速、常规或发布验收范围，每周只调度常规矩阵 |
+| [Linux](../../.github/workflows/linux.yml) | 手动或由 CI 调用 | 下列 6 组；普通 Release 验证安装迁移，动态 Release 审计符号与依赖 |
 | Tracy 专项 | 手动运行 Linux 的 `full` 或 `profiling` | 静态 DETAILED、动态 BASIC 安装迁移和真实采集，Web 工作流单独检查拒绝开启 |
-| [Windows](../../.github/workflows/windows.yml) | 手动；每周一北京时间 02:00 | 下列 4 组，均验证安装与迁移 consumer |
-| [Emscripten](../../.github/workflows/emscripten.yml) | 手动；每周一北京时间 02:00 | 单组静态 Release：完整库、公共头、Node 协议测试、浏览器与安装迁移 consumer |
-| [Linux Stress](../../.github/workflows/linux-stress.yml) | 手动 | Clang Shared ASan 检查卸载、任务、内存及 MessagePack；Clang TSan 检查 Execution、Async、Jobs 和 Diagnostics 的并发契约 |
+| [Windows](../../.github/workflows/windows.yml) | 手动或由 CI 调用 | 下列 4 组，均验证安装与迁移 consumer |
+| [Emscripten](../../.github/workflows/emscripten.yml) | 手动或由 CI 调用 | 单组静态 Release：完整库、公共头、Node 协议测试、浏览器与安装迁移 consumer |
+| [Linux Stress](../../.github/workflows/linux-stress.yml) | 手动或由 CI 调用 | Clang Shared ASan 检查卸载、任务、内存及 MessagePack；Clang TSan 检查 Execution、Async、Jobs 和 Diagnostics 的并发契约 |
 | [MSVC 包装脚本](../../scripts/msvc.ps1) | 本地调用 | 初始化 Visual Studio 环境，按 preset 配置、构建与测试 |
 | [安装包验证](../../cmake/caors_verify_installed_package.cmake) | 本地或 Linux 工作流调用 | 基础、Execution、Async 协程、共享宿主、静态宿主五类 consumer，原始与迁移前缀 |
 
-文档与发布均不另设工作流。Tag、Release 和发布准备 PR 不触发矩阵。
+统一入口按范围调用平台工作流，平台工作流负责矩阵和验收步骤，[环境 Action](../../.github/actions) 负责准备编译器、SDK 和依赖。单一平台或预设可直接调用对应工作流。
+
+- 手动默认的 `quick` 运行 Linux Clang 动态、Windows MSVC 动态和 Web 静态 Release。
+- `full` 覆盖 6 组 Linux、4 组 Windows 和 Web。手动运行时还包含两组 Tracy，每周定时运行不含 Tracy。
+- `release` 在手动 `full` 基础上增加无异常与链接契约、Android 和两项 Linux Stress，共 17 个作业。此入口仅验收，不打标签或发布制品。
+
+文档与公开发布均不另设工作流。Tag、Release 和发布准备 PR 不触发矩阵。
 普通分支 push、PR 更新及 main push 不自动运行 Linux/Windows CI；本页不引入新的自动触发。
 无异常公共头探针不等于完整无异常运行矩阵，ASan 不等于 UBSan，consumer 检查不等于成品 SDK 发布。
 
 ## 工具链兼容性实验
 
-[实验工作流](../../.github/workflows/compatibility.yml)仅按授权手动触发，不参与每周任务和发布验收。工作流文件需已进入默认分支。实验版本和平台组合由 [矩阵脚本](../../scripts/compatibility.py)维护。默认选择全部，$compiler$ 可取 $msvc$、$clang-cl$、$gcc$、$clang$、$emscripten$ 或 $all$。可选的 $version$ 精确匹配矩阵标签。
+[实验工作流](../../.github/workflows/compatibility.yml)仅按授权手动触发，不参与每周任务和发布验收。工作流文件需已进入默认分支。实验版本和平台组合由 [矩阵脚本](../../scripts/compatibility.py)维护。默认选择全部静态组合，`compiler` 可取 `msvc`、`clang-cl`、`gcc`、`clang`、`emscripten` 或 `all`。可选的 `version` 精确匹配矩阵标签。
 
-$$$sh
+```sh
 gh workflow run compatibility.yml --ref <branch> -f compiler=clang
+gh workflow run compatibility.yml --ref <branch> -f experiment=shared
+gh workflow run compatibility.yml --ref <branch> -f experiment=performance
+gh workflow run compatibility.yml --ref <branch> -f experiment=transfer
 gh workflow run compatibility.yml --ref <branch> -f compiler=msvc -f version=14.44
-$$$
+```
 
-每组使用静态 Release。核对运行 SHA、镜像版本、编译器和标准库，按 Job 摘要和日志区分环境准备、C++20 探针、配置、构建、运行测试、安装及迁移消费。未能准备环境的组合没有兼容性结论；探针通过仍需运行协程等测试。不同平台、标准库和缓存状态的耗时不能直接归因于编译器版本。正式调整基线前还要补验动态库及相关专项。
+四种实验均使用 Release。`static` 是静态全量矩阵，`shared` 覆盖最低候选和日常候选的动态库组合，Web 只支持静态。两者都验证安装与迁移。
 
-原生 setup Action 先探测本机，$version$ 按数字段前缀选择，$minimum-version$ 设最低要求。默认禁止安装，显式启用 $install-if-missing$ 后才尝试获取缺失工具集。Windows 的 clang-cl 复用先前初始化的 MSVC STL 和 SDK。Linux 优先用系统包，Ubuntu 24.04 缺少 Clang 包时按需使用 [LLVM 官方签名源](https://apt.llvm.org/)。Web 使用 Linux 宿主和指定版本 emsdk。依赖缓存只复用第三方归档和源码，不共享编译结果。
+`performance` 在 Windows 上对 MSVC 和 clang-cl 的日常候选比较静态构建。每种编译器各跑一组 `-j2`、一组 `-j4` 和一组 `-j4` 加 sccache。缓存组校验固定版本下载摘要，首次构建后清理 Ninja 输出、重置统计并在同一台机器重新编译，随后运行测试。此模式不做安装验收。比较构建步骤耗时和实际缓存命中数；热缓存不包含跨 Runner 的缓存传输成本，单次结果不能证明稳定提速。
 
-本地用 $python -B scripts/test_compatibility.py$ 检查矩阵和版本选择，用 $actionlint$ 检查工作流。
+`transfer` 用相同的 Windows 缓存配置，每个作业只构建一次。首次成功后用 `gh run rerun <运行ID>` 在新 Runner 上复测同一提交。缓存键包含编译器、版本和 SHA，先核实首次未命中且成功保存，再比较恢复时间、编译命中率和整个作业耗时。该实验不衡量不同提交间的增量收益，常规矩阵不启用编译缓存。
+
+核对运行 SHA、镜像版本、编译器和标准库，按 Job 摘要和日志区分环境准备、C++20 探针、配置、构建、运行测试、安装及迁移消费。未能准备环境的组合没有兼容性结论；探针会实际实例化 Meta 所需的 `iota_view` 和 `transform_view`，通过后仍需运行协程等测试。不同平台、标准库和缓存状态的耗时不能直接归因于编译器版本。支持起点见[构建指南](../guides/build.md#环境要求)。
+
+原生 setup Action 先探测本机，`version` 按数字段前缀选择，`minimum-version` 设最低要求。默认禁止安装，显式启用 `install-if-missing` 后才尝试获取缺失工具集。Windows 的 clang-cl 复用先前初始化的 MSVC STL 和 SDK。Linux 优先用系统包，Ubuntu 24.04 缺少 Clang 包时按需使用 [LLVM 官方签名源](https://apt.llvm.org/)。Web 使用 Linux 宿主和指定版本 emsdk。依赖缓存只复用第三方归档和源码，不共享编译结果。
+
+本地用 `python -B scripts/test_compatibility.py` 检查矩阵和版本选择，用 `actionlint` 检查工作流。
 
 ## 常规矩阵
 
-Linux 的 GCC 组合用 Debian 13 的 GCC 12.4 与配套 libstdc++ 头文件，Clang 组合用 Debian 12 的 Clang 19 与 libstdc++ 12。常规配置为
+Linux 的 GCC 组合用 Debian 13 的 GCC 14，启用 `contracts` 时用 GCC 12.4 运行 GCC 矩阵，独立的无异常契约作业使用 GCC 14，Clang 组合用 Debian 12 的 Clang 19 与 libstdc++ 12。常规配置为
 `linux-clang-release`、`linux-gcc-release`、`linux-clang-static-release`、`linux-gcc-static-release`、`linux-clang-asan`、`linux-clang-ubsan`。
-Windows 固定 MSVC 14.41 工具集和配套 STL，clang-cl 使用 LLVM 19.1.7。常规配置为
+Windows 的 cl 固定 MSVC 14.41，clang-cl 使用 LLVM 20.1.8 与 MSVC 14.44 STL。优先使用预装工具链，缺失时安装对应版本。编译并行度为 4。常规配置为
 `windows-msvc-release`、`windows-msvc-static-release`、`windows-clang-cl-release`、`windows-clang-cl-static-release`。
 Emscripten 另设一组 `emscripten-static-release`，使用固定工具链；操作与平台边界见 [Web 指南](../guides/emscripten.md)。
 没有 static 的名称均为动态库。ASan 与 UBSan 保持独立 Debug 配置，分别检查内存和未定义行为。
@@ -73,13 +89,16 @@ PR 按相对目标分支的累计差异选择验证。提交、推送、开 PR �
 
 ```sh
 gh run list --commit <完整SHA>
+gh workflow run ci.yml --ref <branch> -f profile=quick
+gh workflow run ci.yml --ref <branch> -f profile=full
+gh workflow run ci.yml --ref <branch> -f profile=release
 gh workflow run linux.yml --ref <branch> -f preset=profiling
 gh workflow run linux.yml --ref <branch> -f preset=linux-clang-ubsan
 gh workflow run windows.yml --ref <branch> -f preset=windows-msvc-static-release
 gh workflow run linux-stress.yml --ref <branch> -f suite=tsan
 ```
 
-省略选择参数或选择 `full` 运行该工作流的默认完整组合。Linux 发布验收还需显式添加 `-f contracts=true`，补齐无异常、最终链接与 Android 检查。每周定时运行保留全部常规组合。
+直接调用平台工作流时，省略选择参数或选择 `full` 运行该工作流的默认完整组合。Linux 发布验收还需显式添加 `-f contracts=true`，补齐无异常、最终链接与 Android 检查。每周定时运行保留全部常规组合。
 Web 仍只有一个任务。单项复验不能替代项目要求的完整验收。
 
 ```sh
@@ -91,7 +110,7 @@ gh workflow run emscripten.yml --ref <branch>
 
 记录运行 URL、head SHA、环境、通过/失败和未验证范围。
 Linux、Windows 和 Linux Stress 按工作流、分支或标签、触发方式和选择范围分组。
-Linux 额外按 contracts 分组，Web 按引用和触发方式分组。普通分支同组新运行取消执行中的旧运行。main 与 release/* 保留执行中的运行，排队任务仍可能被替换，发起前先查重。
+Linux 额外按 contracts 分组，Web 按调用工作流、引用和触发方式分组。普通分支同组新运行取消执行中的旧运行。main 与 release/* 保留执行中的运行，排队任务仍可能被替换，发起前先查重。
 旧运行的取消或部分通过不代表新提交通过。
 需要等待时使用已确认的 run ID 查看结果，不通过空提交反复触发观察 CI。
 

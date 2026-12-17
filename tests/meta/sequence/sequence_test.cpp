@@ -608,16 +608,13 @@ TEST_CASE("显式身份绑定限制普通序列视图插入元素", "[meta][capa
   using namespace caors::meta;
   using native = std::vector<int>;
   cap::binding<cap::sequence_identity> binding{};
-  constexpr auto id = caors::guid::literal("d2322a40-16fe-4010-9037-f5f9b759e403");
+  static constexpr auto id = caors::guid::literal("d2322a40-16fe-4010-9037-f5f9b759e403");
   binding.ops.identity_at = [](const void* p, std::size_t i) noexcept {
-    return i == 0 && !static_cast<const native*>(p)->empty()
-               ? caors::guid::literal("d2322a40-16fe-4010-9037-f5f9b759e403")
-               : caors::guid{};
+    return i == 0 && !static_cast<const native*>(p)->empty() ? id : caors::guid{};
   };
   binding.ops.find_index = [](const void* p,
                               caors::guid key) noexcept -> std::optional<std::size_t> {
-    if (key == caors::guid::literal("d2322a40-16fe-4010-9037-f5f9b759e403") &&
-        !static_cast<const native*>(p)->empty())
+    if (key == id && !static_cast<const native*>(p)->empty())
       return 0;
     return std::nullopt;
   };
