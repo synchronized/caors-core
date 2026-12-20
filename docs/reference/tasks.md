@@ -197,6 +197,41 @@ auto handle = scene.spawn(std::move(task), game_executor);
 
 在游戏协程中等待一次信号或派发器通知见[在协程中等待下一次事件](events.md#在协程中等待下一次事件)。
 
+### 在 task 中直接等待第三方请求
+
+链接 `caors::async`，包含 `caors/async/completion.h`。第三方在请求所属命名空间提供
+`caors_as_task`，声明在等待表达式前可见。Caors 通过参数相关查找（ADL）调用一次适配函数，
+传入当前任务实际所属的 `caors::scope&`。函数必须按值返回 `caors::task<R>`，`R` 可为 `void`。
+只有非 const 右值能使用此扩展。普通 awaiter 和只定义了 `operator co_await` 的请求无法接入。
+
+```cpp
+namespace example {
+using answer = caors::result<caors::async_outcome<payload>, caors::submit_error>;
+
+caors::task<answer> caors_as_task(caors::scope& owner, request input) {
+  auto pair = caors::make_unique_completion<payload>(owner);
+  if (!pair)
+    co_return caors::unexpected{pair.error()};
+  input.backend.data = std::move(input.data);
+  input.backend.pending.emplace(std::move(pair->first));
+  co_return co_await std::move(pair->second).observe();
+}
+} // namespace example
+```
+
+在任务中可写 `co_await example::request{backend}`，具名请求使用 `co_await std::move(req)`。
+适配协程按值接收请求，让帧持有移入的状态。不要让惰性协程借用请求形参的右值引用。
+作用域只在任务执行期间借用，后端必须独立持有已接纳的请求资源和生产端。
+示例设备一次只接纳一个请求，完整代码见[安装消费程序](../../tests/installed_package/components/async.cpp)。
+
+- 外层失败保留登记时的 `submit_error`。启用异常时，登记分配抛出的 `std::bad_alloc` 在撤销登记后沿任务传播。
+  禁用异常时，分配失败遵循资源的终止策略。
+- 内层失败保留 `operation_failure`，包括取消和无续体许可。领域错误可由 `payload` 自身表达。
+  独占载荷须可无异常移动。
+- 子任务继承执行器与取消令牌。已完成的操作可同步取值，实际挂起后按等待点的执行器恢复。
+  取消观察不会撤回外部工作，关闭作用域会拒绝新登记，已接纳的生产者仍须报告终态。
+  单线程 Web 由宿主分轮驱动后端和执行器，轮次之间交还事件循环。
+
 ## 持续执行席位与逻辑队列
 
 手动执行器和线程池都可调用 `reserve_driver` 接管无异常回调，返回独占的 `driver_slot`。每轮回调返回 `driver_action::idle`、`again` 或 `stop`。同一席位至多运行一个轮次；`request_schedule()` 合并唤醒，运行期间的唤醒可触发下一轮。空闲席位仍计入排空，宿主应完成业务收尾后调用 `stop()` 或销毁句柄。执行器及回调代码须活过在途轮次。
