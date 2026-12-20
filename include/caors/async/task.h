@@ -15,6 +15,8 @@
 #include <optional>
 #include <stop_token>
 #include <tuple>
+#include <type_traits>
+#include <utility>
 
 namespace caors {
 class scope;
@@ -74,6 +76,20 @@ struct resume_batch {
   unsigned remaining{};
   std::coroutine_handle<> transfer(frame target) noexcept;
 };
+// 阻断普通名字查找，只允许通过关联命名空间显式适配。
+void caors_as_task();
+template <class> inline constexpr bool task_value = false;
+template <class T> inline constexpr bool task_value<task<T>> = true;
+template <class> inline constexpr bool shared_wait = false;
+template <class T> inline constexpr bool shared_wait<shared_operation<T>> = true;
+
+template <class R>
+concept external_request =
+    std::same_as<R, std::remove_cvref_t<R>> && !shared_wait<R> &&
+    requires(scope& owner, R&& request) {
+      requires task_value<decltype(caors_as_task(owner, std::move(request)))>;
+    };
+
 struct promise_base {
   // 只有这些等待点会通过执行器重建 resume_batch；外部回调用完成通知接入。
   template <class T> task<T>&& await_transform(task<T>&& child) const noexcept {
@@ -108,6 +124,10 @@ struct promise_base {
   this_coro::cancellation_token&&
   await_transform(this_coro::cancellation_token&& op) const noexcept {
     return std::move(op);
+  }
+  // 当前任务持有作用域的活动登记。适配所得子任务沿用内建等待路径。
+  template <external_request R> auto await_transform(R&& request) const {
+    return caors_as_task(*owner, std::move(request));
   }
   std::optional<executor_ref> executor;
   async_runtime* runtime{};
@@ -178,7 +198,10 @@ template <> struct task_result<void> {
 };
 } // namespace detail
 
-/** @brief 惰性、只移动的单消费者协程。未启动时拥有根帧，等待时将子帧交给父帧。 */
+/** @brief 惰性、只移动的单消费者协程。未启动时拥有根帧，等待时将子帧交给父帧。
+ * 第三方可在请求的命名空间中定义 task<R> caors_as_task(scope&, Request)。
+ * 仅接受非 const 右值。适配协程按值持有请求，借用当前作用域，按值返回子任务。
+ */
 template <class T = void> class task {
 public:
   struct promise_type : detail::promise_base, detail::task_result<T> {
