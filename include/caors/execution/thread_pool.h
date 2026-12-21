@@ -47,11 +47,12 @@ public:
   reserve_driver(driver_callback&& callback) noexcept;
   /** @brief 在当前执行器中创建独立容量的逻辑队列，返回宿主持有的稳定地址。 */
   [[nodiscard]] result<executor_lane*, submit_error> create_lane(executor_lane_options options);
-  /** @brief 停止接纳新工作并唤醒 worker，可由任何线程重复调用。 */
+  /** @brief 停止接纳新工作并唤醒 worker，可由任何线程重复调用。已有许可和持续席位仍有效。 */
   void close() noexcept;
   /** @brief 查询工作是否排空；线程退出由 join 确认。 */
   [[nodiscard]] executor_state state() const noexcept;
-  /** @brief 从池外关闭并等待所有 worker 退出。可并发重复调用，本池 worker 调用返回 false。 */
+  /** @brief 从池外关闭并等待所有 worker 退出。可并发重复调用，本池 worker 调用返回 false。
+   * 等待期间仍需有人兑现或归还许可、停止持续席位，否则无法排空。 */
   [[nodiscard]] bool join() noexcept;
 
 private:
