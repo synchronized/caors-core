@@ -149,6 +149,10 @@ class ReleaseTests(unittest.TestCase):
                 return candidate.verify_runs(self.sha, [5])
 
         self.assertEqual(verify(jobs)["ci"]["id"], 5)
+        cached = [dict(job, name=job["name"] + " (sccache)") if job["name"].startswith("windows / ")
+                  else job for job in jobs]
+        with self.assertRaisesRegex(ValueError, "验收作业"):
+            verify(cached)
         for rows in (jobs[:-1], jobs + jobs[:1], [dict(jobs[0], conclusion="skipped"), *jobs[1:]],
                      [dict(jobs[0], head_sha=self.base), *jobs[1:]]):
             with self.assertRaises(ValueError):
