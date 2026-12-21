@@ -26,7 +26,8 @@ jobs:
   windows:
     uses: ./.github/workflows/windows.yml
     with:
-      preset: ${{ inputs.profile == 'quick' && 'windows-msvc-release' || 'full' }}
+      preset: ${{ inputs.profile == 'quick' && 'windows-clang-cl-release' || 'full' }}
+      compiler_cache: ${{ inputs.profile != 'release' && startsWith(github.ref, 'refs/heads/') && !startsWith(github.ref, 'refs/heads/release/') }}
   emscripten:
     uses: ./.github/workflows/emscripten.yml
   linux-stress:

@@ -22,7 +22,7 @@
 
 统一入口按范围调用平台工作流，平台工作流负责矩阵和验收步骤，[caors-ci](https://github.com/synchronized/caors-ci) 负责准备编译器与 SDK，[项目 Action](../../.github/actions/setup-dependencies) 负责依赖缓存。单一平台或预设可直接调用对应工作流。
 
-- 手动默认的 `quick` 运行 Linux Clang 动态、Windows MSVC 动态和 Web 静态 Release。
+- 手动默认的 `quick` 运行 Linux Clang 动态、Windows clang-cl 动态和 Web 静态 Release。Windows 快速检查使用预装工具链，涉及 cl.exe 或 MSVC 专项探针时另选 MSVC 预设或 `full`。
 - `full` 覆盖 6 组 Linux、4 组 Windows 和 Web。手动运行时还包含两组 Tracy，每周定时运行不含 Tracy。
 - `release` 在手动 `full` 基础上增加无异常与链接契约、Android 和两项 Linux Stress，共 17 个作业。此入口仅验收，不打标签或发布制品。
 
@@ -46,7 +46,7 @@ gh workflow run compatibility.yml --ref <branch> -f compiler=msvc -f version=14.
 
 `performance` 在 Windows 上对 MSVC 和 clang-cl 的日常候选比较静态构建。每种编译器各跑一组 `-j2`、一组 `-j4` 和一组 `-j4` 加 sccache。缓存组校验固定版本下载摘要，首次构建后清理 Ninja 输出、重置统计并在同一台机器重新编译，随后运行测试。此模式不做安装验收。比较构建步骤耗时和实际缓存命中数；热缓存不包含跨 Runner 的缓存传输成本，单次结果不能证明稳定提速。
 
-`transfer` 用相同的 Windows 缓存配置，每个作业只构建一次。首次成功后用 `gh run rerun <运行ID>` 在新 Runner 上复测同一提交。缓存键包含编译器、版本和 SHA，先核实首次未命中且成功保存，再比较恢复时间、编译命中率和整个作业耗时。该实验不衡量不同提交间的增量收益，常规矩阵不启用编译缓存。
+`transfer` 用相同的 Windows 缓存配置，每个作业只构建一次。首次成功后用 `gh run rerun <运行ID>` 在新 Runner 上复测同一提交。缓存键包含编译器、版本和 SHA，先核实首次未命中且成功保存，再比较恢复时间、编译命中率和整个作业耗时。该实验不衡量不同提交间的增量收益。
 
 跨提交实验使用 Windows MSVC 14.41 和 clang-cl 20.1.8，静态 Release，编译并行度 4。选择已审查、包含相同环境 Action 和兼容性脚本入口的祖先提交。计划阶段检查祖先关系，并要求两端的 CMakePresets.json、依赖准备 Action、自举脚本和依赖清单相同。两次运行必须使用同一分支、同一目标 SHA 和同一基线完整 SHA。
 
@@ -162,8 +162,21 @@ linux-clang-release 和 windows-msvc-release 复用已构建库，额外构建 c
 运行单轮 smoke 并上传日志，再检查开发依赖离线配置。来源快照专用基准已随资源模块删除。
 不增加矩阵组合，不设耗时阈值；smoke 仅证明程序可运行，不作为性能验收。
 
+## Windows 编译缓存
+
+统一 CI 的 `quick`、`full` 和每周任务对普通分支启用 sccache。Windows 单独调用默认关闭，可用
+`gh workflow run windows.yml --ref <branch> -f preset=windows-msvc-release -f compiler_cache=true` 选择启用。
+指定 `compiler_cache=false` 可独立复验干净构建。
+
+[启动器](../../.github/actions/setup-sccache/action.yml)下载固定版本并验证摘要。缓存按预设、实际 MSVC 和 LLVM 版本、
+启动器配置与预设文件隔离，优先恢复当前提交，其次恢复同前缀缓存。未命中时正常编译，作业成功后保存新键。
+只缓存编译器结果，测试、安装、迁移和基准检查仍按预设执行。命中统计见作业摘要。
+
+统一 `release`、发布分支和标签不使用编译缓存。分平台验收保持 Windows 默认关闭。
+选择缓存的作业名带 `(sccache)`，发布脚本核对作业全名时会拒绝这些记录。
+
 ## 开发依赖缓存
 
-常规与压力任务仅缓存 vendor/cache 的 archives/sources，键包含平台、依赖集合及清单/缓存实现摘要；
-避免只含 Catch2 的缓存抢先保存后，完整基准缓存无法更新；不缓存锁、staging 或编译产物。既有 Linux Clang Release 与 Windows MSVC Release 任务同时
+依赖准备步骤仅缓存 vendor/cache 的 archives/sources，键包含平台、依赖集合及清单/缓存实现摘要；
+避免只含 Catch2 的缓存抢先保存后，完整基准缓存无法更新；依赖缓存不包含锁、staging 或编译产物。既有 Linux Clang Release 与 Windows MSVC Release 任务同时
 构建通用基准，执行最小 smoke 并重新离线配置，验证 ctrack 和 Catch2 缓存完整；不新增矩阵组合。

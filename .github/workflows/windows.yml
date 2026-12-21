@@ -6,8 +6,15 @@ on:
       preset:
         type: string
         default: full
+      compiler_cache:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
+      compiler_cache:
+        description: 启用编译缓存，仅供日常验证，发布验收保持关闭
+        type: boolean
+        default: false
       preset:
         description: 选择构建预设，full 运行完整矩阵
         type: choice
@@ -19,7 +26,7 @@ on:
           - windows-msvc-static-release
           - windows-clang-cl-static-release
 concurrency:
-  group: windows-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.preset || 'full' }}
+  group: windows-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.compiler_cache }}-${{ inputs.preset || 'full' }}
   # 保护正在验收的主线和版本候选。
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
 
@@ -31,7 +38,10 @@ env:
 
 jobs:
   windows:
-    name: ${{ matrix.preset }}
+    # 发布脚本按作业全名验收，缓存作业不具备发布资格。
+    name: ${{ matrix.preset }}${{ inputs.compiler_cache && ' (sccache)' || '' }}
+    env:
+      USE_CACHE: ${{ inputs.compiler_cache && startsWith(github.ref, 'refs/heads/') && !startsWith(github.ref, 'refs/heads/release/') }}
     runs-on: windows-2022
     timeout-minutes: 45
     strategy:
@@ -51,11 +61,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: synchronized/caors-ci/actions/setup-msvc@dbec1077960e0b88f635217a708ad9dd69022ab8 # v0.1.0
+        id: msvc
         with:
           # cl 14.44 的协程异常释放复验结果不一致，clang-cl 可使用预装 STL。
           version: ${{ startsWith(matrix.preset, 'windows-clang-cl-') && '14.44' || '14.41' }}
           install-if-missing: 'true'
       - uses: synchronized/caors-ci/actions/setup-llvm@dbec1077960e0b88f635217a708ad9dd69022ab8 # v0.1.0
+        id: llvm
         if: startsWith(matrix.preset, 'windows-clang-cl-')
         with:
           version: '20.1.8'
@@ -63,6 +75,18 @@ jobs:
       - uses: ./.github/actions/setup-dependencies
         with:
           benchmarks: ${{ matrix.preset == 'windows-msvc-release' }}
+      - uses: ./.github/actions/setup-sccache
+        id: cache
+        with:
+          namespace: ${{ matrix.preset }}-${{ steps.msvc.outputs.version }}-${{ steps.llvm.outputs.version }}
+        if: env.USE_CACHE == 'true'
+      - name: 恢复编译缓存，未命中时正常构建
+        if: env.USE_CACHE == 'true'
+        uses: actions/cache@v5
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: ${{ steps.cache.outputs.prefix }}${{ github.sha }}
+          restore-keys: ${{ steps.cache.outputs.prefix }}
       - name: 配置
         run: cmake --preset "${{ matrix.preset }}" "-DCMAKE_C_COMPILER:FILEPATH=$env:CC" "-DCMAKE_CXX_COMPILER:FILEPATH=$env:CXX"
       - name: 构建
@@ -95,6 +119,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --preset windows-msvc-release "-DCMAKE_C_COMPILER:FILEPATH=$env:CC" "-DCMAKE_CXX_COMPILER:FILEPATH=$env:CXX" -DCAORS_BUILD_OFFLINE=ON
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: 记录编译缓存命中并停止服务
+        if: env.USE_CACHE == 'true'
+        shell: pwsh
+        run: |
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $env:CMAKE_CXX_COMPILER_LAUNCHER --stop-server
       - name: 上传通用基准 smoke 日志
         if: matrix.preset == 'windows-msvc-release'
         uses: actions/upload-artifact@v6
