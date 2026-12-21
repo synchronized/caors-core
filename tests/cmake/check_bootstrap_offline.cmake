@@ -5,6 +5,9 @@ cmake_minimum_required(VERSION 3.23)
 
 string(RANDOM LENGTH 10 nonce)
 set(root "${CMAKE_CURRENT_BINARY_DIR}/bootstrap-${nonce}")
+if(EXISTS "${root}" OR IS_SYMLINK "${root}")
+  message(FATAL_ERROR "自举测试目录已存在：${root}")
+endif()
 set(cache "${root}/cache space")
 file(MAKE_DIRECTORY "${cache}/archives" "${root}/tool/cmake")
 cmake_path(NATIVE_PATH cache native_cache)
@@ -39,6 +42,9 @@ endforeach()
 
 execute_process(COMMAND ${configure} -B "${root}/empty" -DFETCHCONTENT_FULLY_DISCONNECTED=ON
   RESULT_VARIABLE status OUTPUT_VARIABLE log ERROR_VARIABLE log ENCODING UTF-8)
-if(status EQUAL 0 OR NOT log MATCHES "CAORS_BUILD_OFFLINE=ON")
+if(status EQUAL 0 OR NOT log MATCHES "FETCHCONTENT_FULLY_DISCONNECTED 要求已展开的 caors-build 源码"
+   OR NOT log MATCHES "FETCHCONTENT_FULLY_DISCONNECTED=OFF 和 CAORS_BUILD_OFFLINE=ON")
   message(FATAL_ERROR "全新目录缺少离线配置提示：${log}")
 endif()
+# 失败时保留现场。
+file(REMOVE_RECURSE "${root}")
