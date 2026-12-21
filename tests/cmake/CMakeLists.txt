@@ -51,6 +51,11 @@ add_test(NAME caors.cmake.bootstrap_rejection
   COMMAND "${CMAKE_COMMAND}" "-DENTRY=${CAORS_ROOT_DIR}/cmake/CaorsBuild.cmake"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/check_bootstrap.cmake")
 
+add_test(NAME caors.cmake.bootstrap_offline
+  COMMAND "${CMAKE_COMMAND}" "-DENTRY=${CAORS_ROOT_DIR}/cmake/CaorsBuild.cmake"
+    "-DGENERATOR_ARGS=${CAORS_TEST_GENERATOR_ARGS}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/check_bootstrap_offline.cmake")
+
 # 仅安装构建模块，不要求 Runtime 或目标工具链。安装和消费使用隔离目录。
 set(build_prefix "${CMAKE_CURRENT_BINARY_DIR}/build-only-prefix")
 add_test(NAME caors.cmake.install_build

@@ -124,6 +124,9 @@ vendor/
 [自举入口](../../cmake/CaorsBuild.cmake)固定工具的提交和摘要，联网首次配置会下载并校验，
 离线缺失或摘要不符时直接失败。此归档独立于 GLM、Catch2 和 ctrack 的源码缓存。
 
+仅有归档时，首次离线配置使用 `CAORS_BUILD_OFFLINE=ON`，保持 `FETCHCONTENT_FULLY_DISCONNECTED=OFF`。
+后者设为 `ON` 会跳过归档解压，要求 FetchContent 的源码目录已准备好。
+
 可以在有网络的 Linux 环境先配置以填充所需依赖：
 
 ```sh
