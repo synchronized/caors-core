@@ -161,8 +161,17 @@ TEST_CASE("限时子任务跨 worker 返回只移动结果，清理与父任务�
     }
     while (!rt.drained())
       std::this_thread::yield();
-    if (!h->cancelled())
-      CHECK(*std::move(*h).get() == 42);
+    CAPTURE(i);
+    REQUIRE(h->ready());
+    if (h->cancelled()) {
+      // 只有主动取消的轮次允许取消抢先完成。
+      CHECK(i % 2 == 1);
+      CHECK_THROWS_AS(std::move(*h).get(), operation_cancelled);
+    } else {
+      auto value = std::move(*h).get();
+      REQUIRE(value);
+      CHECK(*value == 42);
+    }
   }
   REQUIRE(pool.join());
 }

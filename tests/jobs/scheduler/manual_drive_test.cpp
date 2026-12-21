@@ -188,6 +188,10 @@ TEST_CASE("定向推进校验归属，按实际运行节点数扣除预算", "[j
   auto target = std::move(*run);
   CHECK(jobs.pump(*run, 1).error() == job_error::invalid);
   CHECK(foreign.pump(target, 0).error() == job_error::invalid);
+  // 非零预算也必须先拒绝外部句柄，不能领取节点。
+  CHECK(foreign.pump(target, 1).error() == job_error::invalid);
+  CHECK_FALSE(nested_forbidden);
+  CHECK(other_calls == 0);
   CHECK(jobs.pump(target, 0).value() == 0);
   CHECK(target.status() == job_status::pending);
   CHECK(jobs.pump(target, 1).value() == 1);

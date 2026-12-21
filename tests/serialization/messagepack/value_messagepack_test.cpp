@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
 #include "caors/serialization/messagepack/value.h"
 #include <array>
 #include <catch2/catch_all.hpp>
 #include <limits>
+#include <system_error>
 
 namespace {
 using namespace caors;
@@ -65,9 +67,19 @@ TEST_CASE("自描述 MessagePack 固定版本字节与输入边界", "[serializa
   auto v = value::record({}, std::array{caors::record_field{"n", value{7}}}).value();
   REQUIRE(std::ranges::equal(ser::messagepack::encode(v).value().view(), expected));
   CHECK(ser::messagepack::decode(expected).value() == v);
-  CHECK_FALSE(ser::messagepack::encode(v, {.max_nodes = 1}));
-  CHECK_FALSE(ser::messagepack::decode(expected, {.max_depth = 1}));
-  CHECK_FALSE(ser::messagepack::decode(expected, {.max_bytes = 16}));
+  const auto too_large = std::make_error_code(std::errc::value_too_large);
+  const auto nodes = ser::messagepack::encode(v, {.max_nodes = 1});
+  REQUIRE_FALSE(nodes);
+  CHECK(nodes.error() == too_large);
+  CHECK(ser::messagepack::encode(v, {.max_nodes = 2}));
+  const auto depth = ser::messagepack::decode(expected, {.max_depth = 1});
+  REQUIRE_FALSE(depth);
+  CHECK(depth.error().cause == ser::errc::recursion_limit);
+  CHECK(ser::messagepack::decode(expected, {.max_depth = 2}));
+  const auto bytes = ser::messagepack::decode(expected, {.max_bytes = expected.size() - 1});
+  REQUIRE_FALSE(bytes);
+  CHECK(bytes.error().cause == too_large);
+  CHECK(ser::messagepack::decode(expected, {.max_bytes = expected.size()}));
   caors::byte_buffer trailing;
   trailing.append(expected);
   trailing.push_back(std::byte{0xc0});
