@@ -51,16 +51,23 @@ add_test(NAME caors.cmake.bootstrap_rejection
   COMMAND "${CMAKE_COMMAND}" "-DENTRY=${CAORS_ROOT_DIR}/cmake/CaorsBuild.cmake"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/check_bootstrap.cmake")
 
+add_test(NAME caors.cmake.bootstrap_offline
+  COMMAND "${CMAKE_COMMAND}" "-DENTRY=${CAORS_ROOT_DIR}/cmake/CaorsBuild.cmake"
+    "-DGENERATOR_ARGS=${CAORS_TEST_GENERATOR_ARGS}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/check_bootstrap_offline.cmake")
+
 # 仅安装构建模块，不要求 Runtime 或目标工具链。安装和消费使用隔离目录。
 set(build_prefix "${CMAKE_CURRENT_BINARY_DIR}/build-only-prefix")
 add_test(NAME caors.cmake.install_build
   COMMAND "${CMAKE_COMMAND}" --install "${PROJECT_BINARY_DIR}" --component CaorsBuild
     --config "$<CONFIG>" --prefix "${build_prefix}")
 set_tests_properties(caors.cmake.install_build PROPERTIES FIXTURES_SETUP caors_build_only)
+get_property(build_version GLOBAL PROPERTY CAORS_BUILD_VERSION)
 add_test(NAME caors.cmake.installed_build_consumer
   COMMAND ${CMAKE_COMMAND} -S "${CMAKE_CURRENT_SOURCE_DIR}/build_consumer"
     -B "${CMAKE_CURRENT_BINARY_DIR}/installed_build_consumer"
     ${CAORS_TEST_GENERATOR_ARGS}
+    "-DEXPECTED_BUILD_VERSION=${build_version}"
     "-DCaorsBuild_DIR=${build_prefix}/${CMAKE_INSTALL_LIBDIR}/cmake/CaorsBuild"
     "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE")
 set_tests_properties(caors.cmake.installed_build_consumer PROPERTIES FIXTURES_REQUIRED caors_build_only)

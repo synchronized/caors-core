@@ -57,7 +57,7 @@ Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安
 
 ## 独立构建模块
 
-通用缓存、版本解析、子工程引入与测试助手由 [caors-build](https://github.com/synchronized/caors-build/tree/v0.1.0) 维护。
+通用缓存、版本解析、子工程引入与测试助手由 [caors-build](https://github.com/synchronized/caors-build/tree/v0.1.1) 维护。
 [构建指南](build.md#单独使用-caorsbuild)说明如何在父工程加载工具。
 源码入口 [CaorsBuild.cmake](../../cmake/CaorsBuild.cmake) 只负责 CAORS 自举和兼容检查。
 
@@ -83,7 +83,7 @@ CAORS 按 `NAME Catch2` 选择版本，用 `CACHE_NAME catch2` 复用已有小�
 CAORS 通过 `caors_declare_dependency(... DEFAULTS ...)` 登记 GLM、Catch2 和 ctrack 的默认来源。
 启用时才核对父工程锁定的版本，禁用测试和基准时不会因未使用的依赖发生版本冲突。
 在调用 `caors_add_dependency(caors ...)` 前，父工程可以声明[允许替换的依赖](#在父工程锁定-caors-的依赖)。
-全局策略、兼容范围和单次覆盖的完整说明见[上游接口](https://github.com/synchronized/caors-build/tree/v0.1.0#父子工程统一版本)。
+全局策略、兼容范围和单次覆盖的完整说明见[上游接口](https://github.com/synchronized/caors-build/tree/v0.1.1#父子工程统一版本)。
 
 ## 引入 CMake 子工程
 
@@ -123,6 +123,9 @@ vendor/
 两者均未提供时，须在缓存的 `archives` 下准备 `caors-build-<sha256>.tar.gz`。
 [自举入口](../../cmake/CaorsBuild.cmake)固定工具的提交和摘要，联网首次配置会下载并校验，
 离线缺失或摘要不符时直接失败。此归档独立于 GLM、Catch2 和 ctrack 的源码缓存。
+
+仅有归档时，首次离线配置使用 `CAORS_BUILD_OFFLINE=ON`，保持 `FETCHCONTENT_FULLY_DISCONNECTED=OFF`。
+后者设为 `ON` 会跳过归档解压，要求 FetchContent 的源码目录已准备好。
 
 可以在有网络的 Linux 环境先配置以填充所需依赖：
 

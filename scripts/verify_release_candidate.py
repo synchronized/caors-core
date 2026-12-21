@@ -113,7 +113,7 @@ def validate_source(asset, version, base, jobs):
     consumer = base / "consumer"
     run("cmake", "-S", source / "tests/installed_package", "-B", consumer,
         "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", "-Dcaors_DIR=" + config[0].parent.as_posix(),
-        "-DCMAKE_PREFIX_PATH=" + install.as_posix())
+        "-DCMAKE_PREFIX_PATH=" + install.as_posix(), "-DCAORS_EXPECTED_PREFIX=" + install.as_posix())
     run("cmake", "--build", consumer, "--parallel", jobs)
     run("ctest", "--test-dir", consumer, *test)
     compiler = next((build / "CMakeFiles").glob("*/CMakeCXXCompiler.cmake")).read_text(encoding="utf-8")

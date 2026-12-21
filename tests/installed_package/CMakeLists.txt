@@ -12,6 +12,17 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   endif()
   # 复现宿主只需 Base、子工程随后加载带有 GLM 的聚合入口。
   find_package(caors CONFIG REQUIRED COMPONENTS base)
+  # 核对实际加载的配置，避免本机其他安装掩盖待验包缺件。
+  if(DEFINED CAORS_EXPECTED_PREFIX)
+    file(REAL_PATH "${CAORS_EXPECTED_PREFIX}" expected_prefix)
+    foreach(package IN ITEMS CaorsBuild caors)
+      file(REAL_PATH "${${package}_CONFIG}" config_file)
+      cmake_path(IS_PREFIX expected_prefix "${config_file}" NORMALIZE in_prefix)
+      if(NOT in_prefix)
+        message(FATAL_ERROR "${package} 配置不在预期安装前缀 ${expected_prefix} 下：${config_file}")
+      endif()
+    endforeach()
+  endif()
   add_subdirectory(consumer)
 else()
   # 缩短仓内消费工程的中间路径，供 Windows MSBuild 在嵌套工作树中构建。
