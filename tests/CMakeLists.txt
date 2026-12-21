@@ -184,7 +184,8 @@ foreach(CAORS_TEST_DIRECTORY IN LISTS CAORS_TEST_DIRECTORIES)
 endforeach()
 
 # 并发与回调重入用例一旦失去进展，应由 CTest 结束独立测试进程。
-set_tests_properties(caors.jobs.scheduler PROPERTIES TIMEOUT 90)
+set_tests_properties(caors.async.runtime caors.execution.thread_pool caors.jobs.scheduler
+  PROPERTIES TIMEOUT 90)
 
 add_test(NAME caors.config.fatal
   COMMAND "${CMAKE_COMMAND}" "-DPROBE=$<TARGET_FILE:caors_config_test>"

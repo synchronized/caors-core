@@ -205,25 +205,41 @@ TEST_CASE("外部完成与取消竞争只交付一次", "[async][request]") {
   async_runtime runtime;
   manual_executor home{1, 1};
   for (int i = 0; i < 32; ++i) {
+    CAPTURE(i);
     device::backend b;
     auto job = runtime.root_scope().spawn(device::run(b), executor_ref{home}).value();
     REQUIRE(home.poll() == 1);
+    REQUIRE(b.pending);
+    REQUIRE(b.data);
+    const auto* original = b.data.get();
+    CHECK_FALSE(home.reserve_continuation());
+    bool completed{};
     std::barrier gate{2};
     std::thread producer{[&] {
       gate.arrive_and_wait();
-      (void)b.complete();
+      completed = b.complete();
     }};
     gate.arrive_and_wait();
     (void)job.request_cancel();
     producer.join();
+    // 等待者取消不撤销生产者，完成权只可消费一次。
+    CHECK(completed);
+    CHECK_FALSE(b.pending->try_set_cancelled());
+    CHECK_FALSE(job.ready());
     REQUIRE(home.poll() == 1);
+    REQUIRE(job.ready());
     {
       auto result = std::move(job).get();
-      if (auto* failure = std::get_if<operation_failure>(&result))
+      if (auto* failure = std::get_if<operation_failure>(&result)) {
         CHECK(failure->code == operation_errc::cancelled);
-      else
-        CHECK(std::get<device::payload>(result) != nullptr);
+      } else {
+        REQUIRE(std::holds_alternative<device::payload>(result));
+        CHECK(std::get<device::payload>(result).get() == original);
+        CHECK(b.destroyed == 0);
+      }
     }
+    CHECK(home.poll() == 0);
+    CHECK(b.calls == 1);
     CHECK(b.resumed == 1);
     CHECK(b.destroyed == 1);
     CHECK(runtime.drained());
