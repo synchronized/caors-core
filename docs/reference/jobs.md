@@ -17,12 +17,13 @@ Jobs 运行同步、无异常的 CPU 工作。宿主可以提供 Execution 执�
 
 - 需要在当前调用中完成一张图时，调用 `caors::jobs::execute_inline(graph)`。它只在调用线程执行这张图，返回值中的 `job_status::failed` 表示节点报告了失败。图已被占用时返回 `job_error::busy`，在作业内调用返回 `job_error::forbidden`。Web 上也可以使用，调用会持续到整张图执行完毕。
 - `scheduler(target, batch_size, max_pumps)` 借用目标执行器，每个图同时最多安排 `max_pumps` 个自动执行轮次，每轮最多执行 `batch_size` 个节点。单个节点不可抢占。
-- 游戏主循环可以持有 `caors::jobs::scheduler jobs{caors::jobs::manual_drive};`。提交非空图后，每帧调用一次 `jobs.pump(4)`，在调用线程上最多执行四个就绪节点，返回实际执行数。手动模式无需 Executor 和续体席位。原生线程只调用 `wait()` 时，需要另有线程负责推进。
-- `pump(n)` 让调用线程跨活动图轮换，最多运行 n 个就绪节点。原生外部线程可调用 `run.wait()` 纯等待，或调用 `scheduler.help_until(run)` 协助执行。作业内拒绝嵌套驱动或阻塞等待。单线程 Web 由宿主按帧预算轮询手动执行器或协助运行节点，`wait/help_until` 返回 `forbidden`。
+- 游戏主循环可以持有 `caors::jobs::scheduler jobs{caors::jobs::manual_drive};`。提交非空图后，每帧调用一次 `jobs.pump(4)`，在调用线程上最多执行四个就绪节点，返回实际执行数。手动模式无需 Executor 和续体席位。若只用 `run.wait()` 等待，须由其他线程推进未完成的图。
+- `pump(n)` 让调用线程跨活动图轮换，最多运行 n 个就绪节点。作业内嵌套调用该重载返回零。
+- 对未声明显式执行域的图，支持后台线程的平台可在作业和执行器回调之外调用 `run.wait()` 纯等待，或调用 `scheduler.help_until(run)` 协助执行各图直到指定图结束。单线程平台、作业内、执行器回调内或图中声明了至少一个显式执行域时，均拒绝这两种阻塞操作，返回 `job_error::forbidden`。可改用完成回调或 Async 等待，并继续驱动相关执行域。
 - 要把本帧预算留给某次运行，可调用 `jobs.pump(run, 4)`。本次调用只执行该 Run 中至多四个就绪节点，返回实际执行数。返回零可能表示节点仍在其他线程执行，可用 `run.ready()` 判断是否完成。单个节点会运行到返回，预算只限制节点数。自动模式下，执行器仍可独立推进。无效或属于其他调度器的句柄返回 `invalid`，作业内对本调度器的嵌套调用返回 `forbidden`。
 - 节点调用 `ctx.fail()` 标记自身失败。调度器跳过直接或间接依赖它的节点，包括同时依赖成功与失败前驱的汇合节点。默认策略 `job_failure_policy::continue_independent` 允许独立分支继续运行，全部收尾后图报告 `job_status::failed`。
 - 将 `job_run_options::failure_policy` 设为 `job_failure_policy::cancel_remaining` 后，调度器在节点退出、持锁观察失败时停止领取该运行树的剩余节点，向在途节点请求取消。子图失败同样作用于根图，其他运行不受影响。调用 `ctx.fail()` 到节点返回之间，其他线程仍可领取节点。失败不会回滚已发生的写入。
-- `run.request_cancel()` 作用于整张图。尚未开始的节点都跳过，在途节点可用 `ctx.stop_requested()` 检查取消并自行收尾。自己的 `ctx.fail()` 也使本节点的查询返回真。已有节点报告失败时，最终状态为 `failed`；其余被取消的图报告 `cancelled`。已产生的副作用由业务管理。
+- `run.request_cancel()` 作用于整张图。首次发出取消请求返回 `true`，已请求取消或已达终态返回 `false`。判断在途节点是否全部退出并进入终态用 `run.ready()`。取消后尚未开始的节点都跳过，在途节点可用 `ctx.stop_requested()` 检查取消并自行收尾。自己的 `ctx.fail()` 也使本节点的查询返回真。已有节点报告失败时，最终状态为 `failed`；其余被取消的图报告 `cancelled`。已产生的副作用由业务管理。
 - `run.on_complete(...)` 的回调在锁外执行一次，已完成时在登记线程立即调用。观察到终态后可以重提同一张图。历史 `job_run` 可继续查询状态；调度器在终态发布后于锁外释放本次执行的图引用和工作区。宿主保留的 `job_graph` 副本继续拥有图及其捕获。
 - `scheduler.close()` 关闭新接纳。继续驱动到 `scheduler.drained()`，等候终态前已登记的完成通知和此前排队的自动执行轮次收尾，然后销毁调度器和执行器。
 
@@ -88,7 +89,7 @@ auto frame = scheduler.submit(graph, options);
 
 `scheduler::with_drivers(driver_executor_ref{executor}, options)` 在创建时预留整个调度器共享的持续席位，选项分别控制每轮节点数、全局席位数及单 Run 自动并发度。使用后先关闭调度器并推进至排空，再释放执行器。手动执行器和线程池可以创建稳定的 `executor_lane`；普通容量、续体容量、并发上限和轮转权重各自配置。权重决定调度机会，任务开始后自行运行到返回。宿主主动 pump 的节点由宿主管理并发。
 
-使用 `builder.add_domain(job_affinity::required)` 或 `preferred` 取得局部编号，登记节点时传入该编号。在 `job_run_options::domains` 中为每个显式域提供一个宿主执行入口；绑定表仅在提交期间借用，执行器本身须活到投递排空。Required 节点只经绑定入口执行。Preferred 允许宿主协助。同步执行可运行全 Preferred 图，遇到 Required 域返回 forbidden。多域 Run 的 `wait` 和 `help_until` 返回 forbidden，宿主可用完成回调或 Async 等待。子图默认域继承父节点的执行域，子图的显式域要映射到父图已绑定的域。
+使用 `builder.add_domain(job_affinity::required)` 或 `preferred` 取得局部编号，登记节点时传入该编号。在 `job_run_options::domains` 中为每个显式域提供一个宿主执行入口；绑定表仅在提交期间借用，执行器本身须活到投递排空。Required 节点只经绑定入口执行。Preferred 允许宿主协助。同步执行可运行全 Preferred 图，遇到 Required 域返回 forbidden。多域运行的等待限制见[驱动与关闭](#驱动与关闭)。子图默认域继承父节点的执行域，子图的显式域要映射到父图已绑定的域。
 
 ## 节点观测
 

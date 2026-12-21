@@ -61,7 +61,8 @@ private:
   std::shared_ptr<detail::operation_state<T>> state_;
 };
 
-/** @brief 外部生产者的唯一完成权。可竞争报告终态。须持有至外部工作实际结束，析构兜底报告取消。 */
+/** @brief 外部生产者的唯一完成权。等待者撤回不消耗完成权。
+ * 可并发竞争报告终态，移动或析构前须结束并发访问。持有至外部工作实际结束，析构兜底报告取消。 */
 template <class T> class completion_source {
   template <class U> friend result<completion_pair<U>, caors::submit_error> make_completion(scope&);
   template <class U>
@@ -81,7 +82,7 @@ public:
     state->publish();
     return true;
   }
-  /** @brief 报告非空异常，成功时由等待读取方观察。 */
+  /** @brief 报告异常。空异常指针返回 false，保留完成权。 */
   bool try_set_exception(std::exception_ptr error) const noexcept {
     if (!error)
       return false;
@@ -102,7 +103,8 @@ public:
     state->publish();
     return true;
   }
-  /** @brief 完成带值的外部操作，由获胜生产者构造结果。 */
+  /** @brief 仅取得完成权的调用才构造结果。
+   * @return 取得完成权时返回 true。启用异常时，构造失败会发布异常，仍返回 true。 */
   template <class U>
   bool try_set_value(U&& v) const noexcept
     requires(!std::is_void_v<T> && std::is_constructible_v<T, U>)

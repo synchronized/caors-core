@@ -6,7 +6,9 @@
 #include "caors/jobs/scheduler.h"
 #include <catch2/catch_all.hpp>
 #if CAORS_HAS_BACKGROUND_THREADS
+#include <chrono>
 #include <latch>
+#include <semaphore>
 #include <thread>
 #endif
 
@@ -129,14 +131,15 @@ TEST_CASE("子图失败传播到根图并取消未领取的同级工作", "[jobs
 #if CAORS_HAS_BACKGROUND_THREADS
 TEST_CASE("失败取消等待在途节点，外部取消不覆盖失败", "[jobs.policy]") {
   scheduler jobs{manual_drive};
-  std::latch entered{1}, release{1};
+  std::binary_semaphore entered{0};
+  std::latch release{1};
   std::atomic<int> calls{};
   bool stopped{};
   job_graph_builder builder;
   for (int i = 0; i < 3; ++i) {
     builder.add([&](job_context& ctx) noexcept {
       if (++calls == 1) {
-        entered.count_down();
+        entered.release();
         release.wait();
         stopped = ctx.stop_requested();
       } else {
@@ -147,13 +150,22 @@ TEST_CASE("失败取消等待在途节点，外部取消不覆盖失败", "[jobs
   auto graph = std::move(builder).build().value();
   auto run = jobs.submit(graph, {.failure_policy = job_failure_policy::cancel_remaining});
   REQUIRE(run);
-  std::thread worker([&] { (void)jobs.pump(1); });
-  entered.wait();
-  CHECK(jobs.pump(2) == 1);
-  CHECK_FALSE(run->ready());
-  CHECK_FALSE(run->request_cancel());
+  std::size_t executed{};
+  std::jthread worker([&] { executed = jobs.pump(1); });
+  if (!entered.try_acquire_for(std::chrono::seconds{10})) {
+    release.count_down();
+    worker.join();
+    FAIL("节点启动超时");
+  }
+  const auto pumped = jobs.pump(2);
+  const bool ready = run->ready();
+  const bool accepted = run->request_cancel();
   release.count_down();
   worker.join();
+  CHECK(executed == 1);
+  CHECK(pumped == 1);
+  CHECK_FALSE(ready);
+  CHECK_FALSE(accepted);
   CHECK(stopped);
   CHECK(calls == 2);
   CHECK(run->status() == job_status::failed);
@@ -475,11 +487,12 @@ TEST_CASE("作用域取消必须等已开始的节点退出", "[jobs.scoped]") {
   async_runtime runtime;
   auto owner = runtime.root_scope().make_child();
   scheduler jobs{manual_drive};
-  std::latch entered{1}, release{1};
+  std::binary_semaphore entered{0};
+  std::latch release{1};
   bool cancelled{};
   job_graph_builder builder;
   builder.add([&](job_context& ctx) noexcept {
-    entered.count_down();
+    entered.release();
     release.wait();
     cancelled = ctx.stop_requested();
   });
@@ -487,15 +500,31 @@ TEST_CASE("作用域取消必须等已开始的节点退出", "[jobs.scoped]") {
   REQUIRE(graph);
   auto job = integration::submit_job(owner, jobs, *graph);
   REQUIRE(job);
-  std::thread worker([&] { (void)jobs.pump(1); });
-  entered.wait();
+  std::size_t executed{};
+  std::jthread worker([&] { executed = jobs.pump(1); });
+  if (!entered.try_acquire_for(std::chrono::seconds{10})) {
+    release.count_down();
+    worker.join();
+    FAIL("节点启动超时");
+  }
   owner.request_cancel();
-  CHECK_FALSE(owner.empty());
-  CHECK_FALSE(job->retired.ready());
+  const bool empty_before_exit = owner.empty();
+  const bool retired_before_exit = job->retired.ready();
+  const bool ready_before_exit = job->run.ready();
   release.count_down();
   worker.join();
+  CHECK_FALSE(empty_before_exit);
+  CHECK_FALSE(retired_before_exit);
+  CHECK_FALSE(ready_before_exit);
+  CHECK(executed == 1);
   CHECK(cancelled);
   CHECK(job->run.status() == job_status::cancelled);
+  REQUIRE(job->retired.ready());
+  const auto retired = job->retired.try_get();
+  REQUIRE(retired);
+  CHECK(**retired == job_status::cancelled);
+  CHECK(owner.empty());
+  CHECK(jobs.drained());
   CHECK(runtime.drained());
 }
 #endif
@@ -576,11 +605,12 @@ TEST_CASE("手动图完成后等待协程回到自己的执行器", "[jobs.manua
 #if CAORS_HAS_BACKGROUND_THREADS
 TEST_CASE("手动节点执行期间关闭并取消，实际退出后才排空", "[jobs.manual]") {
   scheduler jobs{manual_drive};
-  std::latch entered{1}, release{1};
+  std::binary_semaphore entered{0};
+  std::latch release{1};
   bool saw_cancel{}, child_ran{};
   job_graph_builder builder;
   auto parent = builder.add([&](job_context& ctx) noexcept {
-    entered.count_down();
+    entered.release();
     release.wait();
     saw_cancel = ctx.stop_requested();
     ctx.fail();
@@ -593,15 +623,25 @@ TEST_CASE("手动节点执行期间关闭并取消，实际退出后才排空", 
   REQUIRE(run);
   std::size_t executed{};
   std::jthread host{[&] { executed = jobs.pump(2); }};
-  entered.wait();
-  CHECK(jobs.pump(*run, 2).value() == 0);
+  if (!entered.try_acquire_for(std::chrono::seconds{10})) {
+    release.count_down();
+    host.join();
+    FAIL("节点启动超时");
+  }
+  const auto targeted = jobs.pump(*run, 2);
   jobs.close();
-  CHECK(run->request_cancel());
-  CHECK_FALSE(run->ready());
-  CHECK_FALSE(jobs.drained());
-  CHECK(jobs.pump(1) == 0);
+  const bool accepted = run->request_cancel();
+  const bool ready = run->ready();
+  const bool drained = jobs.drained();
+  const auto pumped = jobs.pump(1);
   release.count_down();
   host.join();
+  REQUIRE(targeted);
+  CHECK(*targeted == 0);
+  CHECK(accepted);
+  CHECK_FALSE(ready);
+  CHECK_FALSE(drained);
+  CHECK(pumped == 0);
   CHECK(executed == 1);
   CHECK(saw_cancel);
   CHECK_FALSE(child_ran);

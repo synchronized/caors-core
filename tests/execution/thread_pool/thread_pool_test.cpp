@@ -16,6 +16,7 @@
 #include <chrono>
 #include <future>
 #include <latch>
+#include <semaphore>
 #include <thread>
 
 namespace {
@@ -23,30 +24,38 @@ using namespace caors;
 
 TEST_CASE("运行中跨线程唤醒不会丢失，停止释放空闲许可", "[pool.driver]") {
   thread_pool host{{.worker_count = 2, .queue_capacity = 0}};
-  std::latch first{1}, allow{1}, second{1};
+  std::binary_semaphore first{0}, second{0};
+  std::latch allow{1};
   std::atomic<unsigned> calls{0}, active{0}, overlap{0};
   driver_callback callback{[&]() noexcept {
     if (++active != 1)
       ++overlap;
-    if (++calls == 1) {
-      first.count_down();
+    const auto call = ++calls;
+    if (call == 1) {
+      first.release();
       allow.wait();
-    } else
-      second.count_down();
+    } else if (call == 2) {
+      second.release();
+    }
     --active;
     return driver_action::idle;
   }};
   auto slot = host.reserve_driver(std::move(callback));
   REQUIRE(slot);
   REQUIRE(slot->request_schedule());
-  first.wait();
+  const bool started = first.try_acquire_for(std::chrono::seconds{10});
   host.close();
-  REQUIRE(slot->request_schedule());
-  REQUIRE(slot->request_schedule());
+  const bool scheduled = slot->request_schedule();
+  const bool coalesced = slot->request_schedule();
+  // 唤醒失败也必须先让首轮回调退出，否则停止驱动时可能一直等待。
   allow.count_down();
-  second.wait();
+  const bool resumed = scheduled && second.try_acquire_for(std::chrono::seconds{10});
   slot->stop();
   REQUIRE(host.join());
+  REQUIRE(started);
+  CHECK(scheduled);
+  CHECK(coalesced);
+  CHECK(resumed);
   CHECK(calls == 2);
   CHECK(overlap == 0);
 }
@@ -83,32 +92,47 @@ TEST_CASE("两个 worker 同时运行，队列满保留任务，已关闭的池�
   executor_ref port{pool};
   auto permit = port.reserve_continuation();
   REQUIRE(permit);
-  std::latch started_a{1}, started_b{1}, finish{1};
+  std::binary_semaphore started_a{0}, started_b{0};
+  std::latch finish{1};
   std::atomic<int> completed{};
-  auto block = [&](std::latch& started) {
+  auto block = [&](std::binary_semaphore& started) {
     return work_item{[&]() noexcept {
-      started.count_down();
+      started.release();
       finish.wait();
       ++completed;
     }};
   };
   REQUIRE(port.try_post(block(started_a)));
-  started_a.wait();
-  REQUIRE(port.try_post(block(started_b)));
-  started_b.wait();
-  CHECK(port.try_post(work_item{[&]() noexcept { ++completed; }}));
+  const bool first_running = started_a.try_acquire_for(std::chrono::seconds{10});
+  const auto posted = port.try_post(block(started_b));
+  const bool second_running = posted && started_b.try_acquire_for(std::chrono::seconds{10});
+  if (!first_running || !second_running) {
+    finish.count_down();
+    permit->reset();
+    REQUIRE(pool.join());
+    REQUIRE(first_running);
+    REQUIRE(posted);
+    REQUIRE(second_running);
+  }
+  const auto queued = port.try_post(work_item{[&]() noexcept { ++completed; }});
   work_item retry{[&]() noexcept { ++completed; }};
   auto full = port.try_post(std::move(retry));
-  CHECK((!full && full.error() == submit_error::full));
-  CHECK(retry);
+  const bool retained = static_cast<bool>(retry);
   pool.close();
   auto closed = port.try_post(std::move(retry));
-  CHECK((!closed && closed.error() == submit_error::closed));
-  CHECK(port.reserve_continuation().failed());
-  CHECK(permit->try_post(std::move(retry)));
-  CHECK(pool.state() == executor_state::draining);
+  const bool rejected = port.reserve_continuation().failed();
+  const auto delivered = permit->try_post(std::move(retry));
+  const auto state = pool.state();
   finish.count_down();
-  CHECK(pool.join());
+  permit->reset();
+  REQUIRE(pool.join());
+  CHECK(queued);
+  CHECK((!full && full.error() == submit_error::full));
+  CHECK(retained);
+  CHECK((!closed && closed.error() == submit_error::closed));
+  CHECK(rejected);
+  CHECK(delivered);
+  CHECK(state == executor_state::draining);
   CHECK(completed == 4);
   CHECK(pool.state() == executor_state::stopped);
 }
@@ -132,13 +156,16 @@ TEST_CASE("池外 join 等待最后一张未使用许可，本池 worker 拒绝�
       ++joined;
   };
   std::jthread first{join}, second{join};
-  while (pool.state() == executor_state::accepting)
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+  while (pool.state() == executor_state::accepting && std::chrono::steady_clock::now() < deadline)
     std::this_thread::yield();
-  CHECK(joined == 0);
-  CHECK(pool.state() == executor_state::draining);
+  const auto before_release = joined.load();
+  const auto state = pool.state();
   permit->reset();
   first.join();
   second.join();
+  CHECK(before_release == 0);
+  CHECK(state == executor_state::draining);
   CHECK(joined == 2);
   CHECK(pool.join());
   CHECK(pool.state() == executor_state::stopped);
@@ -146,26 +173,34 @@ TEST_CASE("池外 join 等待最后一张未使用许可，本池 worker 拒绝�
 
 TEST_CASE("最后一个任务的捕获对象析构期间，池仍在排空", "[pool.destruction]") {
   thread_pool pool{{.worker_count = 1, .queue_capacity = 1}};
-  std::latch in_destructor{1}, finish{1};
+  std::binary_semaphore in_destructor{0};
+  std::latch finish{1};
   int value{};
   auto deleter = [&](int*) noexcept {
-    in_destructor.count_down();
+    in_destructor.release();
     finish.wait();
   };
   std::unique_ptr<int, decltype(deleter)> payload{&value, deleter};
-  REQUIRE(pool.try_post(work_item{[owned = std::move(payload)]() noexcept { (void)owned; }}));
-  in_destructor.wait();
+  // 投递被拒时捕获仍归调用者，先放行再销毁，避免测试线程等自己。
+  work_item item{[owned = std::move(payload)]() noexcept { (void)owned; }};
+  const auto posted = pool.try_post(std::move(item));
+  if (!posted)
+    finish.count_down();
+  REQUIRE(posted);
+  const bool destroying = in_destructor.try_acquire_for(std::chrono::seconds{10});
   pool.close();
-  CHECK(pool.state() == executor_state::draining);
+  const auto state = pool.state();
   finish.count_down();
-  CHECK(pool.join());
+  REQUIRE(pool.join());
+  REQUIRE(destroying);
+  CHECK(state == executor_state::draining);
   CHECK(pool.state() == executor_state::stopped);
 }
 
 TEST_CASE("接纳普通任务后即使在移动捕获时关闭也不会丢失", "[pool.publication]") {
   thread_pool pool{{.worker_count = 2, .queue_capacity = 1}};
   struct gate {
-    std::latch moving{1};
+    std::binary_semaphore moving{0};
     std::latch resume{1};
     bool armed{};
     int calls{};
@@ -175,7 +210,7 @@ TEST_CASE("接纳普通任务后即使在移动捕获时关闭也不会丢失", 
     explicit callback(gate& state) noexcept : sync(state) {}
     callback(callback&& other) noexcept : sync(other.sync) {
       if (std::exchange(sync.armed, false)) {
-        sync.moving.count_down();
+        sync.moving.release();
         sync.resume.wait();
       }
     }
@@ -185,13 +220,15 @@ TEST_CASE("接纳普通任务后即使在移动捕获时关闭也不会丢失", 
   shared.armed = true;
   bool posted = false;
   std::jthread producer{[&] { posted = pool.try_post(std::move(item)).ok(); }};
-  shared.moving.wait();
+  const bool moving = shared.moving.try_acquire_for(std::chrono::seconds{10});
   pool.close();
-  CHECK(pool.state() == executor_state::draining);
+  const auto state = pool.state();
   shared.resume.count_down();
   producer.join();
+  REQUIRE(pool.join());
+  REQUIRE(moving);
+  CHECK(state == executor_state::draining);
   CHECK(posted);
-  CHECK(pool.join());
   CHECK(shared.calls == 1);
 }
 

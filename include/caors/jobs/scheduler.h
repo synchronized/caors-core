@@ -74,9 +74,9 @@ public:
   bool ready() const noexcept;
   /** @brief 取得本次运行的状态快照。 */
   job_status status() const noexcept;
-  /** @brief 请求跳过待执行节点，首次成功发出请求时返回 true。 */
+  /** @brief 请求跳过待执行节点，首次成功发出请求时返回 true。在途节点仍须自行退出。 */
   bool request_cancel() const noexcept;
-  /** @brief 仅供原生外部线程阻塞等待。 */
+  /** @brief 阻塞等待终态，不推进节点。单线程平台、作业内、执行器回调内或图有显式执行域时返回 forbidden。 */
   [[nodiscard]] result<job_status, job_error> wait() const;
   /** @brief 锁外调用一次；若已结束，在登记线程上立即调用。 */
   void on_complete(caors::unique_function<void(job_status) noexcept> callback) const;
@@ -145,13 +145,14 @@ public:
   void close() noexcept;
   /** @brief 检查活动图和已排队的自动执行轮次是否都已清理。 */
   bool drained() const noexcept;
-  /** @brief 调用线程最多执行 budget 个就绪节点，允许协助不同的图。 */
+  /** @brief 调用线程最多执行 budget 个就绪节点，允许协助不同的图。作业内调用返回零。 */
   std::size_t pump(std::size_t budget) noexcept;
   /** @brief 只推进指定运行，返回本次实际执行的节点数，最多 budget 个。没有就绪节点时立即返回。
    *  @return 句柄无效或属于其他调度器时返回 invalid，作业内调用返回 forbidden。 */
   [[nodiscard]] result<std::size_t, job_error> pump(const job_run& run,
                                                     std::size_t budget) noexcept;
-  /** @brief 原生外部线程协助执行至指定图结束。Web 或作业内调用返回 forbidden。 */
+  /** @brief 协助执行各图，直至指定图结束。其他调度器的运行返回 invalid。
+   * 单线程平台、作业内、执行器回调内或图有显式执行域时返回 forbidden。 */
   [[nodiscard]] result<job_status, job_error> help_until(const job_run& run);
 
 private:
