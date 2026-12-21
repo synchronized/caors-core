@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
-"""在仓库根目录检查 Markdown 内联链接、标题、分类入口和已撤销的接口。"""
+"""在仓库根目录检查 Markdown 内联链接、标题、分类入口、构建命令和已撤销的接口。"""
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -15,6 +16,47 @@ def slug(title):
     title = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", title).strip().lower()
     return "".join(c for c in title if c in "_- " or
                    unicodedata.category(c)[0] in "LMN").replace(" ", "-")
+
+
+def build_contract():
+    presets = json.loads(Path("CMakePresets.json").read_text(encoding="utf-8"))
+    names = {
+        command: {p["name"] for p in presets[group] if not p.get("hidden")}
+        for command, group in (("cmake", "configurePresets"), ("cmake --build", "buildPresets"),
+                               ("ctest", "testPresets"))
+    }
+    # 只检查构建指南常用选项表中的显式声明，不推断动态生成的缓存项。
+    options = set()
+    for path in (Path("CMakeLists.txt"), *Path("cmake").glob("*.cmake")):
+        text = path.read_text(encoding="utf-8")
+        options.update(re.findall(r"^\s*option\(\s*(CAORS_\w+)\b", text, re.M | re.I))
+        options.update(re.findall(
+            r"^\s*set\(\s*(CAORS_\w+)\s+[^)]*?\bCACHE\s+(?:BOOL|STRING|PATH|FILEPATH)\b",
+            text, re.M | re.I))
+    return names, options
+
+
+def check_build_examples(name, content, presets, options):
+    """仅检查具体名称，保留脚本变量和占位符。"""
+    for number, line in enumerate(content.splitlines(), 1):
+        for cmd, preset in re.findall(
+                r"""\b(cmake(?: --build)?|ctest) --preset(?:=| +)["']?([\w.-]+)(?=[\s`"';]|$)""", line):
+            if preset not in presets[cmd]:
+                yield f"{name}:{number} {cmd} 无可用预设 {preset}"
+        wrapper = re.search(r"\bmsvc\.ps1\s+([^`;]+)", line, re.I)
+        if wrapper:
+            value = re.search(r"""-Preset\s+["']?([\w.-]+)(?=[\s"']|$)""", wrapper[1], re.I)
+            action = re.search(r"-Action\s+(\w+)", wrapper[1], re.I)
+            if value:
+                mode = action[1].lower() if action else "all"
+                steps = {"configure": "cmake", "build": "cmake --build", "test": "ctest"}
+                for step, cmd in steps.items():
+                    if mode in ("all", step) and value[1] not in presets[cmd]:
+                        yield f"{name}:{number} msvc.ps1 的 {step} 阶段无可用预设 {value[1]}"
+        if name == "docs/guides/build.md":
+            row = re.match(r"\|\s*`(CAORS_\w+)`\s*\|", line)
+            if row and row[1] not in options:
+                yield f"{name}:{number} 找不到构建选项 {row[1]}"
 
 
 def prepare_examples(output):
@@ -39,10 +81,22 @@ def prepare_examples(output):
     for name, component in [
         ("diagnostics", "diagnostics"),
         ("memory", "memory"),
+        ("meta/type", "meta"),
         ("serialization/plan", "serialization_native"),
     ]:
         target = f"example_{component}"
-        (output / f"{target}.cpp").write_bytes(block("reference/" + name).encode())
+        if component == "meta":
+            source = Path("docs/reference/meta/type.md").read_text(encoding="utf-8")
+            snippets = re.findall(r"^<!-- example:meta -->\n^```cpp\n(.*?)^```", source, re.M | re.S)
+            if len(snippets) != 1:
+                raise SystemExit("类型参考需要一个标记为 example:meta 的示例")
+            code = ("#include <caors/meta/registry_builder.h>\n"
+                    "#include <caors/meta/property.h>\n"
+                    "#include <caors/meta/method.h>\n"
+                    "int main() {\n" + snippets[0] + "}\n")
+        else:
+            code = block("reference/" + name)
+        (output / f"{target}.cpp").write_bytes(code.encode())
         cmake += (
             f"find_package(caors CONFIG REQUIRED COMPONENTS {component})\n"
             f"add_executable({target} {target}.cpp)\n"
@@ -61,6 +115,7 @@ def main():
         "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.md"
     ]).decode().split("\0")
     errors = []
+    presets, options = build_contract()
     pages = {}
     anchors = {}
     for name in files:
@@ -68,6 +123,8 @@ def main():
         if not path.is_file() or name.startswith("vendor/"):
             continue
         content = path.read_text(encoding="utf-8-sig")
+        if name == "README.md" or name.startswith("docs/"):
+            errors.extend(check_build_examples(name, content, presets, options))
         prose = re.sub(r"^```[^\n]*\n.*?^```[ \t]*$", "", content, flags=re.M | re.S)
         pages[path.resolve()] = prose
         anchors[path.resolve()] = {slug(t) for t in re.findall(r"^#+ (.+)", prose, re.M)}
