@@ -38,7 +38,7 @@ add_executable(caors_installed_consumer main.cpp)
 target_compile_features(caors_installed_consumer PRIVATE cxx_std_20)
 target_link_libraries(caors_installed_consumer PRIVATE caors::caors)
 
-add_executable(caors_installed_execution_consumer execution.cpp)
+add_executable(caors_installed_execution_consumer ../components/execution.cpp)
 target_compile_features(caors_installed_execution_consumer PRIVATE cxx_std_20)
 target_link_libraries(caors_installed_execution_consumer PRIVATE caors::caors)
 

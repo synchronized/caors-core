@@ -17,7 +17,7 @@ if("${caors_FIND_COMPONENTS}" STREQUAL "profiling")
   return()
 endif()
 
-if(NOT "@EMSCRIPTEN@")
+if("@CAORS_EFFECTIVE_LIBRARY_TYPE@" STREQUAL "STATIC" AND NOT "@EMSCRIPTEN@")
   find_dependency(Threads)
 endif()
 

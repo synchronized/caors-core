@@ -10,6 +10,10 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   if(NOT consumer_ID STREQUAL CMAKE_CXX_COMPILER_ID)
     message(FATAL_ERROR "安装后的编译器探测不一致")
   endif()
+  # Shared 不向消费者传递私有线程依赖，首次加载包时就检查这一点。
+  if(CAORS_INSTALLED_SHARED)
+    set(CMAKE_DISABLE_FIND_PACKAGE_Threads TRUE)
+  endif()
   # 复现宿主只需 Base、子工程随后加载带有 GLM 的聚合入口。
   find_package(caors CONFIG REQUIRED COMPONENTS base)
   # 核对实际加载的配置，避免本机其他安装掩盖待验包缺件。
