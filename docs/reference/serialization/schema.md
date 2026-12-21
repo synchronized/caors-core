@@ -7,7 +7,7 @@
 
 需要跨版本加载的资产从第一版起登记稳定的记录 GUID 和非零版本，并保存该版本的契约快照。宿主应能从资产或随附清单确定源快照。加载时用源快照解码，按相邻版本的 `record_revision` 改名或插入新增字段的值，再交给目标 Plan 恢复。持久化的属性路径用同一迁移规则映射。[两版 Plan 生成的存档用例](../../../tests/serialization/value/record_migration_test.cpp)
 
-用 `plan.export_schema()` 取得所选策略的独立快照。快照持有名称和节点，可描述递归记录、枚举别名、定长及身份序列、带类型约束的映射键、可空值和封闭分支。用 `encode_schema` 将快照写成逻辑值，再用任一自描述格式保存；`decode_schema` 检查版本和节点引用后重建快照。节点下标仅在该文档中有效。Codec 可提供静态 `data_schema schema()` 声明载荷。省略时采用 opaque 节点，验证器报告 `contains_opaque`，其内部仅检查通用结构与预算。[契约接口](../../../include/caors/serialization/data_schema.h)
+用 `plan.export_schema()` 取得所选策略的独立快照。快照持有名称和节点，可描述递归记录、枚举别名、定长及身份序列、带类型约束的映射键和集合元素、可空值和封闭分支。用 `encode_schema` 将快照写成逻辑值，再用任一自描述格式保存；`decode_schema` 检查版本和节点引用后重建快照。节点下标仅在该文档中有效。Codec 可提供静态 `data_schema schema()` 声明载荷。省略时采用 opaque 节点，验证器报告 `contains_opaque`，其内部仅检查通用结构与预算。[契约接口](../../../include/caors/serialization/data_schema.h)
 
 | 资产或工具输入 | 写出与读回 |
 | --- | --- |
@@ -17,17 +17,24 @@
 
 例如，工具需要保存 80 层的记录树时，可调用 `json::encode(root, {.max_depth = 80})`，读回时也要传入相同或更大的预算。MessagePack 使用同一选项。内存中的 `caors::value` 可独立组装，深度预算在每次格式读写时生效。预算范围见[格式参数](../../../include/caors/serialization/value_format.h)。
 
-普通 JSON 的字符串键映射写作对象，其他键写作键值对数组。身份元素写作 `{"$id":uuid,"$value":payload}`，全局分支用 `$type`，域内分支用 `$case`。二进制使用 Base64。普通配置只接受有限浮点；64 位整数由 CAORS 精确读写，跨仅支持双精度数值的工具时可选自描述格式。自描述 JSON 的整数载荷为十进制字符串。[历史配置用例](../../../tests/serialization/value/data_schema_test.cpp)
+普通 JSON 将映射写作对象。字符串与枚举名称直接用作成员名，GUID 使用标准文本，有符号和无符号整数使用十进制文本。例如整数键映射写作 `{"7":"item"}`。整数键不接受前导加号、多余的前导零、负零和越界值。读取 GUID 和整数键时也接受 `[[7,null]]` 这样的键值对数组。解码后重复的键会导致读取失败。
 
-自描述 MessagePack v1 的根为三项数组 `["caors.value", 1, node]`。GUID 使用类型号 1 的 fixext16，后随 16 个 GUID 字节。非负有符号整数写入 int64；无符号整数用无符号表示，浮点保留 f32/f64，二进制使用 bin。映射使用原生 map。复合节点的数组形式如下，空序列也带模式。[字节样本与往返用例](../../../tests/serialization/messagepack/value_messagepack_test.cpp)
+`schema_set` 将集合写作普通 JSON 或 MessagePack 数组。例如整数集合写作 `[1,3]`，GUID 集合在 JSON 中使用 GUID 文本。写出按逻辑键排序，读入拒绝重复元素。数组的集合语义由契约指定，值全为 null 的映射仍按映射处理。
 
-| 节点 | MessagePack v1 数组 |
+身份元素写作 `{"$id":uuid,"$value":payload}`，全局分支用 `$type`，域内分支用 `$case`。二进制使用 Base64。普通配置只接受有限浮点；64 位整数由 CAORS 精确读写，跨仅支持双精度数值的工具时可选自描述格式。自描述 JSON 的整数载荷为十进制字符串。[历史配置用例](../../../tests/serialization/value/data_schema_test.cpp)
+
+自描述 JSON 和 MessagePack 在逻辑值含集合时写出 `caors.value` v2，其他值写出 v1。JSON 集合节点用 `{"$kind":"set","$value":[]}` 表示空集合，非空时数组中每项均为自描述节点。契约快照 `caors.schema` 单独编号，包含 `["set", element_index]` 节点时写出 v2，其他快照写出 v1。
+
+自描述 MessagePack 的根为三项数组 `["caors.value", version, node]`。GUID 使用类型号 1 的 fixext16，后随 16 个 GUID 字节。非负有符号整数写入 int64；无符号整数用无符号表示，浮点保留 f32/f64，二进制使用 bin。映射使用原生 map。复合节点的数组形式如下，空序列也带模式。[字节样本与往返用例](../../../tests/serialization/messagepack/value_messagepack_test.cpp)
+
+| 节点 | MessagePack 数组 |
 | --- | --- |
 | 记录 | `[0, record_guid, fields]`，匿名记录使用 nil GUID |
 | 位置序列 | `[1, elements]` |
 | 身份序列 | `[2, [[element_guid, value], …]]` |
 | 全局分支 | `[3, tag_guid, value]` |
 | 域内分支 | `[4, domain_guid, case_id, value]` |
+| 集合（v2） | `[5, elements]` |
 
 ## 迁移存档字段和持久化路径
 
@@ -67,7 +74,7 @@ auto mapped = step->migrate_path(override_path);
 没有声明扫描契约的 Codec 返回 unsupported。可用 Record 或委托字段分别承载
 `instance_path` 和 `object_id`。对同一输入调用 `reference_occurrence::locate`，
 从字段、下标和分支恢复拥有型逻辑位置，核对最终 GUID。身份序列保存元素身份，
-映射保存严格键。若 `map_key` 为真，引用是末步的键本身，普通 `read_path` 则读取映射值。
+集合通过 `key_step` 保存元素本身，映射保存严格键。若 `map_key` 为真，引用是末步的键本身，普通 `read_path` 则读取映射值。
 原始扫描文本不能单独作为另一个快照的持久地址。见[引用图测试](../../../tests/serialization/value/reference_graph_test.cpp)。
 
 `record_migration::build` 按显式给出的相邻快照编译线性链。

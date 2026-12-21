@@ -40,6 +40,8 @@ value encode_node(const schema_node& node) {
     return tuple({value::text("sequence").value(), value{s->element},
                   value{s->mode == caors::sequence_mode::identified},
                   s->extent ? value{*s->extent} : value{}});
+  if (auto* s = std::get_if<schema_set>(&node))
+    return tuple({value::text("set").value(), value{s->element}});
   if (auto* m = std::get_if<schema_map>(&node))
     return tuple({value::text("map").value(), value{m->key}, value{m->mapped}});
   if (auto* o = std::get_if<schema_optional>(&node))
@@ -114,6 +116,11 @@ std::optional<schema_node> decode_node(const value& v) {
       return {};
     return s;
   }
+  if (*name == "set" && size == 2) {
+    schema_set set{};
+    if (number(at(1), set.element))
+      return set;
+  }
   if (*name == "map" && size == 3) {
     schema_map m{};
     if (number(at(1), m.key) && number(at(2), m.mapped))
@@ -168,9 +175,14 @@ std::optional<schema_node> decode_node(const value& v) {
 
 result<caors::value> encode_schema(const data_schema& schema) {
   items nodes;
-  for (const auto& node : schema.nodes())
+  unsigned version = 1;
+  for (const auto& node : schema.nodes()) {
+    if (std::holds_alternative<schema_set>(node))
+      version = 2;
     nodes.push_back({{}, encode_node(node)});
-  return tuple({value::text("caors.schema").value(), value{1U}, value{schema.root()}, list(nodes)});
+  }
+  return tuple(
+      {value::text("caors.schema").value(), value{version}, value{schema.root()}, list(nodes)});
 }
 
 result<data_schema, schema_error> decode_schema(const value& document) {
@@ -179,7 +191,7 @@ result<data_schema, schema_error> decode_schema(const value& document) {
     return unexpected{schema_error{errc::invalid_argument}};
   const auto* name = (*header)[0].content.as_string();
   const auto* version = (*header)[1].content.get_if<std::uint64_t>();
-  if (!name || *name != "caors.schema" || !version || *version != 1)
+  if (!name || *name != "caors.schema" || !version || (*version != 1 && *version != 2))
     return unexpected{schema_error{errc::unsupported}};
   const auto* rows = array((*header)[3].content);
   std::size_t root{};
@@ -188,7 +200,7 @@ result<data_schema, schema_error> decode_schema(const value& document) {
   caors::vector<schema_node> nodes;
   for (const auto& row : *rows) {
     auto node = decode_node(row.content);
-    if (!node)
+    if (!node || (*version == 1 && std::holds_alternative<schema_set>(*node)))
       return unexpected{schema_error{errc::invalid_argument, nodes.size()}};
     nodes.push_back(std::move(*node));
   }

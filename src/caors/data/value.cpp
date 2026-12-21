@@ -21,6 +21,14 @@ template <typename Float> bool same_float(Float a, Float b) noexcept {
 template <typename Float> std::size_t float_hash(Float v) noexcept {
   return std::isnan(v) ? 0x7fc00000U : std::hash<Float>{}(v);
 }
+template <class Items, class Projection = std::identity>
+bool normalize_keys(Items& items, Projection key = {}) {
+  if (!std::ranges::all_of(items, &value::is_map_key, key))
+    return false;
+  std::ranges::sort(items, detail::map_key_less, key);
+  return std::ranges::adjacent_find(items, {}, key) == items.end();
+}
+
 void mix(std::size_t& hash, std::size_t part) noexcept {
   hash ^= part + 0x9e3779b9U + (hash << 6) + (hash >> 2);
 }
@@ -65,13 +73,16 @@ result<value> value::sequence(sequence_mode mode, std::span<const sequence_eleme
   return value{publish<value_sequence>(value_sequence{mode, {elements.begin(), elements.end()}})};
 }
 
+result<value> value::set(std::span<const value> elements) {
+  value_set node{{elements.begin(), elements.end()}};
+  if (!normalize_keys(node.elements))
+    return unexpected{error{errc::invalid_argument}};
+  return value{publish<value_set>(std::move(node))};
+}
+
 result<value> value::map(std::span<const map_entry> entries) {
   value_map node{{entries.begin(), entries.end()}};
-  for (const auto& item : node.entries)
-    if (!item.key.is_map_key())
-      return unexpected{error{errc::invalid_argument}};
-  std::ranges::sort(node.entries, detail::map_key_less, &map_entry::key);
-  if (std::ranges::adjacent_find(node.entries, {}, &map_entry::key) != node.entries.end())
+  if (!normalize_keys(node.entries, &map_entry::key))
     return unexpected{error{errc::invalid_argument}};
   return value{publish<value_map>(std::move(node))};
 }
@@ -110,6 +121,8 @@ bool value::operator==(const value& other) const noexcept {
     return as_record() == other.as_record() || *as_record() == *other.as_record();
   case value_kind::sequence:
     return as_sequence() == other.as_sequence() || *as_sequence() == *other.as_sequence();
+  case value_kind::set:
+    return as_set() == other.as_set() || *as_set() == *other.as_set();
   case value_kind::map:
     return as_map() == other.as_map() || *as_map() == *other.as_map();
   case value_kind::tagged:
@@ -161,6 +174,10 @@ std::size_t value::hash() const noexcept {
       mix(seed, caors::guid_hash{}(item.identity));
       mix(seed, item.content.hash());
     }
+    break;
+  case value_kind::set:
+    for (const auto& e : as_set()->elements)
+      mix(seed, e.hash());
     break;
   case value_kind::map:
     for (const auto& item : as_map()->entries) {

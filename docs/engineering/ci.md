@@ -20,7 +20,7 @@
 | [MSVC 包装脚本](../../scripts/msvc.ps1) | 本地调用 | 初始化 Visual Studio 环境，按 preset 配置、构建与测试 |
 | [安装包验证](../../cmake/caors_verify_installed_package.cmake) | 本地或 Linux 工作流调用 | 基础、Execution、Async 协程、共享宿主、静态宿主五类 consumer，原始与迁移前缀 |
 
-统一入口按范围调用平台工作流，平台工作流负责矩阵和验收步骤，[环境 Action](../../.github/actions) 负责准备编译器、SDK 和依赖。单一平台或预设可直接调用对应工作流。
+统一入口按范围调用平台工作流，平台工作流负责矩阵和验收步骤，[caors-ci](https://github.com/synchronized/caors-ci) 负责准备编译器与 SDK，[项目 Action](../../.github/actions/setup-dependencies) 负责依赖缓存。单一平台或预设可直接调用对应工作流。
 
 - 手动默认的 `quick` 运行 Linux Clang 动态、Windows MSVC 动态和 Web 静态 Release。
 - `full` 覆盖 6 组 Linux、4 组 Windows 和 Web。手动运行时还包含两组 Tracy，每周定时运行不含 Tracy。
@@ -63,6 +63,8 @@ gh workflow run compatibility.yml --ref <branch> -f experiment=reuse -f baseline
 核对运行 SHA、镜像版本、编译器和标准库，按 Job 摘要和日志区分环境准备、C++20 探针、配置、构建、运行测试、安装及迁移消费。未能准备环境的组合没有兼容性结论；探针会实际实例化 Meta 所需的 `iota_view` 和 `transform_view`，通过后仍需运行协程等测试。不同平台、标准库和缓存状态的耗时不能直接归因于编译器版本。支持起点见[构建指南](../guides/build.md#环境要求)。
 
 原生 setup Action 先探测本机，`version` 按数字段前缀选择，`minimum-version` 设最低要求。默认禁止安装，显式启用 `install-if-missing` 后才尝试获取缺失工具集。Windows 的 clang-cl 复用先前初始化的 MSVC STL 和 SDK。Linux 优先用系统包，Ubuntu 24.04 缺少 Clang 包时按需使用 [LLVM 官方签名源](https://apt.llvm.org/)。Web 使用 Linux 宿主和指定版本 emsdk。依赖缓存只复用第三方归档和源码，不共享编译结果。
+
+在已初始化的原生工具链和 Ninja 环境中，用 `python -B scripts/test_compiler_checks.py` 验证配置缓存、交叉运行和失败诊断。MSVC 的帧释放和 GCC 的首次恢复检测见[构建指南](../guides/build.md#环境要求)。
 
 本地用 `python -B scripts/test_compatibility.py` 检查矩阵和版本选择，用 `actionlint` 检查工作流。
 

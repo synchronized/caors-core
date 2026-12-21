@@ -33,7 +33,12 @@ struct schema_sequence {
   std::optional<std::size_t> extent{};
   bool operator==(const schema_sequence&) const = default;
 };
-/** @brief 映射分别约束严格键和值。集合的 mapped 指向 null 节点。 */
+/** @brief 集合元素引用合法键标量或枚举节点。 */
+struct schema_set {
+  std::size_t element;
+  bool operator==(const schema_set&) const = default;
+};
+/** @brief 映射分别约束严格键和值。 */
 struct schema_map {
   std::size_t key, mapped;
   bool operator==(const schema_map&) const = default;
@@ -66,8 +71,9 @@ struct schema_opaque {
   bool operator==(const schema_opaque&) const = default;
 };
 /** @brief 逻辑契约节点。value_kind 仅用于标量和二进制。 */
-using schema_node = std::variant<caors::value_kind, schema_record, schema_sequence, schema_map,
-                                 schema_optional, schema_enum, schema_tagged, schema_opaque>;
+using schema_node =
+    std::variant<caors::value_kind, schema_record, schema_sequence, schema_map, schema_optional,
+                 schema_enum, schema_tagged, schema_opaque, schema_set>;
 
 /** @brief 契约或数据诊断。node 为出错的快照节点，path 为从输入根开始的逻辑路径。 */
 struct schema_error {

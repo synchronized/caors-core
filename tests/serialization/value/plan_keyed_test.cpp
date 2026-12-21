@@ -5,7 +5,10 @@
 #include "caors/meta/cap/set.h"
 #include "caors/meta/cap/set/model.h"
 #include "caors/meta/registry_builder.h"
+#include "caors/serialization/json.h"
+#include "caors/serialization/messagepack.h"
 #include "caors/serialization/plan_set.h"
+#include "caors/serialization/writer.h"
 
 #include <array>
 #include <catch2/catch_all.hpp>
@@ -38,6 +41,9 @@ caors::value row(int n) {
 }
 caors::value table(std::initializer_list<caors::map_entry> entries) {
   return caors::value::map({entries.begin(), entries.size()}).value();
+}
+caors::value members(std::initializer_list<caors::value> elements) {
+  return caors::value::set({elements.begin(), elements.size()}).value();
 }
 struct by_group {
   int width = 1;
@@ -106,16 +112,16 @@ TEST_CASE("运行期比较器可采集和恢复，构造资格单独检查", "[s
   auto root = plans.find(native).value();
   container dest(order);
   auto ref = meta::make_any_ref(native, dest);
-  REQUIRE(root.restore_into(ref, table({{caors::value{12}, {}}, {caors::value{21}, {}}})));
+  REQUIRE(root.restore_into(ref, members({caors::value{12}, caors::value{21}})));
   CHECK(dest.contains(18));
-  CHECK_FALSE(root.restore_into(ref, table({{caors::value{11}, {}}, {caors::value{18}, {}}})));
+  CHECK_FALSE(root.restore_into(ref, members({caors::value{11}, caors::value{18}})));
   CHECK(dest.size() == 2);
   plan_set_builder construction{registry};
   REQUIRE(construction.add_root(native, plan_operation::construct).ok());
   CHECK_FALSE(construction.build());
 }
 
-TEST_CASE("哈希映射与集合生成规范键序，集合的值必须为 Null", "[serialization]") {
+TEST_CASE("哈希映射与集合分别保存规范键序，集合每个元素只占一个节点", "[serialization]") {
   using map = std::unordered_map<int, int>;
   using hash_set = std::unordered_set<int>;
   auto registry = meta::registry_builder{}.build().value();
@@ -142,15 +148,32 @@ TEST_CASE("哈希映射与集合生成规范键序，集合的值必须为 Null"
   auto set_plan = plans.find(set_type).value();
   hash_set set{9};
   auto ref = meta::make_any_ref(set_type, set);
-  auto input = table({{caors::value{8}, {}}, {caors::value{2}, {}}});
-  CHECK_FALSE(set_plan.restore_into(ref, input, {.max_nodes = 4}));
-  REQUIRE(set_plan.restore_into(ref, input, {.max_nodes = 5}));
+  auto input = members({caors::value{8}, caors::value{2}});
+  CHECK_FALSE(set_plan.restore_into(ref, input, {.max_nodes = 2}));
+  REQUIRE(set_plan.restore_into(ref, input, {.max_nodes = 3}));
+  CHECK(set_plan.capture(ref, {.max_nodes = 3}).value() == input);
+  CHECK_FALSE(set_plan.capture(ref, {.max_nodes = 2}));
+  auto schema = set_plan.export_schema().value();
+  REQUIRE(std::holds_alternative<schema_set>(schema.nodes()[schema.root()]));
+  value_writer output;
+  REQUIRE(set_plan.write(output.events(), ref.as_const()));
+  CHECK(output.finish().value() == input);
+  CHECK(json::encode(set_plan, set).value() == "[2,8]");
+  CHECK_FALSE(json::restore_into(set_plan, set, R"({"2":null})"));
+  CHECK_FALSE(json::restore_into(set_plan, set, "[[2,null]]"));
+  CHECK_FALSE(json::restore_into(set_plan, set, "[1,1]"));
+  CHECK_FALSE(set_plan.restore_into(ref, table({{caors::value{2}, {}}})));
+  CHECK(set_plan.capture(ref).value() == input);
+  const auto binary = messagepack::encode(set_plan, set).value();
+  REQUIRE(binary.view().front() == std::byte{0x92});
+  set.clear();
+  REQUIRE(messagepack::restore_into(set_plan, set, binary));
   CHECK(set_plan.capture(ref).value() == input);
   CHECK_FALSE(set_plan.restore_into(ref, table({{caors::value{5}, caors::value{0}}})));
-  CHECK_FALSE(set_plan.restore_into(ref, table({{caors::value{5U}, {}}})));
+  CHECK_FALSE(set_plan.restore_into(ref, members({caors::value{5U}})));
   CHECK(set.contains(8));
   auto sorted = plans.find(registry.resolve<std::set<unsigned>>()).value();
-  REQUIRE(sorted.construct(table({{caors::value{9U}, {}}})));
+  REQUIRE(sorted.construct(members({caors::value{9U}})));
   plan_set_builder unsupported{registry};
   REQUIRE(unsupported.add_root<std::set<double>>().ok());
   CHECK_FALSE(unsupported.build());
@@ -182,7 +205,7 @@ TEST_CASE("集合计划使用整份注册绑定，写入操作缺失时拒绝构
   auto view = host.capability<cap::set>().value();
   CHECK_FALSE(view.iterable());
   CHECK(view.begin() == view.end());
-  CHECK(plans.find(type).value().capture(host).value() == table({{caors::value{3}, {}}}));
+  CHECK(plans.find(type).value().capture(host).value() == members({caors::value{3}}));
   plan_set_builder restore{registry};
   REQUIRE(restore.add_root(type, plan_operation::restore_into).ok());
   CHECK_FALSE(restore.build());

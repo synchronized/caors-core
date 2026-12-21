@@ -62,6 +62,16 @@ error append_value(byte_buffer& output, const caors::value& value) {
     return {};
   case caors::value_kind::string:
     return append_string(output, *value.as_string());
+  case caors::value_kind::set: {
+    const auto& elements = value.as_set()->elements;
+    auto status = append_size(output, elements.size(), 0x90U, 0xDCU, 0xDDU);
+    for (const auto& element : elements) {
+      if (status.failed())
+        return status;
+      status = append_value(output, element);
+    }
+    return status;
+  }
   case caors::value_kind::sequence: {
     if (value.as_sequence()->mode != caors::sequence_mode::positional)
       return errc::unsupported;

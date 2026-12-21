@@ -50,6 +50,11 @@ result<reference_location> reference_occurrence::locate(reader_node root) const 
           location.path.emplace_back(identity_step{*identity});
         else
           location.path.emplace_back(index_step{*index});
+      } else if (root.kind() == value_kind::set) {
+        auto element = child->materialize();
+        if (!element)
+          return unexpected{element.error()};
+        location.path.emplace_back(key_step{std::move(*element)});
       } else if (root.kind() == value_kind::map) {
         if (++i == path.size())
           return invalid;

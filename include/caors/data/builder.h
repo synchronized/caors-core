@@ -61,6 +61,21 @@ private:
   caors::vector<map_entry> entries_;
 };
 
+/** @brief 用临时资源编辑唯一键集合，发布结果不借用该资源。 */
+class CAORS_API set_builder {
+public:
+  explicit set_builder(memory_resource* scratch = nullptr) : elements_(allocator<value>{scratch}) {}
+  /** @brief 重复或非法的元素插入失败。 */
+  [[nodiscard]] result<void> insert(value element);
+  /** @brief 移除已存在的元素，按严格键类型查找。 */
+  [[nodiscard]] result<void> erase(const value& element);
+  /** @brief 发布规范排序的集合。 */
+  [[nodiscard]] result<value> build() &&;
+
+private:
+  caors::vector<value> elements_;
+};
+
 /** @brief 在同一借用资源上创建记录、序列和映射编辑器。
  * 资源须活到各编辑器销毁。发布的值独立于工厂和临时资源。
  */
@@ -75,6 +90,8 @@ public:
   [[nodiscard]] sequence_builder sequence(sequence_mode mode) const {
     return sequence_builder{mode, scratch_};
   }
+  /** @brief 创建空集合编辑器。 */
+  [[nodiscard]] set_builder set() const { return set_builder{scratch_}; }
   /** @brief 创建按严格键匹配的空映射编辑器。 */
   [[nodiscard]] map_builder map() const { return map_builder{scratch_}; }
 

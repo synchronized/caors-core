@@ -65,13 +65,13 @@ void measure_encoding() {
   for (const int n : {64, 4096}) {
     std::vector<sequence_element> items(n, {{}, value{42}});
     const auto data = value::sequence(sequence_mode::positional, items).value();
-    const auto encoded = serialization::canonical_v1::encode(data).value();
+    const auto encoded = serialization::canonical::encode(data).value();
     const auto bytes = encoded.view();
     const auto expected = sha256(bytes).value();
     std::cout << "elements=" << n << " bytes=" << bytes.size() << '\n';
     const int repeats = n == 64 ? 2000 : 100;
     measure("value.encode", repeats, [&] {
-      require(serialization::canonical_v1::encode(data).value().view().size() == bytes.size());
+      require(serialization::canonical::encode(data).value().view().size() == bytes.size());
     });
     measure("hash.once", repeats, [&] { require(sha256(bytes).value() == expected); });
     measure("hash.chunked", repeats, [&] {

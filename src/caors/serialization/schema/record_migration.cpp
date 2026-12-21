@@ -152,6 +152,8 @@ result<void, migration_error> compile(migration_step& s) {
       if (seq->mode != d.mode || seq->extent != d.extent)
         return issue(errc::invalid_type, rev.type);
       link(seq->element, d.element);
+    } else if (auto* set = std::get_if<schema_set>(&left)) {
+      link(set->element, std::get<schema_set>(right).element);
     } else if (auto* m = std::get_if<schema_map>(&left)) {
       const auto& d = std::get<schema_map>(right);
       link(m->key, d.key);
@@ -200,6 +202,10 @@ std::optional<std::size_t> descend(const data_schema& s, std::size_t i, const va
     } else if (auto* p = std::get_if<caors::index_step>(&step);
                p && (!seq->extent || p->index < *seq->extent))
       return seq->element;
+  } else if (auto* set = std::get_if<schema_set>(&n)) {
+    if (auto* p = std::get_if<caors::key_step>(&step);
+        p && s.sub_schema(set->element).value().validate(p->key))
+      return set->element;
   } else if (auto* m = std::get_if<schema_map>(&n)) {
     if (auto* p = std::get_if<caors::key_step>(&step);
         p && s.sub_schema(m->key).value().validate(p->key))

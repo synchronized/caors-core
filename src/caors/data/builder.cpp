@@ -90,6 +90,33 @@ result<value> sequence_builder::build() && {
   return published;
 }
 
+result<void> set_builder::insert(value element) {
+  if (!element.is_map_key())
+    return invalid();
+  auto pos = std::ranges::lower_bound(elements_, element, detail::map_key_less);
+  if (pos != elements_.end() && *pos == element)
+    return invalid();
+  elements_.insert(pos, std::move(element));
+  return {};
+}
+
+result<void> set_builder::erase(const value& element) {
+  if (!element.is_map_key())
+    return invalid();
+  auto pos = std::ranges::lower_bound(elements_, element, detail::map_key_less);
+  if (pos == elements_.end() || *pos != element)
+    return invalid();
+  elements_.erase(pos);
+  return {};
+}
+
+result<value> set_builder::build() && {
+  auto published = value::set(elements_);
+  if (published)
+    elements_.clear();
+  return published;
+}
+
 result<void> map_builder::insert(value key, value content) {
   if (!key.is_map_key())
     return invalid();

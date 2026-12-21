@@ -24,6 +24,26 @@ static codec::reference_fields references() {
 
 返回空列表 `return {};` 表示整个载荷无对象引用，扫描仍检查输入契约和预算。标准路径、时长和系统时间点 Codec 都使用这项声明。省略 `references()` 的 Codec 在被扫描时返回 `unsupported`，调用方可据此识别依赖清单无法生成的存档。
 
+## 强类型 ID 的成员 Codec
+
+当包装类型的全部持久状态由一个可写成员表示时，可以用 `codec::member` 显式选中它。宿主需要能默认构造，成员类型支持 `caors::guid` 和最多 64 位的非布尔整数。普通结构体不会自动拆解。
+
+```cpp
+struct asset_id {
+  caors::guid value;
+  auto operator<=>(const asset_id&) const = default;
+};
+
+caors::meta::registry_builder types;
+auto status = types.extend<asset_id>()
+                  .capability(caors::serialization::cap::codec::member<&asset_id::value>())
+                  .commit();
+```
+
+该绑定同时提供 Schema、写入、构造和原位恢复。构造先执行 `T{}` 再写入成员。原位恢复只写指定成员，类型不符或整数越界时保留原值。需要检查业务约束或调用专用构造函数时使用自定义 Codec。
+
+映射键使用相同的逻辑表示，见[映射与集合](plan.md)和[强类型键往返用例](../../../tests/serialization/value/plan_guid_test.cpp)。
+
 ## Plan 中的自定义 Codec
 
 为类型登记 `serialization::cap::codec::of<T, Codec>()` 生成的能力绑定后，Plan 通过 Codec 的静态函数处理该类型。

@@ -30,6 +30,14 @@ error write_logical_value(writer& out, const caors::value& v) {
     }
     return out.end_sequence();
   }
+  if (auto* set = v.as_set()) {
+    if (auto e = out.begin_set(set->elements.size()); e.failed())
+      return e;
+    for (const auto& item : set->elements)
+      if (auto e = write_logical_value(out, item); e.failed())
+        return e;
+    return out.end_set();
+  }
   if (auto* m = v.as_map()) {
     if (auto e = out.begin_map(m->entries.size()); e.failed())
       return e;

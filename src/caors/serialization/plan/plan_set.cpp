@@ -7,6 +7,7 @@
 #include "caors/containers/small_vector.h"
 
 #include "../../base/utf8.h"
+#include "../detail/map_key.h"
 #include "../io/write_value.h"
 #include "caors/data/builder.h"
 #include "caors/meta/cap/associative/contract.h"
@@ -135,6 +136,10 @@ std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
 }
 
 bool key_strategy(const detail::plan_node& key) {
+  if (key.codec) {
+    const auto* schema = key.codec.schema();
+    return schema && detail::is_map_key_schema(schema->nodes()[schema->root()]);
+  }
   return key.enumeration || (key.is_scalar() && caors::is_map_key_kind(key.scalar_kind));
 }
 
@@ -675,16 +680,23 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
   if (node.keyed) {
     const auto count = node.keyed->size(source.data());
     if (count && depth >= budget.max_depth)
-      return detail::at_entry(plan_error{errc::recursion_limit}, 0, true);
-    if (count > budget.max_container_items || count > budget.max_nodes / 2)
+      return node.mapped_node ? detail::at_entry(plan_error{errc::recursion_limit}, 0, true)
+                              : detail::at_index(plan_error{errc::recursion_limit}, 0);
+    const std::size_t width = node.mapped_node ? 2 : 1;
+    if (count > budget.max_container_items || count > budget.max_nodes / width)
       return failure(std::make_error_code(std::errc::value_too_large));
-    budget.max_nodes -= 2 * count;
+    budget.max_nodes -= width * count;
     caors::vector<caors::map_entry> entries{
         caors::allocator<caors::map_entry>{budget.scratch_resource}};
-    entries.reserve(count);
+    caors::vector<caors::value> elements{caors::allocator<caors::value>{budget.scratch_resource}};
+    if (node.mapped_node)
+      entries.reserve(count);
+    else
+      elements.reserve(count);
     std::optional<plan_error> issue;
     auto entry = [&](const void* k, const void* v) {
-      if (entries.size() == count) {
+      const auto i = entries.size() + elements.size();
+      if (i == count) {
         issue = plan_error{errc::invalid_argument};
         return false;
       }
@@ -694,19 +706,20 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
       };
       auto key = capture(node.key_node, k);
       if (!key) {
-        issue = detail::at_entry(std::move(key).error(), entries.size(), true).reason;
+        issue = node.mapped_node ? detail::at_entry(std::move(key).error(), i, true).reason
+                                 : detail::at_index(std::move(key).error(), i).reason;
         return false;
       }
-      caors::value mapped;
       if (node.mapped_node) {
         auto value = capture(*node.mapped_node, v);
         if (!value) {
           issue = detail::at_entry(std::move(value).error(), entries.size(), false).reason;
           return false;
         }
-        mapped = std::move(*value);
+        entries.push_back({std::move(*key), std::move(*value)});
+      } else {
+        elements.push_back(std::move(*key));
       }
-      entries.push_back({std::move(*key), std::move(mapped)});
       return true;
     };
     const bool visited =
@@ -715,12 +728,12 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
         });
     if (issue)
       return unexpected{std::move(*issue)};
-    if (!visited || entries.size() != count)
+    if (!visited || entries.size() + elements.size() != count)
       return failure(errc::invalid_argument);
-    auto map = caors::value::map(entries);
-    if (!map)
-      return failure(map.error());
-    return std::move(*map);
+    auto container = node.mapped_node ? caors::value::map(entries) : caors::value::set(elements);
+    if (!container)
+      return failure(container.error());
+    return std::move(*container);
   }
   if (node.sequence) {
     const auto count = node.sequence->ops.size(source.data());

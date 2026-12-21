@@ -24,7 +24,8 @@ enum class wrapper : std::uint8_t {
   positional = 1,
   identified = 2,
   global = 3,
-  scoped = 4
+  scoped = 4,
+  set = 5
 };
 constexpr std::string_view signature = "caors.value";
 error large() { return std::make_error_code(std::errc::value_too_large); }
@@ -46,9 +47,12 @@ public:
       byte(0x93);
       if (auto e = mp::append_string(out_, signature); e.failed())
         return unexpected{e};
+      const auto version = out_.size();
       byte(1);
       if (auto e = node(v, 1); e.failed())
         return unexpected{e};
+      if (has_set_)
+        out_[version] = std::byte{2};
     }
     if (out_.size() > limits_.max_bytes)
       return unexpected{large()};
@@ -67,6 +71,7 @@ private:
     }
     mp::append_big_endian(out_, bits);
   }
+  bool has_set_ = false;
   bool canonical_;
   void byte(std::uint8_t b) { mp::append_byte(out_, b); }
   void guid(caors::guid id) {
@@ -124,6 +129,15 @@ private:
         if (auto e = guided(child, item.content, depth + 1); e.failed())
           return e;
       }
+      return {};
+    }
+    if (auto* set = v.as_set()) {
+      if (auto e = container(false, set->elements.size()); e.failed())
+        return e;
+      const auto child = std::get<schema_set>(shape).element;
+      for (const auto& item : set->elements)
+        if (auto e = guided(child, item, depth + 1); e.failed())
+          return e;
       return {};
     }
     if (auto* m = v.as_map()) {
@@ -226,6 +240,14 @@ private:
         if (auto e = node(item.content, depth + 1); e.failed())
           return e;
       }
+    } else if (auto* set = v.as_set()) {
+      has_set_ = true;
+      wrapped(wrapper::set, 2);
+      if (auto e = container(false, set->elements.size()); e.failed())
+        return e;
+      for (const auto& item : set->elements)
+        if (auto e = node(item, depth + 1); e.failed())
+          return e;
     } else if (auto* m = v.as_map()) {
       if (auto e = container(true, m->entries.size()); e.failed())
         return e;
@@ -283,7 +305,8 @@ public:
     std::uint64_t version{};
     if (!take(header) || header.count != 3 || !take(format) || !take(version))
       return unexpected{failure_};
-    if (format != signature || version != 1)
+    allow_set_ = version == 2;
+    if (format != signature || (!allow_set_ && version != 1))
       return unexpected{value_format_error{errc::unsupported, 0}};
     value out;
     if (!node(1, out))
@@ -335,7 +358,7 @@ private:
 
   bool composite(std::size_t size, value& out, frames& stack) {
     std::uint64_t id{};
-    if (!take(id) || id > static_cast<unsigned>(wrapper::scoped))
+    if (!take(id) || id > static_cast<unsigned>(wrapper::set))
       return false;
     switch (static_cast<wrapper>(id)) {
     case wrapper::record: {
@@ -344,6 +367,13 @@ private:
       if (size != 3 || !take(type) || !take(h) || !count(h.count))
         return false;
       stack.push_back({caors::value_record{type, {}}, &out, h.count});
+      return true;
+    }
+    case wrapper::set: {
+      mp::array_header h;
+      if (!allow_set_ || size != 2 || !take(h) || !count(h.count))
+        return false;
+      stack.push_back({caors::value_set{}, &out, h.count});
       return true;
     }
     case wrapper::positional:
@@ -575,6 +605,16 @@ private:
       }
       return publish(value::sequence(seq->mode, values), out);
     }
+    if (auto* set = std::get_if<schema_set>(shape)) {
+      auto* h = std::get_if<mp::array_header>(&item);
+      if (!h || !count(h->count))
+        return false;
+      caors::vector<caors::value> elements;
+      for (std::size_t i = 0; i < h->count; ++i)
+        if (!guided(set->element, depth + 1, elements.emplace_back()))
+          return path_.index(i);
+      return publish(value::set(elements), out);
+    }
     if (auto* map = std::get_if<schema_map>(shape)) {
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count) || h->count > limits_.max_nodes / 2)
@@ -646,6 +686,8 @@ private:
           return false;
       }
       out = &element.content;
+    } else if (auto* set = std::get_if<caors::value_set>(&parent.data)) {
+      out = &set->elements.emplace_back();
     } else if (auto* map = std::get_if<caors::value_map>(&parent.data)) {
       if (!parent.mapped) {
         out = &map->entries.emplace_back().key;
@@ -712,6 +754,7 @@ private:
         },
         item);
   }
+  bool allow_set_ = true;
   mp::basic_cursor<true> input_;
   std::size_t length_;
   std::span<const schema_node> schema_;
@@ -720,7 +763,7 @@ private:
   value_format_error failure_{errc::invalid_argument, 0};
 };
 } // namespace
-result<shared_byte_buffer> canonical_v1::encode(const value& input, value_format_limits limits) {
+result<shared_byte_buffer> canonical::encode(const value& input, value_format_limits limits) {
   return encoder{limits, true}.run(input);
 }
 result<caors::shared_byte_buffer> messagepack::encode(const value& v, value_format_limits limits) {

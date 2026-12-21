@@ -9,7 +9,7 @@
 
 - CMake 3.23 或更新版本。
 - Ninja（使用 Ninja preset 时需要）。
-- 编译器和配套标准库都须支持项目使用的 C++20 功能。CMake 在配置阶段编译[能力探针](../../cmake/caors_cxx20.cpp)，覆盖 concepts、span、source_location、bit_cast、协程句柄及 Meta 使用的 iota_view 和 transform_view。探针只编译静态库，交叉编译无需运行目标程序。
+- 编译器和配套标准库都须支持项目使用的 C++20 功能。CMake 在配置阶段编译[能力探针](../../cmake/checks/cxx20.cpp)，覆盖 concepts、span、source_location、bit_cast、协程句柄及 Meta 使用的 iota_view 和 transform_view。探针只编译静态库，交叉编译无需运行目标程序。
 
 | 工具链基线 | 标准库 | 链接方式 |
 | --- | --- | --- |
@@ -19,7 +19,16 @@
 | Windows x64，clang-cl 18.1.8 | MSVC 工具集 14.41 配套 STL | 共享、静态 |
 | Web wasm32，Emscripten 5.0.6 | SDK 自带 libc++ | 单线程静态 |
 
-表中版本是本项目验证和维护的起点。其他组合可尝试构建。请同时核对标准库，例如 clang-cl 18.1.8 需搭配表中的 STL，14.44 的 STL 要求 Clang 19 或更新版本。MSVC 19.44.35230 在协程参数移动抛异常时的帧释放测试结果不稳定，使用 cl 时建议选 14.41 工具集。Debian 12 的 GCC 12.2 可通过配置检查，但 CAORS 的协程运行测试失败，使用 GCC 时请选择表中的基线或更新版本。
+表中版本是本项目验证和维护的起点。其他组合可尝试构建。请同时核对标准库，例如 clang-cl 18.1.8 需搭配表中的 STL，14.44 的 STL 要求 Clang 19 或更新版本。
+
+GCC 配置时运行[协程首次恢复探针](../../cmake/checks/coroutine_resume.cpp)。Debian 12 的 GCC 12.2 在条件表达式中使用 `co_await` 时，首次恢复可能没有进入等待点。出现 `CAORS_COROUTINE_NOT_POSTED` 时配置停止，请使用 GCC 12.4 或更新版本。此检查同样适用于禁用异常的构建。
+
+Windows x64 使用 cl 时建议选择 14.41 工具集。MSVC 19.44.35230 在协程形参移动构造抛异常时可能跳过帧释放。CMake 对 MSVC 运行[帧释放探针](../../cmake/checks/coroutine_frame_cleanup.cpp)，先用全零存储检查正常销毁和异常释放，通过后再检查 `0xFF` 填充。若出现 `CAORS_FRAME_LEAK`，配置会停止。判断依据是实际运行结果，clang-cl 不执行此 MSVC 专项。
+
+- 原生构建及通过 `add_subdirectory` 引入源码时自动检查。消费安装包时不重复检测。
+- 关闭异常时，帧释放检查标为不适用。交叉编译需要配置 `CMAKE_CROSSCOMPILING_EMULATOR` 才能执行适用的运行检查，缺少模拟器时标为未验证。执行失败或输出异常时配置停止，请核对运行环境。
+- 默认使用当前构建配置，多配置生成器使用首个配置，可通过 `CMAKE_TRY_COMPILE_CONFIGURATION` 指定。成功结果缓存在构建目录，探针源码、检查模块、编译器、工具链文件或相关编译选项变化时重新检测。更新系统标准库或 SDK 后建议使用新构建目录。
+- 评估新工具集时还需运行 `caors.async.runtime` 中的跨执行器投递和异常释放用例。
 
 配置提示缺少 C++20 能力时，先核对错误中的编译器路径和版本，以及它实际选用的标准库。仅提高 `CMAKE_CXX_STANDARD` 无法补齐工具链缺失的实现。更换工具链后请用独立构建目录重新配置。
 
@@ -262,9 +271,8 @@ cmake -S <consumer-source> -B <consumer-build> \
 cmake --build <consumer-build>
 ```
 
-`caors::caors` 会传递 C++20、头文件目录和 Static/Shared 所需编译定义。当前安装契约通过五类独立
-consumer 覆盖基础 API 与序列化、Execution、Async 协程、共享宿主及静态宿主，并验证安装前缀移动后的
-重新配置。普通投递只需包含对应执行器头，内置调度后端仅依赖 C++ 标准库和平台线程支持。
+`caors::caors` 会传递 C++20、头文件目录和 Static/Shared 所需编译定义。[安装验证脚本](#安装验证脚本)
+覆盖安装和迁移后的消费。普通投递只需包含对应执行器头，内置调度后端仅依赖 C++ 标准库和平台线程支持。
 
 ### Shared 运行时库
 
@@ -280,7 +288,7 @@ consumer 覆盖基础 API 与序列化、Execution、Async 协程、共享宿主
 
 ### 单独使用 CaorsBuild
 
-[caors-build](https://github.com/synchronized/caors-build/tree/v0.1.0) 独立发布构建工具。其版本独立于运行库。
+[caors-build](https://github.com/synchronized/caors-build/tree/v0.1.1) 独立发布构建工具。其版本独立于运行库。
 可单独配置该工程并执行安装，或从已配置的 CAORS 构建目录运行
 `cmake --install build/windows-msvc-debug --component CaorsBuild --prefix build/tools`。
 用安装前缀配置消费端的 `CMAKE_PREFIX_PATH`，按工具自己的版本范围查找。
@@ -322,9 +330,11 @@ cmake \
   -P cmake/caors_verify_installed_package.cmake
 ```
 
-脚本会重新创建四个显式输出目录，执行 install、两轮独立 consumer configure/build/run，并检查
-迁移后的配置不引用旧前缀。为避免误删，所有输出目录必须是当前仓库 `build/` 下彼此不嵌套的具体
-子目录。consumer 当前覆盖基础库与序列化、Execution、Async 协程、共享宿主及静态宿主。
+脚本会清空四个输出目录。它们必须位于当前仓库的 `build/` 下，彼此及与 producer 目录均不能相同或嵌套。
+脚本先安装并验证原前缀，再将整棵安装树移动到 `CAORS_RELOCATION_PREFIX`，在全新的构建目录重复验证。
+完成后只保留迁移后的安装树。两轮都沿用 producer 的生成器、平台和工具集，检查实际加载的
+`caors` 和 `CaorsBuild` 配置文件来自本轮前缀，并构建和运行[消费测试](../../tests/installed_package/consumer/CMakeLists.txt)。
+测试覆盖组件与数学接口、序列化、稳定类型身份跨进程读写、Execution、Async 协程和宿主链接。
 
 常见问题：
 

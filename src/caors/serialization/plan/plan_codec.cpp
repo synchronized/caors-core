@@ -24,7 +24,8 @@ struct frame {
   frame(kind category, std::size_t declared, caors::memory_resource* r)
       : type(category), count(declared), fields(caors::allocator<caors::record_field>{r}),
         elements(caors::allocator<caors::sequence_element>{r}),
-        entries(caors::allocator<caors::map_entry>{r}) {}
+        members(caors::allocator<caors::value>{r}), entries(caors::allocator<caors::map_entry>{r}) {
+  }
   kind type;
   std::size_t count;
   std::size_t written = 0;
@@ -36,6 +37,7 @@ struct frame {
   caors::value content;
   caors::vector<caors::record_field> fields;
   caors::vector<caors::sequence_element> elements;
+  caors::vector<caors::value> members;
   caors::vector<caors::map_entry> entries;
 
   bool expects_value() const noexcept {
@@ -61,6 +63,9 @@ struct frame {
     case kind::sequence:
       elements.push_back({std::exchange(id, {}), std::move(v)});
       break;
+    case kind::set:
+      members.push_back(std::move(v));
+      break;
     case kind::map:
       entries.push_back({std::move(*key), std::move(v)});
       key.reset();
@@ -77,6 +82,8 @@ struct frame {
       return caors::value::record(id, fields);
     case kind::sequence:
       return caors::value::sequence(mode, elements);
+    case kind::set:
+      return caors::value::set(members);
     case kind::map:
       return caors::value::map(entries);
     default:
@@ -176,6 +183,11 @@ public:
     return {};
   }
   error end_sequence() override { return end(kind::sequence); }
+  error begin_set(std::size_t n) override {
+    begin(kind::set, n);
+    return error_;
+  }
+  error end_set() override { return end(kind::set); }
   error begin_map(std::size_t n) override {
     begin(kind::map, n);
     return error_;

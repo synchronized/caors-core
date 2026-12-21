@@ -64,6 +64,14 @@ struct map_insert {
 struct map_remove {
   value key;
 };
+/** @brief 向集合插入新元素，重复则失败。 */
+struct set_insert {
+  value element;
+};
+/** @brief 删除指定集合元素，缺失则失败。 */
+struct set_remove {
+  value element;
+};
 
 /** @brief 校验当前步骤所见的逻辑值；失配拒绝整批补丁，成功时不产生逆操作。 */
 struct test_value {
@@ -72,7 +80,7 @@ struct test_value {
 
 using patch_action =
     std::variant<replace_value, record_insert, record_remove, sequence_insert, sequence_remove,
-                 sequence_move, map_insert, map_remove, test_value>;
+                 sequence_move, map_insert, map_remove, test_value, set_insert, set_remove>;
 /** @brief 替换与校验的路径指向目标值，其余操作的路径指向容器。 */
 struct patch_operation {
   value_path path;
