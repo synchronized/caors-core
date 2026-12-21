@@ -5,23 +5,13 @@
 
 ## meta::type
 
-meta 类型记录由所属注册表内部保存，普通代码不直接构造或修改。对外查询统一返回
-`meta::type`，它提供以下只读信息：
-
-- `id`
-- `name`
-- `stable_id()`，返回 `caors::stable_type_id`
-- `size`
-- `alignment`
-- `bases()`（已登记的直接基类）
-- `is_object`
+注册表保存类型记录，调用方通过 `meta::type` 只读查询身份、布局、直接基类和成员。
+构造与工厂登记见[构造和工厂](construction.md)。
 
 `meta::type` 是当前类型系统的公共视图。`meta::resolve<T>()` 和 `caors::type_id_of<T>()`
 可以为未显式注册的 C++ 类型返回有效类型视图和运行期 `type_id`。
 `size()` / `alignment()`、默认构造、复制、析构和赋值能力也通过这个视图查询。
-`is_object()` 表示该类型是否是已注册 `meta::object` 或其派生类型；对象生命周期和工厂入口仍由
-`objects` 模块提供。
-`registry.resolve(type_id_of<T>())` 查询该代已发布的记录，未登记时返回空视图。属性、父类、元数据和显式能力绑定均来自该记录。
+持有注册代的 `registry_ref` 可用 `resolve(type_id_of<T>())` 查找已发布的记录，未登记时返回空视图。
 `builder.type<T>("name")` 链式 builder 在 `commit()` 时暂存完整声明，`build()` 成功发布后，
 冻结后的 `type_record` 只供查询。已有 `meta::type` 视图引用稳定注册数据，重复提交同一类型会返回重复错误。
 属性和成员方法也挂在同一份类型数据上，应在同一次注册提交前通过构建器直接登记。
@@ -39,28 +29,45 @@ if (type) {
 }
 ```
 
-属性和成员方法可以直接通过 `meta::type` 查询：
+### 登记和调用成员
 
+将下面的片段放在 `int main()` 中，包含
+`caors/meta/registry_builder.h`、`caors/meta/property.h` 和 `caors/meta/method.h`，链接 `caors::meta`。
+成功时生命值从 100 改为 75，再增加到 80。
+
+<!-- example:meta -->
 ```cpp
 struct actor {
   int health = 100;
   int add_health(int value) { health += value; return health; }
 };
 
+caors::meta::registry_builder builder;
 auto status = builder.type<actor>("game.actor")
     .property<&actor::health>("health")
     .method<&actor::add_health>("add_health")
     .commit();
 if (status.failed())
-  return;
+  return 1;
 
 auto built = builder.build();
 if (!built)
-  return;
+  return 2;
 const auto& registry = built.value();
-caors::meta::type type = registry.resolve<actor>();
-caors::meta::property health = type.find_property("health");
-caors::meta::method add_health = type.find_method("add_health");
+auto type = registry.resolve<actor>();
+auto health = type.find_property("health");
+auto add_health = type.find_method("add_health");
+if (!health || !add_health || !type.find_overloads("add_health").single())
+  return 3;
+
+actor object;
+auto host = caors::meta::make_any_ref(type, object);
+if (!health.try_set<int>(host, 75))
+  return 4;
+int delta = 5;
+auto result = type.invoke("add_health", host, delta);
+const auto* value = result.try_cast<const int>();
+return value && *value == 80 && object.health == 80 ? 0 : 5;
 ```
 
 属性和方法直接接收宿主借用。用同代的宿主类型创建借用，例如 `make_any_ref(registry.resolve<T>(), object)`。
@@ -69,17 +76,7 @@ caors::meta::method add_health = type.find_method("add_health");
 
 属性副本通过 `get_any()` 和 `try_set_any()` 读写。方法以 `argument` 借用实参，返回 `invoke_result`。
 
-```cpp
-int delta = 5;
-actor object;
-auto host = caors::meta::make_any_ref(type, object);
-auto result = type.invoke("add_health", host, delta);
-if (const int* health = result.try_cast<const int>()) {
-  // 读取调用后的生命值。
-}
-```
-
-`find_method()` 返回按登记顺序的首个方法。需要匹配参数或校验唯一性时，使用[完整重载组](README.md) `find_overloads()`。
+`find_method()` 返回按登记顺序的首个方法。需要匹配参数或校验唯一性时，使用[完整重载组](method.md) `find_overloads()`。
 属性和方法的枚举、按名查询及 `invoke()` 默认包含可见的继承成员。只处理当前类型直接登记的成员时使用
 `declared()`。例如，手动遍历基类的代码应使用 `declared().properties()`，避免重复处理继承属性。
 
@@ -122,7 +119,7 @@ if (builder.type<actor>(caors::stable_type_id{*guid}, "game.actor").commit().fai
   return;
 ```
 
-如果类型需要表达 C++ 继承关系，推荐使用 类型化基类 注册：
+如果类型需要表达 C++ 继承关系，推荐使用类型化基类注册：
 
 ```cpp
 if (builder.type<player>("game.player").base<actor>().commit().failed())
@@ -179,20 +176,15 @@ nested 类型。
 `find_overloads(name)` 返回完整的 `meta::overloads`，可用 `single()` 要求唯一，或用 `resolve(args)` 按参数选择。
 直接按名调用时，`type.invoke(name, host, ...)` 和 `module.invoke(name, ...)` 都会在整组中匹配。
 
+如需显式传入参数数组，可在[登记和调用成员](#登记和调用成员)中将 `type.invoke` 所在行替换为以下片段，并包含 `<array>`。
+
 ```cpp
-auto reflected = registry.resolve("game.actor");
-auto field = reflected.find_property("health");
-
-actor instance{};
-field.try_set<float>(caors::meta::make_any_ref(reflected, instance), 75.0F);
-
-auto damage = reflected.find_overloads("damage");
-int amount = 10;
-std::array<caors::meta::argument, 1> args{caors::meta::arg(caors::meta::make_any_ref(registry.resolve<int>(), amount))};
-damage.invoke(caors::meta::make_any_ref(reflected, instance), args);
+std::array<caors::meta::argument, 1> args{
+    caors::meta::arg(caors::meta::make_any_ref(registry.resolve<int>(), delta))};
+auto result = type.find_overloads("add_health").invoke(host, args);
 ```
 
-需要调用 `T&&` 参数时，借用仍然存活的可移动对象：
+若 `reflected` 已登记唯一的 `take(int&&)` 方法，且 `instance` 是该类型的可写对象，借用仍然存活的可移动对象：
 
 ```cpp
 int input = 42;
@@ -208,7 +200,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 `meta::type` 当前提供：
 
 - `valid()`：判断视图是否仍有效。
-- `info()` / `id()` / `name()` / `stable_id()`：查询类型身份。
+- `id()` / `name()` / `stable_id()`：查询类型身份。
 - `properties()` 返回 `property_range`，遍历可见属性。
 - `find_property(name)` 按属性名查询，未命中时返回无效 `meta::property`。冻结注册表要求有效属性名唯一。
   查询使用 Meta 登记的属性名，存档字段名不参与查找。
