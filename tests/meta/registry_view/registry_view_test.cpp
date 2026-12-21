@@ -69,10 +69,14 @@ TEST_CASE("meta - registry registers and finds types", "[meta]") {
 
   const auto test_registry_owner = test_registry_builder.build().value();
   const auto& test_registry = *test_registry_owner;
-  CHECK(test_registry.size() >= 1);
+  CHECK(test_registry.size() == 1);
+  const auto by_type = test_registry.find_type<registry_actor>();
+  REQUIRE(by_type);
+  CHECK_FALSE(test_registry.find_type<view_actor>());
 
   auto by_name = test_registry.find_type("caors.test.meta.registry_actor");
   REQUIRE(by_name);
+  CHECK(by_name.id() == by_type.id());
   CHECK(test_registry.contains(by_name.id()));
   CHECK(by_name.properties().size() == 2);
 

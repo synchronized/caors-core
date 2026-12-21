@@ -13,6 +13,8 @@
 #include <array>
 #include <atomic>
 #include <barrier>
+#include <chrono>
+#include <future>
 #include <latch>
 #include <thread>
 
@@ -52,7 +54,9 @@ TEST_CASE("一个 Lane 占满并发额度后其他 Lane 仍可运行", "[executi
   thread_pool pool{{.worker_count = 2, .queue_capacity = 1}};
   auto lane = pool.create_lane({2, 0, 1, 1});
   REQUIRE(lane);
-  std::latch started{1}, release{1}, independent{1};
+  std::latch started{1}, release{1};
+  std::promise<void> independent;
+  auto ready = independent.get_future();
   std::atomic<int> count{};
   REQUIRE((*lane)->try_post(work_item{[&]() noexcept {
     ++count;
@@ -60,12 +64,18 @@ TEST_CASE("一个 Lane 占满并发额度后其他 Lane 仍可运行", "[executi
     release.wait();
   }}));
   started.wait();
-  REQUIRE((*lane)->try_post(work_item{[&]() noexcept { ++count; }}));
-  REQUIRE(pool.try_post(work_item{[&]() noexcept { independent.count_down(); }}));
-  independent.wait();
-  CHECK(count == 1);
+  const auto queued = (*lane)->try_post(work_item{[&]() noexcept { ++count; }});
+  const auto posted = pool.try_post(work_item{[&]() noexcept { independent.set_value(); }});
+  const auto progressed =
+      posted && ready.wait_for(std::chrono::seconds{3}) == std::future_status::ready;
+  const auto before_release = count.load();
+  // 先放行并回收 worker，避免投递失败时断言中断导致析构永久等待。
   release.count_down();
   REQUIRE(pool.join());
+  REQUIRE(queued);
+  REQUIRE(posted);
+  CHECK(progressed);
+  CHECK(before_release == 1);
   CHECK(count == 2);
 }
 TEST_CASE("两个 worker 同时运行，队列满保留任务，已关闭的池仍执行预留回调", "[pool.capacity]") {
