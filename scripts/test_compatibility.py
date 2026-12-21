@@ -7,6 +7,7 @@ import json
 import re
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 import compatibility
 
@@ -68,6 +69,29 @@ class CompatibilityTests(unittest.TestCase):
         self.assertEqual(seed, [dict(row, mode=mode) for row in reuse for mode in ("seed", "j4")])
         with self.assertRaises(ValueError):
             compatibility.matrix("msvc", "14.44", "reuse")
+
+    def test_experiment_inputs(self):
+        base, head = "a" * 40, "b" * 40
+        for baseline, run in [("", "12"), ("abc", "12"), (head, "12"),
+                              (base, ""), (base, "0"), (base, "12/3")]:
+            with self.subTest(baseline=baseline, run=run), self.assertRaises(ValueError):
+                compatibility.check_experiment("reuse", baseline, head, run)
+
+    @patch("compatibility.subprocess.check_output")
+    @patch("compatibility.subprocess.run")
+    def test_experiment_baseline(self, ancestry, diff):
+        base, head = "a" * 40, "b" * 40
+        ancestry.return_value.returncode = 1
+        with self.assertRaisesRegex(ValueError, "祖先"):
+            compatibility.check_experiment("incremental", base, head, "")
+        diff.assert_not_called()
+        ancestry.return_value.returncode = 0
+        diff.return_value = "CMakePresets.json"
+        with self.assertRaisesRegex(ValueError, "CMakePresets"):
+            compatibility.check_experiment("reuse", base, head, "123")
+        diff.return_value = ""
+        compatibility.check_experiment("reuse", base, head, "123")
+        ancestry.assert_called_with(["git", "merge-base", "--is-ancestor", base, head])
 
     def test_filters(self):
         self.assertEqual(len(compatibility.matrix("clang", "")["include"]), 3)

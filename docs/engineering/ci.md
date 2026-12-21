@@ -18,7 +18,7 @@
 | [Emscripten](../../.github/workflows/emscripten.yml) | 手动或由 CI 调用 | 单组静态 Release：完整库、公共头、Node 协议测试、浏览器与安装迁移 consumer |
 | [Linux Stress](../../.github/workflows/linux-stress.yml) | 手动或由 CI 调用 | Clang Shared ASan 检查卸载、任务、内存及 MessagePack；Clang TSan 检查 Execution、Async、Jobs 和 Diagnostics 的并发契约 |
 | [MSVC 包装脚本](../../scripts/msvc.ps1) | 本地调用 | 初始化 Visual Studio 环境，按 preset 配置、构建与测试 |
-| [安装包验证](../../cmake/caors_verify_installed_package.cmake) | 本地或 Linux 工作流调用 | 基础、Execution、Async 协程、共享宿主、静态宿主五类 consumer，原始与迁移前缀 |
+| [安装包验证](../../cmake/caors_verify_installed_package.cmake) | 本地、Linux 和 Windows 工作流调用 | 在原前缀和迁移后的前缀分别运行[消费测试](../guides/build.md#安装验证脚本) |
 
 统一入口按范围调用平台工作流，平台工作流负责矩阵和验收步骤，[caors-ci](https://github.com/synchronized/caors-ci) 负责准备编译器与 SDK，[项目 Action](../../.github/actions/setup-dependencies) 负责依赖缓存。单一平台或预设可直接调用对应工作流。
 
@@ -48,16 +48,16 @@ gh workflow run compatibility.yml --ref <branch> -f compiler=msvc -f version=14.
 
 `transfer` 用相同的 Windows 缓存配置，每个作业只构建一次。首次成功后用 `gh run rerun <运行ID>` 在新 Runner 上复测同一提交。缓存键包含编译器、版本和 SHA，先核实首次未命中且成功保存，再比较恢复时间、编译命中率和整个作业耗时。该实验不衡量不同提交间的增量收益，常规矩阵不启用编译缓存。
 
-跨提交实验使用 Windows MSVC 14.41 和 clang-cl 20.1.8，静态 Release，编译并行度 4。选择已审查、包含相同环境 Action 和兼容性脚本入口的祖先提交。两次运行必须使用同一分支、同一目标 SHA 和同一基线完整 SHA。
+跨提交实验使用 Windows MSVC 14.41 和 clang-cl 20.1.8，静态 Release，编译并行度 4。选择已审查、包含相同环境 Action 和兼容性脚本入口的祖先提交。计划阶段检查祖先关系，并要求两端的 CMakePresets.json、依赖准备 Action、自举脚本和依赖清单相同。两次运行必须使用同一分支、同一目标 SHA 和同一基线完整 SHA。
 
 ```sh
 gh workflow run compatibility.yml --ref <branch> -f experiment=incremental -f baseline=<基线完整SHA>
-# 等待 seed 测试通过且缓存成功保存后执行
-gh workflow run compatibility.yml --ref <branch> -f experiment=reuse -f baseline=<基线完整SHA>
+# 等待 seed 测试通过且缓存成功保存，从运行地址或摘要取得数字 ID
+gh workflow run compatibility.yml --ref <branch> -f experiment=reuse -f baseline=<基线完整SHA> -f seed_run=<预热运行ID>
 ```
 
 - `incremental` 的 `seed` 作业检出基线，使用空 sccache 构建并测试。工作流显示的 SHA 属于目标提交，实际构建的基线 SHA 见作业摘要。`j4` 作业直接构建目标提交，不启用编译缓存。
-- `reuse` 在新 Runner 上构建目标提交，精确恢复对应编译器和提交对的缓存，找不到缓存时失败。只读使用缓存，不回写基线。
+- `reuse` 在新 Runner 上构建目标提交，按预热运行 ID、工具集、编译器版本和提交对精确恢复缓存，找不到缓存时失败。只读使用缓存，不回写基线。独立采样时重新发起 incremental，重跑同一运行会复用运行 ID。
 - 比较同一目标的 `j4` 与 `reuse`，分别记录编译时间、作业总耗时和命中数。单独记录 `seed` 的成本，不能将不同源码的构建耗时直接视为增量收益。各组均执行测试，不验证安装。
 
 核对运行 SHA、镜像版本、编译器和标准库，按 Job 摘要和日志区分环境准备、C++20 探针、配置、构建、运行测试、安装及迁移消费。未能准备环境的组合没有兼容性结论；探针会实际实例化 Meta 所需的 `iota_view` 和 `transform_view`，通过后仍需运行协程等测试。不同平台、标准库和缓存状态的耗时不能直接归因于编译器版本。支持起点见[构建指南](../guides/build.md#环境要求)。

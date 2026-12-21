@@ -15,6 +15,10 @@ on:
         description: incremental 和 reuse 必填，指定已知可信的祖先提交完整 SHA
         type: string
         default: ''
+      seed_run:
+        description: reuse 必填，指定 incremental 运行的数字 ID
+        type: string
+        default: ''
       compiler:
         description: 编译器系列
         type: choice
@@ -44,17 +48,16 @@ jobs:
           fetch-depth: ${{ (inputs.experiment == 'incremental' || inputs.experiment == 'reuse') && '0' || '1' }}
       - id: plan
         env:
+          SEED_RUN: ${{ inputs.seed_run }}
           BASELINE: ${{ inputs.baseline }}
           EXPERIMENT: ${{ inputs.experiment }}
           COMPILER: ${{ inputs.compiler }}
           VERSION: ${{ inputs.version }}
         run: |
+          matrix=$(python3 scripts/compatibility.py matrix)
           if [[ "$EXPERIMENT" == incremental || "$EXPERIMENT" == reuse ]]; then
-            [[ "$BASELINE" =~ ^[0-9a-f]{40}$ && "$BASELINE" != "$GITHUB_SHA" ]]
-            git merge-base --is-ancestor "$BASELINE" "$GITHUB_SHA"
             git diff --stat "$BASELINE" "$GITHUB_SHA" -- include src tests
           fi
-          matrix=$(python3 scripts/compatibility.py matrix)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   check:
@@ -68,7 +71,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       SOURCE_SHA: ${{ matrix.mode == 'seed' && inputs.baseline || github.sha }}
-      CACHE_KEY: incremental-v1-${{ matrix.compiler }}-${{ matrix.version }}-${{ inputs.baseline }}-${{ github.sha }}
+      CACHE_KEY: incremental-v2-${{ inputs.experiment == 'reuse' && inputs.seed_run || github.run_id }}-${{ matrix.toolset }}-${{ matrix.compiler }}-${{ matrix.version }}-${{ inputs.baseline }}-${{ github.sha }}
       PRESET: ${{ matrix.preset }}
       CMAKE_BUILD_PARALLEL_LEVEL: ${{ (matrix.mode == 'j4' || matrix.mode == 'seed' || matrix.mode == 'cache') && '4' || '2' }}
     steps:
@@ -120,7 +123,10 @@ jobs:
         run: |
           Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors
           Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
-          Write-Output "并行度 $env:CMAKE_BUILD_PARALLEL_LEVEL"
+          "镜像 $env:ImageVersion · 并行度 $env:CMAKE_BUILD_PARALLEL_LEVEL" >> $env:GITHUB_STEP_SUMMARY
+          if ($env:CACHE_KEY -and '${{ matrix.mode }}' -eq 'seed') {
+            "复用本轮缓存请指定 seed_run=$env:GITHUB_RUN_ID" >> $env:GITHUB_STEP_SUMMARY
+          }
       - name: 准备独立的空 sccache
         if: matrix.mode == 'cache' || matrix.mode == 'seed'
         shell: pwsh
@@ -182,8 +188,10 @@ jobs:
         if: matrix.mode == 'seed' || inputs.experiment == 'transfer' || inputs.experiment == 'reuse'
         shell: pwsh
         run: |
-          & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
+          $stats = & $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $stats
+          $stats | Where-Object { $_ -match '^Cache (hits|misses)\s+\d+' } >> $env:GITHUB_STEP_SUMMARY
           & $env:CMAKE_CXX_COMPILER_LAUNCHER --stop-server
       - name: 测试
         id: test

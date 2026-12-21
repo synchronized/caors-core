@@ -25,6 +25,23 @@ SHARED = {"msvc": ("14.38", "14.41"), "clang-cl": ("18.1.8", "20.1.8"),
           "gcc": ("12.4", "14"), "clang": ("18", "19")}
 
 
+def check_experiment(experiment, baseline, target, seed_run):
+    if experiment not in ("incremental", "reuse"):
+        return
+    if not re.fullmatch("[0-9a-f]{40}", baseline) or baseline == target:
+        raise ValueError("baseline 须为不同于目标提交的完整小写 SHA")
+    if experiment == "reuse" and not re.fullmatch("[1-9][0-9]*", seed_run):
+        raise ValueError("reuse 须指定预热工作流的 seed_run 数字 ID")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", baseline, target]).returncode:
+        raise ValueError("基线必须是目标的祖先提交")
+    changed = subprocess.check_output(
+        ["git", "diff", "--name-only", baseline, target, "--", "CMakePresets.json",
+         ".github/actions/setup-dependencies", "cmake/CaorsBuild.cmake",
+         "cmake/caors_dependency_catalog.cmake"], text=True)
+    if changed:
+        raise ValueError("基线与目标的预设或依赖输入不同，无法对照：\n" + changed)
+
+
 def matrix(compiler, version, experiment="static"):
     if experiment not in ("static", "shared", "performance", "transfer", "incremental", "reuse"):
         raise ValueError("未知实验类型")
@@ -149,7 +166,9 @@ def execute(stage, preset):
 if __name__ == "__main__":
     stage = sys.argv[1]
     if stage == "matrix":
-        print(json.dumps(matrix(os.environ["COMPILER"], os.environ["VERSION"], os.environ["EXPERIMENT"])))
+        check_experiment(os.environ["EXPERIMENT"], os.getenv("BASELINE", ""),
+                         os.getenv("GITHUB_SHA", "HEAD"), os.getenv("SEED_RUN", ""))
+        print(json.dumps(matrix(os.environ["COMPILER"], os.getenv("VERSION", ""), os.environ["EXPERIMENT"])))
     else:
         start = time.monotonic()
         result = "失败"
