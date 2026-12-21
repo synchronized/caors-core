@@ -271,9 +271,8 @@ cmake -S <consumer-source> -B <consumer-build> \
 cmake --build <consumer-build>
 ```
 
-`caors::caors` 会传递 C++20、头文件目录和 Static/Shared 所需编译定义。当前安装契约通过五类独立
-consumer 覆盖基础 API 与序列化、Execution、Async 协程、共享宿主及静态宿主，并验证安装前缀移动后的
-重新配置。普通投递只需包含对应执行器头，内置调度后端仅依赖 C++ 标准库和平台线程支持。
+`caors::caors` 会传递 C++20、头文件目录和 Static/Shared 所需编译定义。[安装验证脚本](#安装验证脚本)
+覆盖安装和迁移后的消费。普通投递只需包含对应执行器头，内置调度后端仅依赖 C++ 标准库和平台线程支持。
 
 ### Shared 运行时库
 
@@ -331,9 +330,11 @@ cmake \
   -P cmake/caors_verify_installed_package.cmake
 ```
 
-脚本会重新创建四个显式输出目录，执行 install、两轮独立 consumer configure/build/run，并检查
-迁移后的配置不引用旧前缀。为避免误删，所有输出目录必须是当前仓库 `build/` 下彼此不嵌套的具体
-子目录。consumer 当前覆盖基础库与序列化、Execution、Async 协程、共享宿主及静态宿主。
+脚本会清空四个输出目录。它们必须位于当前仓库的 `build/` 下，彼此及与 producer 目录均不能相同或嵌套。
+脚本先安装并验证原前缀，再将整棵安装树移动到 `CAORS_RELOCATION_PREFIX`，在全新的构建目录重复验证。
+完成后只保留迁移后的安装树。两轮都沿用 producer 的生成器、平台和工具集，检查实际加载的
+`caors` 和 `CaorsBuild` 配置文件来自本轮前缀，并构建和运行[消费测试](../../tests/installed_package/consumer/CMakeLists.txt)。
+测试覆盖组件与数学接口、序列化、稳定类型身份跨进程读写、Execution、Async 协程和宿主链接。
 
 常见问题：
 
