@@ -45,6 +45,9 @@ endif()
 if(NOT CAORS_USE_LOG_SEVERITY MATCHES "^[0-9]+$")
   message(FATAL_ERROR "CAORS_USE_LOG_SEVERITY 必须为非负整数")
 endif()
+if(PROJECT_IS_TOP_LEVEL)
+  set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+endif()
 include(CTest)
 
 if(CAORS_ENABLE_ASAN AND

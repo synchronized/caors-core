@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.23)
 project(build_consumer LANGUAGES NONE)
 
-find_package(CaorsBuild 0.1...<0.2 CONFIG REQUIRED)
+find_package(CaorsBuild 0.2...<0.3 CONFIG REQUIRED)
 get_property(loaded_version GLOBAL PROPERTY CAORS_BUILD_VERSION)
 if(NOT "${loaded_version}" STREQUAL "${EXPECTED_BUILD_VERSION}" OR
    NOT "${CaorsBuild_VERSION}" STREQUAL "${EXPECTED_BUILD_VERSION}")
@@ -19,3 +19,17 @@ caors_detect_platform(PREFIX info)
 if(NOT info_SYSTEM STREQUAL CMAKE_SYSTEM_NAME)
   message(FATAL_ERROR "安装后的目标平台不匹配")
 endif()
+
+# 验证独立工具包无需启用编译器即可提供目录和分类接口。
+add_custom_target(probe)
+caors_set_target_folder(probe Tools)
+caors_check_target_folders(TARGETS probe MODE ERROR)
+enable_testing()
+add_test(NAME probe COMMAND "${CMAKE_COMMAND}" -E true)
+caors_configure_test(probe PROJECT caors MODULES cmake TYPE consumer)
+get_property(labels TEST probe PROPERTY LABELS)
+foreach(label IN ITEMS cmake consumer project.caors module.cmake type.consumer)
+  if(NOT label IN_LIST labels)
+    message(FATAL_ERROR "独立工具包缺少测试标签 ${label}")
+  endif()
+endforeach()

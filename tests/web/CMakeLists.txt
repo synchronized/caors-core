@@ -53,23 +53,30 @@ add_executable(caors_web_protocol_test
   ../memory/virtual_arena/virtual_arena_test.cpp
   ../platform/system/virtual_memory_test.cpp
   platform_test.cpp)
+caors_set_target_folder(caors_web_protocol_test Tests/Web)
 target_link_libraries(caors_web_protocol_test PRIVATE caors::caors Catch2::Catch2WithMain)
 caors_target_compile_warnings(caors_web_protocol_test)
 add_test(NAME caors.web.protocol COMMAND caors_web_protocol_test)
+caors_configure_test(caors.web.protocol PROJECT caors MODULES web TYPE integration RISKS lifetime)
 set_tests_properties(caors.web.protocol PROPERTIES TIMEOUT 90)
 
 # 独立进程注入标准库分配失败，避免影响协议用例和 Catch2。
 add_executable(caors_web_float_allocation_test float_allocation_test.cpp)
+caors_set_target_folder(caors_web_float_allocation_test Tests/Web)
 target_link_libraries(caors_web_float_allocation_test PRIVATE caors::caors)
 add_test(NAME caors.web.float_allocation COMMAND caors_web_float_allocation_test)
+caors_configure_test(caors.web.float_allocation PROJECT caors MODULES web TYPE contract RISKS allocation)
 
 # 仅在该静态宿主链接时拦截原生分配，生产 Runtime 不提供故障注入接口。
 add_executable(caors_web_heap_allocation_test heap_allocation_test.cpp)
+caors_set_target_folder(caors_web_heap_allocation_test Tests/Web)
 target_link_libraries(caors_web_heap_allocation_test PRIVATE caors::memory caors::identity)
 target_link_options(caors_web_heap_allocation_test PRIVATE "-Wl,--wrap=posix_memalign")
 add_test(NAME caors.web.heap_allocation COMMAND caors_web_heap_allocation_test)
+caors_configure_test(caors.web.heap_allocation PROJECT caors MODULES web memory TYPE contract RISKS allocation)
 
 add_executable(caors_web_browser_smoke browser_smoke.cpp)
+caors_set_target_folder(caors_web_browser_smoke Tests/Web)
 target_link_libraries(caors_web_browser_smoke PRIVATE caors::caors)
 caors_target_compile_warnings(caors_web_browser_smoke)
 target_link_options(caors_web_browser_smoke PRIVATE

@@ -4,6 +4,7 @@
 set(TARGET_NAME caors)
 
 add_library(${TARGET_NAME} ${CAORS_EFFECTIVE_LIBRARY_TYPE})
+caors_set_target_folder(${TARGET_NAME} Runtime)
 add_library(${TARGET_NAME}::${TARGET_NAME} ALIAS ${TARGET_NAME})
 
 include(GNUInstallDirs)
@@ -41,6 +42,7 @@ target_sources(
 )
 
 add_library(caors_compile_settings INTERFACE)
+caors_set_target_folder(caors_compile_settings Components)
 target_compile_features(caors_compile_settings INTERFACE cxx_std_20)
 target_compile_options(
   caors_compile_settings
@@ -83,6 +85,7 @@ target_link_libraries(${TARGET_NAME} PUBLIC
 
 # 各基础入口共享同一份二进制。LINK_ONLY 保留平台链接依赖，隔离聚合入口的数学编译要求。
 add_library(caors_base INTERFACE)
+caors_set_target_folder(caors_base Components)
 target_link_libraries(caors_base INTERFACE
   "$<BUILD_INTERFACE:caors_compile_settings;$<LINK_ONLY:caors>>"
   "$<INSTALL_INTERFACE:caors_runtime::caors>"
@@ -93,6 +96,7 @@ install(TARGETS caors_base EXPORT caorsFoundationTargets)
 
 function(caors_add_component component export_set)
   add_library(caors_${component} INTERFACE)
+  caors_set_target_folder(caors_${component} Components)
   add_library(caors::${component} ALIAS caors_${component})
   set_target_properties(caors_${component} PROPERTIES EXPORT_NAME ${component})
   target_link_libraries(caors_${component} INTERFACE ${ARGN})
@@ -137,7 +141,6 @@ if(NOT EMSCRIPTEN)
 endif()
 
 set_target_properties(${TARGET_NAME} PROPERTIES
-  FOLDER "Core"
   VERSION "${PROJECT_VERSION}"
   SOVERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
   CXX_VISIBILITY_PRESET hidden

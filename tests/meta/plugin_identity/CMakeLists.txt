@@ -13,7 +13,9 @@ set(
 )
 
 add_library(caors_meta_identity_plugin_a SHARED plugin_a.cpp private_types.cpp ${PLUGIN_SUPPORT_HEADERS})
+caors_set_target_folder(caors_meta_identity_plugin_a Tests/Meta)
 add_library(caors_meta_identity_plugin_b SHARED plugin_b.cpp private_types.cpp ${PLUGIN_SUPPORT_HEADERS})
+caors_set_target_folder(caors_meta_identity_plugin_b Tests/Meta)
 
 foreach(PLUGIN_TARGET IN ITEMS caors_meta_identity_plugin_a caors_meta_identity_plugin_b)
   target_compile_features(${PLUGIN_TARGET} PRIVATE cxx_std_20)
@@ -31,17 +33,16 @@ foreach(PLUGIN_TARGET IN ITEMS caors_meta_identity_plugin_a caors_meta_identity_
     target_compile_options(${PLUGIN_TARGET} PRIVATE
       $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-fno-gnu-unique>)
   endif()
-  set_target_properties(${PLUGIN_TARGET} PROPERTIES FOLDER "Tests/Plugins")
 endforeach()
 
 add_executable(caors_meta_plugin_identity_test plugin_identity_test.cpp ${PLUGIN_SUPPORT_HEADERS})
+caors_set_target_folder(caors_meta_plugin_identity_test Tests/Meta)
 target_compile_features(caors_meta_plugin_identity_test PRIVATE cxx_std_20)
 caors_target_compile_warnings(caors_meta_plugin_identity_test)
 target_include_directories(caors_meta_plugin_identity_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(caors_meta_plugin_identity_test PRIVATE caors::caors ${CMAKE_DL_LIBS})
 add_dependencies(caors_meta_plugin_identity_test caors_meta_identity_plugin_a
                  caors_meta_identity_plugin_b)
-set_target_properties(caors_meta_plugin_identity_test PROPERTIES FOLDER "Tests")
 
 caors_sync_test_runtime(caors_meta_plugin_identity_test)
 
@@ -51,6 +52,7 @@ add_test(
     caors_meta_plugin_identity_test $<TARGET_FILE:caors_meta_identity_plugin_a>
     $<TARGET_FILE:caors_meta_identity_plugin_b>
 )
+caors_configure_test(caors.meta.plugin_identity PROJECT caors MODULES meta identity TYPE integration RISKS abi lifetime concurrency)
 
 add_test(
   NAME caors.meta.plugin_identity_reverse
@@ -58,3 +60,4 @@ add_test(
     caors_meta_plugin_identity_test $<TARGET_FILE:caors_meta_identity_plugin_a>
     $<TARGET_FILE:caors_meta_identity_plugin_b> --reverse
 )
+caors_configure_test(caors.meta.plugin_identity_reverse PROJECT caors MODULES meta identity TYPE integration RISKS abi lifetime concurrency)
