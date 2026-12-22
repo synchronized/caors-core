@@ -5,6 +5,7 @@ cmake_minimum_required(VERSION 3.23)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   project(caors_profiling_check LANGUAGES CXX)
   enable_testing()
+  include("${CMAKE_CURRENT_LIST_DIR}/../caors_test_support.cmake")
   if(BASE_FIRST)
     find_package(caors REQUIRED CONFIG COMPONENTS base)
   endif()
@@ -15,26 +16,29 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 add_executable(caors_profile_probe probe.cpp)
+caors_set_target_folder(caors_profile_probe Tests/Profiling)
 target_link_libraries(caors_profile_probe PRIVATE caors::profiling)
 add_test(NAME profiling.probe COMMAND caors_profile_probe)
-set_property(TEST profiling.probe APPEND PROPERTY LABELS profiling contract)
+caors_configure_test(profiling.probe PROJECT caors MODULES profiling TYPE contract)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   find_package(caors REQUIRED CONFIG COMPONENTS jobs platform)
 endif()
 add_executable(caors_profile_host host.cpp)
+caors_set_target_folder(caors_profile_host Tests/Profiling)
 target_link_libraries(caors_profile_host PRIVATE caors::jobs caors::platform caors::profiling)
 if(EMSCRIPTEN)
   add_test(NAME profiling.host COMMAND caors_profile_host)
-  set_property(TEST profiling.host APPEND PROPERTY LABELS profiling integration)
+  caors_configure_test(profiling.host PROJECT caors MODULES profiling TYPE integration)
 else()
   # 可卸载模块不向 Client 留下源码位置，区间由常驻宿主维护。
   add_library(caors_profile_plugin MODULE plugin.cpp)
+  caors_set_target_folder(caors_profile_plugin Tests/Profiling)
   set_target_properties(caors_profile_plugin PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON
     CXX_VISIBILITY_PRESET default)
   add_dependencies(caors_profile_host caors_profile_plugin)
   add_test(NAME profiling.host COMMAND caors_profile_host test "$<TARGET_FILE:caors_profile_plugin>")
-  set_property(TEST profiling.host APPEND PROPERTY LABELS profiling integration)
+  caors_configure_test(profiling.host PROJECT caors MODULES profiling TYPE integration)
 endif()
 
 # 探针和插件不链接 Runtime，在仓库内单独启用相同的检测参数。
@@ -47,9 +51,10 @@ endif()
 
 # 普通消费目标只需要最终链接依赖，不应继承埋点宏。
 add_executable(caors_profile_runtime runtime.cpp)
+caors_set_target_folder(caors_profile_runtime Tests/Profiling)
 target_link_libraries(caors_profile_runtime PRIVATE caors::jobs)
 add_test(NAME profiling.runtime COMMAND caors_profile_runtime)
-set_property(TEST profiling.runtime APPEND PROPERTY LABELS profiling integration)
+caors_configure_test(profiling.runtime PROJECT caors MODULES profiling TYPE integration)
 
 # 用测试进程的搜索路径部署动态依赖，避免并行生成时复制同一 DLL。
 if(WIN32)

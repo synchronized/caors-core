@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
+include("${CMAKE_CURRENT_LIST_DIR}/caors_test_support.cmake")
+
 # 只更新 DLL 实现时导入库可能不变，宿主不会重新链接。每次构建插件宿主都核对本地副本。
 function(caors_sync_test_runtime host)
   if(WIN32 AND CAORS_BUILD_SHARED)
@@ -10,6 +12,7 @@ function(caors_sync_test_runtime host)
               "$<TARGET_FILE_DIR:${host}>"
       DEPENDS caors
       VERBATIM)
+    caors_set_target_folder(${host}_runtime Tests/Utilities)
     add_dependencies(${host} ${host}_runtime)
   endif()
 endfunction()
@@ -82,11 +85,14 @@ function(caors_add_test_directory TEST_DIRECTORY)
   if(GENERATED_TEST_SOURCES)
     source_group("Generated" FILES ${GENERATED_TEST_SOURCES})
   endif()
-  set_target_properties(${TARGET_NAME} PROPERTIES FOLDER "Tests")
 
   string(REPLACE "/" "." TEST_NAME "${TEST_DIRECTORY}")
   add_test(NAME "caors.${TEST_NAME}" COMMAND ${TARGET_NAME})
   string(REGEX MATCH "^[^/]+" module "${TEST_DIRECTORY}")
+  string(SUBSTRING "${module}" 0 1 initial)
+  string(TOUPPER "${initial}" initial)
+  string(SUBSTRING "${module}" 1 -1 suffix)
+  caors_set_target_folder(${TARGET_NAME} "Tests/${initial}${suffix}")
   if(module STREQUAL "integration")
     string(REGEX REPLACE "^integration/" "" module "${TEST_DIRECTORY}")
     string(REPLACE "_" ";" module "${module}")
@@ -98,7 +104,7 @@ function(caors_add_test_directory TEST_DIRECTORY)
   else()
     set(kind unit)
   endif()
-  set_property(TEST "caors.${TEST_NAME}" APPEND PROPERTY LABELS "${module}" "${kind}")
+  caors_configure_test("caors.${TEST_NAME}" PROJECT caors MODULES ${module} TYPE "${kind}")
   if(CAORS_BUILD_SHARED)
     set_property(
       TEST "caors.${TEST_NAME}"
@@ -163,10 +169,8 @@ find_program(CAORS_TEST_PYTHON NAMES python3 python NO_CMAKE_FIND_ROOT_PATH)
 foreach(check IN ITEMS check_includes test_check_includes)
   add_test(NAME caors.architecture.${check}
     COMMAND "${CAORS_TEST_PYTHON}" -B "${CMAKE_CURRENT_SOURCE_DIR}/architecture/${check}.py")
+  caors_configure_test(caors.architecture.${check} PROJECT caors MODULES architecture TYPE contract)
 endforeach()
-
-set_property(TEST caors.architecture.check_includes caors.architecture.test_check_includes
-  APPEND PROPERTY LABELS architecture contract)
 
 if(NOT TARGET caors_scene_host)
   add_subdirectory("${CAORS_ROOT_DIR}/examples/serialization/scene" "${PROJECT_BINARY_DIR}/tests/scene_host")
@@ -176,7 +180,7 @@ if(TARGET caors_scene_module)
 else()
   add_test(NAME caors.integration.scene_host COMMAND caors_scene_host)
 endif()
-set_property(TEST caors.integration.scene_host APPEND PROPERTY LABELS serialization integration lifetime)
+caors_configure_test(caors.integration.scene_host PROJECT caors MODULES serialization TYPE integration RISKS lifetime)
 if(WIN32)
   set_tests_properties(caors.integration.scene_host PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
@@ -214,27 +218,31 @@ if(WIN32 AND CAORS_BUILD_SHARED)
 endif()
 
 # 组合测试可从任一相关模块检索。风险只标记实际覆盖该契约的测试组。
-set_property(TEST caors.math.meta APPEND PROPERTY LABELS meta)
-set_property(TEST caors.serialization.math APPEND PROPERTY LABELS math)
-set_property(TEST caors.config.fatal APPEND PROPERTY LABELS config contract)
-set_property(TEST caors.memory.backend.pmr_failure APPEND PROPERTY LABELS memory contract)
-set_property(TEST caors.registration.batch caors.registration.lifecycle caors.registration.type_builder
-  APPEND PROPERTY LABELS meta)
-set_property(TEST caors.async.runtime caors.execution.manual_executor caors.execution.serial_executor
+caors_configure_test(caors.math.meta PROJECT caors MODULES meta)
+caors_configure_test(caors.serialization.math PROJECT caors MODULES math)
+caors_configure_test(caors.config.fatal PROJECT caors MODULES config TYPE contract)
+caors_configure_test(caors.memory.backend.pmr_failure PROJECT caors MODULES memory TYPE contract)
+foreach(test IN ITEMS caors.registration.batch caors.registration.lifecycle caors.registration.type_builder)
+  caors_configure_test("${test}" PROJECT caors MODULES meta)
+endforeach()
+foreach(test IN ITEMS caors.async.runtime caors.execution.manual_executor caors.execution.serial_executor
   caors.execution.thread_pool caors.execution.timer_service caors.jobs.scheduler
   caors.diagnostics.counter caors.diagnostics.logger caors.diagnostics.trace
   caors.identity.string_name caors.memory.arena caors.memory.budget caors.memory.debug_tracking
   caors.integration.events_async caors.integration.events_execution caors.integration.memory_containers
-  caors.core.foundation_storage caors.meta.builder caors.serialization.messagepack
-  APPEND PROPERTY LABELS concurrency)
-set_property(TEST caors.async.runtime caors.execution.thread_pool caors.execution.timer_service
+  caors.core.foundation_storage caors.meta.builder caors.serialization.messagepack)
+  caors_configure_test("${test}" PROJECT caors RISKS concurrency)
+endforeach()
+foreach(test IN ITEMS caors.async.runtime caors.execution.thread_pool caors.execution.timer_service
   caors.jobs.scheduler caors.registration.lifecycle caors.events.signal caors.events.dispatcher
-  caors.integration.events_async caors.integration.events_execution caors.meta.module
-  APPEND PROPERTY LABELS lifetime)
-set_property(TEST caors.meta.cross_module APPEND PROPERTY LABELS serialization lifetime)
-set_property(TEST caors.memory.allocator caors.memory.arena caors.memory.backend
+  caors.integration.events_async caors.integration.events_execution caors.meta.module)
+  caors_configure_test("${test}" PROJECT caors RISKS lifetime)
+endforeach()
+caors_configure_test(caors.meta.cross_module PROJECT caors MODULES serialization RISKS lifetime)
+foreach(test IN ITEMS caors.memory.allocator caors.memory.arena caors.memory.backend
   caors.memory.backend.pmr_failure caors.memory.budget caors.memory.debug_tracking
   caors.memory.memory_block caors.memory.pmr caors.memory.pool_trim caors.memory.resource_policy
   caors.memory.size_class_pool caors.memory.virtual_arena caors.containers.standard
-  caors.integration.memory_containers caors.core.byte_buffer caors.serialization.container
-  APPEND PROPERTY LABELS allocation)
+  caors.integration.memory_containers caors.core.byte_buffer caors.serialization.container)
+  caors_configure_test("${test}" PROJECT caors RISKS allocation)
+endforeach()

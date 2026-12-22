@@ -4,6 +4,7 @@
 cmake_minimum_required(VERSION 3.23)
 project(caors_component_consumer LANGUAGES CXX)
 enable_testing()
+include("${CMAKE_CURRENT_LIST_DIR}/../../caors_test_support.cmake")
 
 # 同一份消费程序分别在源码构建、安装和迁移后的包上运行。
 set(CMAKE_DISABLE_FIND_PACKAGE_glm TRUE)
@@ -17,11 +18,12 @@ function(caors_check_component component probe)
     find_package(caors CONFIG REQUIRED COMPONENTS ${component})
   endif()
   add_executable(${probe} ${component}.cpp)
+  caors_set_target_folder(${probe} Tests/Consumers)
   target_link_libraries(${probe} PRIVATE caors::${component})
   add_test(NAME caors.component.${component} COMMAND ${probe})
   string(REPLACE "_" ";" modules "${component}")
   list(REMOVE_ITEM modules native)
-  set_property(TEST caors.component.${component} APPEND PROPERTY LABELS consumer ${modules})
+  caors_configure_test(caors.component.${component} PROJECT caors MODULES ${modules} TYPE consumer)
   if(WIN32)
     set_tests_properties(caors.component.${component} PROPERTIES
       ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")
@@ -48,9 +50,10 @@ caors_check_component(jobs_diagnostics jobs_diagnostics_test)
 
 # 替换函数仅编入这个宿主，避免影响同一次构建中的其他消费程序。
 add_executable(host_heap_test host_heap.cpp)
+caors_set_target_folder(host_heap_test Tests/Consumers)
 target_link_libraries(host_heap_test PRIVATE caors::memory)
 add_test(NAME caors.component.host_heap COMMAND host_heap_test)
-set_property(TEST caors.component.host_heap APPEND PROPERTY LABELS memory consumer allocation)
+caors_configure_test(caors.component.host_heap PROJECT caors MODULES memory TYPE consumer RISKS allocation)
 if(WIN32)
   set_tests_properties(caors.component.host_heap PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")

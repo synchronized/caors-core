@@ -2,10 +2,12 @@
 # Copyright (c) 2026 CAORS contributors
 
 add_executable(caors_scene_host host.cpp)
+caors_set_target_folder(caors_scene_host Examples/serialization)
 target_link_libraries(caors_scene_host PRIVATE caors::async_jobs caors::serialization_native)
 caors_target_compile_warnings(caors_scene_host)
 if(CAORS_BUILD_SHARED AND NOT EMSCRIPTEN)
   add_library(caors_scene_module MODULE module.cpp)
+  caors_set_target_folder(caors_scene_module Examples/serialization)
   target_link_libraries(caors_scene_module PRIVATE caors::serialization_native)
   target_compile_definitions(caors_scene_module PRIVATE CAORS_SCENE_MODULE)
   set_target_properties(caors_scene_module PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)

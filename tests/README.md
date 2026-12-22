@@ -46,8 +46,11 @@ CTest 按整组执行。只运行组内某些用例时，可对相应 Catch2 程
 按模块筛选不会自动包含所有下游依赖。改动公共分配器时，可先用 `-L '^(memory|containers|allocation)$'`，
 再按受影响的下游补验。主构建中的 `consumer` 包含源码组件消费，安装及迁移还须运行[安装验证脚本](../docs/guides/build.md#安装验证脚本)。
 
-新增普通测试组后，在本目录的 CMakeLists.txt 中核对自动分类和风险标签。自定义测试在注册目录追加
-`LABELS`，并用 `ctest --show-only=json-v1` 核对当前配置。不同平台和链接方式的测试集合可能不同。
+新增普通测试组后，在本目录的 CMakeLists.txt 中核对自动分类和风险标签。自定义测试在注册目录调用
+`caors_configure_test(my_test PROJECT caors MODULES memory TYPE unit RISKS allocation)`。
+项目、模块、类型和风险同时生成短标签和带维度的标签。父工程可用
+`ctest -L '^project[.]caors$' -L '^module[.]memory$' -L '^risk[.]allocation$'`
+筛选同时满足三个条件的测试。用 `ctest --show-only=json-v1` 核对当前配置。不同平台和链接方式的测试集合可能不同。
 
 ## CMake 集成检查
 
