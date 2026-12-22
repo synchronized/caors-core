@@ -17,6 +17,7 @@ endif()
 add_executable(caors_component_math_test math.cpp)
 target_link_libraries(caors_component_math_test PRIVATE caors::math)
 add_test(NAME caors.component.math COMMAND caors_component_math_test)
+set_property(TEST caors.component.math APPEND PROPERTY LABELS math consumer)
 if(WIN32)
   set_tests_properties(caors.component.math PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")

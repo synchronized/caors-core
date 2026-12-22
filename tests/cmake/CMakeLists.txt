@@ -21,6 +21,7 @@ set(CAORS_PARENT_PROJECT_TEST_COMMAND
     "-DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}"
     "-DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}"
 )
+set_property(DIRECTORY APPEND PROPERTY LABELS cmake)
 add_test(NAME caors.cmake.parent_project COMMAND ${CAORS_PARENT_PROJECT_TEST_COMMAND})
 
 foreach(CAORS_TEST_LIBRARY_TYPE IN ITEMS STATIC SHARED)
@@ -56,6 +57,9 @@ add_test(NAME caors.cmake.bootstrap_offline
     "-DGENERATOR_ARGS=${CAORS_TEST_GENERATOR_ARGS}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/check_bootstrap_offline.cmake")
 
+get_property(contract_tests DIRECTORY PROPERTY TESTS)
+set_property(TEST ${contract_tests} APPEND PROPERTY LABELS contract)
+
 # 仅安装构建模块，不要求 Runtime 或目标工具链。安装和消费使用隔离目录。
 set(build_prefix "${CMAKE_CURRENT_BINARY_DIR}/build-only-prefix")
 add_test(NAME caors.cmake.install_build
@@ -71,3 +75,4 @@ add_test(NAME caors.cmake.installed_build_consumer
     "-DCaorsBuild_DIR=${build_prefix}/${CMAKE_INSTALL_LIBDIR}/cmake/CaorsBuild"
     "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE")
 set_tests_properties(caors.cmake.installed_build_consumer PROPERTIES FIXTURES_REQUIRED caors_build_only)
+set_property(TEST caors.cmake.install_build caors.cmake.installed_build_consumer APPEND PROPERTY LABELS consumer)

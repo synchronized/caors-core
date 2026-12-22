@@ -30,7 +30,9 @@ add_executable(caors_installed_type_id stable_type_id.cpp)
 target_compile_features(caors_installed_type_id PRIVATE cxx_std_20)
 target_link_libraries(caors_installed_type_id PRIVATE caors::caors)
 add_test(NAME caors.installed_type_write COMMAND caors_installed_type_id write)
+set_property(TEST caors.installed_type_write APPEND PROPERTY LABELS identity consumer)
 add_test(NAME caors.installed_type_read COMMAND caors_installed_type_id read)
+set_property(TEST caors.installed_type_read APPEND PROPERTY LABELS identity consumer)
 set_tests_properties(caors.installed_type_write PROPERTIES FIXTURES_SETUP stable_id)
 set_tests_properties(caors.installed_type_read PROPERTIES FIXTURES_REQUIRED stable_id)
 
@@ -64,10 +66,15 @@ target_include_directories(caors_installed_static_host_consumer PRIVATE ${CAORS_
 target_link_libraries(caors_installed_static_host_consumer PRIVATE caors_installed_static_host)
 
 add_test(NAME caors.installed_static_host_consumer COMMAND caors_installed_static_host_consumer)
+set_property(TEST caors.installed_static_host_consumer APPEND PROPERTY LABELS core consumer abi)
 add_test(NAME caors.installed_shared_host_consumer COMMAND caors_installed_shared_host_consumer)
+set_property(TEST caors.installed_shared_host_consumer APPEND PROPERTY LABELS core consumer abi)
 add_test(NAME caors.installed_consumer COMMAND caors_installed_consumer)
+set_property(TEST caors.installed_consumer APPEND PROPERTY LABELS core consumer)
 add_test(NAME caors.installed_execution_consumer COMMAND caors_installed_execution_consumer)
+set_property(TEST caors.installed_execution_consumer APPEND PROPERTY LABELS execution consumer)
 add_test(NAME caors.installed_coroutine_consumer COMMAND caors_installed_coroutine_consumer)
+set_property(TEST caors.installed_coroutine_consumer APPEND PROPERTY LABELS async consumer)
 
 if(CAORS_INSTALLED_SHARED)
   # 聚合目标构建的 DLL 与仅链接 Memory 的宿主必须见到同一个默认资源。

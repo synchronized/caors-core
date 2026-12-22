@@ -28,6 +28,7 @@ if(MSVC)
 endif()
 add_test(NAME caors.events.shared_dispatcher COMMAND caors_events_host
   $<TARGET_FILE:caors_events_plugin_a> $<TARGET_FILE:caors_events_plugin_b>)
+set_property(TEST caors.events.shared_dispatcher APPEND PROPERTY LABELS events integration abi lifetime)
 if(WIN32)
   set_tests_properties(caors.events.shared_dispatcher PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")

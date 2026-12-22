@@ -17,6 +17,7 @@ endif()
 add_executable(caors_profile_probe probe.cpp)
 target_link_libraries(caors_profile_probe PRIVATE caors::profiling)
 add_test(NAME profiling.probe COMMAND caors_profile_probe)
+set_property(TEST profiling.probe APPEND PROPERTY LABELS profiling contract)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   find_package(caors REQUIRED CONFIG COMPONENTS jobs platform)
@@ -25,6 +26,7 @@ add_executable(caors_profile_host host.cpp)
 target_link_libraries(caors_profile_host PRIVATE caors::jobs caors::platform caors::profiling)
 if(EMSCRIPTEN)
   add_test(NAME profiling.host COMMAND caors_profile_host)
+  set_property(TEST profiling.host APPEND PROPERTY LABELS profiling integration)
 else()
   # 可卸载模块不向 Client 留下源码位置，区间由常驻宿主维护。
   add_library(caors_profile_plugin MODULE plugin.cpp)
@@ -32,6 +34,7 @@ else()
     CXX_VISIBILITY_PRESET default)
   add_dependencies(caors_profile_host caors_profile_plugin)
   add_test(NAME profiling.host COMMAND caors_profile_host test "$<TARGET_FILE:caors_profile_plugin>")
+  set_property(TEST profiling.host APPEND PROPERTY LABELS profiling integration)
 endif()
 
 # 探针和插件不链接 Runtime，在仓库内单独启用相同的检测参数。
@@ -46,6 +49,7 @@ endif()
 add_executable(caors_profile_runtime runtime.cpp)
 target_link_libraries(caors_profile_runtime PRIVATE caors::jobs)
 add_test(NAME profiling.runtime COMMAND caors_profile_runtime)
+set_property(TEST profiling.runtime APPEND PROPERTY LABELS profiling integration)
 
 # 用测试进程的搜索路径部署动态依赖，避免并行生成时复制同一 DLL。
 if(WIN32)

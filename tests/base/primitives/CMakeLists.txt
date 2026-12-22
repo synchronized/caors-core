@@ -18,3 +18,4 @@ target_include_directories(caors_base_primitives_test PRIVATE "${isolated}/inclu
 target_compile_definitions(caors_base_primitives_test PRIVATE CAORS_STATIC_DEFINE)
 target_compile_options(caors_base_primitives_test PRIVATE "$<$<CXX_COMPILER_ID:MSVC>:/utf-8;/EHsc>")
 add_test(NAME caors.base.primitives COMMAND caors_base_primitives_test)
+set_property(TEST caors.base.primitives APPEND PROPERTY LABELS base unit)

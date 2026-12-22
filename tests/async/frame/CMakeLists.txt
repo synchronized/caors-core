@@ -15,6 +15,7 @@ else()
   target_sources(caors_async_frame_test PRIVATE peer.cpp)
 endif()
 add_test(NAME caors.async.frame COMMAND caors_async_frame_test)
+set_property(TEST caors.async.frame APPEND PROPERTY LABELS async unit allocation lifetime)
 if(WIN32 AND CAORS_BUILD_SHARED)
   set_tests_properties(caors.async.frame PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")

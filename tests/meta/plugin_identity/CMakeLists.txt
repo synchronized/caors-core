@@ -51,6 +51,7 @@ add_test(
     caors_meta_plugin_identity_test $<TARGET_FILE:caors_meta_identity_plugin_a>
     $<TARGET_FILE:caors_meta_identity_plugin_b>
 )
+set_property(TEST caors.meta.plugin_identity APPEND PROPERTY LABELS meta identity integration abi lifetime concurrency)
 
 add_test(
   NAME caors.meta.plugin_identity_reverse
@@ -58,3 +59,4 @@ add_test(
     caors_meta_plugin_identity_test $<TARGET_FILE:caors_meta_identity_plugin_a>
     $<TARGET_FILE:caors_meta_identity_plugin_b> --reverse
 )
+set_property(TEST caors.meta.plugin_identity_reverse APPEND PROPERTY LABELS meta identity integration abi lifetime concurrency)

@@ -17,6 +17,7 @@ endif()
 add_executable(math_meta_consumer editor.cpp)
 target_link_libraries(math_meta_consumer PRIVATE caors::math_meta)
 add_test(NAME caors.component.math_meta COMMAND math_meta_consumer)
+set_property(TEST caors.component.math_meta APPEND PROPERTY LABELS math meta consumer)
 if(WIN32)
   set_tests_properties(caors.component.math_meta PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")

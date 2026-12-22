@@ -33,3 +33,4 @@ add_test(NAME caors.meta.module_lifetime COMMAND caors_meta_module_lifetime_test
   $<TARGET_FILE:caors_meta_lifetime_reflected_module>
   $<TARGET_FILE:caors_meta_lifetime_codec_module>
   $<TARGET_FILE:caors_meta_lifetime_failed_module>)
+set_property(TEST caors.meta.module_lifetime APPEND PROPERTY LABELS meta integration abi lifetime)

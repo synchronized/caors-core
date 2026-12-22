@@ -12,6 +12,7 @@ add_executable(caors_slot_map_boundary_test host.cpp)
 target_link_libraries(caors_slot_map_boundary_test PRIVATE caors_slot_map_peer caors::caors)
 caors_target_compile_warnings(caors_slot_map_boundary_test)
 add_test(NAME caors.containers.slot_map_boundary COMMAND caors_slot_map_boundary_test)
+set_property(TEST caors.containers.slot_map_boundary APPEND PROPERTY LABELS containers integration abi)
 if(WIN32)
   set_tests_properties(caors.containers.slot_map_boundary PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")

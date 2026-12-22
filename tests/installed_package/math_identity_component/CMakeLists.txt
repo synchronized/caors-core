@@ -25,6 +25,7 @@ target_link_libraries(math_identity_peer PRIVATE caors::math_identity)
 add_executable(math_identity_consumer game.cpp)
 target_link_libraries(math_identity_consumer PRIVATE caors::math_identity math_identity_peer)
 add_test(NAME caors.component.math_identity COMMAND math_identity_consumer)
+set_property(TEST caors.component.math_identity APPEND PROPERTY LABELS math identity consumer)
 if(WIN32)
   set_tests_properties(caors.component.math_identity PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")

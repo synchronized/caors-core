@@ -22,6 +22,7 @@ foreach(target IN ITEMS caors_save_plugin caors_save_plugin_host)
   set_target_properties(${target} PROPERTIES FOLDER "Tests/Serialization")
 endforeach()
 add_test(NAME caors.serialization.plugin_lifetime COMMAND caors_save_plugin_host $<TARGET_FILE:caors_save_plugin>)
+set_property(TEST caors.serialization.plugin_lifetime APPEND PROPERTY LABELS serialization integration abi lifetime)
 set_tests_properties(caors.serialization.plugin_lifetime PROPERTIES TIMEOUT 30)
 if(WIN32)
   set_tests_properties(caors.serialization.plugin_lifetime PROPERTIES

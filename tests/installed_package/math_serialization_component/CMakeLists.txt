@@ -17,6 +17,7 @@ endif()
 add_executable(math_save_consumer save_game.cpp)
 target_link_libraries(math_save_consumer PRIVATE caors::math_serialization)
 add_test(NAME caors.component.math_serialization COMMAND math_save_consumer)
+set_property(TEST caors.component.math_serialization APPEND PROPERTY LABELS math serialization consumer)
 if(WIN32)
   set_tests_properties(caors.component.math_serialization PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")

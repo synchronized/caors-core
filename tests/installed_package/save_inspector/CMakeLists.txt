@@ -18,6 +18,7 @@ endif()
 add_executable(save_inspector inspect.cpp)
 target_link_libraries(save_inspector PRIVATE caors::serialization_format caors::serialization_schema)
 add_test(NAME caors.component.save_inspector COMMAND save_inspector)
+set_property(TEST caors.component.save_inspector APPEND PROPERTY LABELS serialization consumer)
 if(WIN32)
   set_tests_properties(caors.component.save_inspector PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")

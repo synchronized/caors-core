@@ -24,6 +24,31 @@ cmake --preset windows-clang-debug -DCAORS_BUILD_TESTING=OFF
 
 Emscripten 使用独立的公共头与协议测试集合，真实浏览器和安装消费端另行验证；范围与命令见 [Web 指南](../docs/guides/emscripten.md)。
 
+## 按标签筛选
+
+构建完成后先用 `-N` 预览，再去掉 `-N` 执行。以下以已有的 Linux 构建为例。
+`-L` 接受正则表达式。重复使用 `-L` 要求同时匹配，单个表达式中用 `|` 表示任选其一。
+
+```sh
+ctest --preset linux-gcc-static-debug --print-labels
+ctest --preset linux-gcc-static-debug -N -L '^(memory|containers)$'
+ctest --preset linux-gcc-static-debug -L '^memory$' -L '^allocation$' --no-tests=error --output-on-failure
+ctest --preset linux-gcc-static-debug -L '^concurrency$' --no-tests=error --output-on-failure
+```
+
+| 维度 | 标记规则 |
+| --- | --- |
+| 模块或主题 | 普通测试使用首级目录名。组合入口如 `events_async` 同时标记 `events` 和 `async`，便于任一模块检索。 |
+| 测试类型 | 每组选择一个主类型。`unit` 检查模块行为，`integration` 检查协作，`consumer` 检查使用方，`contract` 检查工程或平台约束。 |
+| 风险 | 按实际覆盖追加 `allocation`、`lifetime`、`concurrency`、`abi`，可同时命中多个。 |
+
+CTest 按整组执行。只运行组内某些用例时，可对相应 Catch2 程序使用 `--list-tags` 和用例标签。
+按模块筛选不会自动包含所有下游依赖。改动公共分配器时，可先用 `-L '^(memory|containers|allocation)$'`，
+再按受影响的下游补验。主构建中的 `consumer` 包含源码组件消费，安装及迁移还须运行[安装验证脚本](../docs/guides/build.md#安装验证脚本)。
+
+新增普通测试组后，在本目录的 CMakeLists.txt 中核对自动分类和风险标签。自定义测试在注册目录追加
+`LABELS`，并用 `ctest --show-only=json-v1` 核对当前配置。不同平台和链接方式的测试集合可能不同。
+
 ## CMake 集成检查
 
 `caors.cmake.parent_project` 通过独立父工程配置验证 `add_subdirectory()` 接入：父工程同名通用函数

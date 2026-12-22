@@ -15,6 +15,7 @@ else()
   target_sources(caors_execution_current_test PRIVATE peer.cpp)
 endif()
 add_test(NAME caors.execution.current COMMAND caors_execution_current_test)
+set_property(TEST caors.execution.current APPEND PROPERTY LABELS execution unit concurrency)
 if(WIN32 AND CAORS_BUILD_SHARED)
   set_tests_properties(caors.execution.current PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")

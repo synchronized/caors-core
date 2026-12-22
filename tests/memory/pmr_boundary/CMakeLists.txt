@@ -16,6 +16,7 @@ target_link_libraries(caors_pmr_boundary_test PRIVATE caors_pmr_boundary_produce
 target_compile_options(caors_pmr_boundary_test PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 caors_target_compile_warnings(caors_pmr_boundary_test)
 add_test(NAME caors.memory.pmr_boundary COMMAND caors_pmr_boundary_test)
+set_property(TEST caors.memory.pmr_boundary APPEND PROPERTY LABELS memory integration abi allocation concurrency)
 if(WIN32)
   set_tests_properties(caors.memory.pmr_boundary PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")

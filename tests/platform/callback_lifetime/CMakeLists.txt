@@ -24,3 +24,4 @@ if(WIN32 AND CAORS_BUILD_SHARED)
 endif()
 add_test(NAME caors.platform.callback_lifetime
   COMMAND caors_callback_lifetime_test $<TARGET_FILE:caors_callback_lifetime_module>)
+set_property(TEST caors.platform.callback_lifetime APPEND PROPERTY LABELS platform integration lifetime)

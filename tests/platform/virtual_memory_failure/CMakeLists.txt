@@ -14,3 +14,4 @@ caors_target_asan(caors_vm_failure_test PRIVATE)
 add_test(NAME caors.platform.virtual_memory_failure
   COMMAND "${CMAKE_COMMAND}" "-DPROBE=$<TARGET_FILE:caors_vm_failure_test>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/check.cmake")
+set_property(TEST caors.platform.virtual_memory_failure APPEND PROPERTY LABELS platform contract allocation)
