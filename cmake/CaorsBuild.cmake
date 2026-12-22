@@ -9,9 +9,9 @@ function(_caors_bootstrap_build)
       find_package(CaorsBuild 0.2...<0.3 CONFIG REQUIRED
         PATHS "${CaorsBuild_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
     else()
-      set(CAORS_BUILD_TAG "v0.2.1")
-      set(CAORS_BUILD_COMMIT "11f62559e32693bd14198a04526920d746bc487b")
-      set(CAORS_BUILD_SHA256 "edec3c2f784d871105d620630a08337a712a325b1d92b8c840bbbd4779e1045e")
+      set(CAORS_BUILD_TAG "v0.2.2")
+      set(CAORS_BUILD_COMMIT "5ea03b8a294a8e17413c567cdd5ff88800aa961a")
+      set(CAORS_BUILD_SHA256 "373e558a9f40a433dc2069fbf6cb0dcd46dfd9857c4244ccafa3ea55b3203e80")
       get_filename_component(root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
       # 自举先于构建模块加载，只在这里读取获取工具本身所需的选项。
       if(DEFINED CAORS_BUILD_CACHE_DIR)

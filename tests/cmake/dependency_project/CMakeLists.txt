@@ -119,6 +119,16 @@ if(NOT CAORS_DEPENDENCY_CASE STREQUAL "pinned_sources")
 endif()
 add_subdirectory("${CAORS_SOURCE_DIR}" caors)
 if(CAORS_DEPENDENCY_CASE STREQUAL "pinned_sources")
+  if(COMMAND caors_export_dependency_manifest)
+    caors_export_dependency_manifest(OUTPUT "${pinned_root}/declared.json"
+      DEPENDENCIES Catch2 ctrack OUT_KEY declared_key)
+    caors_export_dependency_manifest(OUTPUT "${pinned_root}/consumed.json"
+      CONSUMED OUT_KEY consumed_key)
+    if(NOT declared_key STREQUAL consumed_key)
+      message(FATAL_ERROR "父工程声明与子工程实际消费的归档缓存标识不一致")
+    endif()
+    caors_verify_archives(MANIFEST "${pinned_root}/declared.json" ROOT "${pinned_root}")
+  endif()
   get_target_property(files caors_catch_main SOURCES)
   get_target_property(headers caors_ctrack INTERFACE_INCLUDE_DIRECTORIES)
   if(NOT files STREQUAL "${catch_dir}/extras/catch_amalgamated.cpp" OR

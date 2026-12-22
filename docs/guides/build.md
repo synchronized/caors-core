@@ -288,7 +288,7 @@ cmake --build <consumer-build>
 
 ### 单独使用 CaorsBuild
 
-[caors-build](https://github.com/synchronized/caors-build/tree/v0.2.1) 独立发布构建工具。其版本独立于运行库。
+[caors-build](https://github.com/synchronized/caors-build/tree/v0.2.2) 独立发布构建工具。其版本独立于运行库。
 可单独配置该工程并执行安装，或从已配置的 CAORS 构建目录运行
 `cmake --install build/windows-msvc-debug --component CaorsBuild --prefix build/tools`。
 用安装前缀配置消费端的 `CMAKE_PREFIX_PATH`，按工具自己的版本范围查找。
