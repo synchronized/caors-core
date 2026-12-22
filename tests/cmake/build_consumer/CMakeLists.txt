@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.23)
 project(build_consumer LANGUAGES NONE)
 
-find_package(CaorsBuild 0.2...<0.3 CONFIG REQUIRED)
+find_package(CaorsBuild 0.2.2...<0.3 CONFIG REQUIRED)
 get_property(loaded_version GLOBAL PROPERTY CAORS_BUILD_VERSION)
 if(NOT "${loaded_version}" STREQUAL "${EXPECTED_BUILD_VERSION}" OR
    NOT "${CaorsBuild_VERSION}" STREQUAL "${EXPECTED_BUILD_VERSION}")
@@ -15,11 +15,9 @@ if(NOT COMMAND caors_configure_test OR NOT COMMAND caors_add_dependency OR
    TARGET caors::caors OR CMAKE_CXX_COMPILER_LOADED OR DEFINED CAORS_PROJECT_VERSION)
   message(FATAL_ERROR "独立构建工具安装不完整或加载了运行库")
 endif()
-if(loaded_version VERSION_GREATER_EQUAL 0.2.1)
-  if(NOT COMMAND caors_export_dependency_manifest OR NOT COMMAND caors_prepare_archives OR
-     NOT COMMAND caors_verify_archives)
-    message(FATAL_ERROR "安装包缺少依赖归档清单接口")
-  endif()
+if(NOT COMMAND caors_export_dependency_manifest OR NOT COMMAND caors_prepare_archives OR
+   NOT COMMAND caors_verify_archives)
+  message(FATAL_ERROR "安装包缺少依赖归档清单接口")
 endif()
 caors_detect_platform(PREFIX info)
 if(NOT info_SYSTEM STREQUAL CMAKE_SYSTEM_NAME)

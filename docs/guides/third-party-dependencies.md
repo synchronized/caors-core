@@ -57,7 +57,7 @@ Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安
 
 ## 独立构建模块
 
-通用缓存、版本解析、子工程引入与测试助手由 [caors-build](https://github.com/synchronized/caors-build/tree/v0.2.1) 维护。
+通用缓存、版本解析、子工程引入与测试助手由 [caors-build](https://github.com/synchronized/caors-build/tree/v0.2.2) 维护。
 [构建指南](build.md#单独使用-caorsbuild)说明如何在父工程加载工具。
 源码入口 [CaorsBuild.cmake](../../cmake/CaorsBuild.cmake) 只负责 CAORS 自举和兼容检查。
 
@@ -66,7 +66,7 @@ Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安
 父工程先配置工具再引入 CAORS。下例假设已预填 CAORS 和 GLM 归档，并提供已锁定的 CAORS 版本、地址与摘要。
 
 ```cmake
-find_package(CaorsBuild 0.2...<0.3 CONFIG REQUIRED)
+find_package(CaorsBuild 0.2.2...<0.3 CONFIG REQUIRED)
 caors_configure_dependencies(ROOT "${CMAKE_SOURCE_DIR}/vendor/cache" OFFLINE ON TIMEOUT 300)
 caors_declare_dependency(caors VERSION "${core_version}" URL "${core_url}" SHA256 "${core_sha256}")
 caors_add_dependency(caors OPTIONS CAORS_BUILD_TESTING OFF CAORS_BUILD_EXAMPLES OFF)
@@ -76,14 +76,16 @@ target_link_libraries(app PRIVATE caors::caors)
 CAORS 调用 `caors_configure_dependencies(DEFAULTS ...)`，默认值只作用于当前目录及子目录。
 内置依赖按字段依次采用[命令行选项](#配置与布局)、父工程全局配置、继承或本地提供的默认值。
 若显式开启 `CAORS_BUILD_OFFLINE`，内置依赖始终离线。
-CAORS 按 `NAME Catch2` 选择版本，用 `CACHE_NAME catch2` 复用已有小写归档。
+CAORS 按 `NAME Catch2` 选择版本，使用小写 `catch2` 归档。父工程通过 caors-build
+锁定 Catch2 源码时，请在 `caors_declare_dependency(Catch2 ...)` 中指定 `CACHE_NAME catch2`。
+省略时默认缓存名为 `Catch2`，与 CAORS 的声明冲突。
 
 ## 父子工程统一版本
 
 CAORS 通过 `caors_declare_dependency(... DEFAULTS ...)` 登记 GLM、Catch2 和 ctrack 的默认来源。
 启用时才核对父工程锁定的版本，禁用测试和基准时不会因未使用的依赖发生版本冲突。
 在调用 `caors_add_dependency(caors ...)` 前，父工程可以声明[允许替换的依赖](#在父工程锁定-caors-的依赖)。
-全局策略、兼容范围和单次覆盖的完整说明见[上游接口](https://github.com/synchronized/caors-build/tree/v0.2.1#父子工程统一版本)。
+全局策略、兼容范围和单次覆盖的完整说明见[上游接口](https://github.com/synchronized/caors-build/tree/v0.2.2#父子工程统一版本)。
 
 ## 引入 CMake 子工程
 
@@ -119,7 +121,7 @@ vendor/
 
 ## 首次准备和离线构建
 
-独立构建先复用已加载的 CaorsBuild 0.2.x，也可通过 `CaorsBuild_DIR` 显式指定安装包目录。
+独立构建先复用已加载的 CaorsBuild（版本须满足 `>= 0.2.2 且 < 0.3.0`），也可通过 `CaorsBuild_DIR` 显式指定安装包目录。
 两者均未提供时，须在缓存的 `archives` 下准备 `caors-build-<sha256>.tar.gz`。
 [自举入口](../../cmake/CaorsBuild.cmake)固定工具的提交和摘要，联网首次配置会下载并校验，
 离线缺失或摘要不符时直接失败。此归档独立于 GLM、Catch2 和 ctrack 的源码缓存。

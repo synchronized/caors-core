@@ -16,7 +16,8 @@ function(pin_fixture package version output)
     WORKING_DIRECTORY "${input}" COMMAND_ERROR_IS_FATAL ANY)
   file(SHA256 "${input}/pkg.tar.gz" digest)
   file(COPY_FILE "${input}/pkg.tar.gz" "${root}/archives/${name}-${digest}.tar.gz")
-  caors_declare_dependency("${package}" VERSION "${version}" URL invalid://host SHA256 "${digest}")
+  caors_declare_dependency("${package}" CACHE_NAME "${name}" VERSION "${version}"
+    URL "https://example.invalid/${name}.tar.gz" SHA256 "${digest}")
   set(${output} "${root}/sources/${name}/${digest}" PARENT_SCOPE)
 endfunction()
 

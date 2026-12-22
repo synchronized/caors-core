@@ -23,7 +23,7 @@ endif()
 ]=])
 
 # 同一构建目录切换归档，仅替换测试副本中的摘要，不依赖网络或历史版本下载。
-foreach(version IN ITEMS 0.2.0 0.2.1)
+foreach(version IN ITEMS 0.2.2 0.2.3)
   file(WRITE "${root}/tool/cmake/CaorsBuild.cmake"
     "set_property(GLOBAL PROPERTY CAORS_BUILD_VERSION ${version})\n"
     "function(caors_install_build)\nendfunction()\n"
