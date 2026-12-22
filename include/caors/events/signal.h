@@ -34,7 +34,7 @@ public:
   using id_type = connection::id_type;
 
   explicit signal(caors::memory_resource* resource = nullptr)
-      : slots_(typename slot_list::allocator_type{resource}), retired_(slots_.get_allocator()),
+      : slots_(resource), retired_(slots_.get_allocator()),
         owner_(std::make_shared<connection::state>(
             connection::state{this, &disconnect_from_connection})) {}
 

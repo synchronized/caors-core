@@ -29,8 +29,7 @@ struct owned_candidate {
 };
 /** @brief 一个派生类型显式授权的所有 Owner 及其创建函数，随注册记录一起冻结。 */
 struct owned_candidate_declarations {
-  explicit owned_candidate_declarations(caors::memory_resource* resource)
-      : entries(caors::allocator<owned_candidate>{resource}) {}
+  explicit owned_candidate_declarations(caors::memory_resource* resource) : entries(resource) {}
   caors::vector<owned_candidate> entries;
   [[nodiscard]] const owned_candidate* find(type_id key) const noexcept {
     for (const auto& entry : entries)

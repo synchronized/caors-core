@@ -14,8 +14,7 @@ namespace caors::integration {
 class CAORS_API live_allocation_snapshot final {
 public:
   explicit live_allocation_snapshot(caors::memory_resource& output)
-      : records_(0, caors::allocator<caors::memory_debug_record>{&output}),
-        text_(0, caors::allocator<char>{&output}) {}
+      : records_(0, &output), text_(0, &output) {}
   live_allocation_snapshot(const live_allocation_snapshot&) = delete;
   live_allocation_snapshot& operator=(const live_allocation_snapshot&) = delete;
   live_allocation_snapshot(live_allocation_snapshot&&) noexcept = default;

@@ -21,10 +21,7 @@ struct resource_propagation_holder {
   resource_propagation_holder() = default;
 
   explicit resource_propagation_holder(const allocator_type& allocator)
-      : names(caors::allocator<caors::string>{allocator.resource()}),
-        groups(caors::allocator<caors::vector<int>>{allocator.resource()}),
-        labels(typename caors::unordered_map<caors::string, caors::string>::allocator_type{
-            allocator.resource()}) {}
+      : names(allocator.resource()), groups(allocator.resource()), labels(allocator.resource()) {}
 
   caors::vector<caors::string> names{};
   caors::vector<caors::vector<int>> groups{};
@@ -106,7 +103,7 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
 
   CHECK(decoded->labels.get_allocator().resource() == &tracking);
   {
-    caors::string role_key{caors::allocator<char>{&tracking}};
+    caors::string role_key(&tracking);
     role_key = "role";
     const auto label = decoded->labels.find(role_key);
     REQUIRE(label != decoded->labels.end());

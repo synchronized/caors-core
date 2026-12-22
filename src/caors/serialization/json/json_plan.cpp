@@ -20,9 +20,9 @@ result<caors::string, plan_error> json::encode(const plan& compiled, meta::const
     auto text = json::encode(format.schema, *v, detail::format_limits(options));
     if (!text)
       return context.fail(text.error().cause);
-    return caors::string{std::move(*text), caors::allocator<char>{options.result_resource}};
+    return caors::string(std::move(*text), options.result_resource);
   }
-  caors::string result{caors::allocator<char>{options.result_resource}};
+  caors::string result(options.result_resource);
   json::writer output{result, {}, options.scratch_resource};
   auto written = compiled.write(output, host, options);
   if (!written)

@@ -14,9 +14,7 @@ namespace caors::meta::detail {
 class method_store final {
 public:
   explicit method_store(memory_resource* resource)
-      : groups_(0, caors::allocator<overloads_record>{resource}),
-        records_(0, caors::allocator<method_record>{resource}),
-        next_(0, caors::allocator<std::uint32_t>{resource}) {}
+      : groups_(0, resource), records_(0, resource), next_(0, resource) {}
 
   [[nodiscard]] result<method_index> add(method_record method);
   [[nodiscard]] method_record& at(method_index position);

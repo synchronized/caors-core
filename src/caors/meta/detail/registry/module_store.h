@@ -13,8 +13,7 @@ namespace caors::meta::detail {
 /** @brief 注册代按名称拥有模块。串行构建时可多次追加，哈希表扩容不影响构建器借用的记录。 */
 class module_store final {
 public:
-  explicit module_store(memory_resource* resource)
-      : records_(decltype(records_)::allocator_type{resource}) {}
+  explicit module_store(memory_resource* resource) : records_(resource) {}
 
   [[nodiscard]] module_record& get_or_create(string_name name);
   [[nodiscard]] const module_record* find(string_name name) const;

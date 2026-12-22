@@ -149,16 +149,14 @@ public:
   explicit implementation(caors::memory_resource* scratch_resource)
       : scratch_resource_(scratch_resource != nullptr ? scratch_resource
                                                       : &caors::thread_scratch()),
-        output_(&owned_output_),
-        frames_(caors::vector<frame>::allocator_type{scratch_resource_}) {
+        output_(&owned_output_), frames_(scratch_resource_) {
     begin_scratch_scope();
   }
 
   implementation(byte_buffer& output, caors::memory_resource* scratch_resource)
       : scratch_resource_(scratch_resource != nullptr ? scratch_resource
                                                       : &caors::thread_scratch()),
-        output_(&output), pending_(output.resource()),
-        frames_(caors::vector<frame>::allocator_type{scratch_resource_}) {
+        output_(&output), pending_(output.resource()), frames_(scratch_resource_) {
     begin_scratch_scope();
     output_->clear();
   }

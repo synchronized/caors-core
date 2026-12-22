@@ -37,7 +37,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
   using enum meta::cap::scalar_kind;
   const auto kind = node.scalar_binding ? node.scalar_binding->ops.kind : none;
   if (node.reference || node.enumeration || kind == string || kind == character || kind == none) {
-    caors::string text{caors::allocator<char>{options.scratch_resource}};
+    caors::string text(options.scratch_resource);
     if (auto status = input.read_string(text); status.failed())
       return failed(status);
     if (text.size() > options.max_string_bytes)
@@ -105,8 +105,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
 class indexed_document final : public reader {
 public:
   explicit indexed_document(caors::memory_resource* resource)
-      : atoms(caors::allocator<value>{resource}),
-        containers(caors::allocator<detail::indexed_container>{resource}) {}
+      : atoms(resource), containers(resource) {}
   reader_node root() const noexcept override { return *root_node; }
   caors::deque<value> atoms;
   caors::deque<detail::indexed_container> containers;
@@ -172,8 +171,7 @@ private:
         return in_field(std::move(child).error(), field->name);
       if (auto status = input_.end_field(); status.failed())
         return in_field(plan_error{status}, field->name);
-      fields.push_back(
-          {caors::string{field->name, caors::allocator<char>{options_.result_resource}}, *child});
+      fields.push_back({caors::string(field->name, options_.result_resource), *child});
     }
     if (auto status = input_.end_object(); status.failed())
       return failed(status);
@@ -209,9 +207,7 @@ private:
 
   detail::indexed_container& add_container(caors::value_kind kind, caors::guid guid) {
     document_.containers.push_back(
-        {kind, guid,
-         caors::vector<detail::indexed_child>{
-             caors::allocator<detail::indexed_child>{options_.result_resource}}});
+        {kind, guid, caors::vector<detail::indexed_child>(options_.result_resource)});
     return document_.containers.back();
   }
   field_reader& input_;

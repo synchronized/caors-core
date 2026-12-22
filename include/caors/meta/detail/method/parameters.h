@@ -13,8 +13,7 @@ namespace caors::meta::detail {
 class method_parameters final {
 public:
   explicit method_parameters(caors::memory_resource& resource = caors::default_resource())
-      : defaults_(caors::allocator<any>{resource}),
-        names_(caors::allocator<string_name>{resource}) {}
+      : defaults_(resource), names_(resource) {}
 
   [[nodiscard]] error add_name(const method_signature& signature, string_name name);
   [[nodiscard]] error add_default(const method_signature& signature, any&& value);

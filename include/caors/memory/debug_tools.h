@@ -16,7 +16,7 @@ namespace caors {
 collect_live_allocations(const debug_tracking_resource& resource,
                          memory_resource* output_resource = nullptr) {
   using records_type = std::vector<memory_debug_record, allocator<memory_debug_record>>;
-  records_type records{allocator<memory_debug_record>{output_resource}};
+  records_type records(output_resource);
   auto needed = resource.live_allocation_count();
   for (;;) {
     records.resize(needed);

@@ -381,7 +381,7 @@ options.largest_block_size = 4096;
 options.blocks_per_chunk = 64;
 
 caors::size_class_pool_resource pool{options, &caors::default_resource()};
-caors::vector<int> values{caors::allocator<int>{&pool}};
+caors::vector<int> values(&pool);
 ```
 
 该资源不保存逐分配 header，释放时根据调用方传回的大小和对齐重新计算尺寸等级。因此释放参数必须与
@@ -427,7 +427,7 @@ std::array<std::byte, 1024> buffer;
 caors::arena_resource scratch{buffer};
 {
   caors::arena_scope scope{scratch};
-  caors::vector<int> ids{caors::allocator<int>{scratch}};
+  caors::vector<int> ids(scratch);
   ids.resize(512);
 } // 先析构容器，再回滚到进入作用域时的位置。
 scratch.release(); // 归还上游块，buffer 仍属于调用方。

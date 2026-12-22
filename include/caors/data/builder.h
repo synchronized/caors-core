@@ -12,7 +12,7 @@ namespace caors {
 class CAORS_API record_builder {
 public:
   explicit record_builder(caors::guid type = {}, caors::memory_resource* scratch = nullptr)
-      : type_(type), fields_(caors::allocator<record_field>{scratch}) {}
+      : type_(type), fields_(scratch) {}
   /** @brief 插入 UTF-8 字段名；编码非法或名称重复时保留原记录并返回错误。 */
   [[nodiscard]] result<void> insert(std::string_view name, value content);
   /** @brief 更新已有字段；非法 UTF-8 或缺失名称返回错误，原值保持不变。 */
@@ -31,7 +31,7 @@ private:
 class CAORS_API sequence_builder {
 public:
   explicit sequence_builder(sequence_mode mode, caors::memory_resource* scratch = nullptr)
-      : mode_(mode), elements_(caors::allocator<sequence_element>{scratch}) {}
+      : mode_(mode), elements_(scratch) {}
   /** @brief 在给定下标插入，允许在末尾追加。身份必须符合模式且唯一。 */
   [[nodiscard]] result<void> insert(std::size_t index, sequence_element element);
   [[nodiscard]] result<void> append(sequence_element element) {
@@ -50,8 +50,7 @@ private:
 /** @brief 在临时资源上编辑严格键映射，插入、修改、移除均检查键类型。 */
 class CAORS_API map_builder {
 public:
-  explicit map_builder(caors::memory_resource* scratch = nullptr)
-      : entries_(caors::allocator<map_entry>{scratch}) {}
+  explicit map_builder(caors::memory_resource* scratch = nullptr) : entries_(scratch) {}
   [[nodiscard]] result<void> insert(value key, value content);
   [[nodiscard]] result<void> set(const value& key, value content);
   [[nodiscard]] result<void> erase(const value& key);
@@ -64,7 +63,7 @@ private:
 /** @brief 用临时资源编辑唯一键集合，发布结果不借用该资源。 */
 class CAORS_API set_builder {
 public:
-  explicit set_builder(memory_resource* scratch = nullptr) : elements_(allocator<value>{scratch}) {}
+  explicit set_builder(memory_resource* scratch = nullptr) : elements_(scratch) {}
   /** @brief 重复或非法的元素插入失败。 */
   [[nodiscard]] result<void> insert(value element);
   /** @brief 移除已存在的元素，按严格键类型查找。 */

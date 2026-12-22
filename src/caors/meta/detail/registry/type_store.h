@@ -13,9 +13,7 @@ namespace caors::meta::detail {
 class type_store final {
 public:
   explicit type_store(memory_resource* resource)
-      : resource_(resource), records_(decltype(records_)::allocator_type{resource}),
-        names_(decltype(names_)::allocator_type{resource}),
-        stable_ids_(decltype(stable_ids_)::allocator_type{resource}) {}
+      : resource_(resource), records_(resource), names_(resource), stable_ids_(resource) {}
 
   const type_record* find(type_id id) const;
   const type_record* find(string_name name) const;

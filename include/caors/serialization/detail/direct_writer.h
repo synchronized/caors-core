@@ -99,9 +99,8 @@ public:
 protected:
   template <class... Args>
   explicit direct_writer(caors::memory_resource* scratch, Args&&... args)
-      : backend_(std::forward<Args>(args)...), frames_(caors::allocator<frame>{scratch}),
-        names_(caors::allocator<name_slice>{scratch}),
-        name_bytes_(caors::allocator<char>{scratch}) {}
+      : backend_(std::forward<Args>(args)...), frames_(scratch), names_(scratch),
+        name_bytes_(scratch) {}
   Backend backend_;
 
 private:

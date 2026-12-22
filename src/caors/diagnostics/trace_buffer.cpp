@@ -23,7 +23,7 @@ capture_id next_capture() noexcept {
 }
 }
 trace_buffer::trace_buffer(std::size_t capacity, memory_resource* resource)
-    : slots_(capacity, allocator<captured_event>{resource}) {}
+    : slots_(capacity, resource) {}
 
 capture_id trace_buffer::start() noexcept {
   std::lock_guard lock{mutex_};

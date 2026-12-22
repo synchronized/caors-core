@@ -19,9 +19,9 @@ public:
 
 class polymorphic_factory_player final : public polymorphic_factory_actor {
 public:
-  explicit polymorphic_factory_player(int initial_level, caors::memory_resource* resource =
-                                                             &caors::default_resource())
-      : level(initial_level), name(caors::allocator<char>{resource}) {}
+  explicit polymorphic_factory_player(int initial_level,
+                                      caors::memory_resource* resource = &caors::default_resource())
+      : level(initial_level), name(resource) {}
 
   bool set_name(std::string_view text) {
     if (text.empty())

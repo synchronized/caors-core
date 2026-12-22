@@ -75,7 +75,7 @@ template <cap::access A> struct path_frame {
 // 祖先的内联 Any 地址必须稳定；子对象的析构也可能访问仍活着的祖先。
 template <cap::access A> struct frames {
   std::forward_list<path_frame<A>, caors::allocator<path_frame<A>>> nodes;
-  explicit frames(caors::memory_resource* resource) : nodes(caors::allocator<path_frame<A>>{resource}) {}
+  explicit frames(caors::memory_resource* resource) : nodes(resource) {}
   ~frames() {
     while (!nodes.empty())
       nodes.pop_front();

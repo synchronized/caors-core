@@ -68,8 +68,7 @@ public:
 
   /** @brief 从 Runtime 自动取号。空资源指针选择 CAORS 固定默认资源。 */
   explicit slot_map(caors::memory_resource* resource = nullptr)
-      : domain_(detail::next_slot_map_domain()), slots_(caors::allocator<slot>(resource)),
-        dense_(caors::allocator<entry>(resource)) {}
+      : domain_(detail::next_slot_map_domain()), slots_(resource), dense_(resource) {}
   slot_map(const slot_map&) = delete;
   slot_map& operator=(const slot_map&) = delete;
   /** @brief 接管资源、元素与句柄域。源对象为空且可再次使用。 */

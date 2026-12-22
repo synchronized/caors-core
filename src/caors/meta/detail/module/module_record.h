@@ -14,8 +14,7 @@ namespace caors::meta::detail {
 class module_record final {
 public:
   module_record(string_name name, caors::memory_resource* resource)
-      : name_(name), properties_(caors::allocator<property_record>{resource}),
-        methods_(resource) {}
+      : name_(name), properties_(resource), methods_(resource) {}
 
   [[nodiscard]] string_name name() const noexcept { return name_; }
   [[nodiscard]] std::span<const property_record> properties() const noexcept { return properties_; }

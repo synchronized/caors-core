@@ -27,7 +27,7 @@ result<void> record_builder::insert(std::string_view name, value content) {
       fields_.empty() || fields_.back().name < name ? fields_.end() : field_at(fields_, name);
   if (pos != fields_.end() && pos->name == name)
     return invalid();
-  caors::string owned{name, caors::allocator<char>{fields_.get_allocator()}};
+  caors::string owned(name, fields_.get_allocator());
   fields_.insert(pos, record_field{std::move(owned), std::move(content)});
   return {};
 }
