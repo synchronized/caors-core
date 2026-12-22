@@ -24,7 +24,7 @@ caors_declare_dependency(glm DEFAULTS VERSION "${CAORS_GLM_VERSION}"
   URL "${CAORS_GLM_URL}" SHA256 "${CAORS_GLM_SHA256}")
 # 仅源码模式使用小写归档。复用父目标或安装包时不约束父工程的缓存名。
 set(caors_catch2_cache_args "")
-if(COMMAND caors_export_dependency_manifest AND NOT CAORS_CATCH2_PROVIDER STREQUAL "PACKAGE"
+if(NOT CAORS_CATCH2_PROVIDER STREQUAL "PACKAGE"
    AND NOT TARGET Catch2::Catch2 AND NOT TARGET Catch2::Catch2WithMain)
   set(caors_catch2_cache_args CACHE_NAME catch2)
 endif()

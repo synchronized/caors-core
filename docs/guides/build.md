@@ -296,7 +296,7 @@ cmake --build <consumer-build>
 无预加载模块或指定包时会按固定摘要获取工具。
 
 ```cmake
-find_package(CaorsBuild 0.2...<0.3 CONFIG REQUIRED)
+find_package(CaorsBuild 0.2.2...<0.3 CONFIG REQUIRED)
 caors_detect_platform(PREFIX target)
 caors_resolve_linkage(OUT_VAR mode REQUEST AUTO)
 ```

@@ -8,7 +8,7 @@ enable_testing()
 if(DEFINED CAORS_BUILD_SOURCE)
   include("${CAORS_BUILD_SOURCE}/cmake/CaorsBuild.cmake")
 else()
-  find_package(CaorsBuild 0.2...<0.3 CONFIG REQUIRED)
+  find_package(CaorsBuild 0.2.2...<0.3 CONFIG REQUIRED)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../caors_test_support.cmake")

@@ -7,10 +7,10 @@ include_guard(GLOBAL)
 if(NOT COMMAND caors_set_target_folder)
   if(caors_DIR AND NOT CaorsBuild_DIR)
     # Web 消费测试只指定运行库配置目录，工具与它安装在同一前缀。
-    find_package(CaorsBuild 0.2...<0.3 CONFIG REQUIRED
+    find_package(CaorsBuild 0.2.2...<0.3 CONFIG REQUIRED
       PATHS "${caors_DIR}/../CaorsBuild" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
   else()
-    find_package(CaorsBuild 0.2...<0.3 CONFIG REQUIRED)
+    find_package(CaorsBuild 0.2.2...<0.3 CONFIG REQUIRED)
   endif()
 endif()
 get_property(caors_test_modules GLOBAL PROPERTY CAORS_BUILD_MODULE_DIR)
