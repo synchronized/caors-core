@@ -243,6 +243,7 @@ foreach(test IN ITEMS caors.memory.allocator caors.memory.arena caors.memory.bac
   caors.memory.backend.pmr_failure caors.memory.budget caors.memory.debug_tracking
   caors.memory.memory_block caors.memory.pmr caors.memory.pool_trim caors.memory.resource_policy
   caors.memory.size_class_pool caors.memory.virtual_arena caors.containers.standard
-  caors.integration.memory_containers caors.core.byte_buffer caors.serialization.container)
+  caors.integration.memory_containers caors.core.byte_buffer caors.serialization.container
+  caors.serialization.polymorphic)
   caors_configure_test("${test}" PROJECT caors RISKS allocation)
 endforeach()

@@ -11,7 +11,7 @@ else()
   set_property(SOURCE main.cpp APPEND PROPERTY COMPILE_OPTIONS -fno-exceptions)
 endif()
 add_test(NAME caors.no_exceptions.consumer COMMAND caors_no_exceptions_test)
-caors_configure_test(caors.no_exceptions.consumer PROJECT caors MODULES no_exceptions TYPE consumer)
+caors_configure_test(caors.no_exceptions.consumer PROJECT caors MODULES no_exceptions TYPE consumer RISKS allocation)
 add_test(NAME caors.no_exceptions.fatal
   COMMAND "${CMAKE_COMMAND}" "-DPROBE=$<TARGET_FILE:caors_no_exceptions_test>"
     "-DEMULATOR=$<TARGET_PROPERTY:caors_no_exceptions_test,CROSSCOMPILING_EMULATOR>"
