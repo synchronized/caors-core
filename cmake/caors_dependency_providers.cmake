@@ -22,7 +22,12 @@ caors_configure_dependencies(DEFAULTS ROOT "${caors_default_cache}" OFFLINE OFF
 # 只声明默认来源，在实际启用时检查父工程的锁定版本。
 caors_declare_dependency(glm DEFAULTS VERSION "${CAORS_GLM_VERSION}"
   URL "${CAORS_GLM_URL}" SHA256 "${CAORS_GLM_SHA256}")
-caors_declare_dependency(Catch2 DEFAULTS VERSION "${CAORS_CATCH2_VERSION}"
+# 清单预览与 vendor 使用相同的归档名。父工程加载的 0.2.0 尚不支持声明缓存别名。
+set(caors_catch2_cache_args "")
+if(COMMAND caors_export_dependency_manifest)
+  set(caors_catch2_cache_args CACHE_NAME catch2)
+endif()
+caors_declare_dependency(Catch2 DEFAULTS ${caors_catch2_cache_args} VERSION "${CAORS_CATCH2_VERSION}"
   VERSION_RANGE "${CAORS_CATCH2_VERSION_RANGE}"
   URL "${CAORS_CATCH2_URL}" SHA256 "${CAORS_CATCH2_SHA256}")
 caors_declare_dependency(ctrack DEFAULTS VERSION "${CAORS_CTRACK_VERSION}"

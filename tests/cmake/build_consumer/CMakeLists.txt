@@ -15,6 +15,12 @@ if(NOT COMMAND caors_configure_test OR NOT COMMAND caors_add_dependency OR
    TARGET caors::caors OR CMAKE_CXX_COMPILER_LOADED OR DEFINED CAORS_PROJECT_VERSION)
   message(FATAL_ERROR "独立构建工具安装不完整或加载了运行库")
 endif()
+if(loaded_version VERSION_GREATER_EQUAL 0.2.1)
+  if(NOT COMMAND caors_export_dependency_manifest OR NOT COMMAND caors_prepare_archives OR
+     NOT COMMAND caors_verify_archives)
+    message(FATAL_ERROR "安装包缺少依赖归档清单接口")
+  endif()
+endif()
 caors_detect_platform(PREFIX info)
 if(NOT info_SYSTEM STREQUAL CMAKE_SYSTEM_NAME)
   message(FATAL_ERROR "安装后的目标平台不匹配")
