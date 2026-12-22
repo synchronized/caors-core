@@ -19,7 +19,7 @@
 
 包含 `caors/memory/default_resource.h` 后，调用 `caors::default_resource()` 获取进程内共享 Runtime 的默认标准 PMR 资源。它允许并发分配，地址在 Runtime 存活期间稳定。改变标准库默认 PMR 时，CAORS 仍使用同一资源。
 
-`caors::allocator<T>` 默认使用该资源，也可以显式借用一个 `std::pmr::memory_resource&`。普通复制构造容器选择库默认资源，指定分配器的复制使用指定资源，普通移动构造继承源资源。复制和移动赋值保留目标资源。交换容器要求资源等价。构造嵌套元素时使用标准 uses_allocator 协议，pair 的两个成员分别接收资源。声明见[分配器公共头](../../include/caors/memory/allocator.h)。
+`caors::allocator<T>` 默认使用该资源，也可通过引用或指针借用调用方的资源。普通复制构造容器选择库默认资源，指定分配器的复制使用指定资源，普通移动构造继承源资源。复制和移动赋值保留目标资源。交换容器要求资源等价。构造嵌套元素时使用标准 uses_allocator 协议，pair 的两个成员分别接收资源。声明见[分配器公共头](../../include/caors/memory/allocator.h)。
 
 ### 容器分配规则
 
@@ -190,21 +190,31 @@ if (released.data)
 
 ### 基础容器适配
 
-`caors::allocator<T>` 可以把 CAORS `memory_resource` 接入标准容器。`caors/containers/containers.h`
-进一步提供常用容器别名：
+包含 `caors/containers/containers.h` 后，使用默认分配器的容器可在分配器参数位置直接传入资源引用或指针。
+容器借用资源，资源须活过容器及其分配的存储。以下示例使用 `<memory_resource>` 中的资源。
 
 ```cpp
-caors::tracking_resource tracking(&caors::default_resource());
-
-caors::vector<int> values{caors::allocator<int>{&tracking}};
-values.push_back(42);
-
-using table = caors::unordered_map<int, caors::string>;
-table names{table::allocator_type{tracking}};
-names.emplace(1, caors::string{"player", caors::allocator<char>{&tracking}});
+std::pmr::monotonic_buffer_resource pool;
+caors::vector<int> values(100, pool);
+caors::string name("player", &pool);
+caors::unordered_map<int, caors::string> names(pool);
+names.try_emplace(1, "player");  // 内层字符串也使用 pool
 ```
 
-`caors::allocator<T>` 通过引用或非空指针借用指定资源，空指针选择固定默认资源。容器使用 [容器分配规则](#容器分配规则)的复制、移动和交换规则。需要保留源资源的独立副本时，显式传入分配器，例如 `caors::vector<int> copy(source, source.get_allocator());`。
+优先用圆括号指定资源。若元素也能接收资源指针，花括号会优先匹配元素列表，带数量的构造还可能匹配填充值。
+此时可用 `caors::allocator{&pool}` 明确选择分配器。它推导为 `caors::allocator<std::byte>`，转换元素类型时保留资源。
+
+```cpp
+using pointers = caors::vector<caors::memory_resource*>;
+pointers empty(&pool);                         // 空容器，借用 pool
+pointers one{&pool};                           // 一个元素，容器使用默认资源
+pointers slots(2, caors::allocator{&pool});    // 两个空指针，借用 pool
+```
+
+类型为 `memory_resource*` 的空指针传给分配器时选择固定默认资源。需要默认资源时可直接默认构造容器。
+避免将裸 `nullptr` 传给字符串构造函数，它可能匹配字符指针重载。
+
+容器使用 [容器分配规则](#容器分配规则)的复制、移动和交换规则。需要保留源资源的独立副本时，显式传入分配器，例如 `caors::vector<int> copy(source, source.get_allocator());`。
 
 `caors::make<T>(resource, ...)` 会使用标准 uses-allocator construction 构造对象。对
 `caors::vector<T>`、`caors::string`、`caors::unordered_map<K, V>` 等 allocator-aware 类型，传入的
@@ -371,7 +381,7 @@ options.largest_block_size = 4096;
 options.blocks_per_chunk = 64;
 
 caors::size_class_pool_resource pool{options, &caors::default_resource()};
-caors::vector<int> values{caors::allocator<int>{&pool}};
+caors::vector<int> values(&pool);
 ```
 
 该资源不保存逐分配 header，释放时根据调用方传回的大小和对齐重新计算尺寸等级。因此释放参数必须与
@@ -417,7 +427,7 @@ std::array<std::byte, 1024> buffer;
 caors::arena_resource scratch{buffer};
 {
   caors::arena_scope scope{scratch};
-  caors::vector<int> ids{caors::allocator<int>{scratch}};
+  caors::vector<int> ids(scratch);
   ids.resize(512);
 } // 先析构容器，再回滚到进入作用域时的位置。
 scratch.release(); // 归还上游块，buffer 仍属于调用方。

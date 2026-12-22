@@ -18,8 +18,7 @@ namespace caors::detail {
 
 class native_identity_table {
 public:
-  explicit native_identity_table(std::pmr::memory_resource* resource)
-      : entries_(decltype(entries_)::allocator_type{*resource}) {}
+  explicit native_identity_table(std::pmr::memory_resource* resource) : entries_(*resource) {}
 
   [[nodiscard]] std::uint64_t intern(std::string_view name) {
     if (name.empty())

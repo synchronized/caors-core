@@ -27,7 +27,7 @@ public:
   config_input(std::span<const std::byte> bytes, const execution_options& options)
       : input_(bytes, options.max_string_bytes, options.max_container_items), length_(bytes.size()),
         depth_limit_(options.max_depth), remaining_(options.max_nodes),
-        stack_(caors::allocator<frame>{options.scratch_resource}) {}
+        stack_(options.scratch_resource) {}
 
   std::optional<std::size_t> error_offset() const noexcept { return error_offset_; }
 

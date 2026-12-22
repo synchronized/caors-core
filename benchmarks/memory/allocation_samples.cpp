@@ -39,7 +39,7 @@ void print_allocation_samples() {
   {
     caors::tracking_resource tracking{&caors::default_resource()};
     {
-      caors::string output{caors::allocator<char>{&tracking}};
+      caors::string output(&tracking);
       output.reserve(benchmark_actor_json.size());
       serialization::json::writer writer{output, {}, &tracking};
       for (std::size_t index = 0; index < iterations; ++index) {

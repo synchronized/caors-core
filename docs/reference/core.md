@@ -181,10 +181,10 @@ Events 的同步订阅可以拥有回调，也可以通过 `caors::delegate` 显
 
 ```cpp
 std::pmr::monotonic_buffer_resource scratch;
-caors::vector<int> values{caors::allocator<int>{scratch}};
-auto text = caors::make_string(&scratch);
+caors::vector<int> values(scratch);
+caors::string text(scratch);
 using names = caors::unordered_map<int, caors::string>;
-names labels{names::allocator_type{scratch}};
+names labels(scratch);
 caors::small_vector<int, 8> recent_values(scratch);
 ```
 

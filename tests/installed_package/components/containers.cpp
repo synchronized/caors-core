@@ -18,8 +18,7 @@ static_assert(
 
 int main() {
   std::pmr::monotonic_buffer_resource scratch;
-  using labels = caors::map<int, caors::string>;
-  labels names{labels::allocator_type{scratch}};
+  caors::map<int, caors::string> names(scratch);
   names.try_emplace(7, "player");
   if (names.at(7).get_allocator().resource() != &scratch)
     return 1;

@@ -5,6 +5,7 @@
 
 #include "caors/memory/default_resource.h"
 
+#include <cstddef>
 #include <limits>
 #include <memory>
 #include <type_traits>
@@ -15,10 +16,11 @@ namespace caors {
 /**
  * @brief 借用标准 PMR 资源的容器分配器。资源须活过容器及其分配的存储。
  *
+ * 容器构造时可直接传入资源引用或指针。allocator{resource} 默认按字节分配，可转换为元素分配器。
  * 普通复制构造容器时选择库的固定资源。容器赋值保留目标资源，交换要求两端资源等价。
  * 并发分配与释放能力由底层资源决定。
  */
-template <typename T> class allocator {
+template <typename T = std::byte> class allocator {
 public:
   using value_type = T;
   using propagate_on_container_move_assignment = std::false_type;
@@ -27,9 +29,9 @@ public:
   /** @brief 使用共享 Runtime 的固定默认资源。 */
   allocator() noexcept : allocator(default_resource()) {}
   /** @brief 借用调用方指定的资源。 */
-  explicit allocator(memory_resource& resource) noexcept : resource_(&resource) {}
+  allocator(memory_resource& resource) noexcept : resource_(&resource) {}
   /** @brief 借用指定资源，空指针选择固定默认资源。 */
-  explicit allocator(memory_resource* resource) noexcept
+  allocator(memory_resource* resource) noexcept
       : allocator(resource != nullptr ? *resource : default_resource()) {}
   /** @brief 转换元素类型时保留原资源。 */
   template <typename U>

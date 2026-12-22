@@ -14,7 +14,7 @@ namespace caors {
 
 /** @brief 使用指定资源创建空字符串，空指针选择 Runtime 的固定默认资源。 */
 [[nodiscard]] inline string make_string(caors::memory_resource* resource = nullptr) {
-  return string{caors::allocator<char>{resource}};
+  return string(resource);
 }
 
 } // namespace caors

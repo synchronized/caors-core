@@ -332,8 +332,7 @@ struct reference_scan {
   caors::vector<reference_occurrence> hits;
 
   explicit reference_scan(const execution_options& options)
-      : path(caors::allocator<step>{options.scratch_resource}),
-        hits(caors::allocator<reference_occurrence>{options.result_resource}) {}
+      : path(options.scratch_resource), hits(options.result_resource) {}
 
   void record(caors::guid id, const plan_node& node) {
     caors::vector<caors::string> location{hits.get_allocator()};
@@ -611,8 +610,7 @@ private:
 // 占位完成后才保存 Any 内部地址，确保小对象也能跨所有候选的构造稳定存活。
 struct native_candidates {
   native_candidates(std::size_t count, caors::memory_resource* resource)
-      : values(caors::allocator<meta::any>{resource}),
-        addresses(caors::allocator<void*>{resource}) {
+      : values(resource), addresses(resource) {
     values.reserve(count);
     addresses.reserve(count);
   }
@@ -765,7 +763,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       candidates.append(std::move(*built));
     }
     if (node.replace_identified) {
-      caors::vector<caors::guid> ids{caors::allocator<caors::guid>{options.scratch_resource}};
+      caors::vector<caors::guid> ids(options.scratch_resource);
       ids.reserve(count);
       for (std::size_t i = 0; i < count; ++i)
         ids.push_back(*input.identity_at(i));
@@ -879,7 +877,7 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
   }
   meta::any candidate;
   if (node.construction) {
-    caors::vector<meta::any> arguments{caors::allocator<meta::any>{options.scratch_resource}};
+    caors::vector<meta::any> arguments(options.scratch_resource);
     arguments.reserve(node.argument_fields.size());
     for (const auto i : node.argument_fields) {
       const auto& field = node.fields[i];

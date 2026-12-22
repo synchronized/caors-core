@@ -56,7 +56,7 @@ void print_small_vector_allocation_samples(std::size_t iterations) {
 
   tracking.reset_statistics();
   for (std::size_t iteration = 0; iteration < sample_iterations; ++iteration) {
-    caors::vector<int> values{caors::allocator<int>{&tracking}};
+    caors::vector<int> values(&tracking);
     append_ints(values, 4);
   }
   print_memory_statistics("core.vector.inline4_control.allocations", tracking.statistics(),

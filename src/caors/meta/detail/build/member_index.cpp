@@ -38,7 +38,7 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
     std::uint64_t id;
     type_id host;
   };
-  caors::vector<visit_mark> marks(0, caors::allocator<visit_mark>{resource});
+  caors::vector<visit_mark> marks(0, resource);
   marks.reserve(types.size());
   for (const auto& entry : types)
     marks.push_back({entry.first, {}});
@@ -114,7 +114,7 @@ build_diagnostic build_index(runtime_index& output, const type_store& types,
     const type_record* owner;
     std::size_t next;
   };
-  caors::vector<frame> stack(0, caors::allocator<frame>{resource});
+  caors::vector<frame> stack(0, resource);
   for (const auto& path : paths) {
     if (path.depth != 0)
       continue;

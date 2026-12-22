@@ -100,9 +100,8 @@ public:
   /** @brief capacity 限制所有类型待派发事件的总数，默认为按需增长。资源须活过派发器。 */
   explicit dispatcher(caors::memory_resource* resource = nullptr,
                       std::size_t capacity = std::numeric_limits<std::size_t>::max())
-      : resource_(resource != nullptr ? resource : &caors::default_resource()),
-        capacity_(capacity), queues_(typename queue_map::allocator_type{resource_}),
-        queue_order_(typename queue_order::allocator_type{resource_}) {}
+      : resource_(resource != nullptr ? resource : &caors::default_resource()), capacity_(capacity),
+        queues_(resource_), queue_order_(resource_) {}
 
   dispatcher(const dispatcher&) = delete;
   dispatcher& operator=(const dispatcher&) = delete;
@@ -256,7 +255,7 @@ private:
       return;
     // 回调可以创建新类型或再次 update，因此先保存独立的队列指针和各自的批次。
     using batch_queues = caors::small_vector<queue_base*, 8>;
-    batch_queues frozen{caors::allocator<queue_base*>{resource_}};
+    batch_queues frozen(resource_);
     frozen.reserve(queues.size());
     struct batch_scope {
       batch_queues& queues;
@@ -275,8 +274,7 @@ private:
 
   template <typename Event> class typed_event_queue final : public queue_base {
     struct chunk {
-      explicit chunk(caors::memory_resource* resource)
-          : events(caors::allocator<Event>{resource}) {}
+      explicit chunk(caors::memory_resource* resource) : events(resource) {}
       caors::deque<Event> events;
       std::size_t next = 0;
     };
@@ -284,8 +282,7 @@ private:
 
   public:
     explicit typed_event_queue(caors::memory_resource* resource)
-        : pending_(caors::allocator<chunk>{resource}),
-          active_(caors::allocator<chunks>{resource}), listeners_(resource) {}
+        : pending_(resource), active_(resource), listeners_(resource) {}
 
     [[nodiscard]] caors::sink<void(const Event&)> sink() noexcept {
       return caors::sink<void(const Event&)>{listeners_};

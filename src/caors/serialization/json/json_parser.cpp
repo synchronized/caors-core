@@ -104,8 +104,7 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    caors::vector<caors::record_field> members{
-        caors::allocator<caors::record_field>{scratch_resource_}};
+    caors::vector<caors::record_field> members(scratch_resource_);
     skip_space();
     if (consume('}')) {
       return caors::value::record({}, members);
@@ -159,8 +158,7 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    caors::vector<caors::sequence_element> values{
-        caors::allocator<caors::sequence_element>{scratch_resource_}};
+    caors::vector<caors::sequence_element> values(scratch_resource_);
     skip_space();
     if (consume(']')) {
       return caors::value::sequence(caors::sequence_mode::positional, values);

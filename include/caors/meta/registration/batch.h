@@ -67,7 +67,7 @@ class declaration_batch final {
   explicit declaration_batch(const std::shared_ptr<meta::registry>& target)
       : registry_(target),
         resource_(target ? target->internal_resource() : &caors::default_resource()),
-        items_(item_list::allocator_type{resource_}) {}
+        items_(resource_) {}
 
 public:
   declaration_batch(const declaration_batch&) = delete;

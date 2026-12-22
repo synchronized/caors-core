@@ -106,7 +106,7 @@ log_buffer::log_buffer(std::size_t capacity, std::size_t text_bytes,
 
 log_buffer::log_buffer(std::size_t capacity, std::size_t text_bytes, log_overflow policy,
                        caors::memory_resource* resource)
-    : slots_(capacity, caors::allocator<log_record>{resource}),
+    : slots_(capacity, resource),
       text_(capacity && text_bytes >= capacity
                 ? caors::allocate_block(text_bytes, alignof(char), resource)
                 : caors::memory_block{}),

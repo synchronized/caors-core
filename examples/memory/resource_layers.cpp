@@ -20,7 +20,7 @@ int main() {
   std::cout << "entity id: " << single->id << '\n';
   caors::destroy(single, &pool);
 
-  caors::vector<int> values{caors::allocator<int>(&tracking)};
+  caors::vector<int> values(&tracking);
   values.push_back(1);
   values.push_back(2);
   values.push_back(3);

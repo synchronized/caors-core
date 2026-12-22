@@ -49,8 +49,7 @@ private:
   };
 
   struct object_context {
-    explicit object_context(caors::memory_resource* resource)
-        : members(caors::allocator<object_member>{resource}) {}
+    explicit object_context(caors::memory_resource* resource) : members(resource) {}
 
     caors::vector<object_member> members;
     const object_member* current = nullptr;
@@ -58,8 +57,7 @@ private:
   };
 
   struct array_context {
-    explicit array_context(caors::memory_resource* resource)
-        : elements(caors::allocator<json_span>{resource}) {}
+    explicit array_context(caors::memory_resource* resource) : elements(resource) {}
 
     caors::vector<json_span> elements;
     const json_span* current = nullptr;

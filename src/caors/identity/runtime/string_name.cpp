@@ -96,9 +96,8 @@ private:
   name_limits limits_;
   std::size_t bytes_ = 0;
   // 节点拥有文本，rehash 保留其地址。查找已有名称时直接使用借用的文本。
-  using entry_allocator = caors::allocator<entry>;
   caors::unordered_set<entry, entry_hash, entry_equal> entries_{
-      entry_allocator{caors::resource(caors::register_memory_tag("caors.string_name"))}};
+      caors::allocator{caors::resource(caors::register_memory_tag("caors.string_name"))}};
 };
 
 string_name::string_name(const char* name)
@@ -172,7 +171,7 @@ std::string_view string_name::view() const noexcept {
 }
 
 caors::string string_name::string(caors::memory_resource& resource) const {
-  return caors::string{view(), caors::allocator<char>{resource}};
+  return caors::string(view(), resource);
 }
 
 std::string string_name::to_string() const { return std::string{view()}; }

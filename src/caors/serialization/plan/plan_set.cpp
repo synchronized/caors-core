@@ -686,9 +686,8 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
     if (count > budget.max_container_items || count > budget.max_nodes / width)
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= width * count;
-    caors::vector<caors::map_entry> entries{
-        caors::allocator<caors::map_entry>{budget.scratch_resource}};
-    caors::vector<caors::value> elements{caors::allocator<caors::value>{budget.scratch_resource}};
+    caors::vector<caors::map_entry> entries(budget.scratch_resource);
+    caors::vector<caors::value> elements(budget.scratch_resource);
     if (node.mapped_node)
       entries.reserve(count);
     else
@@ -743,8 +742,7 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= count;
     const auto* identity = node.sequence_identity;
-    caors::vector<caors::sequence_element> result{
-        caors::allocator<caors::sequence_element>{budget.scratch_resource}};
+    caors::vector<caors::sequence_element> result(budget.scratch_resource);
     result.reserve(count);
     auto status = visit_elements(
         plans, node, source, count,

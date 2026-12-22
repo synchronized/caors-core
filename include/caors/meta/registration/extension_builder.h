@@ -108,8 +108,7 @@ private:
       : queue_(queue), resource_(&resource),
         batch_(caors::make_unique<detail::extension_batch>(
             &resource, native, name.value_or(string_name{}),
-            caors::vector<detail::extension_entry>(
-                0, caors::allocator<detail::extension_entry>{resource}))),
+            caors::vector<detail::extension_entry>(0, resource))),
         status_(name ? error{} : name.error()) {}
 
   bool editable() {

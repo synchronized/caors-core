@@ -47,7 +47,7 @@ int main(int argc, char** argv) {
   caors::tracking_resource resource{&caors::default_resource()};
   caors::memory_budget budget{32};
   {
-    caors::vector<int> values{caors::allocator<int>{resource}};
+    caors::vector<int> values(resource);
     values.push_back(42);
     auto copy = values;
     if (copy.front() != 42 || copy.get_allocator().resource() != &caors::default_resource())

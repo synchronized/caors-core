@@ -43,13 +43,8 @@ public:
   runtime_index(const runtime_index&) = delete;
   runtime_index& operator=(const runtime_index&) = delete;
   explicit runtime_index(memory_resource* resource)
-      : owned_candidates(caors::allocator<indexed_owned_candidate>{resource}),
-        properties(caors::allocator<indexed_property>{resource}),
-        methods(caors::allocator<indexed_method>{resource}),
-        property_order(caors::allocator<const indexed_property*>{resource}),
-        method_order(caors::allocator<const indexed_method*>{resource}),
-        bases(caors::allocator<indexed_base>{resource}),
-        base_casts(caors::allocator<base_cast_ops>{resource}) {}
+      : owned_candidates(resource), properties(resource), methods(resource),
+        property_order(resource), method_order(resource), bases(resource), base_casts(resource) {}
 
   [[nodiscard]] std::span<const indexed_property* const>
   visible_properties(type_id host) const noexcept;
