@@ -288,7 +288,7 @@ cmake --build <consumer-build>
 
 ### 单独使用 CaorsBuild
 
-[caors-build](https://github.com/synchronized/caors-build/tree/v0.1.1) 独立发布构建工具。其版本独立于运行库。
+[caors-build](https://github.com/synchronized/caors-build/tree/v0.2.0) 独立发布构建工具。其版本独立于运行库。
 可单独配置该工程并执行安装，或从已配置的 CAORS 构建目录运行
 `cmake --install build/windows-msvc-debug --component CaorsBuild --prefix build/tools`。
 用安装前缀配置消费端的 `CMAKE_PREFIX_PATH`，按工具自己的版本范围查找。
@@ -296,10 +296,21 @@ cmake --build <consumer-build>
 无预加载模块或指定包时会按固定摘要获取工具。
 
 ```cmake
-find_package(CaorsBuild 0.1...<0.2 CONFIG REQUIRED)
+find_package(CaorsBuild 0.2...<0.3 CONFIG REQUIRED)
 caors_detect_platform(PREFIX target)
 caors_resolve_linkage(OUT_VAR mode REQUEST AUTO)
 ```
+
+独立构建时，CAORS 开启 IDE 目录分组，运行库、组件和测试分别位于 `Runtime`、`Components` 和 `Tests`。
+嵌入时，是否显示目录由父工程控制。父工程加载 CaorsBuild 后可指定统一前缀，例如
+
+```cmake
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+caors_add_subdirectory(../caors-core BINARY_DIR caors FOLDER Dependencies/Caors)
+```
+
+此时运行库位于 `Dependencies/Caors/Runtime`。使用普通 `add_subdirectory` 时沿用相对目录。
+测试筛选见[测试指南](../../tests/README.md#按标签筛选)。
 
 `target_SYSTEM` 和 `target_ARCH` 表示目标，`target_HOST_SYSTEM` 与 `target_HOST_ARCH` 表示宿主。
 加载本身不启用语言、不下载依赖。启用 CXX 后可调用 `caors_detect_compiler(PREFIX tool LANGUAGE CXX)`，
@@ -312,7 +323,7 @@ GCC 或 GNU 前端的 Clang 可用 `caors_target_sanitizers(app SANITIZERS addre
 引入锁定源码依赖时，见 [caors_add_dependency 与源码缓存](third-party-dependencies.md#引入-cmake-子工程)。
 
 需要设置测试属性时可选用 `include("${CaorsBuild_DIR}/caors_testing.cmake")`。宿主自行启用 CTest，
-用原生 `add_test` 注册后，在同一目录调用 `caors_configure_test(my_test TIMEOUT 90 LABELS integration)`。
+用原生 `add_test` 注册后，在同一目录调用 `caors_configure_test(my_test MODULES math TYPE integration TIMEOUT 90)`。
 
 ### 安装验证脚本
 
