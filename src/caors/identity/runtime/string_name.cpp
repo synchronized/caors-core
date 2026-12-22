@@ -172,7 +172,7 @@ std::string_view string_name::view() const noexcept {
 }
 
 caors::string string_name::string(caors::memory_resource& resource) const {
-  return caors::string{view(), caors::allocator<char>{resource}};
+  return caors::string(view(), resource);
 }
 
 std::string string_name::to_string() const { return std::string{view()}; }

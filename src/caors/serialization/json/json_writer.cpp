@@ -14,14 +14,12 @@
 #include <system_error>
 
 namespace caors::serialization::json {
-field_writer::field_writer() noexcept
-    : text_(&owned_text_), contexts_(caors::allocator<context>{nullptr}) {}
+field_writer::field_writer() noexcept : text_(&owned_text_) {}
 
 field_writer::field_writer(options options) noexcept : field_writer(options, nullptr) {}
 
 field_writer::field_writer(options options, caors::memory_resource* scratch_resource) noexcept
-    : options_(options), text_(&owned_text_),
-      contexts_(caors::allocator<context>{scratch_resource}) {}
+    : options_(options), text_(&owned_text_), contexts_(scratch_resource) {}
 
 field_writer::field_writer(caors::string& output) : field_writer(output, options{}) {}
 
@@ -30,7 +28,7 @@ field_writer::field_writer(caors::string& output, options options)
 
 field_writer::field_writer(caors::string& output, options options,
                            caors::memory_resource* scratch_resource)
-    : options_(options), text_(&output), contexts_(caors::allocator<context>{scratch_resource}) {
+    : options_(options), text_(&output), contexts_(scratch_resource) {
   reset();
 }
 
