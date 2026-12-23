@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.23)
 project(build_consumer LANGUAGES NONE)
 
-find_package(CaorsBuild 0.2.2...<0.3 CONFIG REQUIRED)
+find_package(CaorsBuild 0.3.0...<0.4 CONFIG REQUIRED)
 get_property(loaded_version GLOBAL PROPERTY CAORS_BUILD_VERSION)
 if(NOT "${loaded_version}" STREQUAL "${EXPECTED_BUILD_VERSION}" OR
    NOT "${CaorsBuild_VERSION}" STREQUAL "${EXPECTED_BUILD_VERSION}")
@@ -18,6 +18,10 @@ endif()
 if(NOT COMMAND caors_export_dependency_manifest OR NOT COMMAND caors_prepare_archives OR
    NOT COMMAND caors_verify_archives)
   message(FATAL_ERROR "安装包缺少依赖归档清单接口")
+endif()
+if(NOT COMMAND caors_cache_status OR NOT COMMAND caors_prune_cache OR
+   NOT EXISTS "${CaorsBuild_DIR}/caors_cache_tool.cmake")
+  message(FATAL_ERROR "安装包缺少缓存维护接口或独立脚本")
 endif()
 caors_detect_platform(PREFIX info)
 if(NOT info_SYSTEM STREQUAL CMAKE_SYSTEM_NAME)

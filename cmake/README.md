@@ -13,7 +13,7 @@
 | [caors_compiler_checks.cmake](caors_compiler_checks.cmake) | 运行 [C++20 编译检查](checks/cxx20.cpp)、[GCC 首次恢复检查](checks/coroutine_resume.cpp) 和 [MSVC 协程帧释放检查](checks/coroutine_frame_cleanup.cpp)，适用范围见[构建指南](../docs/guides/build.md#环境要求) |
 | [caors_dependency_catalog.cmake](caors_dependency_catalog.cmake) | 唯一维护 C++ 开发依赖版本、固定提交、下载地址、摘要及许可证 |
 | [caors_dependency_providers.cmake](caors_dependency_providers.cmake) | 在工程根目录统一解析启用的依赖、已有目标与 Config 包 |
-| [CaorsBuild.cmake](CaorsBuild.cmake) | 复用父工程的 [caors-build](https://github.com/synchronized/caors-build/tree/v0.2.2) 或按固定标签与 SHA-256 获取独立工具 |
+| [CaorsBuild.cmake](CaorsBuild.cmake) | 复用父工程的 [caors-build](https://github.com/synchronized/caors-build/tree/v0.3.0) 或按固定标签与 SHA-256 获取独立工具 |
 | [caors_glm.cmake](caors_glm.cmake) | 源码和安装消费共用的外部 GLM 版本与配置检查 |
 | [caors_warnings.cmake](caors_warnings.cmake) | 警告选项与 `caors_target_compile_warnings()`，选项只作用于目标自身 |
 | [caors_verify_installed_package.cmake](caors_verify_installed_package.cmake) | 检查安装包及迁移后的独立 consumer |
