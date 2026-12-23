@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+cmake_minimum_required(VERSION 3.23)
+
+string(RANDOM LENGTH 12 nonce)
+set(repo "${CMAKE_CURRENT_BINARY_DIR}/cache test ${nonce}")
+if(EXISTS "${repo}" OR IS_SYMLINK "${repo}")
+  message(FATAL_ERROR "测试目录已存在：${repo}")
+endif()
+set(root "${repo}/vendor/cache")
+file(MAKE_DIRECTORY "${repo}/scripts" "${repo}/cmake")
+file(COPY "${ENTRY}" DESTINATION "${repo}/scripts")
+
+function(probe expected pattern)
+  execute_process(COMMAND "${CMAKE_COMMAND}" ${ARGN} -P "${repo}/scripts/cache.cmake"
+    WORKING_DIRECTORY "${repo}" RESULT_VARIABLE status OUTPUT_VARIABLE log ERROR_VARIABLE log ENCODING UTF-8)
+  if(NOT status EQUAL expected OR NOT log MATCHES "${pattern}")
+    message(FATAL_ERROR "缓存命令 ${ARGN} 返回 ${status}，期望 ${pattern}：${log}")
+  endif()
+endfunction()
+
+probe(0 "尚未创建缓存")
+if(EXISTS "${root}")
+  message(FATAL_ERROR "查询创建了缓存")
+endif()
+
+# 从已加载的模块生成隔离归档，不依赖网络、具体生成器或开发者的真实缓存。
+file(MAKE_DIRECTORY "${root}/archives" "${repo}/tool/cmake" "${root}/locks")
+file(COPY "${MODULES}/" DESTINATION "${repo}/tool/cmake" FILES_MATCHING PATTERN "*.cmake")
+execute_process(COMMAND "${CMAKE_COMMAND}" -E tar czf tool.tar.gz tool
+  WORKING_DIRECTORY "${repo}" COMMAND_ERROR_IS_FATAL ANY)
+file(SHA256 "${repo}/tool.tar.gz" hash)
+set(archive "${root}/archives/caors-build-${hash}.tar.gz")
+file(RENAME "${repo}/tool.tar.gz" "${archive}")
+file(WRITE "${repo}/cmake/CaorsBuild.cmake" "set(CAORS_BUILD_SHA256 \"${hash}\")\n")
+set(entry "${root}/staging/test-${hash}-0123456789abcdef")
+file(MAKE_DIRECTORY "${entry}")
+file(WRITE "${entry}/payload" "data")
+file(WRITE "${root}/locks/test-${hash}.lock" "")
+file(WRITE "${root}/staging/unknown" "keep")
+
+probe(0 "staging: 1 entries")
+probe(0 "staging: 1 entries" "-DCAORS_BUILD_CACHE_DIR=${root}")
+probe(0 "DRY_RUN: 0 selected" -DACTION=PRUNE)
+probe(0 "APPLY: 0 selected" -DACTION=PRUNE -DAPPLY=ON)
+probe(0 "DRY_RUN: 1 selected" -DACTION=PRUNE -DMIN_AGE_DAYS=0)
+probe(1 "APPLY" -DACTION=PRUNE -DAPPLY=YES -DMIN_AGE_DAYS=0)
+probe(1 "MANIFESTS" -DACTION=PRUNE -DTYPES=ARCHIVES -DAPPLY=ON)
+if(NOT EXISTS "${entry}/payload")
+  message(FATAL_ERROR "预览或默认清理误删新条目")
+endif()
+probe(0 "APPLY: 1 selected" -DACTION=PRUNE -DMIN_AGE_DAYS=0 -DAPPLY=ON)
+if(EXISTS "${entry}" OR NOT EXISTS "${root}/staging/unknown" OR NOT EXISTS "${archive}")
+  message(FATAL_ERROR "实际清理范围错误")
+endif()
+file(APPEND "${archive}" "corrupt")
+probe(1 "归档摘要不匹配")
+probe(0 "STATUS:" "-DROOT=${root}" "-DCaorsBuild_DIR=${MODULES}")
+file(REMOVE_RECURSE "${repo}")

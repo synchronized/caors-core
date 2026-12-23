@@ -119,6 +119,25 @@ vendor/
 归档 SHA-256 是缓存身份的一部分；首次解压前验证摘要，完成发布后视为只读。
 源码命中检查完成记录与入口，不逐文件重新校验整棵源码树，不支持手动修改缓存内容。
 
+## 缓存维护
+
+在仓库根目录运行[缓存脚本](../../scripts/cache.cmake)。执行清理前先停止所有使用同一缓存的构建，核对输出的根目录和预览清单。
+
+```sh
+# 查看缓存
+cmake -P scripts/cache.cmake
+# 预览清理
+cmake -DACTION=PRUNE -P scripts/cache.cmake
+# 执行清理
+cmake -DACTION=PRUNE -DAPPLY=ON -P scripts/cache.cmake
+```
+
+默认只清理 `staging` 中至少 7 天未修改且可识别的临时条目，保留源码和归档。
+脚本默认查看仓库的 `vendor/cache`，不会读取某个构建目录的 CMakeCache.txt。
+使用共享缓存时，在 `-P` 前加 `-DCAORS_BUILD_CACHE_DIR=<绝对路径>`。
+脚本离线校验并使用缓存中的 caors-build 归档。没有归档时可用 `-DCaorsBuild_DIR=<安装包配置目录>` 指定工具。
+清理源码或归档须按[上游说明](https://github.com/synchronized/caors-build/tree/v0.3.0#readme)提供非空保留清单。
+
 ## 首次准备和离线构建
 
 独立构建先复用已加载的 CaorsBuild（版本须满足 `>= 0.3.0 且 < 0.4.0`），也可通过 `CaorsBuild_DIR` 显式指定安装包目录。
