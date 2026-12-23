@@ -48,6 +48,10 @@ foreach(CAORS_DEPENDENCY_CASE IN ITEMS complete base_only incompatible unknown
       "-DCAORS_DEPENDENCY_CASE=${CAORS_DEPENDENCY_CASE}")
 endforeach()
 
+add_test(NAME caors.cmake.cache_script
+  COMMAND "${CMAKE_COMMAND}" "-DENTRY=${CAORS_ROOT_DIR}/scripts/cache.cmake"
+    "-DMODULES=${build_modules}" -P "${CMAKE_CURRENT_SOURCE_DIR}/check_cache_script.cmake")
+
 add_test(NAME caors.cmake.bootstrap_rejection
   COMMAND "${CMAKE_COMMAND}" "-DENTRY=${CAORS_ROOT_DIR}/cmake/CaorsBuild.cmake"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/check_bootstrap.cmake")
