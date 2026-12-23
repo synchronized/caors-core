@@ -1,9 +1,9 @@
 {
   "agent_spec": {
-    "bundle_sha256": "3bf758351934fe7efa2ccee01844aa304e7117c841d4d9afd9a99c0754986d6e",
-    "commit": "cf193826896ff86984678ef471782848079444fe",
-    "files_sha256": "15435beb9a146fa481d4893d6f2b7b7a725f367954e0e29e94c5f63451d76668",
-    "release": "1.0.0-rc.14",
+    "bundle_sha256": "25aed69423d7f865473a7039374592b137193eab863b3f03c9f6a111dbd74d15",
+    "commit": "bc9122892f5f0bafba05cfe834c0ef3ecba3c3f8",
+    "files_sha256": "2b1f302c70ec2a961a6d5b677a9c6ddaa4dc4be37a1d682b2e07a650042d3d94",
+    "release": "1.0.0-rc.15",
     "source": "synchronized/engineering-agent-spec"
   },
   "files": {
@@ -17,8 +17,8 @@
     ".agents/skills/build-system-review/references/review-checklist.md": "42813b74b685212dc690d66e0fb9a36cf595ca9d36e5eac4f2dbe563ffbc501c",
     ".agents/skills/delivery-verification/SKILL.md": "d763770b1ba3d499b2c635f1101c276d933ff2e37d7770edce9a4fb62f72528d",
     ".agents/skills/design-evaluation/SKILL.md": "4b2811c2b4d84ba401fa073aed9c42289b7006a44ba1004ba362e8a0e03a0c76",
-    ".agents/skills/dev-flow/SKILL.md": "61ddfe0897d11de29e5c65617d0776c80289a4ed353811d28c23c8d60488d05f",
-    ".agents/skills/dev-flow/references/batch-integration.md": "3747f04b349259753473d7cd08f76fe3a6140fb2eabf176b08b9dc87b17ccbe1",
+    ".agents/skills/dev-flow/SKILL.md": "7c6c1fe69e55f736cf52e9f32357692ec5b24dd777cb411b38ee3cd07b67038f",
+    ".agents/skills/dev-flow/references/batch-integration.md": "ce4f0a59d64a5bd9303f3ad5ed9f2f44f0800ff28efa71c29c949a6941780e93",
     ".agents/skills/dev-flow/references/project-adaptation.md": "d5b72115c2e36b26b3897d60670468cc3bccf5c97cd80b5974fb1568499224b0",
     ".agents/skills/documentation-maintenance/SKILL.md": "7ec010a6dc55a7d4136227fc10a1541bc8c1c0d2f9d97b231acd5f0258bed988",
     ".agents/skills/documentation-quality-review/SKILL.md": "48256160b1cd46da013e0dcd968493e9a3dffd71fbc5e496ac6d9745df94a1f1",
@@ -31,7 +31,7 @@
     ".agents/skills/documentation-quality-review/references/review-checklist.md": "3b847ac355923364fdf49ba96b7b52753717b9c5342495ad6d205f3662db328a",
     ".agents/skills/documentation-quality-review/references/source-verification.md": "61f9c29e8e28fa082b1d3c6a20cbb760976a6d4faed98826cc06a5b7811cbccf",
     ".agents/skills/engineering-review/SKILL.md": "26b042e35140f36d18b40747e39e061da3592edf5e7daf26d8c7d3b3944ab3aa",
-    ".agents/skills/engineering-task/SKILL.md": "3dcac128ba89f6d4bc8fbb8e9f59900bc4623fe87997027875aabd000cb129e2",
+    ".agents/skills/engineering-task/SKILL.md": "ba0e7a982367c0c720be5456a73a3ef5ee189de7169252a1086ecc05e4270c31",
     ".agents/skills/experimental-validation/SKILL.md": "394593b04238740f38a4d9c6ac43113d03e3206cb139499a8ed184c705d034f6",
     ".agents/skills/problem-framing/SKILL.md": "0cef29c5af286a24d5547de98504e8e95501ef7bfbce103435f88b2c78064292",
     ".agents/skills/source-investigation/SKILL.md": "1e42cddad67f489943c8af6479affd410e04c038f5c74531a2eb2688e0836103",
@@ -41,7 +41,7 @@
     ".agents/skills/test-quality-review/references/periodic-task.md": "12837596982f292183ad69dde2983582e65d57ef1bacab500620e1c4bbc72875",
     ".agents/skills/test-quality-review/references/report-template.md": "fc4cef57df9d9ab9aa0a0244b8dd579f8c709059e083e56a1208965b0b2f13fd",
     ".agents/skills/test-quality-review/references/review-checklist.md": "dc21c51b3f2bfb9007eed3edb95f23c208124d3f25b3dcd74d8ce8fe40db124f",
-    "AGENTS.md": "dbd2bfa99981f2c3e50767b6691435efb2607be2a9595e3add7f9739d0eb2fda"
+    "AGENTS.md": "1b3421e95bb290634bc67dd714b0c93faa3a4891d0a70684c8c782d9112568c4"
   },
   "inputs": {
     ".agent-spec/adapters/dev-flow/project-adaptation.md": "d5b72115c2e36b26b3897d60670468cc3bccf5c97cd80b5974fb1568499224b0",
