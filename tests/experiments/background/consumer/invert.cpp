@@ -3,7 +3,7 @@
 
 #include "operation.h"
 namespace probe {
-output compute(std::span<const unsigned char> input, unsigned limit) noexcept {
+output invert(std::span<const unsigned char> input, unsigned limit) noexcept {
   if (input.empty() || input.front() == 255)
     return {};
   const auto n = static_cast<unsigned>(input.size()) + (input.front() == 0 ? 1u : 0u);

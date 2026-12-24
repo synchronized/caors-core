@@ -21,5 +21,5 @@ inline output allocate(unsigned n) noexcept {
     out.size = n;
   return out;
 }
-output compute(std::span<const unsigned char> input, unsigned limit) noexcept;
 }
+#include "operations.h"

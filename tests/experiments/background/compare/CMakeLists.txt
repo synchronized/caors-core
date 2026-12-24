@@ -14,7 +14,7 @@ endif()
 find_package(BackgroundProbe CONFIG REQUIRED)
 find_package(caors CONFIG REQUIRED COMPONENTS async)
 add_executable(bridge host.cpp)
-background_probe(bridge decode.cpp)
+background_probe(bridge 1:1:decode)
 target_link_libraries(bridge PRIVATE caors::async)
 target_link_options(bridge PRIVATE --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createHost
   -sEXPORTED_RUNTIME_METHODS=HEAPU8 -sEXPORTED_FUNCTIONS=_malloc,_free)

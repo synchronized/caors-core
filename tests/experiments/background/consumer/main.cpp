@@ -24,7 +24,7 @@ void check(bool passed) {
 struct delayed {
   bool released = false;
   bool ready() { return true; }
-  bool start(unsigned, bytes&, unsigned) { return true; }
+  bool start(unsigned, unsigned, bytes&, unsigned) { return true; }
   state poll(unsigned, output&, bool) {
     return std::exchange(released, true) ? state::done : state::pending;
   }
@@ -92,7 +92,9 @@ template <class D> class scenario {
   caors::manual_executor home{4, 4};
   async_service<D> backend;
   std::optional<caors::join_handle<answer>> job;
+  std::optional<caors::join_handle<answer>> second;
   unsigned phase{};
+  bool received{};
 
 public:
   template <class... A> explicit scenario(A&&... args) : backend(std::forward<A>(args)...) {}
@@ -109,17 +111,47 @@ public:
       check(bool(started));
       job.emplace(std::move(*started));
       check(home.poll() == 1);
+      if (phase == 1) {
+        // 票号 2 在途，撤销 3 后立即接纳 4。两份生产端不能按票号取模。
+        check(!backend.poll());
+        bytes b{9, 8};
+        check(!backend.try_submit(b, {8}, 99) && b.size() == 2);
+        check(backend.try_submit(b, {8}, 7) == 3);
+        auto cancelled = backend.cancel(3);
+        check(cancelled && cancelled->ticket == 3 && cancelled->status == state::cancelled &&
+              !backend.cancel(3) && backend.held() == 37);
+        auto other = runtime.root_scope().spawn(run(backend, 4), caors::executor_ref{home});
+        check(bool(other));
+        second.emplace(std::move(*other));
+        check(home.poll() == 1 && backend.held() == 75);
+      }
+      if (phase == 2) {
+        bytes b{9, 8};
+        check(backend.try_submit(b, {8}, 7) == 6);
+      }
       if (phase == 0) {
         backend.poll();
         check(job->request_cancel() && home.poll() == 1 && job->ready());
         check(!runtime.drained() && !backend.drained() && backend.held() >= 37);
       }
     }
-    backend.poll();
+    if (auto polled = backend.poll()) {
+      check(phase == 2 && !received && polled->ticket == 6 && polled->status == state::done &&
+            std::ranges::equal(polled->view(), bytes{8, 9}) && backend.held() == 8);
+      received = true;
+    }
     home.poll();
     if (!job->ready() || !backend.drained())
       return false;
     {
+      if (phase == 1) {
+        check(second->ready() && backend.held() == 7);
+        auto other = std::move(*second).try_get();
+        check(bool(other));
+        auto& value = std::get<response>(*other);
+        check(value.ticket == 4 && value.status == state::done && value.view().size() == 3);
+        second.reset();
+      }
       auto result = std::move(*job).try_get();
       check(bool(result));
       if (phase == 0)
@@ -127,10 +159,10 @@ public:
       else {
         auto& r = std::get<response>(*result);
         if (phase == 1)
-          check(r.status == state::done && backend.held() == 3 &&
+          check(r.ticket == 2 && r.status == state::done && backend.held() == 3 &&
                 std::ranges::equal(r.view(), bytes{255, 248, 255}));
         if (phase == 2)
-          check(r.status == state::failed);
+          check(received && r.ticket == 5 && r.status == state::failed);
         if (phase == 3)
           check(r.status == state::rejected);
       }
@@ -171,6 +203,7 @@ int main() {
   races();
 #ifdef __EMSCRIPTEN__
   static std::optional<service<web>> s{std::in_place};
+  static service<web> mismatch("fault.js#manifest");
   static service<web> incompatible("fault.js#version");
   static fault_case malformed("fault.js"), crash("fault.js#crash"), timeout("fault.js#timeout");
   static std::optional<scenario<web>> tasks{std::in_place};
@@ -187,7 +220,7 @@ int main() {
         if (tasks && tasks->tick())
           tasks.reset();
         if (finished && !tasks && malformed.done && crash.done && timeout.done &&
-            incompatible.unavailable()) {
+            mismatch.unavailable() && incompatible.unavailable()) {
           bytes input{9};
           check(!incompatible.submit(input) && input[0] == 9);
           emscripten_cancel_main_loop();
@@ -221,7 +254,22 @@ int main() {
     else
       check(reply->status == state::done && std::ranges::equal(reply->view(), bytes{213}));
   }
+  check(again.held() == 0);
+  bytes payload{42};
+  check(again.submit(payload, {8, 32}) && !again.poll());
+  std::optional<response> retained;
+  while (!(retained = again.poll())) {
+    check(std::chrono::steady_clock::now() < deadline);
+    std::this_thread::yield();
+  }
   again.close();
+  check(again.drained() && again.held() == 8);
+  std::thread release([value = std::move(*retained)]() mutable {
+    check(value.view().size() == 1);
+    value = {};
+  });
+  release.join();
+  check(!again.held());
   scenario<native> tasks{caors::executor_ref{pool}};
   while (!tasks.tick()) {
     check(std::chrono::steady_clock::now() < deadline);

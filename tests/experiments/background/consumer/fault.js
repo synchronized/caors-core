@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 // 仅用于注入故障。先发送旧回执，再发送长度错误的重复回执。
-self.postMessage({ready: self.location.hash === '#version' ? 1 : 2});
+self.postMessage({ready: self.location.hash === '#version' ? 1 : 3, manifest: self.location.hash === "#manifest" ? "" : "@PROBE_MANIFEST@"});
 self.onmessage = ({data}) => {
   if(self.location.hash==='#timeout')return;
   if(self.location.hash==='#crash')throw Error('故障注入');

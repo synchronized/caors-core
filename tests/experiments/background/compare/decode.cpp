@@ -7,7 +7,7 @@
 
 namespace probe {
 // 本实验只接受尺寸事先已知的正方形 RGBA8 样本。
-output compute(std::span<const unsigned char> input, unsigned limit) noexcept {
+output decode(std::span<const unsigned char> input, unsigned limit) noexcept {
   int w{}, h{}, channels{};
   auto n = static_cast<int>(input.size());
   if (!stbi_info_from_memory(input.data(), n, &w, &h, &channels) || w <= 0 || w != h ||

@@ -4,11 +4,12 @@
 #pragma once
 #include "operation.h"
 #include <array>
-#include <atomic>
+#include <caors/memory/memory_budget.h>
 #include <cstdint>
-#include <new>
 #include <optional>
+#include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace probe {
@@ -22,20 +23,6 @@ constexpr unsigned max_input = 16u << 20;
 constexpr unsigned max_output = 64u << 20;
 
 // 单宿主接纳与推进，独占结果可以在其他线程释放。额度是逻辑工作集，不等于进程峰值。
-struct reservation {
-  std::shared_ptr<std::atomic_size_t> used;
-  std::size_t amount;
-  reservation(std::shared_ptr<std::atomic_size_t> counter, std::size_t n)
-      : used(std::move(counter)), amount(n) {
-    used->fetch_add(n);
-  }
-  reservation(const reservation&) = delete;
-  void reduce(std::size_t keep) noexcept {
-    used->fetch_sub(amount - keep);
-    amount = keep;
-  }
-  ~reservation() { reduce(0); }
-};
 struct response {
   unsigned ticket{};
   state status{state::pending};
@@ -47,16 +34,19 @@ struct response {
   }
 
 private:
-  template <class> friend class service;
-  std::unique_ptr<reservation> charge;
+  template <class, class> friend class service;
+  caors::memory_budget::reservation charge;
   output data;
 };
 
 // 单在途，加一个等待槽。宿主在关闭后仍须推进到 drained，再销毁服务及借用的执行器。
-template <class Driver> class service {
+template <class Driver, class Sink = std::monostate> class service {
   struct slot {
     response value;
+    caors::memory_budget::reservation work;
     bytes input;
+    std::optional<Sink> sink;
+    unsigned op{};
     unsigned limit{};
     bool discard{};
   };
@@ -64,8 +54,28 @@ template <class Driver> class service {
   std::array<slot, 2> slots{};
   unsigned first{}, count{}, sequence{};
   bool running{}, closing{};
-  std::shared_ptr<std::atomic_size_t> used = std::make_shared<std::atomic_size_t>(0);
-  std::size_t budget = 128u << 20;
+  caors::memory_budget budget{128u << 20};
+
+  // 回收槽位后再通知协程，轮询结果直接交给调用者。
+  std::optional<response> finish(slot& item) {
+    auto sink = std::move(item.sink);
+    auto result = std::move(item.value);
+    bytes{}.swap(item.input);
+    item.sink.reset();
+    item.work = {};
+    --count;
+    if (result.status != state::done) {
+      result.data = {};
+      result.charge = {};
+    }
+    if constexpr (!std::is_same_v<Sink, std::monostate>) {
+      if (sink) {
+        sink->try_set_value(std::move(result));
+        return {};
+      }
+    }
+    return result;
+  }
 
 public:
   template <class... Args> explicit service(Args&&... args) : driver(std::forward<Args>(args)...) {}
@@ -73,34 +83,48 @@ public:
   bool ready() { return !closing && driver.ready(); }
   bool unavailable() { return driver.unavailable(); }
   bool drained() const { return count == 0; }
-  std::size_t held() const { return used->load(); }
-  void set_budget(std::size_t n) { budget = n; }
+  std::size_t held() const { return budget.used(); }
+  void set_budget(std::size_t n) { budget.set_limit(n); }
   unsigned submit(bytes& input) { return submit(input, {static_cast<unsigned>(input.size())}); }
-  unsigned submit(bytes& input, limits cap) {
-    const auto total = std::uint64_t(input.capacity()) + cap.output + cap.scratch;
-    if (!ready() || count == slots.size() || input.empty() || input.capacity() > max_input ||
-        !cap.output || cap.output > max_output || sequence == UINT32_MAX || total > budget ||
-        held() > budget - total)
+  unsigned submit(bytes& input, limits cap, unsigned op = default_op, Sink* sink = nullptr) {
+    if (!ready() || !registered(op) || count == slots.size() || input.empty() ||
+        input.capacity() > max_input || !cap.output || cap.output > max_output ||
+        sequence == UINT32_MAX || cap.scratch > SIZE_MAX - input.capacity())
       return 0;
-    auto& item = slots[(first + count) % slots.size()];
-    auto charge = std::unique_ptr<reservation>(
-        new (std::nothrow) reservation(used, static_cast<std::size_t>(total)));
+    auto work = budget.try_reserve(input.capacity() + cap.scratch);
+    if (!work)
+      return 0;
+    auto charge = budget.try_reserve(cap.output);
     if (!charge)
       return 0;
+    auto& item = slots[(first + count) % slots.size()];
     item.value = {++sequence, state::pending};
     item.value.charge = std::move(charge);
+    item.work = std::move(work);
+    item.op = op;
+    if (sink)
+      item.sink.emplace(std::move(*sink));
     item.input = std::move(input);
     item.limit = cap.output;
     item.discard = false;
     ++count;
     return sequence;
   }
-  void cancel(unsigned id) {
+  std::optional<response> cancel(unsigned id) {
     for (unsigned i = 0; i < count; ++i) {
       auto& item = slots[(first + i) % slots.size()];
-      if (item.value.ticket == id)
+      if (item.value.ticket != id)
+        continue;
+      if (!i && running) {
         item.discard = true;
+        return {};
+      }
+      if (!i)
+        first = (first + 1) % slots.size();
+      item.value.status = state::cancelled;
+      return finish(item);
     }
+    return {};
   }
   void close() {
     closing = true;
@@ -114,7 +138,7 @@ public:
     auto& item = slots[first];
     auto& r = item.value;
     if (!running && !item.discard) {
-      running = driver.start(r.ticket, item.input, item.limit);
+      running = driver.start(r.ticket, item.op, item.input, item.limit);
       if (running)
         return {};
       r.status = state::failed;
@@ -124,17 +148,12 @@ public:
         return {};
       running = false;
     }
-    bytes{}.swap(item.input);
     if (item.discard)
       r.status = state::cancelled;
     if (r.status == state::done && !r.data.valid(item.limit))
       r.status = state::failed;
-    if (r.status != state::done)
-      r.data = {};
-    r.charge->reduce(r.data.size);
     first = (first + 1) % slots.size();
-    --count;
-    return std::move(r);
+    return finish(item);
   }
 };
 }
