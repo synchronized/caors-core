@@ -24,6 +24,17 @@ const server = http.createServer((request, response) => {
     const page = await browser.newPage();
     const errors = [];
     page.on("pageerror", error => errors.push(String(error)));
+    if (process.argv[3] === "--background") {
+      await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+      await page.waitForFunction(() => /^(PASS|FAIL|TIMEOUT)$/.test(document.getElementById("result").textContent),
+                                 null, {timeout: 30000});
+      const status = await page.textContent("#result");
+      if (status !== "PASS" || errors.length) {
+        throw new Error([status, ...errors].join("\n"));
+      }
+      console.log("后台计算安装包的混合操作、协程、故障与排空通过");
+      return;
+    }
     await page.addInitScript(() => localStorage.setItem("CAORS_WEB_PROBE", "storage"));
     await page.goto(`http://127.0.0.1:${server.address().port}/browser.html?CAORS_WEB_PROBE=url`);
     await page.waitForFunction(() => document.body.dataset.caorsStatus !== "pending", null, {timeout: 30000});

@@ -75,6 +75,16 @@ jobs:
             cmake --build "build/web-consumer-$phase"
             ctest --test-dir "build/web-consumer-$phase" --output-on-failure --timeout 60
           done
+      - name: 从迁移后的安装包生成独立 Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$EMSDK_DIR/emsdk_env.sh"
+          emcmake cmake -S tests/installed_package/background_worker -B build/web-background -G Ninja \
+            -Dcaors_DIR="$PWD/build/web-relocated/lib/cmake/caors" -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS=-fexceptions -DCMAKE_EXE_LINKER_FLAGS=-sDISABLE_EXCEPTION_CATCHING=0
+          cmake --build build/web-background
+          cmake --install build/web-background --prefix "$PWD/build/web-background-site"
       - name: 浏览器跨事件循环生命周期
         shell: bash
         run: |
@@ -82,6 +92,7 @@ jobs:
           source "$EMSDK_DIR/emsdk_env.sh"
           npm ci --prefix tests/web --ignore-scripts
           node tests/web/browser_test.cjs build/emscripten-static-release/tests/web
+          node tests/web/browser_test.cjs build/web-background-site --background
       - name: 上传失败日志
         if: failure()
         uses: actions/upload-artifact@v6

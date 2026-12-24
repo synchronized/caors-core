@@ -30,7 +30,7 @@ function(caors_check_component component probe)
   endif()
 endfunction()
 
-foreach(component IN ITEMS base platform memory containers identity core data meta events diagnostics execution)
+foreach(component IN ITEMS base platform memory containers identity core data meta events diagnostics execution background)
   caors_check_component(${component} caors_component_${component}_test)
 endforeach()
 caors_configure_test(caors.component.containers PROJECT caors RISKS allocation)

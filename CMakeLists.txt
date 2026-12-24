@@ -73,6 +73,7 @@ set(
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 include(caors_warnings)
+include(caors_compute)
 include(caors_sanitizers)
 
 include(caors_dependency_providers)
@@ -107,6 +108,9 @@ install(
     "${CMAKE_CURRENT_BINARY_DIR}/caorsConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/caorsConfigVersion.cmake"
     cmake/caors_glm.cmake
+    cmake/caors_compute.cmake
+    cmake/caors_worker.js.in
+    cmake/caors_worker.cpp.in
   DESTINATION "${CAORS_INSTALL_CMAKEDIR}"
 )
 

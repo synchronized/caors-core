@@ -7,6 +7,116 @@
 
 手动执行器、串行执行器和线程池均可按实例启用任务计时，见[追踪任务和游戏作用域](diagnostics.md#追踪任务和游戏作用域)。
 
+## 后台计算
+
+请求 `find_package(caors CONFIG REQUIRED COMPONENTS background)`，链接 `caors::background`，包含 [service.h](../../include/caors/background/service.h)。适用于需要独占输入、限制在途字节并按帧领取输出的 CPU 操作。Native 使用宿主执行器，单线程 Web 使用独立 Worker。
+
+### 声明操作与接纳
+
+`caors::background::service` 在创建线程上串行使用，所有调用均不可重入。构造时复制操作表，借用执行器。每项声明包含非零编号和格式版本、非零输入及输出上限，以及无异常的计算函数。同一编号只能出现一次。空表或非法声明抛出 `std::invalid_argument`，禁用异常时终止。预分配操作只能在调用期间借用两个区间，成功时返回写入的字节数，失败时返回应用错误码。
+
+```cpp
+// 片段。pool 是宿主持续驱动的后台执行器，decode 已匹配 compute_fn。
+namespace bg = caors::background;
+constexpr bg::operation_id image{1, 1};
+const bg::operation operations[]{{image, 16u << 20, 64u << 20, decode}};
+bg::service compute{caors::executor_ref{pool}, operations, 128u << 20};
+auto id = compute.try_submit(image, encoded, {16u << 20, 8u << 20});
+```
+
+提交空输入、未知编号或版本、非法长度、名额或预算不足均会拒绝。失败时保留原输入，不产生完成。成功时移入 `byte_buffer` 并返回票号，原有输入别名不得再使用。输入使用的资源和预算须保活到结算。工作集按输入容量、输出上限和临时字节估计计费，临时额度不约束操作内部的实际分配。
+
+### 独占结果
+
+可直接写入目标缓冲区时使用 `compute_fn`。第三方库自行分配结果时，通过 `operation::owned` 注册 `owned_compute_fn`。两类入口可以混用，每个操作只提供一个入口。在 Web 上通过下方的构建清单生成两端声明。
+
+```cpp
+// 片段。两个入口由应用实现。
+namespace bg = caors::background;
+
+caors::result<std::size_t, std::uint32_t>
+prepare_mesh(std::span<const std::byte> input, std::span<std::byte> output) noexcept;
+
+caors::result<bg::owned_bytes, std::uint32_t>
+decode_rgba8(std::span<const std::byte> input, std::size_t output_limit) noexcept;
+
+constexpr bg::operation operations[]{
+    {{1, 1}, 1048576, 2097152, prepare_mesh},
+    bg::operation::owned({2, 1}, 4194304, 16777224, decode_rgba8)};
+```
+
+独占操作只在调用期间借用输入，分配前按请求的 `output_limit` 校验所需容量。以下为解码成功后的交接片段，`raw` 是解码库分配的像素，`header` 是按约定字节序编码宽高的 `std::array<std::byte, 8>`。
+
+```cpp
+caors::unique_ptr<std::byte> pixels{
+    reinterpret_cast<std::byte*>(raw),
+    {nullptr, [](void*, void* p) noexcept { stbi_image_free(p); }}};
+return bg::owned_bytes::adopt(std::move(pixels), size, capacity, header);
+```
+
+- `adopt` 接管整块存储和释放器，按值复制可选的头部，最多 32 字节。不得交出输入或栈内存。释放器须匹配分配方式，可在任意线程调用。回调代码、上下文和所属动态库须保活到结果释放。
+- `size` 是已初始化长度，不得超过整块容量 `capacity`。空指针只允许二者均为零。头部长度与容量之和不得超过请求上限。违反这些限制时服务销毁交接的存储并报告 `invalid_output`。操作返回应用错误时自行清理局部资源。
+- Native 无头部时直接接管载荷。有头部时在后台额外预留头部长度加 `size` 的额度，拼接成连续字节，释放原块后归还临时额度。接纳后拼接预算不足返回 `compute_errc::budget_exhausted`，分配失败返回 `compute_errc::out_of_memory`。最终结果在释放前保留整个输出上限的额度。
+- Web 在 Worker 内把头部和有效载荷直接复制到同一块独立传输区，无需在 Wasm 堆中预分配输出上限或拼接。发送前释放原块，宿主仍预留接收缓冲区。传输分配失败会使 Worker 不可用，按 `worker_lost` 结算。强制终止 Worker 不保证执行析构，依赖清理回调的操作应先排空。
+
+### 推进、取消与关闭
+
+- 一项在途，一项等待。轮询最多保留两个待交付或未领取请求，已发布但未领取的记录也占名额。空闲时立即投递。拒投通过完成记录的 `dispatch` 交付底层错误，误投宿主线程返回 `wrong_thread`，不会执行应用计算。
+- 每帧调用 `poll()` 发布终态并投递下一项，随后循环 `try_receive()` 按票号匹配结果。返回长度超过可写区间会收到 `invalid_output`。成功时移动 `output`，用 `view()` 临时借用。上传仍在读时保留所有者。结果可活过服务，最后释放存储后归还输出额度。
+- `cancel(ticket)` 首次锁定取消返回 true，拒投、过期、其他服务或重复取消返回 false。推进前即使后台已返回，仍能取消。取消等待项可能先于在途项发布。在途取消不抢占计算。
+- `close()` 停止接纳并丢弃未领取记录。继续驱动执行器并调用 `poll()` 直到 `drained()`，然后销毁服务和执行器。执行器不能丢弃已接纳工作。服务析构时若仍有后台工作未返回会终止进程。操作代码与资源的卸载还须遵守[模块边界](../concepts/module-boundary.md)。
+
+### 用协程等待
+
+请求 `background_async` 组件并链接 `caors::background_async`，包含 [background_async.h](../../include/caors/integration/background_async.h)。在宿主线程执行的 `caors::task` 中等待。服务和恢复执行器必须由独立宿主循环推进，不能在等待它们的协程中负责唯一的推进工作。
+
+```cpp
+// 片段。input 按值移交，结果所有者随协程返回值一起移动。
+caors::task<caors::result<bg::output, bg::failure>>
+prepare(bg::service& service, caors::byte_buffer input) {
+    co_return co_await bg::submit(service, {2, 1}, std::move(input), {128});
+}
+```
+
+请求构造时接管输入并借用服务，开始等待时在当前作用域登记独占完成源并尝试接纳。服务须保活至所有未启动请求销毁、等待结束且工作排空。即使拒绝也不退回协程输入。需要重试时优先使用 `try_submit`。
+
+- `failure` 是变体，分别保留登记错误 `caors::submit_error`、观察失败 `caors::operation_failure`、接纳拒绝 `bg::submit_error` 和计算失败 `bg::compute_error`。
+- 协程与轮询共用工作槽和预算。协程结果只交给等待者，不占用轮询完成记录。未领取的轮询结果仍持有输出额度。
+- 服务接纳后才申请恢复执行器的续体许可。`operation_errc::no_permit` 表示无法继续等待，已接纳的操作仍可能执行。不要据此重试有副作用的操作或释放输入依赖的资源。
+- 撤回等待不停止计算。宿主须持续推进，实际终态才释放生产端。关闭时服务取消排队和在途请求，推进至排空后再排空任务作用域。上传尚未读完时，由上传队列保留结果所有者，避免等待撤回后提前释放底层字节。
+
+### 共用 Native 和 Web 操作声明
+
+通过 [CMake 构建函数](../../cmake/caors_compute.cmake) 从同一组声明生成操作表。以下片段取自[安装包消费示例](../../tests/installed_package/background_worker/CMakeLists.txt)。
+
+```cmake
+find_package(caors CONFIG REQUIRED COMPONENTS background_async)
+add_executable(sample main.cpp)
+target_link_libraries(sample PRIVATE caors::background_async)
+caors_add_compute_module(transforms HOST sample
+  OPERATIONS 1:1:128:128:invert 2:1:128:128:reverse_bytes
+  OWNED_OPERATIONS 3:1:128:128:transfer
+  SOURCES transforms.cpp)
+```
+
+`OPERATIONS` 声明预分配入口，`OWNED_OPERATIONS` 声明独占入口。至少指定一组，编号跨组唯一。清单摘要区分输出模式，模式不匹配时握手失败。每项依次给出非零操作编号、格式版本、输入上限、输出上限和入口名，字节上限为正且不超过 2147483647。字节布局改变时更新版本。模块名和入口名采用小写 C++ 标识符。构建函数生成 `transforms.h`，在同名命名空间中声明函数、`operations` 和 `manifest`。操作实现见 [transforms.cpp](../../tests/installed_package/background_worker/transforms.cpp)。Native 将源文件加入宿主，Web 只在独立 Worker 中编译入口。操作依赖的库和编译选项应设置到实际编译它的目标。
+
+```cpp
+// 片段。两端使用同一份操作表，Web 脚本地址相对于页面。
+#ifdef __EMSCRIPTEN__
+bg::service service{bg::web_worker{"workers/transforms.js", transforms::manifest},
+                    transforms::operations, 4096};
+#else
+bg::service service{caors::executor_ref{pool}, transforms::operations, 4096};
+#endif
+```
+
+Web 通过 `install(TARGETS transforms RUNTIME DESTINATION workers)` 部署单文件脚本。宿主脚本和 Worker 必须配套。独立实例之间只传递独立缓冲区，按值复制输入和输出，不能传指针、闭包或资源句柄。无需共享 Wasm 内存。预算除宿主工作集外还计入传输输入长度和输出上限，不代表浏览器物理内存峰值。
+
+- 等待 `status() == bg::service_status::ready` 后再提交。启动中返回 `not_ready`。启动和每次计算各自使用 `web_worker::timeout_ms`，默认 10000 毫秒。
+- 清单摘要或协议不匹配、超时、Worker 丢失和非法回执使服务进入 `unavailable`。继续推进以结算在途和等待请求，未取消的工作返回 `worker_lost`。需要重启时关闭旧服务并创建新实例。
+- Web 关闭时立即终止 Worker，仍要调用 `poll()` 兑现已接纳的协程请求。不能依赖 Worker 最后一条消息。宿主线程的 `poll()` 每次最多回拷一个结果，大结果仍可能占用整帧。参见[后台计算的验证边界](../design/background-compute.md)。
+
 ## Execution 手动执行器
 
 包含 `caors/execution/manual_executor.h`。`caors::manual_executor{4}` 提供四个普通任务席位。续体席位默认在预约时按需分块增长，执行器保留这些块供后续预约复用，销毁时释放。可向多个生产者传递 `caors::executor_ref{executor}`；宿主负责执行器、借用资源及目标代码的寿命。
