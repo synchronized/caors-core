@@ -5,6 +5,10 @@
 #include "caors/base/assert.h"
 #include "caors/base/config.h"
 
+#if defined(__EMSCRIPTEN__)
+#include "web.h"
+#endif
+
 #include <array>
 #include <atomic>
 #include <limits>
@@ -37,6 +41,8 @@ struct service::impl {
   struct request {
     ticket id{};
     compute_fn fn{};
+    sink deliver;
+    std::uint32_t op{};
     memory_budget::reservation work;
     byte_buffer input{};
     output out;
@@ -45,7 +51,7 @@ struct service::impl {
     std::optional<compute_error> error;
     std::atomic<bool> returned{};
   };
-  executor_ref executor;
+  std::optional<executor_ref> executor;
   std::vector<operation> operations;
   memory_budget budget;
   const std::uint64_t instance = next_instance();
@@ -58,12 +64,12 @@ struct service::impl {
   std::size_t first{}, count{};
   bool closing{};
 
-  impl(executor_ref ex, std::span<const operation> ops, std::size_t bytes)
+  impl(std::optional<executor_ref> ex, std::span<const operation> ops, std::size_t bytes)
       : executor(ex), operations(ops.begin(), ops.end()), budget(bytes) {
     if (operations.empty())
       invalid("empty background operation list");
     for (auto& op : operations) {
-      if (!op.key.id || !op.key.version || !op.max_input || !op.max_output || !op.compute)
+      if (!op.key.id || !op.key.version || !op.max_input || !op.max_output || (ex && !op.compute))
         invalid("invalid background operation");
       for (auto& previous : operations) {
         if (&previous == &op)
@@ -76,8 +82,15 @@ struct service::impl {
 
   void dispatch(request& r) noexcept {
     active = &r;
+#if defined(__EMSCRIPTEN__)
+    if (!executor) {
+      caors_bg_send(this, static_cast<unsigned>(r.id.sequence), r.op, r.input.data(),
+                    r.input.size(), r.out.data_.size());
+      return;
+    }
+#endif
     // 执行器可能内联执行。只写回请求，终态统一由宿主发布。
-    auto posted = executor.try_post(work_item{[this, &r]() noexcept {
+    auto posted = executor->try_post(work_item{[this, &r]() noexcept {
       if (std::this_thread::get_id() == host) {
         r.error = compute_error{compute_errc::wrong_thread};
       } else {
@@ -104,7 +117,13 @@ struct service::impl {
       r.error = compute_error{compute_errc::cancelled};
     r.input = byte_buffer{};
     r.work = {};
-    if (!closing) {
+    if (r.deliver) {
+      auto deliver = std::move(r.deliver);
+      if (r.error)
+        deliver(unexpected{*r.error});
+      else
+        deliver(std::move(r.out));
+    } else if (!closing) {
       auto& record = ready[(first + count) % ready.size()];
       if (r.error)
         record.emplace(completion{r.id, unexpected{*r.error}});
@@ -122,6 +141,31 @@ struct service::impl {
 
 service::service(executor_ref ex, std::span<const operation> ops, std::size_t bytes)
     : state_(std::make_unique<impl>(ex, ops, bytes)) {}
+#if defined(__EMSCRIPTEN__)
+service::service(web_worker worker, std::span<const operation> ops, std::size_t bytes)
+    : state_(std::make_unique<impl>(std::nullopt, ops, bytes)) {
+  if (!worker.url || !*worker.url || !worker.manifest || !*worker.manifest || !worker.timeout_ms ||
+      worker.timeout_ms > INT32_MAX)
+    invalid("invalid background worker");
+  caors_bg_open(state_.get(), worker.url, worker.manifest, worker.timeout_ms);
+}
+#endif
+
+service_status service::status() const noexcept {
+  if (state_->closing)
+    return drained() ? service_status::drained : service_status::closing;
+#if defined(__EMSCRIPTEN__)
+  if (!state_->executor) {
+    const int status = caors_bg_state(state_.get());
+    if (status < 0)
+      return service_status::unavailable;
+    if (!status)
+      return service_status::starting;
+  }
+#endif
+  return service_status::ready;
+}
+
 service::~service() {
   close();
   poll();
@@ -131,9 +175,21 @@ service::~service() {
 
 result<ticket, submit_error> service::try_submit(operation_id key, byte_buffer& input,
                                                  limits cap) noexcept {
+  return accept(key, input, cap, {});
+}
+
+result<ticket, submit_error> service::accept(operation_id key, byte_buffer& input, limits cap,
+                                             sink deliver) noexcept {
   auto& s = *state_;
+  if (std::this_thread::get_id() != s.host)
+    return unexpected{submit_error::wrong_thread};
   if (s.closing)
     return unexpected{submit_error::closed};
+  const auto current = status();
+  if (current == service_status::starting)
+    return unexpected{submit_error::not_ready};
+  if (current == service_status::unavailable)
+    return unexpected{submit_error::unavailable};
   const operation* op = nullptr;
   for (auto& candidate : s.operations)
     if (candidate.key == key) {
@@ -145,12 +201,21 @@ result<ticket, submit_error> service::try_submit(operation_id key, byte_buffer& 
   if (input.empty() || input.size() > op->max_input || !cap.output || cap.output > op->max_output ||
       cap.scratch > std::numeric_limits<std::size_t>::max() - input.capacity())
     return unexpected{submit_error::invalid_size};
-  if (s.sequence == UINT64_MAX)
+  if (s.sequence == UINT64_MAX || (!s.executor && s.sequence == UINT32_MAX))
     return unexpected{submit_error::exhausted};
-  // 每项在接纳时占用一个完成名额，因此发布阶段无需分配或等待。
-  if (s.count + (s.active != nullptr) + (s.waiting != nullptr) >= s.ready.size())
+  // 轮询预留完成记录，协程只占请求槽。满载的轮询出口不阻塞协程。
+  if (s.waiting || (!deliver && s.count + (s.active && !s.active->deliver) >= s.ready.size()))
     return unexpected{submit_error::full};
-  auto work = s.budget.try_reserve(input.capacity() + cap.scratch);
+  auto working = input.capacity() + cap.scratch;
+  if (!s.executor) {
+    // Web 把独立传输缓冲区计入工作集，物理 Wasm 堆另行观测。
+    const auto remaining = std::numeric_limits<std::size_t>::max() - working;
+    if (input.size() > INT32_MAX || cap.output > INT32_MAX || input.size() > remaining ||
+        cap.output > remaining - input.size())
+      return unexpected{submit_error::invalid_size};
+    working += input.size() + cap.output;
+  }
+  auto work = s.budget.try_reserve(working);
   if (!work)
     return unexpected{submit_error::budget_exhausted};
   auto charge = s.budget.try_reserve(cap.output);
@@ -162,6 +227,8 @@ result<ticket, submit_error> service::try_submit(operation_id key, byte_buffer& 
   r.out.data_.resize_uninitialized(cap.output);
   r.id = {s.instance, ++s.sequence};
   r.fn = op->compute;
+  r.op = key.id;
+  r.deliver = std::move(deliver);
   r.work = std::move(work);
   r.out.charge_ = std::move(charge);
   r.input = std::move(input);
@@ -186,6 +253,24 @@ bool service::cancel(ticket id) noexcept {
 std::size_t service::poll() noexcept {
   auto& s = *state_;
   std::size_t settled = 0;
+#if defined(__EMSCRIPTEN__)
+  if (!s.executor && s.active) {
+    auto& r = *s.active;
+    unsigned info[2]{};
+    const int status = caors_bg_take(&s, r.cancelled ? nullptr : r.out.data_.data(), info);
+    if (status < 0)
+      r.error = compute_error{compute_errc::worker_lost};
+    else if (status == 1)
+      r.out.data_.resize_uninitialized(info[0]);
+    else if (status == 2)
+      r.error =
+          compute_error{compute_errc::operation_failed, caors::submit_error::invalid, info[1]};
+    else if (status == 3)
+      r.error = compute_error{compute_errc::invalid_output};
+    if (status)
+      r.returned.store(true, std::memory_order_relaxed);
+  }
+#endif
   if (s.waiting && s.waiting->cancelled) {
     s.finish(*std::exchange(s.waiting, nullptr));
     ++settled;
@@ -211,7 +296,13 @@ std::optional<completion> service::try_receive() noexcept {
 
 void service::close() noexcept {
   auto& s = *state_;
+  if (s.closing)
+    return;
   s.closing = true;
+#if defined(__EMSCRIPTEN__)
+  if (!s.executor)
+    caors_bg_stop(&s);
+#endif
   if (s.active)
     cancel(s.active->id);
   if (s.waiting)

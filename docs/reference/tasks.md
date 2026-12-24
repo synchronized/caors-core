@@ -7,9 +7,9 @@
 
 手动执行器、串行执行器和线程池均可按实例启用任务计时，见[追踪任务和游戏作用域](diagnostics.md#追踪任务和游戏作用域)。
 
-## Native 后台计算
+## 后台计算
 
-请求 `find_package(caors CONFIG REQUIRED COMPONENTS background)`，链接 `caors::background`，包含 [service.h](../../include/caors/background/service.h)。适用于需要独占输入、限制在途字节并按帧领取输出的 CPU 操作。使用单线程 Web 时没有可用的原生后台线程。独立 Worker 和协程适配见[目标设计](../design/background-compute.md)。
+请求 `find_package(caors CONFIG REQUIRED COMPONENTS background)`，链接 `caors::background`，包含 [service.h](../../include/caors/background/service.h)。适用于需要独占输入、限制在途字节并按帧领取输出的 CPU 操作。Native 使用宿主执行器，单线程 Web 使用独立 Worker。
 
 ### 声明操作与接纳
 
@@ -28,10 +28,59 @@ auto id = compute.try_submit(image, encoded, {16u << 20, 8u << 20});
 
 ### 推进、取消与关闭
 
-- 一项在途，一项等待。合计最多两个未领取请求，已发布但未领取的记录也占名额。空闲时立即投递。拒投通过完成记录的 `dispatch` 交付底层错误，误投宿主线程返回 `wrong_thread`，不会执行应用计算。
+- 一项在途，一项等待。轮询最多保留两个待交付或未领取请求，已发布但未领取的记录也占名额。空闲时立即投递。拒投通过完成记录的 `dispatch` 交付底层错误，误投宿主线程返回 `wrong_thread`，不会执行应用计算。
 - 每帧调用 `poll()` 发布终态并投递下一项，随后循环 `try_receive()` 按票号匹配结果。返回长度超过可写区间会收到 `invalid_output`。成功时移动 `output`，用 `view()` 临时借用。上传仍在读时保留所有者。结果可活过服务，最后释放存储后归还输出额度。
 - `cancel(ticket)` 首次锁定取消返回 true，拒投、过期、其他服务或重复取消返回 false。推进前即使后台已返回，仍能取消。取消等待项可能先于在途项发布。在途取消不抢占计算。
 - `close()` 停止接纳并丢弃未领取记录。继续驱动执行器并调用 `poll()` 直到 `drained()`，然后销毁服务和执行器。执行器不能丢弃已接纳工作。服务析构时若仍有后台工作未返回会终止进程。操作代码与资源的卸载还须遵守[模块边界](../concepts/module-boundary.md)。
+
+### 用协程等待
+
+请求 `background_async` 组件并链接 `caors::background_async`，包含 [background_async.h](../../include/caors/integration/background_async.h)。在宿主线程执行的 `caors::task` 中等待。服务和恢复执行器必须由独立宿主循环推进，不能在等待它们的协程中负责唯一的推进工作。
+
+```cpp
+// 片段。input 按值移交，结果所有者随协程返回值一起移动。
+caors::task<caors::result<bg::output, bg::failure>>
+prepare(bg::service& service, caors::byte_buffer input) {
+    co_return co_await bg::submit(service, {2, 1}, std::move(input), {128});
+}
+```
+
+请求构造时接管输入并借用服务，开始等待时在当前作用域登记独占完成源并尝试接纳。服务须保活至所有未启动请求销毁、等待结束且工作排空。即使拒绝也不退回协程输入。需要重试时优先使用 `try_submit`。
+
+- `failure` 是变体，分别保留登记错误 `caors::submit_error`、观察失败 `caors::operation_failure`、接纳拒绝 `bg::submit_error` 和计算失败 `bg::compute_error`。
+- 协程与轮询共用工作槽和预算。协程结果只交给等待者，不占用轮询完成记录。未领取的轮询结果仍持有输出额度。
+- 撤回等待不停止计算。宿主须持续推进，实际终态才释放生产端。关闭时服务取消排队和在途请求，推进至排空后再排空任务作用域。上传尚未读完时，由上传队列保留结果所有者，避免等待撤回后提前释放底层字节。
+
+### 共用 Native 和 Web 操作声明
+
+通过 [CMake 构建函数](../../cmake/caors_compute.cmake) 从同一组声明生成操作表。以下片段取自[安装包消费示例](../../tests/installed_package/background_worker/CMakeLists.txt)。
+
+```cmake
+find_package(caors CONFIG REQUIRED COMPONENTS background_async)
+add_executable(sample main.cpp)
+target_link_libraries(sample PRIVATE caors::background_async)
+caors_add_compute_module(transforms HOST sample
+  OPERATIONS 1:1:128:128:invert 2:1:128:128:reverse_bytes
+  SOURCES transforms.cpp)
+```
+
+每项依次给出非零操作编号、格式版本、输入上限、输出上限和入口名，字节上限为正且不超过 2147483647。编号在模块内唯一，字节布局改变时更新版本。模块名和入口名采用小写 C++ 标识符。构建函数生成 `transforms.h`，在同名命名空间中声明函数、`operations` 和 `manifest`。操作实现见 [transforms.cpp](../../tests/installed_package/background_worker/transforms.cpp)。Native 将源文件加入宿主，Web 只在独立 Worker 中编译入口。操作依赖的库和编译选项应设置到实际编译它的目标。
+
+```cpp
+// 片段。两端使用同一份操作表，Web 脚本地址相对于页面。
+#ifdef __EMSCRIPTEN__
+bg::service service{bg::web_worker{"workers/transforms.js", transforms::manifest},
+                    transforms::operations, 4096};
+#else
+bg::service service{caors::executor_ref{pool}, transforms::operations, 4096};
+#endif
+```
+
+Web 通过 `install(TARGETS transforms RUNTIME DESTINATION workers)` 部署单文件脚本。宿主脚本和 Worker 必须配套。独立实例之间只传递独立缓冲区，按值复制输入和输出，不能传指针、闭包或资源句柄。无需共享 Wasm 内存。预算除宿主工作集外还计入传输输入长度和输出上限，不代表浏览器物理内存峰值。
+
+- 等待 `status() == bg::service_status::ready` 后再提交。启动中返回 `not_ready`。启动和每次计算各自使用 `web_worker::timeout_ms`，默认 10000 毫秒。
+- 清单摘要或协议不匹配、超时、Worker 丢失和非法回执使服务进入 `unavailable`。继续推进以结算在途和等待请求，未取消的工作返回 `worker_lost`。需要重启时关闭旧服务并创建新实例。
+- Web 关闭时立即终止 Worker，仍要调用 `poll()` 兑现已接纳的协程请求。不能依赖 Worker 最后一条消息。宿主线程的 `poll()` 每次最多回拷一个结果，大结果仍可能占用整帧。参见[后台计算的验证边界](../design/background-compute.md)。
 
 ## Execution 手动执行器
 

@@ -35,6 +35,7 @@ ADAPTERS = {
     "math_meta": {"math", "meta", "identity", "integration/math_type_declaration", "integration/detail/math_types"},
     "math_serialization": {"meta", "serialization", "integration/math_type_declaration", "integration/detail/math_types"},
     "detail/math_types": {"meta", "integration/math_type_declaration"},
+    "background_async": {"async", "background"},
     "await_job": {"async", "jobs"},
     "events_execution": {"events", "execution"},
     "events_async": {"events", "async"},

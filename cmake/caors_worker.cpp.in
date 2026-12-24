@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "@name@.h"
+
+// 返回 0 表示成功，1 表示业务错误，2 表示返回长度无效。
+extern "C" int caors_compute(unsigned id, const std::byte* input, unsigned size,
+                              std::byte* output, unsigned limit, unsigned* info) {
+  for (auto& op : @name@::operations) {
+    if (op.key.id != id)
+      continue;
+    if (!size || size > op.max_input || !limit || limit > op.max_output)
+      return 2;
+    auto result = op.compute({input, size}, {output, limit});
+    if (!result) {
+      *info = result.error();
+      return 1;
+    }
+    if (*result > limit)
+      return 2;
+    *info = *result;
+    return 0;
+  }
+  return 2;
+}

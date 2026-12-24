@@ -209,7 +209,7 @@ foreach(CAORS_TEST_DIRECTORY IN LISTS CAORS_TEST_DIRECTORIES)
 endforeach()
 
 # 并发与回调重入用例一旦失去进展，应由 CTest 结束独立测试进程。
-set_tests_properties(caors.background caors.async.runtime caors.execution.thread_pool caors.jobs.scheduler
+set_tests_properties(caors.background caors.integration.background_async caors.async.runtime caors.execution.thread_pool caors.jobs.scheduler
   PROPERTIES TIMEOUT 90)
 
 add_test(NAME caors.config.fatal
@@ -229,6 +229,7 @@ caors_configure_test(caors.memory.backend.pmr_failure PROJECT caors MODULES memo
 foreach(test IN ITEMS caors.registration.batch caors.registration.lifecycle caors.registration.type_builder)
   caors_configure_test("${test}" PROJECT caors MODULES meta)
 endforeach()
+caors_configure_test(caors.integration.background_async PROJECT caors RISKS concurrency lifetime allocation)
 caors_configure_test(caors.background PROJECT caors RISKS concurrency lifetime allocation)
 foreach(test IN ITEMS caors.async.runtime caors.execution.manual_executor caors.execution.serial_executor
   caors.execution.thread_pool caors.execution.timer_service caors.jobs.scheduler
