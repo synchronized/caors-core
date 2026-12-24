@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+cmake_minimum_required(VERSION 3.23)
+project(probe_consumer LANGUAGES CXX)
+find_package(BackgroundProbe CONFIG REQUIRED)
+add_executable(sample main.cpp)
+background_probe(sample invert.cpp)
+if(EMSCRIPTEN)
+  configure_file(fault.js fault.js COPYONLY)
+  configure_file(index.html index.html COPYONLY)
+  install(TARGETS sample sample_worker RUNTIME DESTINATION .)
+  install(FILES index.html fault.js DESTINATION .)
+else()
+  enable_testing()
+  add_test(NAME background.consumer COMMAND sample)
+endif()
