@@ -199,13 +199,17 @@ file(GLOB CAORS_TEST_DIRECTORIES CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOU
 list(SORT CAORS_TEST_DIRECTORIES)
 
 foreach(CAORS_TEST_DIRECTORY IN LISTS CAORS_TEST_DIRECTORIES)
+  # 独立实验由各自的顶层工程配置，不参与标准测试和安装。
+  if(CAORS_TEST_DIRECTORY STREQUAL "experiments")
+    continue()
+  endif()
   if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${CAORS_TEST_DIRECTORY}")
     caors_add_test_tree("${CAORS_TEST_DIRECTORY}")
   endif()
 endforeach()
 
 # 并发与回调重入用例一旦失去进展，应由 CTest 结束独立测试进程。
-set_tests_properties(caors.async.runtime caors.execution.thread_pool caors.jobs.scheduler
+set_tests_properties(caors.background caors.async.runtime caors.execution.thread_pool caors.jobs.scheduler
   PROPERTIES TIMEOUT 90)
 
 add_test(NAME caors.config.fatal
@@ -225,6 +229,7 @@ caors_configure_test(caors.memory.backend.pmr_failure PROJECT caors MODULES memo
 foreach(test IN ITEMS caors.registration.batch caors.registration.lifecycle caors.registration.type_builder)
   caors_configure_test("${test}" PROJECT caors MODULES meta)
 endforeach()
+caors_configure_test(caors.background PROJECT caors RISKS concurrency lifetime allocation)
 foreach(test IN ITEMS caors.async.runtime caors.execution.manual_executor caors.execution.serial_executor
   caors.execution.thread_pool caors.execution.timer_service caors.jobs.scheduler
   caors.diagnostics.counter caors.diagnostics.logger caors.diagnostics.trace

@@ -7,6 +7,32 @@
 
 手动执行器、串行执行器和线程池均可按实例启用任务计时，见[追踪任务和游戏作用域](diagnostics.md#追踪任务和游戏作用域)。
 
+## Native 后台计算
+
+请求 `find_package(caors CONFIG REQUIRED COMPONENTS background)`，链接 `caors::background`，包含 [service.h](../../include/caors/background/service.h)。适用于需要独占输入、限制在途字节并按帧领取输出的 CPU 操作。使用单线程 Web 时没有可用的原生后台线程。独立 Worker 和协程适配见[目标设计](../design/background-compute.md)。
+
+### 声明操作与接纳
+
+`caors::background::service` 在创建线程上串行使用，所有调用均不可重入。构造时复制操作表，借用执行器。每项声明包含非零编号和格式版本、非零输入及输出上限，以及无异常的计算函数。同一编号只能出现一次。空表或非法声明抛出 `std::invalid_argument`，禁用异常时终止。操作只能在调用期间借用两个区间，成功时返回写入的字节数，失败时返回应用错误码。
+
+```cpp
+// 片段。pool 是宿主持续驱动的后台执行器，decode 已匹配 compute_fn。
+namespace bg = caors::background;
+constexpr bg::operation_id image{1, 1};
+const bg::operation operations[]{{image, 16u << 20, 64u << 20, decode}};
+bg::service compute{caors::executor_ref{pool}, operations, 128u << 20};
+auto id = compute.try_submit(image, encoded, {16u << 20, 8u << 20});
+```
+
+提交空输入、未知编号或版本、非法长度、名额或预算不足均会拒绝。失败时保留原输入，不产生完成。成功时移入 `byte_buffer` 并返回票号，原有输入别名不得再使用。输入使用的资源和预算须保活到结算。工作集按输入容量、输出上限和临时字节估计计费，临时额度不约束操作内部的实际分配。
+
+### 推进、取消与关闭
+
+- 一项在途，一项等待。合计最多两个未领取请求，已发布但未领取的记录也占名额。空闲时立即投递。拒投通过完成记录的 `dispatch` 交付底层错误，误投宿主线程返回 `wrong_thread`，不会执行应用计算。
+- 每帧调用 `poll()` 发布终态并投递下一项，随后循环 `try_receive()` 按票号匹配结果。返回长度超过可写区间会收到 `invalid_output`。成功时移动 `output`，用 `view()` 临时借用。上传仍在读时保留所有者。结果可活过服务，最后释放存储后归还输出额度。
+- `cancel(ticket)` 首次锁定取消返回 true，拒投、过期、其他服务或重复取消返回 false。推进前即使后台已返回，仍能取消。取消等待项可能先于在途项发布。在途取消不抢占计算。
+- `close()` 停止接纳并丢弃未领取记录。继续驱动执行器并调用 `poll()` 直到 `drained()`，然后销毁服务和执行器。执行器不能丢弃已接纳工作。服务析构时若仍有后台工作未返回会终止进程。操作代码与资源的卸载还须遵守[模块边界](../concepts/module-boundary.md)。
+
 ## Execution 手动执行器
 
 包含 `caors/execution/manual_executor.h`。`caors::manual_executor{4}` 提供四个普通任务席位。续体席位默认在预约时按需分块增长，执行器保留这些块供后续预约复用，销毁时释放。可向多个生产者传递 `caors::executor_ref{executor}`；宿主负责执行器、借用资源及目标代码的寿命。

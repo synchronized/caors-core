@@ -22,6 +22,7 @@ ALLOWED = {
     "diagnostics": {"base", "memory", "containers", "core"},
     "execution": {"base", "platform", "memory", "containers", "core"},
     "events": {"base", "memory", "containers", "core", "identity"},
+    "background": {"base", "memory", "core", "execution"},
     "async": {"base", "memory", "core", "execution"},
     "jobs": {"base", "memory", "containers", "core", "execution"},
     "meta": {"base", "memory", "containers", "identity", "core", "data"},

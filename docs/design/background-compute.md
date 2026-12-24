@@ -3,7 +3,7 @@
 
 # 后台计算接口草案
 
-**状态：待评审。** 以下接口和 CMake 目标均为候选。[独立实验](../../tests/experiments/background/CMakeLists.txt)不随常规 CAORS 包安装。实验使用 CMake 操作列表和两个请求槽，覆盖多操作分派、轮询与协程共用服务及预算。实验中排队取消直接返回轮询结果，正式接口的独立完成队列仍需验证。
+**状态：部分实现。** 已提供 [Native 后台计算](../reference/tasks.md#native-后台计算)和 `caors::background`。本页描述跨平台目标，统一创建入口、按帧预算推进、协程组件和 Web 构建函数仍为候选。[独立实验](../../tests/experiments/background/CMakeLists.txt)不随常规 CAORS 包安装。实验使用 CMake 操作列表和两个请求槽，覆盖多操作分派、轮询与协程共用服务及预算。实验中排队取消直接返回轮询结果，Native 服务已通过预留完成名额分离接纳和领取，协程混用仍需在正式服务中验证。
 
 ## 首版范围
 
@@ -70,7 +70,7 @@ if (generation == current_generation) queue_upload(std::move(*image));
 
 ## 组件与操作声明
 
-沿用[现有组件组合方式](../../src/CMakeLists.txt)，建议新增两个可选消费目标。组件划分不决定二进制库数量。普通消费者无需启用扩展。
+沿用[现有组件组合方式](../../src/CMakeLists.txt)，目标是提供两个可选消费目标。组件划分不决定二进制库数量。普通消费者无需启用扩展。
 
 - `caors::background` 依赖 Execution，提供非协程服务。Native 借用宿主指定的后台执行器。普通 `executor_ref` 无法证明任务离开宿主线程，必须验证实际执行线程，误投主队列时拒绝计算。
 - `caors::background_async` 组合 Background 与 Async，提供自由函数 `bg::submit`。核心不包含协程类型。两种出口复用同一服务、同一队列和同一份预算。

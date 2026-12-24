@@ -113,6 +113,7 @@ caors_add_component(meta caorsFoundationTargets caors_data caors_core caors_iden
 caors_add_component(events caorsFoundationTargets caors_core caors_containers)
 caors_add_component(diagnostics caorsFoundationTargets caors_containers)
 caors_add_component(execution caorsFoundationTargets caors_core caors_platform)
+caors_add_component(background caorsFoundationTargets caors_execution)
 caors_add_component(async caorsFoundationTargets caors_execution)
 caors_add_component(jobs caorsFoundationTargets caors_execution)
 caors_add_component(async_jobs caorsFoundationTargets caors_async caors_jobs)
