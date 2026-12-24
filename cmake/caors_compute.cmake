@@ -70,17 +70,20 @@ inline constexpr caors::background::operation operations[]{
     return()
   endif()
 
-  set(src "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
-  configure_file("${src}/caors_worker.js.in" "${dir}/worker.js" @ONLY)
-  configure_file("${src}/caors_worker.cpp.in" "${dir}/worker.cpp" @ONLY)
-  add_executable(${name} "${dir}/worker.cpp" ${arg_SOURCES})
+  set(src "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/background")
+  add_executable(${name} "${src}/worker.cpp" ${arg_SOURCES})
   target_include_directories(${name} PRIVATE "${dir}")
-  target_compile_definitions(${name} PRIVATE CAORS_COMPUTE_WORKER=1)
+  target_compile_definitions(${name} PRIVATE
+    CAORS_COMPUTE_WORKER=1
+    CAORS_COMPUTE_HEADER="${name}.h"
+    CAORS_COMPUTE_MODULE=${name})
   target_link_libraries(${name} PRIVATE caors::background)
   set_target_properties(${name} PROPERTIES FOLDER "Workers" SUFFIX ".js")
   target_link_options(${name} PRIVATE --no-entry -sENVIRONMENT=worker -sSINGLE_FILE=1
-    -sALLOW_MEMORY_GROWTH=1 -sABORTING_MALLOC=0 -sEXPORTED_FUNCTIONS=_malloc,_free,_caors_compute
-    "SHELL:--pre-js '${dir}/worker.js'")
-  set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS "${dir}/worker.js")
+    -sALLOW_MEMORY_GROWTH=1 -sABORTING_MALLOC=0
+    -sEXPORTED_FUNCTIONS=_malloc,_free,_caors_compute,_caors_manifest
+    -sEXPORTED_RUNTIME_METHODS=UTF8ToString
+    "SHELL:--pre-js '${src}/worker.js'")
+  set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS "${src}/worker.js")
   add_dependencies(${arg_HOST} ${name})
 endfunction()

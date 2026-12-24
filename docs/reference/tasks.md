@@ -87,7 +87,7 @@ prepare(bg::service& service, caors::byte_buffer input) {
 
 ### 共用 Native 和 Web 操作声明
 
-通过 [CMake 构建函数](../../cmake/caors_compute.cmake) 从同一组声明生成操作表。以下片段取自[安装包消费示例](../../tests/installed_package/background_worker/CMakeLists.txt)。
+通过 [CMake 构建函数](../../cmake/caors_compute.cmake) 从同一组声明生成操作表。每个模块只生成一个头文件。Web 构建直接使用 Caors 提供的 [Worker 入口](../../cmake/background/worker.cpp)和[通信脚本](../../cmake/background/worker.js)，握手摘要从编译后的模块读取。以下片段取自[安装包消费示例](../../tests/installed_package/background_worker/CMakeLists.txt)。
 
 ```cmake
 find_package(caors CONFIG REQUIRED COMPONENTS background_async)

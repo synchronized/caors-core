@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "@name@.h"
+#include CAORS_COMPUTE_HEADER
 
 #include <cstdlib>
 #include <emscripten.h>
 #include <memory>
 
+// 握手摘要和分派表来自同一个模块头。
+extern "C" const char* caors_manifest() noexcept { return CAORS_COMPUTE_MODULE::manifest; }
+
 // 在所有者仍存活时复制到独立传输区。捕获 JS 分配异常，先退回 C++ 释放原块。
+// clang-format off
 EM_JS(int, caors_copy_result, (const void* head, unsigned h, const void* data, unsigned n), {
   try {
     const a = head >>> 0, b = data >>> 0;
@@ -21,12 +25,13 @@ EM_JS(int, caors_copy_result, (const void* head, unsigned h, const void* data, u
     return 3;
   }
 });
+// clang-format on
 
 // 0 成功，1 业务错误，2 无效输出，3 Worker 分配失败。
-extern "C" int caors_compute(unsigned id, const std::byte* input, unsigned size,
-                             unsigned limit, unsigned* info) {
+extern "C" int caors_compute(unsigned id, const std::byte* input, unsigned size, unsigned limit,
+                             unsigned* info) {
   using access = caors::background::detail::owned_access;
-  for (auto& op : @name@::operations) {
+  for (auto& op : CAORS_COMPUTE_MODULE::operations) {
     if (op.key.id != id)
       continue;
     if (!size || size > op.max_input || !limit || limit > op.max_output)
