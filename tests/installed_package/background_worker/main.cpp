@@ -27,8 +27,8 @@ caors::byte_buffer input() {
   return data;
 }
 using answer = caors::result<bg::output, bg::failure>;
-caors::task<answer> reverse(bg::service& service) {
-  co_return co_await bg::submit(service, {2, 1}, input(), {2});
+caors::task<answer> transfer(bg::service& service) {
+  co_return co_await bg::submit(service, {3, 1}, input(), {3});
 }
 
 #ifdef __EMSCRIPTEN__
@@ -92,7 +92,7 @@ struct session {
     if (!phase) {
       auto b = input();
       check(bool(service.try_submit({1, 1}, b, {2})));
-      auto h = runtime.root_scope().spawn(reverse(service), caors::executor_ref{home});
+      auto h = runtime.root_scope().spawn(transfer(service), caors::executor_ref{home});
       check(bool(h));
       job.emplace(std::move(*h));
       check(home.poll() == 1);
@@ -106,7 +106,10 @@ struct session {
       auto received = service.try_receive();
       check(received && received->value && received->value->view()[0] == std::byte{254});
       auto value = std::move(*job).try_get();
-      check(value && *value && (**value).view()[0] == std::byte{2});
+      check(value && *value);
+      auto view = (**value).view();
+      check(view.size() == 3 && view[0] == std::byte{2} && view[1] == std::byte{7} &&
+            view[2] == std::byte{1});
       auto b = input();
       check(bool(service.try_submit({1, 1}, b, {1})));
       phase = 2;
@@ -115,9 +118,30 @@ struct session {
     auto error = service.try_receive();
     if (!error)
       return false;
-    check(!error->value && error->value.error().domain == 42);
+    auto& result = error->value;
+    if (phase == 2)
+      check(!result && result.error().domain == 42);
+    else if (phase == 3)
+      check(!result && result.error().code == bg::compute_errc::invalid_output);
+    else if (phase == 4)
+      check(!result && result.error().domain == 43);
+    else if (phase == 5)
+      check(result && result->view().size() == 1 && result->view()[0] == std::byte{1});
+    else if (phase == 6)
+      check(result && result->view().empty());
+    else
+      check(result && result->view().size() == 2 && result->view()[0] == std::byte{2});
+    error.reset();
+    check(!service.held());
+    if (phase < 7) {
+      constexpr unsigned limits[]{2, 1, 4, 5, 2};
+      auto bytes = input();
+      check(bool(service.try_submit({phase == 6 ? 2u : 3u, 1}, bytes, {limits[phase - 2]})));
+      ++phase;
+      return false;
+    }
     auto last = input();
-    check(bool(service.try_submit({1, 1}, last, {2})));
+    check(bool(service.try_submit({3, 1}, last, {3})));
     service.close();
 #ifdef __EMSCRIPTEN__
     check(service.poll() == 1);

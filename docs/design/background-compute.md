@@ -3,25 +3,7 @@
 
 # 后台计算的结果所有权、帧预算与验收
 
-[后台计算参考](../reference/tasks.md#后台计算)描述已提供的 Native、Web、轮询和协程接口。Native 已支持[独占结果](../reference/tasks.md#native-独占结果)。下文的构建清单扩展、Web 独占结果和帧预算尚未实现。[独立实验](../../tests/experiments/background/CMakeLists.txt)用于对照，不随常规安装包交付。
-
-## Web 独占结果与操作清单
-
-两类操作共用编号、格式版本、输入上限、输出上限和入口名。生成器按分组选择函数签名，在两组间统一检查编号的唯一性。
-
-```cmake
-caors_add_compute_module(transforms
-  HOST sample
-  OPERATIONS 1:1:1048576:2097152:prepare_mesh
-  OWNED_OPERATIONS 2:1:4194304:16777224:decode_rgba8
-  SOURCES transforms.cpp)
-```
-
-Web 宿主两个入口都为空，生成器须显式保留模式。生成清单摘要涵盖分组，拒绝模式不匹配的 Worker。宿主和 Worker 一起重建。提交、轮询和协程等待维持统一接口。
-
-Web 宿主沿用现有输出缓冲区和传输预算。Worker 在所有者存活期间把前缀和载荷直接写入同一个独立传输缓冲区，避免先在 Wasm 堆拼接。桥接层在正常和异常退出时均释放原块，跨端只发送字节和状态。强制终止 Worker 无法保证执行析构，需显式清理外部资源的操作须先排空。
-
-验收时混用两类操作，对照 Native 与 Web、轮询与协程的字节和错误码。覆盖空结果、容量越界、拼接预算不足、分配失败、过期 Worker、取消与关闭竞争。用计数释放器检查跨线程销毁、移动覆盖和服务销毁后持有结果，核对每块只释放一次且额度最终归还。分别测量无前缀接管、带前缀拼接和 Web 传输的峰值内存。
+[后台计算参考](../reference/tasks.md#后台计算)描述已提供的 Native、Web、轮询和协程接口。两端共用[独占结果契约](../reference/tasks.md#独占结果)和[操作声明](../reference/tasks.md#共用-native-和-web-操作声明)。帧预算方案尚未实现。[独立实验](../../tests/experiments/background/CMakeLists.txt)用于对照，不随常规安装包交付。
 
 ## 帧预算候选方案
 

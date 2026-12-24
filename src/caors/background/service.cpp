@@ -74,7 +74,8 @@ struct service::impl {
       const bool valid_entry =
           ex ? ((op.mode == output_mode::preallocated && op.compute && !op.compute_owned) ||
                 (op.mode == output_mode::owned && !op.compute && op.compute_owned))
-             : (op.mode == output_mode::preallocated && !op.compute && !op.compute_owned);
+             : ((op.mode == output_mode::preallocated || op.mode == output_mode::owned) &&
+                !op.compute && !op.compute_owned);
       if (!op.key.id || !op.key.version || !op.max_input || !op.max_output || !valid_entry)
         invalid("invalid background operation");
       for (auto& previous : operations) {
@@ -95,8 +96,7 @@ struct service::impl {
       return;
     }
     const auto head = bytes->prefix_size_;
-    if (head > limit || bytes->capacity_ > limit - head || bytes->size_ > bytes->capacity_ ||
-        (!bytes->data_ && bytes->capacity_)) {
+    if (!detail::owned_access::valid(*bytes, limit)) {
       r.error = compute_error{compute_errc::invalid_output};
       return;
     }

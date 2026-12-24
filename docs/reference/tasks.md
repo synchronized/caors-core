@@ -26,9 +26,9 @@ auto id = compute.try_submit(image, encoded, {16u << 20, 8u << 20});
 
 提交空输入、未知编号或版本、非法长度、名额或预算不足均会拒绝。失败时保留原输入，不产生完成。成功时移入 `byte_buffer` 并返回票号，原有输入别名不得再使用。输入使用的资源和预算须保活到结算。工作集按输入容量、输出上限和临时字节估计计费，临时额度不约束操作内部的实际分配。
 
-### Native 独占结果
+### 独占结果
 
-可直接写入目标缓冲区时使用 `compute_fn`。第三方库自行分配结果时，通过 `operation::owned` 注册 `owned_compute_fn`。两类入口可以混用，每个操作只提供一个入口。Web Worker 和构建清单目前只支持预分配操作。
+可直接写入目标缓冲区时使用 `compute_fn`。第三方库自行分配结果时，通过 `operation::owned` 注册 `owned_compute_fn`。两类入口可以混用，每个操作只提供一个入口。在 Web 上通过下方的构建清单生成两端声明。
 
 ```cpp
 // 片段。两个入口由应用实现。
@@ -56,7 +56,8 @@ return bg::owned_bytes::adopt(std::move(pixels), size, capacity, header);
 
 - `adopt` 接管整块存储和释放器，按值复制可选的头部，最多 32 字节。不得交出输入或栈内存。释放器须匹配分配方式，可在任意线程调用。回调代码、上下文和所属动态库须保活到结果释放。
 - `size` 是已初始化长度，不得超过整块容量 `capacity`。空指针只允许二者均为零。头部长度与容量之和不得超过请求上限。违反这些限制时服务销毁交接的存储并报告 `invalid_output`。操作返回应用错误时自行清理局部资源。
-- 无头部时直接接管载荷。有头部时在后台额外预留头部长度加 `size` 的额度，拼接成连续字节，释放原块后归还临时额度。接纳后拼接预算不足返回 `compute_errc::budget_exhausted`，分配失败返回 `compute_errc::out_of_memory`。最终结果在释放前保留整个输出上限的额度。
+- Native 无头部时直接接管载荷。有头部时在后台额外预留头部长度加 `size` 的额度，拼接成连续字节，释放原块后归还临时额度。接纳后拼接预算不足返回 `compute_errc::budget_exhausted`，分配失败返回 `compute_errc::out_of_memory`。最终结果在释放前保留整个输出上限的额度。
+- Web 在 Worker 内把头部和有效载荷直接复制到同一块独立传输区，无需在 Wasm 堆中预分配输出上限或拼接。发送前释放原块，宿主仍预留接收缓冲区。传输分配失败会使 Worker 不可用，按 `worker_lost` 结算。强制终止 Worker 不保证执行析构，依赖清理回调的操作应先排空。
 
 ### 推进、取消与关闭
 
@@ -93,10 +94,11 @@ add_executable(sample main.cpp)
 target_link_libraries(sample PRIVATE caors::background_async)
 caors_add_compute_module(transforms HOST sample
   OPERATIONS 1:1:128:128:invert 2:1:128:128:reverse_bytes
+  OWNED_OPERATIONS 3:1:128:128:transfer
   SOURCES transforms.cpp)
 ```
 
-每项依次给出非零操作编号、格式版本、输入上限、输出上限和入口名，字节上限为正且不超过 2147483647。编号在模块内唯一，字节布局改变时更新版本。模块名和入口名采用小写 C++ 标识符。构建函数生成 `transforms.h`，在同名命名空间中声明函数、`operations` 和 `manifest`。操作实现见 [transforms.cpp](../../tests/installed_package/background_worker/transforms.cpp)。Native 将源文件加入宿主，Web 只在独立 Worker 中编译入口。操作依赖的库和编译选项应设置到实际编译它的目标。
+`OPERATIONS` 声明预分配入口，`OWNED_OPERATIONS` 声明独占入口。至少指定一组，编号跨组唯一。清单摘要区分输出模式，模式不匹配时握手失败。每项依次给出非零操作编号、格式版本、输入上限、输出上限和入口名，字节上限为正且不超过 2147483647。字节布局改变时更新版本。模块名和入口名采用小写 C++ 标识符。构建函数生成 `transforms.h`，在同名命名空间中声明函数、`operations` 和 `manifest`。操作实现见 [transforms.cpp](../../tests/installed_package/background_worker/transforms.cpp)。Native 将源文件加入宿主，Web 只在独立 Worker 中编译入口。操作依赖的库和编译选项应设置到实际编译它的目标。
 
 ```cpp
 // 片段。两端使用同一份操作表，Web 脚本地址相对于页面。

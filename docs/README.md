@@ -15,6 +15,6 @@
 
 本页对应当前分支。使用固定版本时，请打开相同标签下的文档。[发布与下载](https://github.com/synchronized/caors-core/releases)
 
-尚未交付的方向见[路线图](roadmap.md)和[目标设计](design/README.md)。现有接口见 [后台计算](reference/tasks.md#后台计算)，结果所有权方案与验收条件见[后台计算设计](design/background-compute.md)。
+尚未交付的方向见[路线图](roadmap.md)和[目标设计](design/README.md)。现有接口见 [后台计算](reference/tasks.md#后台计算)，帧预算方案与验收条件见[后台计算设计](design/background-compute.md)。
 
 [Tracy 性能分析](guides/profiling.md)介绍构建、采集和跨模块部署。

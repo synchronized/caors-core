@@ -25,6 +25,10 @@ struct operation_id {
 using compute_fn = result<std::size_t, std::uint32_t> (*)(std::span<const std::byte>,
                                                           std::span<std::byte>) noexcept;
 
+namespace detail {
+struct owned_access;
+}
+
 /** @brief 生产端独占的连续载荷，可附带按值保存的小型字节头。 */
 class owned_bytes {
 public:
@@ -48,11 +52,28 @@ public:
 
 private:
   friend class service;
+  friend struct detail::owned_access;
   owned_bytes() = default;
   caors::unique_ptr<std::byte> data_;
   std::size_t size_{}, capacity_{}, prefix_size_{};
   std::array<std::byte, 32> prefix_{};
 };
+
+namespace detail {
+// Native 和生成的 Worker 使用同一组边界检查，校验后才构造借用视图。
+struct owned_access {
+  static bool valid(const owned_bytes& bytes, std::size_t limit) noexcept {
+    return bytes.prefix_size_ <= limit && bytes.capacity_ <= limit - bytes.prefix_size_ &&
+           bytes.size_ <= bytes.capacity_ && (bytes.data_ || !bytes.capacity_);
+  }
+  static std::span<const std::byte> prefix(const owned_bytes& bytes) noexcept {
+    return {bytes.prefix_.data(), bytes.prefix_size_};
+  }
+  static std::span<const std::byte> payload(const owned_bytes& bytes) noexcept {
+    return {bytes.data_.get(), bytes.size_};
+  }
+};
+}
 
 /** @brief 仅借用输入，返回的头部与载荷容量之和不得超过第二个参数。 */
 using owned_compute_fn = result<owned_bytes, std::uint32_t> (*)(std::span<const std::byte>,
@@ -69,7 +90,7 @@ struct operation {
   owned_compute_fn compute_owned{};
   output_mode mode = output_mode::preallocated;
 
-  /** @brief 声明由 Native 操作自行分配并移交结果的入口。 */
+  /** @brief 声明由操作自行分配并移交结果的入口。 */
   static constexpr operation owned(operation_id key, std::size_t max_input, std::size_t max_output,
                                    owned_compute_fn fn) noexcept {
     return {key, max_input, max_output, nullptr, fn, output_mode::owned};
