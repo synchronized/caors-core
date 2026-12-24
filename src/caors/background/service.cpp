@@ -11,6 +11,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstring>
 #include <limits>
 #include <stdexcept>
 #include <thread>
@@ -41,6 +42,7 @@ struct service::impl {
   struct request {
     ticket id{};
     compute_fn fn{};
+    owned_compute_fn owned_fn{};
     sink deliver;
     std::uint32_t op{};
     memory_budget::reservation work;
@@ -69,7 +71,11 @@ struct service::impl {
     if (operations.empty())
       invalid("empty background operation list");
     for (auto& op : operations) {
-      if (!op.key.id || !op.key.version || !op.max_input || !op.max_output || (ex && !op.compute))
+      const bool valid_entry =
+          ex ? ((op.mode == output_mode::preallocated && op.compute && !op.compute_owned) ||
+                (op.mode == output_mode::owned && !op.compute && op.compute_owned))
+             : (op.mode == output_mode::preallocated && !op.compute && !op.compute_owned);
+      if (!op.key.id || !op.key.version || !op.max_input || !op.max_output || !valid_entry)
         invalid("invalid background operation");
       for (auto& previous : operations) {
         if (&previous == &op)
@@ -78,6 +84,43 @@ struct service::impl {
           invalid("duplicate background operation");
       }
     }
+  }
+
+  void compute_owned(request& r) noexcept {
+    const auto limit = r.out.charge_.size();
+    auto bytes = r.owned_fn(std::as_const(r.input).view(), limit);
+    if (!bytes) {
+      r.error = compute_error{compute_errc::operation_failed, caors::submit_error::invalid,
+                              bytes.error()};
+      return;
+    }
+    const auto head = bytes->prefix_size_;
+    if (head > limit || bytes->capacity_ > limit - head || bytes->size_ > bytes->capacity_ ||
+        (!bytes->data_ && bytes->capacity_)) {
+      r.error = compute_error{compute_errc::invalid_output};
+      return;
+    }
+    if (!head) {
+      r.out.owned_ = std::move(bytes->data_);
+      r.out.size_ = bytes->size_;
+      return;
+    }
+    // 拼接时两块存储短暂共存，释放原块后才能归还额外额度。
+    const auto total = head + bytes->size_;
+    auto extra = budget.try_reserve(total);
+    if (!extra) {
+      r.error = compute_error{compute_errc::budget_exhausted};
+      return;
+    }
+    if (!r.out.data_.try_reserve(total)) {
+      r.error = compute_error{compute_errc::out_of_memory};
+      return;
+    }
+    r.out.data_.resize_uninitialized(total);
+    std::memcpy(r.out.data_.data(), bytes->prefix_.data(), head);
+    if (bytes->size_)
+      std::memcpy(r.out.data_.data() + head, bytes->data_.get(), bytes->size_);
+    bytes->data_.reset();
   }
 
   void dispatch(request& r) noexcept {
@@ -93,6 +136,8 @@ struct service::impl {
     auto posted = executor->try_post(work_item{[this, &r]() noexcept {
       if (std::this_thread::get_id() == host) {
         r.error = compute_error{compute_errc::wrong_thread};
+      } else if (r.owned_fn) {
+        compute_owned(r);
       } else {
         auto n = r.fn(std::as_const(r.input).view(), r.out.data_.view());
         if (!n)
@@ -222,11 +267,14 @@ result<ticket, submit_error> service::accept(operation_id key, byte_buffer& inpu
   if (!charge)
     return unexpected{submit_error::budget_exhausted};
   auto& r = s.slots[s.active == &s.slots[0] ? 1 : 0];
-  if (!r.out.data_.try_reserve(cap.output))
-    return unexpected{submit_error::out_of_memory};
-  r.out.data_.resize_uninitialized(cap.output);
+  if (!op->compute_owned) {
+    if (!r.out.data_.try_reserve(cap.output))
+      return unexpected{submit_error::out_of_memory};
+    r.out.data_.resize_uninitialized(cap.output);
+  }
   r.id = {s.instance, ++s.sequence};
   r.fn = op->compute;
+  r.owned_fn = op->compute_owned;
   r.op = key.id;
   r.deliver = std::move(deliver);
   r.work = std::move(work);

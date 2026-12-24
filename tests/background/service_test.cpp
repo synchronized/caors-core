@@ -2,9 +2,12 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/background/service.h"
+#include "caors/base/config.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/execution/thread_pool.h"
 #include <catch2/catch_all.hpp>
+#include <cstdlib>
+#include <limits>
 #include <thread>
 
 namespace {
@@ -195,6 +198,156 @@ TEST_CASE("真实线程池连续派发并交替取消，结果移动赋值归还
   s.close();
   CHECK(s.drained());
   CHECK(pool.join());
+}
+
+// 测试只在工作线程 join 后观察原始地址与释放次数。
+std::byte* produced{};
+unsigned releases{};
+enum class scenario : unsigned char {
+  empty,
+  direct,
+  prefixed,
+  oversized,
+  invalid_size,
+  overflow,
+  missing,
+  domain,
+  tight,
+  cancel,
+  close
+};
+constexpr bg::operation_id owned_key{2, 1};
+caors::result<bg::owned_bytes, std::uint32_t> produce(std::span<const std::byte> in,
+                                                      std::size_t limit) noexcept {
+  if (limit != 4)
+    return caors::unexpected{90u};
+  const auto mode = static_cast<scenario>(in.front());
+  if (mode == scenario::empty)
+    return bg::owned_bytes::adopt({}, 0, 0);
+  if (mode == scenario::missing)
+    return bg::owned_bytes::adopt({}, 0, 1);
+  produced = static_cast<std::byte*>(std::malloc(mode == scenario::prefixed ? 2 : 4));
+  if (!produced)
+    return caors::unexpected{91u};
+  caors::unique_ptr<std::byte> data{produced, {nullptr, [](void*, void* ptr) noexcept {
+                                                 ++releases;
+                                                 std::free(ptr);
+                                               }}};
+  *data = in.front();
+  const std::array header{std::byte{7}, std::byte{8}};
+  if (mode == scenario::prefixed || mode == scenario::oversized)
+    return bg::owned_bytes::adopt(std::move(data), 1, mode == scenario::prefixed ? 2 : 4, header);
+  if (mode == scenario::invalid_size)
+    return bg::owned_bytes::adopt(std::move(data), 2, 1);
+  if (mode == scenario::overflow)
+    return bg::owned_bytes::adopt(std::move(data), 1, std::numeric_limits<std::size_t>::max(),
+                                  header);
+  if (mode == scenario::domain)
+    return caors::unexpected{42u};
+  return bg::owned_bytes::adopt(std::move(data), 1, 4);
+}
+constexpr bg::operation mixed[]{ops[0], bg::operation::owned(owned_key, 64, 16, produce)};
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("Native 操作必须恰好提供与模式匹配的入口", "[background]") {
+  caors::manual_executor queue{1};
+  bg::operation bad[]{mixed[1]};
+  auto make_service = [&] { return bg::service{executor_ref{queue}, bad, 64}; };
+  bad[0].compute = compute;
+  CHECK_THROWS_AS(make_service(), std::invalid_argument);
+  bad[0].compute_owned = nullptr;
+  CHECK_THROWS_AS(make_service(), std::invalid_argument);
+  bad[0].compute = nullptr;
+  CHECK_THROWS_AS(make_service(), std::invalid_argument);
+}
+#endif
+
+TEST_CASE("独占载荷直接接管，移动覆盖先释放旧块，结果可跨服务和线程销毁", "[background]") {
+  releases = 0;
+  caors::manual_executor queue{1};
+  std::optional<bg::completion> held;
+  {
+    bg::service s{executor_ref{queue}, mixed, 64};
+    for (unsigned i = 0; i < 2; ++i) {
+      auto b = input(static_cast<unsigned char>(scenario::direct));
+      REQUIRE(s.try_submit(owned_key, b, {4}));
+      execute(queue);
+      REQUIRE(s.poll() == 1);
+      held = s.try_receive();
+      REQUIRE(held);
+      REQUIRE(held->value);
+      CHECK(held->value->view().data() == produced);
+      CHECK(held->value->view().size() == 1);
+      CHECK(releases == i);
+      CHECK(s.held() == 4);
+    }
+    auto b = input();
+    REQUIRE(s.try_submit(key, b, {4}));
+    execute(queue);
+    REQUIRE(s.poll() == 1);
+    auto normal = s.try_receive();
+    REQUIRE(normal);
+    REQUIRE(normal->value);
+    CHECK(normal->value->view().size() == 1);
+  }
+  CHECK(held->value->view()[0] == std::byte{1});
+  std::thread release([item = std::move(held)]() mutable { item.reset(); });
+  release.join();
+  CHECK(releases == 2);
+}
+
+TEST_CASE("独占结果校验、拼接、取消与关闭均只释放一次", "[background]") {
+  caors::manual_executor queue{1};
+  for (auto mode : {scenario::empty, scenario::prefixed, scenario::oversized,
+                    scenario::invalid_size, scenario::overflow, scenario::missing, scenario::domain,
+                    scenario::tight, scenario::cancel, scenario::close}) {
+    CAPTURE(mode);
+    releases = 0;
+    auto b = input(static_cast<unsigned char>(mode == scenario::tight ? scenario::prefixed : mode));
+    bg::service s{executor_ref{queue}, mixed, b.capacity() + 4 + (mode == scenario::tight ? 2 : 3)};
+    auto id = s.try_submit(owned_key, b, {4});
+    REQUIRE(id);
+    if (mode == scenario::close)
+      s.close();
+    execute(queue);
+    if (mode == scenario::cancel)
+      CHECK(s.cancel(*id));
+    REQUIRE(s.poll() == 1);
+    auto item = s.try_receive();
+    if (mode == scenario::close) {
+      CHECK(s.drained());
+      CHECK_FALSE(item);
+    } else if (mode == scenario::empty || mode == scenario::prefixed) {
+      REQUIRE(item);
+      REQUIRE(item->value);
+      auto bytes = item->value->view();
+      if (mode == scenario::empty)
+        CHECK(bytes.empty());
+      else {
+        REQUIRE(bytes.size() == 3);
+        CHECK(bytes[0] == std::byte{7});
+        CHECK(bytes[1] == std::byte{8});
+        CHECK(bytes[2] == static_cast<std::byte>(scenario::prefixed));
+      }
+      CHECK(s.held() == 4);
+      item.reset();
+    } else {
+      REQUIRE(item);
+      REQUIRE_FALSE(item->value);
+      auto error = item->value.error();
+      if (mode == scenario::domain) {
+        CHECK(error.code == bg::compute_errc::operation_failed);
+        CHECK(error.domain == 42);
+      } else if (mode == scenario::tight)
+        CHECK(error.code == bg::compute_errc::budget_exhausted);
+      else if (mode == scenario::cancel)
+        CHECK(error.code == bg::compute_errc::cancelled);
+      else
+        CHECK(error.code == bg::compute_errc::invalid_output);
+    }
+    CHECK(releases == ((mode == scenario::empty || mode == scenario::missing) ? 0 : 1));
+    CHECK(s.held() == 0);
+  }
 }
 
 struct inline_executor {

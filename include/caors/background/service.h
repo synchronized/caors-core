@@ -6,7 +6,9 @@
 #include "caors/base/export.h"
 #include "caors/core/byte_buffer.h"
 #include "caors/execution/executor_ref.h"
+#include "caors/memory/unique_ptr.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -23,11 +25,55 @@ struct operation_id {
 using compute_fn = result<std::size_t, std::uint32_t> (*)(std::span<const std::byte>,
                                                           std::span<std::byte>) noexcept;
 
+/** @brief 生产端独占的连续载荷，可附带按值保存的小型字节头。 */
+class owned_bytes {
+public:
+  /** @brief 接管分配块。size 为有效长度，capacity 为整块容量，均不含头部。
+   * 不得借用输入。释放器须匹配分配方式，允许任意线程调用并保活到结果释放。
+   */
+  template <std::size_t N = 0>
+    requires(N <= 32)
+  static owned_bytes adopt(caors::unique_ptr<std::byte> data, std::size_t size,
+                           std::size_t capacity,
+                           const std::array<std::byte, N>& prefix = {}) noexcept {
+    owned_bytes bytes;
+    bytes.data_ = std::move(data);
+    bytes.size_ = size;
+    bytes.capacity_ = capacity;
+    bytes.prefix_size_ = N;
+    for (std::size_t i = 0; i < N; ++i)
+      bytes.prefix_[i] = prefix[i];
+    return bytes;
+  }
+
+private:
+  friend class service;
+  owned_bytes() = default;
+  caors::unique_ptr<std::byte> data_;
+  std::size_t size_{}, capacity_{}, prefix_size_{};
+  std::array<std::byte, 32> prefix_{};
+};
+
+/** @brief 仅借用输入，返回的头部与载荷容量之和不得超过第二个参数。 */
+using owned_compute_fn = result<owned_bytes, std::uint32_t> (*)(std::span<const std::byte>,
+                                                                std::size_t) noexcept;
+
+/** @brief 操作的结果存储方式。 */
+enum class output_mode { preallocated, owned };
+
 /** @brief 静态操作声明。Native 入口须保活至排空，Web 宿主使用生成的空入口。 */
 struct operation {
   operation_id key;
   std::size_t max_input, max_output;
   compute_fn compute;
+  owned_compute_fn compute_owned{};
+  output_mode mode = output_mode::preallocated;
+
+  /** @brief 声明由 Native 操作自行分配并移交结果的入口。 */
+  static constexpr operation owned(operation_id key, std::size_t max_input, std::size_t max_output,
+                                   owned_compute_fn fn) noexcept {
+    return {key, max_input, max_output, nullptr, fn, output_mode::owned};
+  }
 };
 
 /** @brief 请求的输出容量和临时工作集预估字节数。 */
@@ -62,7 +108,9 @@ enum class compute_errc {
   wrong_thread,
   operation_failed,
   invalid_output,
-  worker_lost
+  worker_lost,
+  budget_exhausted,
+  out_of_memory
 };
 /** @brief dispatch 保留执行器错误，operation_failed 保留应用码。 */
 struct compute_error {
@@ -78,18 +126,24 @@ public:
   output& operator=(output&& other) noexcept {
     if (this != &other) {
       data_ = std::move(other.data_);
+      owned_ = std::move(other.owned_);
+      size_ = other.size_;
       charge_ = std::move(other.charge_);
     }
     return *this;
   }
   /** @brief 借用已初始化的输出区间。 */
-  std::span<const std::byte> view() const noexcept { return data_.view(); }
+  std::span<const std::byte> view() const noexcept {
+    return owned_ ? std::span<const std::byte>{owned_.get(), size_} : data_.view();
+  }
 
 private:
   friend class service;
   output() = default;
   memory_budget::reservation charge_;
   byte_buffer data_;
+  caors::unique_ptr<std::byte> owned_;
+  std::size_t size_{};
 };
 
 /** @brief 轮询结果按发布顺序领取，每个票号至多一次。 */

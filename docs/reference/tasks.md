@@ -13,7 +13,7 @@
 
 ### 声明操作与接纳
 
-`caors::background::service` 在创建线程上串行使用，所有调用均不可重入。构造时复制操作表，借用执行器。每项声明包含非零编号和格式版本、非零输入及输出上限，以及无异常的计算函数。同一编号只能出现一次。空表或非法声明抛出 `std::invalid_argument`，禁用异常时终止。操作只能在调用期间借用两个区间，成功时返回写入的字节数，失败时返回应用错误码。
+`caors::background::service` 在创建线程上串行使用，所有调用均不可重入。构造时复制操作表，借用执行器。每项声明包含非零编号和格式版本、非零输入及输出上限，以及无异常的计算函数。同一编号只能出现一次。空表或非法声明抛出 `std::invalid_argument`，禁用异常时终止。预分配操作只能在调用期间借用两个区间，成功时返回写入的字节数，失败时返回应用错误码。
 
 ```cpp
 // 片段。pool 是宿主持续驱动的后台执行器，decode 已匹配 compute_fn。
@@ -25,6 +25,38 @@ auto id = compute.try_submit(image, encoded, {16u << 20, 8u << 20});
 ```
 
 提交空输入、未知编号或版本、非法长度、名额或预算不足均会拒绝。失败时保留原输入，不产生完成。成功时移入 `byte_buffer` 并返回票号，原有输入别名不得再使用。输入使用的资源和预算须保活到结算。工作集按输入容量、输出上限和临时字节估计计费，临时额度不约束操作内部的实际分配。
+
+### Native 独占结果
+
+可直接写入目标缓冲区时使用 `compute_fn`。第三方库自行分配结果时，通过 `operation::owned` 注册 `owned_compute_fn`。两类入口可以混用，每个操作只提供一个入口。Web Worker 和构建清单目前只支持预分配操作。
+
+```cpp
+// 片段。两个入口由应用实现。
+namespace bg = caors::background;
+
+caors::result<std::size_t, std::uint32_t>
+prepare_mesh(std::span<const std::byte> input, std::span<std::byte> output) noexcept;
+
+caors::result<bg::owned_bytes, std::uint32_t>
+decode_rgba8(std::span<const std::byte> input, std::size_t output_limit) noexcept;
+
+constexpr bg::operation operations[]{
+    {{1, 1}, 1048576, 2097152, prepare_mesh},
+    bg::operation::owned({2, 1}, 4194304, 16777224, decode_rgba8)};
+```
+
+独占操作只在调用期间借用输入，分配前按请求的 `output_limit` 校验所需容量。以下为解码成功后的交接片段，`raw` 是解码库分配的像素，`header` 是按约定字节序编码宽高的 `std::array<std::byte, 8>`。
+
+```cpp
+caors::unique_ptr<std::byte> pixels{
+    reinterpret_cast<std::byte*>(raw),
+    {nullptr, [](void*, void* p) noexcept { stbi_image_free(p); }}};
+return bg::owned_bytes::adopt(std::move(pixels), size, capacity, header);
+```
+
+- `adopt` 接管整块存储和释放器，按值复制可选的头部，最多 32 字节。不得交出输入或栈内存。释放器须匹配分配方式，可在任意线程调用。回调代码、上下文和所属动态库须保活到结果释放。
+- `size` 是已初始化长度，不得超过整块容量 `capacity`。空指针只允许二者均为零。头部长度与容量之和不得超过请求上限。违反这些限制时服务销毁交接的存储并报告 `invalid_output`。操作返回应用错误时自行清理局部资源。
+- 无头部时直接接管载荷。有头部时在后台额外预留头部长度加 `size` 的额度，拼接成连续字节，释放原块后归还临时额度。接纳后拼接预算不足返回 `compute_errc::budget_exhausted`，分配失败返回 `compute_errc::out_of_memory`。最终结果在释放前保留整个输出上限的额度。
 
 ### 推进、取消与关闭
 

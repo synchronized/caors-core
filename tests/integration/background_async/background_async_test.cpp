@@ -27,10 +27,20 @@ caors::task<answer> run(bg::service& service, unsigned version = 1) {
   co_return co_await bg::submit(service, {1, version}, data(), {4});
 }
 
+constexpr bg::operation owned_ops[]{bg::operation::owned(
+    {1, 1}, 64, 64,
+    [](std::span<const std::byte> in,
+       std::size_t) noexcept -> caors::result<bg::owned_bytes, std::uint32_t> {
+      return bg::owned_bytes::adopt(
+          caors::make_unique<std::byte>(&caors::default_resource(), in[0]), 1, 1);
+    })};
+
 struct context {
   caors::manual_executor worker{4}, home{8, 8};
   caors::async_runtime runtime;
-  bg::service service{caors::executor_ref{worker}, ops, 1024};
+  bg::service service;
+  explicit context(std::span<const bg::operation> table = ops)
+      : service(caors::executor_ref{worker}, table, 1024) {}
 
   auto launch(unsigned version = 1) {
     auto started = runtime.root_scope().spawn(run(service, version), caors::executor_ref{home});
@@ -45,6 +55,20 @@ struct context {
     home.poll();
   }
 };
+
+TEST_CASE("独占结果通过协程交付，最后一个所有者释放预算", "[background_async]") {
+  context c{owned_ops};
+  {
+    auto job = c.launch();
+    c.finish();
+    auto result = std::move(job).try_get();
+    REQUIRE(result);
+    REQUIRE(*result);
+    CHECK((**result).view().front() == std::byte{42});
+    CHECK(c.service.held() == 4);
+  }
+  CHECK(c.service.held() == 0);
+}
 
 TEST_CASE("协程撤回等待后实际结算才归还工作额度", "[background_async]") {
   context c;

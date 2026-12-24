@@ -7,6 +7,6 @@
 
 ## Unreleased
 
-- 新增 [后台计算](docs/reference/tasks.md#后台计算)组件 `caors::background` 和 `caors::background_async`，支持有界投递、轮询、协程等待及独立 Web Worker 构建。
+- 新增 [后台计算](docs/reference/tasks.md#后台计算)组件 `caors::background` 和 `caors::background_async`，支持有界投递、轮询、协程等待及独立 Web Worker 构建。Native 操作可移交第三方分配的独占结果。
 
 - 新增 `scripts/cache.cmake`，可直接查看依赖缓存、预览清理并按需执行，无需指定构建目录。

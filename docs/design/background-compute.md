@@ -3,23 +3,11 @@
 
 # 后台计算的结果所有权、帧预算与验收
 
-[后台计算参考](../reference/tasks.md#后台计算)描述已提供的 Native、Web、轮询和协程接口。下文的独占结果和帧预算方案尚未实现。[独立实验](../../tests/experiments/background/CMakeLists.txt)用于对照，不随常规安装包交付。
+[后台计算参考](../reference/tasks.md#后台计算)描述已提供的 Native、Web、轮询和协程接口。Native 已支持[独占结果](../reference/tasks.md#native-独占结果)。下文的构建清单扩展、Web 独占结果和帧预算尚未实现。[独立实验](../../tests/experiments/background/CMakeLists.txt)用于对照，不随常规安装包交付。
 
-## 操作声明与返回值
+## Web 独占结果与操作清单
 
-能直接写入目标缓冲区的网格处理沿用 `compute_fn`，返回已写入的字节数。由第三方库自行分配像素的解码操作可选用 `owned_compute_fn`，返回独占存储。两者只在调用期间借用输入，失败都返回应用错误码。
-
-```cpp
-namespace bg = caors::background;
-
-caors::result<std::size_t, std::uint32_t>
-prepare_mesh(std::span<const std::byte> input, std::span<std::byte> output) noexcept;
-
-caors::result<bg::owned_bytes, std::uint32_t>
-decode_rgba8(std::span<const std::byte> input, std::size_t output_limit) noexcept;
-```
-
-两类操作共用编号、格式版本、输入上限、输出上限和入口名。生成器按分组选择函数签名，在两组间统一检查编号与版本组合的唯一性。
+两类操作共用编号、格式版本、输入上限、输出上限和入口名。生成器按分组选择函数签名，在两组间统一检查编号的唯一性。
 
 ```cmake
 caors_add_compute_module(transforms
@@ -29,30 +17,9 @@ caors_add_compute_module(transforms
   SOURCES transforms.cpp)
 ```
 
-`operation` 尾部追加默认空的独占入口和默认预分配的模式字段，保留已有四项初始化。手写独占操作用 `bg::operation::owned({2, 1}, 4194304, 16777224, &decode_rgba8)`。Native 只允许对应入口非空。Web 宿主两个入口都为空，必须显式保留模式。生成清单摘要涵盖分组，拒绝模式不匹配的 Worker。结构布局变化要求一起重建宿主、相关动态库和 Worker。
+Web 宿主两个入口都为空，生成器须显式保留模式。生成清单摘要涵盖分组，拒绝模式不匹配的 Worker。宿主和 Worker 一起重建。提交、轮询和协程等待维持统一接口。
 
-### 独占结果的交接
-
-`owned_bytes` 只在生产端使用，只能移动。候选构造方式如下，假设解码器已校验尺寸、行跨度和乘法溢出，`header` 为按约定字节序编码的 8 字节宽高。
-
-```cpp
-caors::unique_ptr<std::byte> pixels{
-    reinterpret_cast<std::byte*>(raw),
-    {nullptr, [](void*, void* p) noexcept { stbi_image_free(p); }}};
-return bg::owned_bytes::adopt(std::move(pixels), size, capacity, header);
-```
-
-- `adopt` 接管指针和释放器，按值复制可选前缀。候选内联上限为 32 字节，足以容纳宽高、行跨度等小型头部，避免为头部再分配内存。用定长字节数组模板在编译期限制长度。更大的头部由操作自行组织为一个连续块。
-- `size` 是已初始化长度，`capacity` 是整块占用。禁止借用输入或栈内存。空指针只允许长度和容量均为零。生产者应在分配前按请求的 `limits.output` 检查上限。服务复核 `size <= capacity`、`prefix_size <= output_limit` 和 `capacity <= output_limit - prefix_size`，越界按 `invalid_output` 结算并销毁结果。第三方库内部临时分配计入 `scratch` 预估。
-- 操作返回应用错误时由操作清理局部资源，服务保留 `operation_failed` 和应用码。成功交接后由服务负责释放，即使随后取消、校验失败或传输失败。取消不能提前释放运行中的输入和输出。
-
-### 两端如何提供连续视图
-
-提交、轮询和协程等待维持统一接口。`output::view()` 始终按前缀、有效载荷的顺序提供连续只读字节。只有服务能把预算凭据绑定到最终 `output`。
-
-- Native 接纳独占操作时预留输出额度，省去预分配输出块。无前缀时直接接管存储。有前缀时在后台额外预留 `prefix_size + size`，再分配连续块并拼接。释放原块后退还临时额度，原输出额度随最终结果保留。建议新增终态 `compute_errc::budget_exhausted` 和 `compute_errc::out_of_memory` 区分拼接预算不足和分配失败，已接纳请求只完成一次。
-- Native 结果可以晚于服务销毁。先释放存储，再归还额度，移动赋值覆盖旧结果时也遵守该顺序。释放器须能在任意线程执行，回调代码、上下文及所属动态库须活到最后一次释放。线程绑定的资源使用预分配入口，在操作内复制并就地释放。
-- Web 宿主沿用现有输出缓冲区和传输预算。Worker 在所有者存活期间把前缀和载荷直接写入同一个独立传输缓冲区，避免先在 Wasm 堆拼接。桥接层在正常和异常退出时均释放原块，跨端只发送字节和状态。强制终止 Worker 无法保证执行析构，需显式清理外部资源的操作须先排空。
+Web 宿主沿用现有输出缓冲区和传输预算。Worker 在所有者存活期间把前缀和载荷直接写入同一个独立传输缓冲区，避免先在 Wasm 堆拼接。桥接层在正常和异常退出时均释放原块，跨端只发送字节和状态。强制终止 Worker 无法保证执行析构，需显式清理外部资源的操作须先排空。
 
 验收时混用两类操作，对照 Native 与 Web、轮询与协程的字节和错误码。覆盖空结果、容量越界、拼接预算不足、分配失败、过期 Worker、取消与关闭竞争。用计数释放器检查跨线程销毁、移动覆盖和服务销毁后持有结果，核对每块只释放一次且额度最终归还。分别测量无前缀接管、带前缀拼接和 Web 传输的峰值内存。
 
