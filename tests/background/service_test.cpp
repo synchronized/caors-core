@@ -345,7 +345,7 @@ TEST_CASE("独占结果校验、拼接、取消与关闭均只释放一次", "[b
       else
         CHECK(error.code == bg::compute_errc::invalid_output);
     }
-    CHECK(releases == ((mode == scenario::empty || mode == scenario::missing) ? 0 : 1));
+    CHECK(releases == ((mode == scenario::empty || mode == scenario::missing) ? 0u : 1u));
     CHECK(s.held() == 0);
   }
 }
