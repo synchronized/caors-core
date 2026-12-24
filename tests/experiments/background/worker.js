@@ -1,18 +1,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-// 独立入口只处理定长字节操作，视图在可能扩容的调用后重新获取。
+// 消息使用独立缓冲区。调用操作后重新读取可能因堆扩容失效的视图。
 Module['onRuntimeInitialized'] = () => {
-  self.onmessage = ({data: {ticket, buffer}}) => {
+  self.onmessage = ({data: {ticket, buffer, limit}}) => {
     const n = buffer.byteLength;
-    if (!n || n > 1048576) throw Error('length');
-    const p = _malloc(n);
+    if (!(buffer instanceof ArrayBuffer) || !n || n > 16777216 ||
+        !Number.isInteger(limit) || limit <= 0 || limit > 67108864) throw Error('length');
+    const p = _malloc(n + 4);
     if (!p) throw Error('allocation');
-    HEAPU8.set(new Uint8Array(buffer), p);
-    const ok = _dispatch(p,n);
-    if (ok) new Uint8Array(buffer).set(HEAPU8.subarray(p,p+n));
-    _free(p);
-    self.postMessage({ticket,ok,buffer},[buffer]);
+    try {
+      HEAPU8.set(new Uint8Array(buffer), p + 4);
+      const offset = _dispatch(p + 4, n, limit, p) >>> 0;
+      const size = offset ? HEAPU32[p >>> 2] : 0;
+      if (offset && (!size || size > limit || offset + size > HEAPU8.length)) throw Error('range');
+      const result = HEAPU8.slice(offset, offset + size).buffer;
+      self.postMessage({ticket, ok: offset ? 1 : 0, buffer: result}, [result]);
+    } finally {
+      _release_result();
+      _free(p);
+    }
   };
-  self.postMessage({ready:1});
+  self.postMessage({ready: 2});
 };

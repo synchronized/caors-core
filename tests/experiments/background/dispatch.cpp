@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-namespace probe {
-bool compute(unsigned char*, unsigned) noexcept;
+#include "operation.h"
+namespace {
+// 独立实例严格串行，结果仅在 dispatch 与 release_result 之间有效。
+probe::output current;
 }
-extern "C" int dispatch(unsigned char* data, unsigned size) {
-  return size && size <= (1u << 20) && probe::compute(data, size);
+extern "C" unsigned char* dispatch(const unsigned char* data, unsigned size, unsigned limit,
+                                   unsigned* length) {
+  current = probe::compute({data, size}, limit);
+  if (!current.valid(limit))
+    return nullptr;
+  *length = current.size;
+  return current.storage.get();
 }
+extern "C" void release_result() { current = {}; }

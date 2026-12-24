@@ -8,8 +8,9 @@ function(background_probe target operation)
   if(EMSCRIPTEN)
     add_executable(${target}_worker "${dir}/dispatch.cpp" "${operation}")
     target_compile_features(${target}_worker PRIVATE cxx_std_20)
+    target_include_directories(${target}_worker PRIVATE "${dir}")
     target_link_options(${target}_worker PRIVATE --no-entry -sENVIRONMENT=worker -sSINGLE_FILE=1
-      -sALLOW_MEMORY_GROWTH=1 -sABORTING_MALLOC=0 -sEXPORTED_FUNCTIONS=_malloc,_free,_dispatch
+      -sALLOW_MEMORY_GROWTH=1 -sABORTING_MALLOC=0 -sEXPORTED_FUNCTIONS=_malloc,_free,_dispatch,_release_result
       --pre-js "${dir}/worker.js")
     set_property(TARGET ${target}_worker APPEND PROPERTY LINK_DEPENDS "${dir}/worker.js")
     add_dependencies(${target} ${target}_worker)
