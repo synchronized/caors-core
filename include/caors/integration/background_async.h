@@ -18,7 +18,7 @@ public:
   request(service& owner, operation_id key, byte_buffer input, limits cap) noexcept
       : owner_(owner), key_(key), input_(std::move(input)), cap_(cap) {}
 
-  /** @brief 撤回观察只结束等待，输入资源与服务须保活至实际结算。 */
+  /** @brief 撤回观察或 no_permit 只结束等待，输入资源与服务须保活至实际结算。 */
   friend task<result<output, failure>> caors_as_task(scope& parent, request req) {
     auto pair = make_unique_completion<result<output, compute_error>>(parent);
     if (!pair)

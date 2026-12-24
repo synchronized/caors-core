@@ -3,7 +3,7 @@
 
 # 后台计算的结果所有权、帧预算与验收
 
-[后台计算参考](../reference/tasks.md#后台计算)描述已提供的 Native、Web、轮询和协程接口。两端共用[独占结果契约](../reference/tasks.md#独占结果)和[操作声明](../reference/tasks.md#共用-native-和-web-操作声明)。帧预算方案尚未实现。[独立实验](../../tests/experiments/background/CMakeLists.txt)用于对照，不随常规安装包交付。
+[后台计算参考](../reference/tasks.md#后台计算)描述已提供的 Native、Web、轮询和协程接口。两端共用[独占结果契约](../reference/tasks.md#独占结果)和[操作声明](../reference/tasks.md#共用-native-和-web-操作声明)。帧预算方案尚未实现。
 
 ## 帧预算候选方案
 

@@ -82,6 +82,7 @@ prepare(bg::service& service, caors::byte_buffer input) {
 
 - `failure` 是变体，分别保留登记错误 `caors::submit_error`、观察失败 `caors::operation_failure`、接纳拒绝 `bg::submit_error` 和计算失败 `bg::compute_error`。
 - 协程与轮询共用工作槽和预算。协程结果只交给等待者，不占用轮询完成记录。未领取的轮询结果仍持有输出额度。
+- 服务接纳后才申请恢复执行器的续体许可。`operation_errc::no_permit` 表示无法继续等待，已接纳的操作仍可能执行。不要据此重试有副作用的操作或释放输入依赖的资源。
 - 撤回等待不停止计算。宿主须持续推进，实际终态才释放生产端。关闭时服务取消排队和在途请求，推进至排空后再排空任务作用域。上传尚未读完时，由上传队列保留结果所有者，避免等待撤回后提前释放底层字节。
 
 ### 共用 Native 和 Web 操作声明
