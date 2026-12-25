@@ -9,7 +9,7 @@
 
 - CMake 3.23 或更新版本。
 - Ninja（使用 Ninja preset 时需要）。
-- 编译器和配套标准库都须支持项目使用的 C++20 功能。CMake 在配置阶段编译[能力探针](../../cmake/checks/cxx20.cpp)，覆盖 concepts、span、source_location、bit_cast、协程句柄及 Meta 使用的 iota_view 和 transform_view。探针只编译静态库，交叉编译无需运行目标程序。
+- 编译器和配套标准库都须支持项目使用的 C++20 功能。CMake 在配置阶段编译[能力探针](../../cmake/checks/cxx20.cpp)，覆盖 concepts、span、source_location、bit_cast、协程句柄、Async 使用的 stop_source、stop_token、stop_callback、JSON 使用的浮点 from_chars 及 Meta 使用的 iota_view 和 transform_view。探针只编译静态库，交叉编译无需运行目标程序。
 
 | 工具链基线 | 标准库 | 链接方式 |
 | --- | --- | --- |
@@ -123,6 +123,22 @@ CMake 缓存。
 ```powershell
 .\scripts\msvc.ps1 -Preset windows-msvc-static-debug -Fresh
 ```
+
+## Android 交叉编译
+
+以下命令使用 NDK r29、arm64-v8a 和 API 28 构建 Release 共享库。将 `ANDROID_NDK_HOME` 指向 NDK 根目录。构建静态库时改用 `-DCAORS_LIBRARY_TYPE=STATIC`，并使用独立的构建和安装目录。两种方式都使用共享的 libc++。
+
+```sh
+cmake -S . -B build/android-shared -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_shared \
+  -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
+  -DCAORS_LIBRARY_TYPE=SHARED -DCAORS_BUILD_TESTING=OFF -DCAORS_BUILD_EXAMPLES=OFF
+cmake --build build/android-shared
+cmake --install build/android-shared --prefix "$PWD/build/android-shared/sdk"
+```
+
+完整库需要标准库提供停止令牌和浮点 `std::from_chars`。NDK r27d 的默认配置无法通过这两项检查。交叉编译和链接不能证明设备运行正常。打包应用时还需检查所有原生依赖和 APK 的 [16 KB 页对齐](https://developer.android.com/guide/practices/page-sizes)，并在对应设备上验证。
 
 ## 构建并行度与内存
 

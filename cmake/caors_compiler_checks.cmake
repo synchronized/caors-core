@@ -99,7 +99,7 @@ endfunction()
 
 caors_check_compile(
   NAME cxx20 SOURCE checks/cxx20.cpp
-  REQUIREMENT "需要 C++20 concepts、span、source_location、bit_cast、coroutine_handle、iota_view 和 transform_view。")
+  REQUIREMENT "需要 C++20 concepts、span、source_location、bit_cast、coroutine_handle、stop_source、stop_token、stop_callback、浮点 from_chars、iota_view 和 transform_view。")
 if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
   caors_check_run(
     NAME coroutine_frame_cleanup SOURCE checks/coroutine_frame_cleanup.cpp
