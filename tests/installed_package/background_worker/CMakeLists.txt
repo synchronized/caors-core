@@ -12,7 +12,7 @@ caors_add_compute_module(transforms HOST sample
   SOURCES transforms.cpp)
 if(EMSCRIPTEN)
   target_link_options(sample PRIVATE -sALLOW_MEMORY_GROWTH=1 -sSINGLE_FILE=1)
-  install(TARGETS sample RUNTIME DESTINATION .)
+  install(TARGETS sample transforms RUNTIME DESTINATION .)
   install(TARGETS transforms RUNTIME DESTINATION workers)
   install(FILES index.html fault.js DESTINATION .)
 else()

@@ -25,12 +25,19 @@ const server = http.createServer((request, response) => {
     const errors = [];
     page.on("pageerror", error => errors.push(String(error)));
     if (process.argv[3] === "--background") {
+      const workers = [];
+      page.on("worker", worker => workers.push(new URL(worker.url()).pathname));
       await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
       await page.waitForFunction(() => /^(PASS|FAIL|TIMEOUT)$/.test(document.getElementById("result").textContent),
                                  null, {timeout: 30000});
       const status = await page.textContent("#result");
       if (status !== "PASS" || errors.length) {
         throw new Error([status, ...errors].join("\n"));
+      }
+      // 同目录实例一个，子目录有共享配置的两个实例、尾斜杠实例和摘要不匹配实例。
+      if (workers.filter(path => path === "/transforms.js").length !== 1 ||
+          workers.filter(path => path === "/workers/transforms.js").length !== 4) {
+        throw new Error("Worker 部署路径不符 " + JSON.stringify(workers));
       }
       console.log("后台计算安装包的混合操作、协程、故障与排空通过");
       return;

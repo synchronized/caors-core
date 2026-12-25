@@ -41,7 +41,7 @@ EM_JS(void, caors_bg_open, (void* id, const char* url, const char* signature, un
     };
   }catch(e){r.fail();}
 });
-EM_JS(int, caors_bg_state, (void* id), {return Module['caorsBackground'].get(id)?.state ?? -1;});
+EM_JS(int, caors_bg_state, (const void* id), {return Module['caorsBackground'].get(id)?.state ?? -1;});
 EM_JS(void, caors_bg_send, (void* id,unsigned ticket,unsigned op,const void* src,unsigned n,unsigned limit), {
   const r=Module['caorsBackground'].get(id);
   if(!r||r.state!==1)return;

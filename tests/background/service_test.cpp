@@ -249,6 +249,13 @@ caors::result<bg::owned_bytes, std::uint32_t> produce(std::span<const std::byte>
 constexpr bg::operation mixed[]{ops[0], bg::operation::owned(owned_key, 64, 16, produce)};
 
 #if CAORS_HAS_EXCEPTIONS
+TEST_CASE("Native 拒绝不支持的 Web 配置", "[background]") {
+  auto make_service = [] {
+    return bg::service{bg::web_backend{}, {ops, "manifest", "example.js"}, 64};
+  };
+  CHECK_THROWS_AS(make_service(), std::invalid_argument);
+}
+
 TEST_CASE("Native 操作必须恰好提供与模式匹配的入口", "[background]") {
   caors::manual_executor queue{1};
   bg::operation bad[]{mixed[1]};

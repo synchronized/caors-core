@@ -61,6 +61,7 @@ inline constexpr char manifest[] = "@manifest@";
 @decls@
 inline constexpr caors::background::operation operations[]{
 @table@};
+inline constexpr caors::background::module module{operations, manifest, "@name@.js"};
 }
 ]=] @ONLY)
   target_include_directories(${arg_HOST} PRIVATE "${dir}")

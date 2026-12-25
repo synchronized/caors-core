@@ -38,7 +38,8 @@ struct fault_case {
   unsigned received{};
   bool started{};
   explicit fault_case(const char* path)
-      : service(bg::web_worker{path, "fault", 2000}, transforms::operations, 4096) {}
+      : service(bg::web_backend{.timeout_ms = 2000}, {transforms::operations, "fault", path},
+                4096) {}
   bool step() {
     if (!started) {
       if (service.status() != bg::service_status::ready)
@@ -65,16 +66,19 @@ struct session {
   caors::async_runtime runtime;
   caors::manual_executor home{4, 4};
 #ifdef __EMSCRIPTEN__
-  bg::service service{bg::web_worker{"workers/transforms.js", transforms::manifest},
-                      transforms::operations, 4096};
+  const bg::backend config = bg::web_backend{.worker_directory = "workers"};
+  bg::service sibling{config, transforms::module, 4096};
+  bg::service root{bg::web_backend{}, transforms::module, 4096};
+  bg::service trailing{bg::web_backend{.worker_directory = "workers/"}, transforms::module, 4096};
   fault_case crash{"fault.js#crash"}, invalid{"fault.js#invalid"}, stalled{"fault.js#stall"};
-  bg::service mismatch{bg::web_worker{"workers/transforms.js", "bad"}, transforms::operations,
-                       4096};
-  bg::service timeout{bg::web_worker{"fault.js", "bad", 300}, transforms::operations, 4096};
+  bg::service mismatch{config, {transforms::operations, "bad", transforms::module.worker}, 4096};
+  bg::service timeout{
+      bg::web_backend{.timeout_ms = 300}, {transforms::operations, "bad", "fault.js"}, 4096};
 #else
   caors::thread_pool pool{{.worker_count = 1, .queue_capacity = 4}};
-  bg::service service{caors::executor_ref{pool}, transforms::operations, 4096};
+  const bg::backend config = bg::native_backend{caors::executor_ref{pool}};
 #endif
+  bg::service service{config, transforms::module, 4096};
   std::optional<caors::join_handle<answer>> job;
   unsigned phase{};
   bool step() {
@@ -82,6 +86,13 @@ struct session {
     const bool a = crash.step(), b = invalid.step(), c = stalled.step();
     if (!a || !b || !c)
       return false;
+    if (!phase) {
+      for (auto* other : {&sibling, &root, &trailing}) {
+        check(other->status() != bg::service_status::unavailable);
+        if (other->status() != bg::service_status::ready)
+          return false;
+      }
+    }
     if (mismatch.status() != bg::service_status::unavailable ||
         timeout.status() != bg::service_status::unavailable)
       return false;
@@ -90,6 +101,12 @@ struct session {
     if (service.status() != bg::service_status::ready)
       return false;
     if (!phase) {
+#ifdef __EMSCRIPTEN__
+      for (auto* other : {&sibling, &root, &trailing}) {
+        other->close();
+        check(other->drained());
+      }
+#endif
       auto b = input();
       check(bool(service.try_submit({1, 1}, b, {2})));
       auto h = runtime.root_scope().spawn(transfer(service), caors::executor_ref{home});

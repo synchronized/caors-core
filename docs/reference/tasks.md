@@ -99,21 +99,26 @@ caors_add_compute_module(transforms HOST sample
   SOURCES transforms.cpp)
 ```
 
-`OPERATIONS` 声明预分配入口，`OWNED_OPERATIONS` 声明独占入口。至少指定一组，编号跨组唯一。清单摘要区分输出模式，模式不匹配时握手失败。每项依次给出非零操作编号、格式版本、输入上限、输出上限和入口名，字节上限为正且不超过 2147483647。字节布局改变时更新版本。模块名和入口名采用小写 C++ 标识符。构建函数生成 `transforms.h`，在同名命名空间中声明函数、`operations` 和 `manifest`。操作实现见 [transforms.cpp](../../tests/installed_package/background_worker/transforms.cpp)。Native 将源文件加入宿主，Web 只在独立 Worker 中编译入口。操作依赖的库和编译选项应设置到实际编译它的目标。
+`OPERATIONS` 声明预分配入口，`OWNED_OPERATIONS` 声明独占入口。至少指定一组，编号跨组唯一。清单摘要区分输出模式，模式不匹配时握手失败。每项依次给出非零操作编号、格式版本、输入上限、输出上限和入口名，字节上限为正且不超过 2147483647。字节布局改变时更新版本。模块名和入口名采用小写 C++ 标识符。构建函数生成 `transforms.h`，在同名命名空间中声明函数、`operations`、`manifest` 和 `module`。模块描述将操作表、摘要和脚本文件名绑定到一起。操作实现见 [transforms.cpp](../../tests/installed_package/background_worker/transforms.cpp)。Native 将源文件加入宿主，Web 只在独立 Worker 中编译入口。操作依赖的库和编译选项应设置到实际编译它的目标。
 
 ```cpp
-// 片段。两端使用同一份操作表，Web 脚本地址相对于页面。
+// 在应用初始化时选择配置，业务模块只接收 config。
 #ifdef __EMSCRIPTEN__
-bg::service service{bg::web_worker{"workers/transforms.js", transforms::manifest},
-                    transforms::operations, 4096};
+const bg::backend config = bg::web_backend{.worker_directory = "workers"};
 #else
-bg::service service{caors::executor_ref{pool}, transforms::operations, 4096};
+const bg::backend config = bg::native_backend{caors::executor_ref{pool}};
 #endif
+
+bg::service service{config, transforms::module, 4096};
 ```
+
+同一份 [backend 配置](../../include/caors/background/backend.h)可创建多个服务。每个服务独立管理队列和预算，Web 上各自启动 Worker。服务构造完成后无需保留配置和[模块描述](../../include/caors/background/module.h)，Native 借用的执行器仍须保活至排空。Native 环境构造 Web 服务会失败。
+
+`web_backend{}` 默认从页面所在目录加载 `transforms.js`。`worker_directory` 为脚本目录，可省略末尾斜杠，不含查询串或片段。例如 `workers` 和 `workers/` 都加载 `workers/transforms.js`。
 
 Web 通过 `install(TARGETS transforms RUNTIME DESTINATION workers)` 部署单文件脚本。宿主脚本和 Worker 必须配套。独立实例之间只传递独立缓冲区，按值复制输入和输出，不能传指针、闭包或资源句柄。无需共享 Wasm 内存。预算除宿主工作集外还计入传输输入长度和输出上限，不代表浏览器物理内存峰值。
 
-- 等待 `status() == bg::service_status::ready` 后再提交。启动中返回 `not_ready`。启动和每次计算各自使用 `web_worker::timeout_ms`，默认 10000 毫秒。
+- 等待 `status() == bg::service_status::ready` 后再提交。启动中返回 `not_ready`。启动和每次计算各自使用 `web_backend::timeout_ms`，默认 10000 毫秒。
 - 清单摘要或协议不匹配、超时、Worker 丢失和非法回执使服务进入 `unavailable`。继续推进以结算在途和等待请求，未取消的工作返回 `worker_lost`。需要重启时关闭旧服务并创建新实例。
 - Web 关闭时立即终止 Worker，仍要调用 `poll()` 兑现已接纳的协程请求。不能依赖 Worker 最后一条消息。宿主线程的 `poll()` 每次最多回拷一个结果，大结果仍可能占用整帧。参见[后台计算的验证边界](../design/background-compute.md)。
 

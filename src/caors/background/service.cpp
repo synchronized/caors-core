@@ -1,25 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/background/service.h"
+#include "backend.h"
 #include "caors/base/assert.h"
 #include "caors/base/config.h"
 
-#if defined(__EMSCRIPTEN__)
-#include "web.h"
-#endif
-
 #include <array>
 #include <atomic>
-#include <cstring>
 #include <limits>
 #include <stdexcept>
 #include <thread>
 #include <vector>
 
 namespace caors::background {
-namespace {
-[[noreturn]] void invalid(const char* message) {
+[[noreturn]] void detail::invalid(const char* message) {
 #if CAORS_HAS_EXCEPTIONS
   throw std::invalid_argument(message);
 #else
@@ -27,6 +21,8 @@ namespace {
 #endif
 }
 
+namespace {
+using detail::invalid;
 std::uint64_t next_instance() {
   static std::atomic<std::uint64_t> next{1};
   auto id = next.load(std::memory_order_relaxed);
@@ -39,23 +35,13 @@ std::uint64_t next_instance() {
 }
 
 struct service::impl {
-  struct request {
-    ticket id{};
-    compute_fn fn{};
-    owned_compute_fn owned_fn{};
+  struct request : detail::work {
     sink deliver;
-    std::uint32_t op{};
-    memory_budget::reservation work;
-    byte_buffer input{};
-    output out;
-    bool cancelled{};
-    std::optional<caors::submit_error> rejected;
-    std::optional<compute_error> error;
-    std::atomic<bool> returned{};
+    memory_budget::reservation charge;
   };
-  std::optional<executor_ref> executor;
   std::vector<operation> operations;
   memory_budget budget;
+  std::unique_ptr<detail::driver> driver;
   const std::uint64_t instance = next_instance();
   const std::thread::id host = std::this_thread::get_id();
   std::uint64_t sequence{};
@@ -66,16 +52,14 @@ struct service::impl {
   std::size_t first{}, count{};
   bool closing{};
 
-  impl(std::optional<executor_ref> ex, std::span<const operation> ops, std::size_t bytes)
-      : executor(ex), operations(ops.begin(), ops.end()), budget(bytes) {
+  impl(const backend& config, module mod, std::size_t bytes)
+      : operations(mod.operations.begin(), mod.operations.end()), budget(bytes),
+        driver(std::visit([&](const auto& cfg) { return detail::make_driver(cfg, mod, budget); },
+                          config)) {
     if (operations.empty())
       invalid("empty background operation list");
     for (auto& op : operations) {
-      const bool valid_entry =
-          ex ? ((op.mode == output_mode::preallocated && op.compute && !op.compute_owned) ||
-                (op.mode == output_mode::owned && !op.compute && op.compute_owned))
-             : ((op.mode == output_mode::preallocated || op.mode == output_mode::owned) &&
-                !op.compute && !op.compute_owned);
+      const bool valid_entry = driver->valid(op);
       if (!op.key.id || !op.key.version || !op.max_input || !op.max_output || !valid_entry)
         invalid("invalid background operation");
       for (auto& previous : operations) {
@@ -85,74 +69,12 @@ struct service::impl {
           invalid("duplicate background operation");
       }
     }
-  }
-
-  void compute_owned(request& r) noexcept {
-    const auto limit = r.out.charge_.size();
-    auto bytes = r.owned_fn(std::as_const(r.input).view(), limit);
-    if (!bytes) {
-      r.error = compute_error{compute_errc::operation_failed, caors::submit_error::invalid,
-                              bytes.error()};
-      return;
-    }
-    const auto head = bytes->prefix_size_;
-    if (!detail::owned_access::valid(*bytes, limit)) {
-      r.error = compute_error{compute_errc::invalid_output};
-      return;
-    }
-    if (!head) {
-      r.out.owned_ = std::move(bytes->data_);
-      r.out.size_ = bytes->size_;
-      return;
-    }
-    // 拼接时两块存储短暂共存，释放原块后才能归还额外额度。
-    const auto total = head + bytes->size_;
-    auto extra = budget.try_reserve(total);
-    if (!extra) {
-      r.error = compute_error{compute_errc::budget_exhausted};
-      return;
-    }
-    if (!r.out.data_.try_reserve(total)) {
-      r.error = compute_error{compute_errc::out_of_memory};
-      return;
-    }
-    r.out.data_.resize_uninitialized(total);
-    std::memcpy(r.out.data_.data(), bytes->prefix_.data(), head);
-    if (bytes->size_)
-      std::memcpy(r.out.data_.data() + head, bytes->data_.get(), bytes->size_);
-    bytes->data_.reset();
+    driver->start(mod);
   }
 
   void dispatch(request& r) noexcept {
     active = &r;
-#if defined(__EMSCRIPTEN__)
-    if (!executor) {
-      caors_bg_send(this, static_cast<unsigned>(r.id.sequence), r.op, r.input.data(),
-                    r.input.size(), r.out.data_.size());
-      return;
-    }
-#endif
-    // 执行器可能内联执行。只写回请求，终态统一由宿主发布。
-    auto posted = executor->try_post(work_item{[this, &r]() noexcept {
-      if (std::this_thread::get_id() == host) {
-        r.error = compute_error{compute_errc::wrong_thread};
-      } else if (r.owned_fn) {
-        compute_owned(r);
-      } else {
-        auto n = r.fn(std::as_const(r.input).view(), r.out.data_.view());
-        if (!n)
-          r.error = compute_error{compute_errc::operation_failed, caors::submit_error::invalid,
-                                  n.error()};
-        else if (*n > r.out.data_.size())
-          r.error = compute_error{compute_errc::invalid_output};
-        else
-          r.out.data_.resize_uninitialized(*n);
-      }
-      // 发布后不再访问请求或服务。宿主取得回执前禁止复用槽位。
-      r.returned.store(true, std::memory_order_release);
-    }});
-    if (!posted)
-      r.rejected = posted.error();
+    driver->dispatch(r);
   }
 
   void finish(request& r) noexcept {
@@ -161,7 +83,7 @@ struct service::impl {
     else if (r.cancelled)
       r.error = compute_error{compute_errc::cancelled};
     r.input = byte_buffer{};
-    r.work = {};
+    r.charge = {};
     if (r.deliver) {
       auto deliver = std::move(r.deliver);
       if (r.error)
@@ -185,30 +107,15 @@ struct service::impl {
 };
 
 service::service(executor_ref ex, std::span<const operation> ops, std::size_t bytes)
-    : state_(std::make_unique<impl>(ex, ops, bytes)) {}
-#if defined(__EMSCRIPTEN__)
-service::service(web_worker worker, std::span<const operation> ops, std::size_t bytes)
-    : state_(std::make_unique<impl>(std::nullopt, ops, bytes)) {
-  if (!worker.url || !*worker.url || !worker.manifest || !*worker.manifest || !worker.timeout_ms ||
-      worker.timeout_ms > INT32_MAX)
-    invalid("invalid background worker");
-  caors_bg_open(state_.get(), worker.url, worker.manifest, worker.timeout_ms);
-}
-#endif
+    : service(native_backend{ex}, module{ops}, bytes) {}
+
+service::service(const backend& config, module definition, std::size_t bytes)
+    : state_(std::make_unique<impl>(config, definition, bytes)) {}
 
 service_status service::status() const noexcept {
   if (state_->closing)
     return drained() ? service_status::drained : service_status::closing;
-#if defined(__EMSCRIPTEN__)
-  if (!state_->executor) {
-    const int status = caors_bg_state(state_.get());
-    if (status < 0)
-      return service_status::unavailable;
-    if (!status)
-      return service_status::starting;
-  }
-#endif
-  return service_status::ready;
+  return state_->driver->status();
 }
 
 service::~service() {
@@ -246,20 +153,14 @@ result<ticket, submit_error> service::accept(operation_id key, byte_buffer& inpu
   if (input.empty() || input.size() > op->max_input || !cap.output || cap.output > op->max_output ||
       cap.scratch > std::numeric_limits<std::size_t>::max() - input.capacity())
     return unexpected{submit_error::invalid_size};
-  if (s.sequence == UINT64_MAX || (!s.executor && s.sequence == UINT32_MAX))
+  if (s.sequence == s.driver->max_sequence())
     return unexpected{submit_error::exhausted};
   // 轮询预留完成记录，协程只占请求槽。满载的轮询出口不阻塞协程。
   if (s.waiting || (!deliver && s.count + (s.active && !s.active->deliver) >= s.ready.size()))
     return unexpected{submit_error::full};
   auto working = input.capacity() + cap.scratch;
-  if (!s.executor) {
-    // Web 把独立传输缓冲区计入工作集，物理 Wasm 堆另行观测。
-    const auto remaining = std::numeric_limits<std::size_t>::max() - working;
-    if (input.size() > INT32_MAX || cap.output > INT32_MAX || input.size() > remaining ||
-        cap.output > remaining - input.size())
-      return unexpected{submit_error::invalid_size};
-    working += input.size() + cap.output;
-  }
+  if (!s.driver->account(working, input.size(), cap.output))
+    return unexpected{submit_error::invalid_size};
   auto work = s.budget.try_reserve(working);
   if (!work)
     return unexpected{submit_error::budget_exhausted};
@@ -277,7 +178,7 @@ result<ticket, submit_error> service::accept(operation_id key, byte_buffer& inpu
   r.owned_fn = op->compute_owned;
   r.op = key.id;
   r.deliver = std::move(deliver);
-  r.work = std::move(work);
+  r.charge = std::move(work);
   r.out.charge_ = std::move(charge);
   r.input = std::move(input);
   if (s.active)
@@ -301,29 +202,11 @@ bool service::cancel(ticket id) noexcept {
 std::size_t service::poll() noexcept {
   auto& s = *state_;
   std::size_t settled = 0;
-#if defined(__EMSCRIPTEN__)
-  if (!s.executor && s.active) {
-    auto& r = *s.active;
-    unsigned info[2]{};
-    const int status = caors_bg_take(&s, r.cancelled ? nullptr : r.out.data_.data(), info);
-    if (status < 0)
-      r.error = compute_error{compute_errc::worker_lost};
-    else if (status == 1)
-      r.out.data_.resize_uninitialized(info[0]);
-    else if (status == 2)
-      r.error =
-          compute_error{compute_errc::operation_failed, caors::submit_error::invalid, info[1]};
-    else if (status == 3)
-      r.error = compute_error{compute_errc::invalid_output};
-    if (status)
-      r.returned.store(true, std::memory_order_relaxed);
-  }
-#endif
   if (s.waiting && s.waiting->cancelled) {
     s.finish(*std::exchange(s.waiting, nullptr));
     ++settled;
   }
-  if (s.active && (s.active->rejected || s.active->returned.load(std::memory_order_acquire))) {
+  if (s.active && (s.active->rejected || s.driver->poll(*s.active))) {
     s.finish(*std::exchange(s.active, nullptr));
     ++settled;
     if (s.waiting)
@@ -347,10 +230,7 @@ void service::close() noexcept {
   if (s.closing)
     return;
   s.closing = true;
-#if defined(__EMSCRIPTEN__)
-  if (!s.executor)
-    caors_bg_stop(&s);
-#endif
+  s.driver->close();
   if (s.active)
     cancel(s.active->id);
   if (s.waiting)
