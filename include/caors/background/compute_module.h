@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/background/module.h"
+#include "caors/platform/detection.h"
 
 #include <cstdlib>
 #include <type_traits>
@@ -43,7 +44,7 @@ template <std::size_t N> struct module_name {
   }
 };
 
-#if defined(__EMSCRIPTEN__) && !defined(CAORS_COMPUTE_WORKER)
+#if CAORS_PLATFORM_WEB && !defined(CAORS_COMPUTE_WORKER)
 template <module_name Name> struct worker_key {};
 template <module_name Name> const char* worker_filename() noexcept {
   // 按模块名选择 CMake 生成的独立翻译单元，宿主不引用计算入口。
@@ -161,7 +162,7 @@ private:
 };
 
 template <class Module> constexpr module describe_module() noexcept {
-#if defined(__EMSCRIPTEN__) && !defined(CAORS_COMPUTE_WORKER)
+#if CAORS_PLATFORM_WEB && !defined(CAORS_COMPUTE_WORKER)
   return {Module::declarations, Module::manifest_.data(), detail::worker_filename<Module::name_>()};
 #else
   return {Module::implementations_of(Module::implementations), Module::manifest_.data(), {}};

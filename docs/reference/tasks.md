@@ -125,16 +125,19 @@ find_package(caors CONFIG REQUIRED COMPONENTS background_async)
 add_executable(sample main.cpp)
 target_link_libraries(sample PRIVATE caors::background_async)
 caors_add_compute_module(transforms HOST sample SOURCES transforms.cpp)
-if(EMSCRIPTEN)
+get_target_property(target_system caors::platform CAORS_TARGET_SYSTEM)
+if(target_system STREQUAL "Emscripten")
   caors_install_compute_module(transforms DESTINATION workers)
   install(TARGETS sample RUNTIME DESTINATION .)
 endif()
 ```
 
 ```cpp
+#include <caors/platform/detection.h>
+
 namespace bg = caors::background;
 // 在应用初始化时选择配置，业务模块只接收 config。
-#ifdef __EMSCRIPTEN__
+#if CAORS_PLATFORM_WEB
 const bg::backend config = bg::web_backend{.worker_directory = "workers"};
 #else
 const bg::backend config = bg::native_backend{caors::executor_ref{pool}};

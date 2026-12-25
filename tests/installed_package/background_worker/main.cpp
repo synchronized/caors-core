@@ -5,9 +5,10 @@
 #include "transforms.h"
 #include <caors/execution/manual_executor.h>
 #include <caors/integration/background_async.h>
+#include <caors/platform/detection.h>
 #include <cstdio>
 #include <cstdlib>
-#ifdef __EMSCRIPTEN__
+#if CAORS_PLATFORM_WEB
 #include <emscripten.h>
 #else
 #include <caors/execution/thread_pool.h>
@@ -32,7 +33,7 @@ caors::task<answer> transfer(transforms::service& service) {
   co_return co_await service.submit<transforms::transfer>(input(), {3});
 }
 
-#ifdef __EMSCRIPTEN__
+#if CAORS_PLATFORM_WEB
 // 每个故障实例都同时持有在途和等待项，验证失败后两项各结算一次。
 struct fault_case {
   bg::service service;
@@ -66,7 +67,7 @@ struct fault_case {
 struct session {
   caors::async_runtime runtime;
   caors::manual_executor home{4, 4};
-#ifdef __EMSCRIPTEN__
+#if CAORS_PLATFORM_WEB
   const bg::backend config = bg::web_backend{.worker_directory = "workers"};
   transforms::service sibling{config, 4096};
   transforms::service root{bg::web_backend{}, 4096};
@@ -90,7 +91,7 @@ struct session {
   std::optional<caors::join_handle<answer>> job;
   unsigned phase{};
   bool step() {
-#ifdef __EMSCRIPTEN__
+#if CAORS_PLATFORM_WEB
     const bool a = crash.step(), b = invalid.step(), c = stalled.step();
     if (!a || !b || !c)
       return false;
@@ -112,7 +113,7 @@ struct session {
     if (service.status() != bg::service_status::ready)
       return false;
     if (!phase) {
-#ifdef __EMSCRIPTEN__
+#if CAORS_PLATFORM_WEB
       for (auto* other : {&sibling, &root, &trailing}) {
         other->close();
         check(other->drained());
@@ -184,7 +185,7 @@ struct session {
     alternate.close();
     check(alternate.drained());
     service.close();
-#ifdef __EMSCRIPTEN__
+#if CAORS_PLATFORM_WEB
     check(service.poll() == 1);
 #else
     while (!service.drained()) {
@@ -200,7 +201,7 @@ struct session {
 }
 int main() {
   static session s;
-#ifdef __EMSCRIPTEN__
+#if CAORS_PLATFORM_WEB
   emscripten_set_main_loop(
       [] {
         if (s.step())

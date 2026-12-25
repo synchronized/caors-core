@@ -286,6 +286,15 @@ cmake --build <consumer-build>
 不要把 CAORS DLL/SO 随意复制回源码树，也不要永久修改开发机器的全局搜索路径。host、plugin 和
 其他跨边界模块仍需遵守相同编译器、标准库、架构和运行时兼容性要求。
 
+### 读取 CAORS 目标系统
+
+加载 `caors::platform` 后，可读取 [caors-build](#单独使用-caorsbuild) 探测的目标系统，无需额外加载构建工具。
+源码和安装包都提供此属性。交叉编译时它描述 CAORS 的目标平台，例如在 Windows 上构建 Web 包时值为 `Emscripten`。
+
+```cmake
+get_target_property(target_system caors::platform CAORS_TARGET_SYSTEM)
+```
+
 ### 单独使用 CaorsBuild
 
 [caors-build](https://github.com/synchronized/caors-build/tree/v0.3.0) 独立发布构建工具。其版本独立于运行库。

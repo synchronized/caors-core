@@ -5,6 +5,7 @@
 #include "caors/base/config.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/execution/thread_pool.h"
+#include "caors/platform/detection.h"
 #include <catch2/catch_all.hpp>
 #include <cstdlib>
 #include <limits>
@@ -29,7 +30,7 @@ static_assert(!std::is_default_constructible_v<declared_ops::bindings>);
 static_assert(!std::is_convertible_v<swapped_ops::bindings, declared_ops::bindings>);
 static_assert(!std::is_convertible_v<other_ops::bindings, declared_ops::bindings>);
 static_assert(!std::is_convertible_v<owned_ops::bindings, declared_ops::bindings>);
-#ifndef __EMSCRIPTEN__
+#if !CAORS_PLATFORM_WEB
 // 使用真实绑定取出清单，覆盖同容量操作换序、改名和更换输出模式。
 constexpr auto fill =
     [](std::span<const std::byte>,

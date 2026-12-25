@@ -2,14 +2,15 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "backend.h"
+#include "caors/platform/detection.h"
 
-#if defined(__EMSCRIPTEN__)
+#if CAORS_PLATFORM_WEB
 #include "web.h"
 #include <limits>
 #endif
 
 namespace caors::background::detail {
-#if defined(__EMSCRIPTEN__)
+#if CAORS_PLATFORM_WEB
 struct web_driver final : driver {
   bool stopped{true};
   std::string url;
