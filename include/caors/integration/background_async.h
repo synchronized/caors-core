@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/async/completion.h"
-#include "caors/background/service.h"
+#include "caors/background/module_service.h"
 
 #include <variant>
 
@@ -52,5 +52,12 @@ private:
 [[nodiscard]] inline request submit(service& owner, operation_id key, byte_buffer input,
                                     limits cap) noexcept {
   return {owner, key, std::move(input), cap};
+}
+
+template <class Module>
+template <const auto& S>
+  requires detail::module_operation<Module, S>
+request module_service<Module>::submit(byte_buffer input, limits cap) noexcept {
+  return background::submit(service_, Module::template key<S>(), std::move(input), cap);
 }
 } // namespace caors::background

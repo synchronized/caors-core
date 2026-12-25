@@ -15,7 +15,7 @@ foreach(fixture IN ITEMS reflected_module codec_module failed_module)
   caors_target_compile_warnings(${target})
   set_target_properties(${target} PROPERTIES
     CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  if(caors_target_SYSTEM STREQUAL "Linux")
     target_compile_options(${target} PRIVATE $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-fno-gnu-unique>)
   endif()
   list(APPEND module_targets ${target})

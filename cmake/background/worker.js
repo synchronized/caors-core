@@ -21,5 +21,5 @@ Module['onRuntimeInitialized'] = () => {
       _free(input);
     }
   };
-  self.postMessage({ready: 1, manifest: '@manifest@'});
+  self.postMessage({ready: 1, manifest: UTF8ToString(_caors_manifest())});
 };

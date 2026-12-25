@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/background/service.h"
+#include "caors/background/module_service.h"
 #include "caors/base/config.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/execution/thread_pool.h"
+#include "caors/platform/detection.h"
 #include <catch2/catch_all.hpp>
 #include <cstdlib>
 #include <limits>
@@ -14,7 +15,40 @@ namespace {
 namespace bg = caors::background;
 using caors::byte_buffer;
 using caors::executor_ref;
-constexpr bg::operation_id key{1, 1};
+namespace module_checks {
+inline constexpr bg::operation_spec first{"first", 64, 16};
+inline constexpr bg::operation_spec second{"second", 64, 16};
+inline constexpr bg::operation_spec foreign{"first", 64, 16};
+inline constexpr bg::owned_operation_spec owned_first{"first", 64, 16};
+using declared_ops = bg::compute_module<"test", first, second>;
+using swapped_ops = bg::compute_module<"test", second, first>;
+using other_ops = bg::compute_module<"other", first, second>;
+using owned_ops = bg::compute_module<"test", owned_first, second>;
+static_assert(declared_ops::key<first>().id == 1 && declared_ops::key<second>().id == 2);
+static_assert(!declared_ops::contains<foreign>);
+static_assert(!std::is_default_constructible_v<declared_ops::bindings>);
+static_assert(!std::is_convertible_v<swapped_ops::bindings, declared_ops::bindings>);
+static_assert(!std::is_convertible_v<other_ops::bindings, declared_ops::bindings>);
+static_assert(!std::is_convertible_v<owned_ops::bindings, declared_ops::bindings>);
+#if !CAORS_PLATFORM_WEB
+// 使用真实绑定取出清单，覆盖同容量操作换序、改名和更换输出模式。
+constexpr auto fill =
+    [](std::span<const std::byte>,
+       std::span<std::byte>) noexcept -> caors::result<std::size_t, std::uint32_t> { return 0; };
+constexpr auto produce_empty = [](std::span<const std::byte>, std::size_t) noexcept
+    -> caors::result<bg::owned_bytes, std::uint32_t> { return bg::owned_bytes::adopt({}, 0, 0); };
+template <class Ops, const auto& Item = first, const auto& Fn = fill> struct fixture : Ops {
+  inline static constexpr auto implementations =
+      Ops::implement(Ops::template bind<Item>(Fn), Ops::template bind<second>(fill));
+};
+constexpr auto manifest = bg::describe_module<fixture<declared_ops>>().manifest;
+static_assert(manifest != bg::describe_module<fixture<swapped_ops>>().manifest);
+static_assert(manifest != bg::describe_module<fixture<other_ops>>().manifest);
+static_assert(manifest !=
+              bg::describe_module<fixture<owned_ops, owned_first, produce_empty>>().manifest);
+#endif
+} // namespace module_checks
+constexpr bg::operation_id key{1};
 caors::result<std::size_t, std::uint32_t> compute(std::span<const std::byte> in,
                                                   std::span<std::byte> out) noexcept {
   if (in.front() == std::byte{2})
@@ -120,7 +154,7 @@ TEST_CASE("拒绝不移动输入，接纳后保留投递错误，禁止宿主线
   caors::manual_executor queue{1};
   bg::service s{executor_ref{queue}, ops, 8};
   auto a = input();
-  CHECK_FALSE(s.try_submit({1, 2}, a, {1}));
+  CHECK_FALSE(s.try_submit({2}, a, {1}));
   auto over = s.try_submit(key, a, {8});
   REQUIRE_FALSE(over);
   CHECK(over.error() == bg::submit_error::budget_exhausted);
@@ -216,7 +250,7 @@ enum class scenario : unsigned char {
   cancel,
   close
 };
-constexpr bg::operation_id owned_key{2, 1};
+constexpr bg::operation_id owned_key{2};
 caors::result<bg::owned_bytes, std::uint32_t> produce(std::span<const std::byte> in,
                                                       std::size_t limit) noexcept {
   if (limit != 4)
@@ -249,6 +283,13 @@ caors::result<bg::owned_bytes, std::uint32_t> produce(std::span<const std::byte>
 constexpr bg::operation mixed[]{ops[0], bg::operation::owned(owned_key, 64, 16, produce)};
 
 #if CAORS_HAS_EXCEPTIONS
+TEST_CASE("Native 拒绝不支持的 Web 配置", "[background]") {
+  auto make_service = [] {
+    return bg::service{bg::web_backend{}, {ops, "manifest", "example.js"}, 64};
+  };
+  CHECK_THROWS_AS(make_service(), std::invalid_argument);
+}
+
 TEST_CASE("Native 操作必须恰好提供与模式匹配的入口", "[background]") {
   caors::manual_executor queue{1};
   bg::operation bad[]{mixed[1]};

@@ -21,7 +21,4 @@ caors_set_target_folder(save_inspector Tests/Consumers)
 target_link_libraries(save_inspector PRIVATE caors::serialization_format caors::serialization_schema)
 add_test(NAME caors.component.save_inspector COMMAND save_inspector)
 caors_configure_test(caors.component.save_inspector PROJECT caors MODULES serialization TYPE consumer)
-if(WIN32)
-  set_tests_properties(caors.component.save_inspector PROPERTIES
-    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")
-endif()
+caors_test_runtime_path(caors.component.save_inspector ${runtime})

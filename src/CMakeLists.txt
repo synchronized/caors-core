@@ -74,7 +74,7 @@ target_compile_definitions(
 target_compile_definitions(${TARGET_NAME} PRIVATE CAORS_BUILDING_LIBRARY)
 target_link_libraries(${TARGET_NAME} PRIVATE caors_profiling)
 # Linux 的 RUNPATH 只用于直接依赖。普通宿主只链接 CAORS，由运行库定位同目录的 Client。
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CAORS_BUILD_SHARED AND
+if(caors_target_SYSTEM STREQUAL "Linux" AND CAORS_BUILD_SHARED AND
    CAORS_PROFILING_BACKEND STREQUAL "TRACY")
   set_property(TARGET caors APPEND PROPERTY INSTALL_RPATH "$ORIGIN")
 endif()
@@ -104,6 +104,9 @@ function(caors_add_component component export_set)
 endfunction()
 
 caors_add_component(platform caorsFoundationTargets caors_base)
+# 让源码和安装包消费方读取同一目标系统，无需额外加载 CaorsBuild。
+set_property(TARGET caors_platform PROPERTY CAORS_TARGET_SYSTEM "${caors_target_SYSTEM}")
+set_property(TARGET caors_platform APPEND PROPERTY EXPORT_PROPERTIES CAORS_TARGET_SYSTEM)
 caors_add_component(memory caorsFoundationTargets caors_base)
 caors_add_component(containers caorsFoundationTargets caors_memory)
 caors_add_component(identity caorsFoundationTargets caors_containers)
@@ -134,10 +137,10 @@ caors_add_component(math_serialization caorsGlmTargets caors_math_identity caors
 install(EXPORT caorsFoundationTargets NAMESPACE caors:: DESTINATION ${CAORS_INSTALL_CMAKEDIR})
 
 caors_target_compile_warnings(${TARGET_NAME})
-if(WIN32)
+if(caors_target_SYSTEM MATCHES "^Windows")
   target_link_libraries(${TARGET_NAME} PRIVATE bcrypt)
 endif()
-if(NOT EMSCRIPTEN)
+if(NOT caors_target_SYSTEM STREQUAL "Emscripten")
   find_package(Threads REQUIRED)
   target_link_libraries(${TARGET_NAME} PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 endif()

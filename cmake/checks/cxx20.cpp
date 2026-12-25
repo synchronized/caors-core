@@ -2,11 +2,23 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include <bit>
+#include <charconv>
 #include <concepts>
 #include <coroutine>
 #include <ranges>
 #include <source_location>
 #include <span>
+#include <stop_token>
+
+static_assert(requires(std::stop_source source, std::stop_token token) {
+  { source.get_token() } -> std::same_as<std::stop_token>;
+  { token.stop_requested() } -> std::same_as<bool>;
+  std::stop_callback{token, [] {}};
+});
+static_assert(requires(const char* begin, const char* end, float f, double d) {
+  std::from_chars(begin, end, f);
+  std::from_chars(begin, end, d);
+});
 static_assert(std::integral<int>);
 static_assert(std::ranges::range<std::span<int>>);
 #if !defined(__cpp_lib_ranges)

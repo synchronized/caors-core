@@ -45,8 +45,11 @@ ADAPTERS = {
     "memory_containers": {"memory", "containers"},
 }
 
-# 平台取熵与实际对象类型是两个局部例外，按发起引用的文件审核。
+# 局部例外按发起引用的文件和目标头逐项审核。
 EXTRA_INCLUDES = {
+    # 宿主与 Worker 的编译分支只使用平台检测宏，不引入平台服务。
+    "include/caors/background/compute_module.h": {"include/caors/platform/detection.h"},
+    "src/caors/background/web_backend.cpp": {"include/caors/platform/detection.h"},
     # 仅同步实现段可引用埋点头，禁止在公共模板和内联定义中传播采集配置。
     "src/caors/execution/bounded_queue.cpp": {"include/caors/profiling/profiling.h"},
     "src/caors/execution/thread_pool.cpp": {"include/caors/profiling/profiling.h"},
@@ -65,10 +68,10 @@ TOKENS = re.compile(
 INCLUDE = re.compile(r'^\s*#\s*include\s*(?:"([^"]+)"|<([^>]+)>)')
 
 
-def includes(path):
+def source_lines(path, *, mask_strings=False):
     def clean(match):
         token = match[0]
-        if token.startswith(("/", 'R"')):
+        if mask_strings or token.startswith(("/", 'R"')):
             return " " + "\n" * token.count("\n")
         return token
 
@@ -81,7 +84,11 @@ def includes(path):
         else:
             lines.append(line)
             numbers.append(number)
-    for number, line in zip(numbers, TOKENS.sub(clean, "\n".join(lines)).split("\n")):
+    yield from zip(numbers, TOKENS.sub(clean, "\n".join(lines)).split("\n"))
+
+
+def includes(path):
+    for number, line in source_lines(path):
         match = INCLUDE.match(line)
         if match:
             quoted, angled = match.groups()

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
-if(NOT EMSCRIPTEN)
+if(NOT caors_target_SYSTEM STREQUAL "Emscripten")
   return()
 endif()
 add_subdirectory(../no_exceptions no-exceptions)

@@ -145,8 +145,7 @@ def verify(args):
                    "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF"]
         if folder == sdk:
             options += ["-DCMAKE_BUILD_TYPE=Release", "-DCAORS_INSTALLED_SHARED=" +
-                        ("ON" if shared else "OFF"),
-                        "-DCAORS_INSTALLED_RUNTIME_DIR:PATH=" + (moved / "bin").as_posix()]
+                        ("ON" if shared else "OFF")]
         run("cmake", "-S", source / "tests" / project, "-B", consumer, "-G", "Ninja", *options)
         if folder == sdk:
             run("cmake", "--build", consumer)

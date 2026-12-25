@@ -20,7 +20,4 @@ caors_set_target_folder(math_save_consumer Tests/Consumers)
 target_link_libraries(math_save_consumer PRIVATE caors::math_serialization)
 add_test(NAME caors.component.math_serialization COMMAND math_save_consumer)
 caors_configure_test(caors.component.math_serialization PROJECT caors MODULES math serialization TYPE consumer)
-if(WIN32)
-  set_tests_properties(caors.component.math_serialization PROPERTIES
-    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")
-endif()
+caors_test_runtime_path(caors.component.math_serialization ${runtime})

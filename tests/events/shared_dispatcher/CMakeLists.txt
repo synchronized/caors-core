@@ -14,7 +14,7 @@ foreach(plugin IN LISTS plugins)
   caors_target_compile_warnings(${plugin})
   set_target_properties(${plugin} PROPERTIES
     CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  if(caors_target_SYSTEM STREQUAL "Linux")
     target_compile_options(${plugin} PRIVATE $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-fno-gnu-unique>)
   endif()
 endforeach()
@@ -31,7 +31,7 @@ endif()
 add_test(NAME caors.events.shared_dispatcher COMMAND caors_events_host
   $<TARGET_FILE:caors_events_plugin_a> $<TARGET_FILE:caors_events_plugin_b>)
 caors_configure_test(caors.events.shared_dispatcher PROJECT caors MODULES events TYPE integration RISKS abi lifetime)
-if(WIN32)
+if(caors_target_SYSTEM MATCHES "^Windows")
   set_tests_properties(caors.events.shared_dispatcher PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()

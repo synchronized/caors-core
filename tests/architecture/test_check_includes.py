@@ -34,6 +34,16 @@ class FoundationIncludesTest(unittest.TestCase):
             "include/caors/execution/queue.h:1: execution -> profiling (#include caors/profiling/profiling.h)",
         ])
 
+    def test_background_only_uses_platform_detection_at_web_boundary(self):
+        for path in ("include/caors/background/compute_module.h", "src/caors/background/web_backend.cpp"):
+            self.write(path, "#include <caors/platform/detection.h>\n#include <caors/platform/system.h>\n")
+        self.write("src/caors/background/service.cpp", "#include <caors/platform/detection.h>\n")
+        self.assertCountEqual(check(self.root), [
+            "include/caors/background/compute_module.h:2: background -> platform (#include caors/platform/system.h)",
+            "src/caors/background/web_backend.cpp:2: background -> platform (#include caors/platform/system.h)",
+            "src/caors/background/service.cpp:1: background -> platform (#include caors/platform/detection.h)",
+        ])
+
     def test_public_and_private(self):
         self.write("include/caors/base/bad.h",
                    '// #include "caors/meta.h"\n#include <caors/serialization/native.h>\n')

@@ -19,7 +19,7 @@ target_compile_options(caors_pmr_boundary_test PRIVATE $<$<CXX_COMPILER_ID:MSVC>
 caors_target_compile_warnings(caors_pmr_boundary_test)
 add_test(NAME caors.memory.pmr_boundary COMMAND caors_pmr_boundary_test)
 caors_configure_test(caors.memory.pmr_boundary PROJECT caors MODULES memory TYPE integration RISKS abi allocation concurrency)
-if(WIN32)
+if(caors_target_SYSTEM MATCHES "^Windows")
   set_tests_properties(caors.memory.pmr_boundary PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()

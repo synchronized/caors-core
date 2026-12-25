@@ -4,7 +4,8 @@
 include_guard(GLOBAL)
 include(CheckCXXSourceCompiles)
 
-if(EMSCRIPTEN)
+caors_detect_platform(PREFIX caors_target)
+if(caors_target_SYSTEM STREQUAL "Emscripten")
   if(CAORS_BUILD_SHARED)
     message(FATAL_ERROR "Emscripten 基线仅支持静态库，请设置 CAORS_LIBRARY_TYPE=STATIC")
   endif()

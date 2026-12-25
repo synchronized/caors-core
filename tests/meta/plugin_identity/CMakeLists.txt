@@ -29,7 +29,7 @@ foreach(PLUGIN_TARGET IN ITEMS caors_meta_identity_plugin_a caors_meta_identity_
     VISIBILITY_INLINES_HIDDEN YES
   )
   # GNU unique 会使 dlclose 跳过真实卸载，不能用于可卸载插件。
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  if(caors_target_SYSTEM STREQUAL "Linux")
     target_compile_options(${PLUGIN_TARGET} PRIVATE
       $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-fno-gnu-unique>)
   endif()

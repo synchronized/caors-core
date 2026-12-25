@@ -145,8 +145,22 @@ Linux 额外按 contracts 分组，Web 按调用工作流、引用和触发方�
   致命错误由独立子进程校验诊断位置、消息和终止处理器退出码。
 - [独立构建消费者](../../tests/cmake/toolchain_consumer/CMakeLists.txt)从安装前缀加载 CaorsBuild，
   仅对静态 C 目标启用 ASan 与 UBSan，检查 C++ 最终链接和执行。
-- Android NDK 使用 arm64-v8a、API 28 交叉编译并链接相同的 C 与 C++ 消费者，检查 AUTO 默认值与
-  宿主显式 OFF。该项覆盖构建模块，不声明完整 Runtime 或设备运行通过。
+- Android 使用 NDK r29、arm64-v8a 和 API 28，验证 AUTO 默认共享、宿主显式 OFF 和平台分类。
+  再分别构建静态库与共享库，安装后从独立 CMake 工程消费，检查共享库和下游共享宿主的 ELF 加载段满足 16 KB 对齐要求。
+
+### Android 专项
+
+通过已有的 Linux 工作流单独触发，默认不附加其他契约作业。
+
+```sh
+gh workflow run linux.yml --ref <branch> -f preset=android-arm64
+gh workflow run linux.yml --ref <branch> -f preset=android-emulator
+```
+
+`android-arm64` 复用发布验收中的交叉构建检查。`android-emulator` 仅手动运行，在支持 KVM 的 Ubuntu runner 上
+[构建](../../scripts/android_build.py)一套 x86_64 静态测试程序，依次在 Android 15 的 4 KB 和 16 KB 镜像上
+[执行](../../scripts/android_emulator.sh)。镜像启动超时、实际页大小不符或任一测试失败均使作业失败。
+模拟器测试范围和本地运行方法见[构建指南](../guides/build.md#android-模拟器专项测试)。
 
 ## 合并与发布的提交身份
 

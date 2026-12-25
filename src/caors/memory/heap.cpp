@@ -8,6 +8,7 @@
 #include "cumulative_counter.h"
 
 #include "caors/base/config.h"
+#include "caors/platform/detection.h"
 
 #include <algorithm>
 #include <array>
@@ -23,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-#if defined(_WIN32)
+#if CAORS_PLATFORM_WINDOWS
 #include <malloc.h>
 #endif
 
@@ -43,7 +44,7 @@ class native_resource final : public std::pmr::memory_resource {
   void* do_allocate(std::size_t bytes, std::size_t alignment) override {
     bytes = std::max(bytes, std::size_t{1});
     alignment = std::max(alignment, alignof(void*));
-#if defined(_WIN32)
+#if CAORS_PLATFORM_WINDOWS
     if (void* ptr = _aligned_malloc(bytes, alignment))
       return ptr;
 #else
@@ -55,7 +56,7 @@ class native_resource final : public std::pmr::memory_resource {
   }
 
   void do_deallocate(void* ptr, std::size_t, std::size_t) override {
-#if defined(_WIN32)
+#if CAORS_PLATFORM_WINDOWS
     _aligned_free(ptr);
 #else
     std::free(ptr);

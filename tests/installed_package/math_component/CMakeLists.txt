@@ -20,7 +20,4 @@ caors_set_target_folder(caors_component_math_test Tests/Consumers)
 target_link_libraries(caors_component_math_test PRIVATE caors::math)
 add_test(NAME caors.component.math COMMAND caors_component_math_test)
 caors_configure_test(caors.component.math PROJECT caors MODULES math TYPE consumer)
-if(WIN32)
-  set_tests_properties(caors.component.math PROPERTIES
-    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")
-endif()
+caors_test_runtime_path(caors.component.math ${runtime})

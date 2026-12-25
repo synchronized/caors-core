@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(caors_target_SYSTEM STREQUAL "Linux")
   add_executable(caors_platform_affinity_test affinity_test.cpp)
   caors_set_target_folder(caors_platform_affinity_test Tests/Platform)
   target_link_libraries(caors_platform_affinity_test PRIVATE caors::caors)

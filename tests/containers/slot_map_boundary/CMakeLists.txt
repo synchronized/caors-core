@@ -15,7 +15,7 @@ target_link_libraries(caors_slot_map_boundary_test PRIVATE caors_slot_map_peer c
 caors_target_compile_warnings(caors_slot_map_boundary_test)
 add_test(NAME caors.containers.slot_map_boundary COMMAND caors_slot_map_boundary_test)
 caors_configure_test(caors.containers.slot_map_boundary PROJECT caors MODULES containers TYPE integration RISKS abi)
-if(WIN32)
+if(caors_target_SYSTEM MATCHES "^Windows")
   set_tests_properties(caors.containers.slot_map_boundary PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()

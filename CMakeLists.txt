@@ -109,9 +109,12 @@ install(
     "${CMAKE_CURRENT_BINARY_DIR}/caorsConfigVersion.cmake"
     cmake/caors_glm.cmake
     cmake/caors_compute.cmake
-    cmake/caors_worker.js.in
-    cmake/caors_worker.cpp.in
   DESTINATION "${CAORS_INSTALL_CMAKEDIR}"
+)
+
+install(
+  FILES cmake/background/worker.cpp cmake/background/worker.js cmake/background/stamp.cmake
+  DESTINATION "${CAORS_INSTALL_CMAKEDIR}/background"
 )
 
 install(

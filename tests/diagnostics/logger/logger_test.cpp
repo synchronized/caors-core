@@ -126,7 +126,7 @@ TEST_CASE("diagnostics - callback failures do not escape or lose following recor
 }
 #endif
 
-#if !defined(__EMSCRIPTEN__)
+#if CAORS_HAS_BACKGROUND_THREADS
 TEST_CASE("diagnostics - concurrent producers account for every attempted record") {
   logger log;
   log_buffer buffer{256, 512};
@@ -268,7 +268,7 @@ TEST_CASE("结构化日志复制字段、保留 UTF-8 码点并区分接纳和�
   CHECK(storage.statistics().allocation_count == allocations);
 }
 
-#if !defined(__EMSCRIPTEN__)
+#if CAORS_HAS_BACKGROUND_THREADS
 TEST_CASE("并发关闭不等待在途回调，替换不销毁其接收端", "[diagnostics][route]") {
   route_reset reset;
   std::atomic<bool> entered{}, resume{};

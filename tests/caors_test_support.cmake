@@ -15,3 +15,12 @@ if(NOT COMMAND caors_set_target_folder)
 endif()
 get_property(caors_test_modules GLOBAL PROPERTY CAORS_BUILD_MODULE_DIR)
 include("${caors_test_modules}/caors_testing.cmake")
+
+# 组件消费测试同时支持源码与安装目标，按目标系统选择 DLL 搜索路径。
+function(caors_test_runtime_path test runtime)
+  get_target_property(target_system caors::platform CAORS_TARGET_SYSTEM)
+  if(target_system MATCHES "^Windows")
+    set_property(TEST "${test}" APPEND PROPERTY ENVIRONMENT_MODIFICATION
+      "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")
+  endif()
+endfunction()

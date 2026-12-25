@@ -9,7 +9,7 @@
 namespace {
 namespace bg = caors::background;
 using answer = caors::result<bg::output, bg::failure>;
-constexpr bg::operation ops[]{{{1, 1},
+constexpr bg::operation ops[]{{{1},
                                64,
                                64,
                                [](std::span<const std::byte> in, std::span<std::byte> out) noexcept
@@ -23,12 +23,12 @@ caors::byte_buffer data() {
   return input;
 }
 
-caors::task<answer> run(bg::service& service, unsigned version = 1) {
-  co_return co_await bg::submit(service, {1, version}, data(), {4});
+caors::task<answer> run(bg::service& service, unsigned id = 1) {
+  co_return co_await bg::submit(service, {id}, data(), {4});
 }
 
 constexpr bg::operation owned_ops[]{bg::operation::owned(
-    {1, 1}, 64, 64,
+    {1}, 64, 64,
     [](std::span<const std::byte> in,
        std::size_t) noexcept -> caors::result<bg::owned_bytes, std::uint32_t> {
       return bg::owned_bytes::adopt(
@@ -42,8 +42,8 @@ struct context {
   explicit context(std::span<const bg::operation> table = ops, std::size_t slots = 8)
       : home{8, slots}, service(caors::executor_ref{worker}, table, 1024) {}
 
-  auto launch(unsigned version = 1) {
-    auto started = runtime.root_scope().spawn(run(service, version), caors::executor_ref{home});
+  auto launch(unsigned id = 1) {
+    auto started = runtime.root_scope().spawn(run(service, id), caors::executor_ref{home});
     REQUIRE(started);
     REQUIRE(home.poll() == 1);
     return std::move(*started);
@@ -73,7 +73,7 @@ TEST_CASE("独占结果通过协程交付，最后一个所有者释放预算", 
 TEST_CASE("续体不足或撤回只结束观察，已接纳的独占操作仍结算一次", "[background_async]") {
   static unsigned calls, releases;
   constexpr bg::operation counted[]{bg::operation::owned(
-      {1, 1}, 64, 64,
+      {1}, 64, 64,
       [](std::span<const std::byte> in,
          std::size_t) noexcept -> caors::result<bg::owned_bytes, std::uint32_t> {
         ++calls;
@@ -132,7 +132,7 @@ TEST_CASE("轮询完成未领取时允许协程接纳，出口相互独立", "[b
   context c;
   for (int i = 0; i < 2; i++) {
     auto input = data();
-    REQUIRE(c.service.try_submit({1, 1}, input, {4}));
+    REQUIRE(c.service.try_submit({1}, input, {4}));
     c.finish();
   }
   auto job = c.launch();
