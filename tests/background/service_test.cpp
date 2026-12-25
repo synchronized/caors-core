@@ -19,13 +19,33 @@ inline constexpr bg::operation_spec first{"first", 64, 16};
 inline constexpr bg::operation_spec second{"second", 64, 16};
 inline constexpr bg::operation_spec foreign{"first", 64, 16};
 inline constexpr bg::owned_operation_spec owned_first{"first", 64, 16};
-using declared_ops = bg::operation_list<first, second>;
+using declared_ops = bg::compute_module<"test", first, second>;
+using swapped_ops = bg::compute_module<"test", second, first>;
+using other_ops = bg::compute_module<"other", first, second>;
+using owned_ops = bg::compute_module<"test", owned_first, second>;
 static_assert(declared_ops::key<first>().id == 1 && declared_ops::key<second>().id == 2);
 static_assert(!declared_ops::contains<foreign>);
-static_assert(declared_ops::manifest("test") !=
-              bg::operation_list<second, first>::manifest("test"));
-static_assert(declared_ops::manifest("test") !=
-              bg::operation_list<owned_first, second>::manifest("test"));
+static_assert(!std::is_default_constructible_v<declared_ops::bindings>);
+static_assert(!std::is_convertible_v<swapped_ops::bindings, declared_ops::bindings>);
+static_assert(!std::is_convertible_v<other_ops::bindings, declared_ops::bindings>);
+static_assert(!std::is_convertible_v<owned_ops::bindings, declared_ops::bindings>);
+#ifndef __EMSCRIPTEN__
+// 使用真实绑定取出清单，覆盖同容量操作换序、改名和更换输出模式。
+constexpr auto fill =
+    [](std::span<const std::byte>,
+       std::span<std::byte>) noexcept -> caors::result<std::size_t, std::uint32_t> { return 0; };
+constexpr auto produce_empty = [](std::span<const std::byte>, std::size_t) noexcept
+    -> caors::result<bg::owned_bytes, std::uint32_t> { return bg::owned_bytes::adopt({}, 0, 0); };
+template <class Ops, const auto& Item = first, const auto& Fn = fill> struct fixture : Ops {
+  inline static constexpr auto implementations =
+      Ops::implement(Ops::template bind<Item>(Fn), Ops::template bind<second>(fill));
+};
+constexpr auto manifest = bg::describe_module<fixture<declared_ops>>().manifest;
+static_assert(manifest != bg::describe_module<fixture<swapped_ops>>().manifest);
+static_assert(manifest != bg::describe_module<fixture<other_ops>>().manifest);
+static_assert(manifest !=
+              bg::describe_module<fixture<owned_ops, owned_first, produce_empty>>().manifest);
+#endif
 } // namespace module_checks
 constexpr bg::operation_id key{1};
 caors::result<std::size_t, std::uint32_t> compute(std::span<const std::byte> in,

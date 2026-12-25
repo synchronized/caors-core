@@ -3,30 +3,30 @@
 
 #pragma once
 
-#include "caors/background/operation_list.h"
+#include "caors/background/compute_module.h"
 #include "caors/background/service.h"
 
 namespace caors::background {
 class request;
 
 namespace detail {
-template <const auto& Module, const auto& S>
-concept module_operation = std::remove_cvref_t<decltype(Module)>::list::template contains<S>;
+template <class Module, const auto& S>
+concept module_operation = Module::template contains<S>;
 }
 
 /** @brief 绑定静态模块的单宿主线程服务。生命周期、预算和排空要求同 service。 */
-template <const auto& Module> class module_service final {
-  using list = typename std::remove_cvref_t<decltype(Module)>::list;
+template <class Module> class module_service final {
   service service_;
 
 public:
   /** @brief 根据模块创建独立服务。借用的执行器须保活到排空。 */
-  module_service(const backend& config, std::size_t budget) : service_(config, Module, budget) {}
+  module_service(const backend& config, std::size_t budget)
+      : service_(config, describe_module<Module>(), budget) {}
   /** @brief 仅接纳模块内操作，成功后移入输入。 */
   template <const auto& S>
     requires detail::module_operation<Module, S>
   [[nodiscard]] auto try_submit(byte_buffer& input, limits cap) noexcept {
-    return service_.try_submit(list::template key<S>(), input, cap);
+    return service_.try_submit(Module::template key<S>(), input, cap);
   }
   /** @brief 立即接管输入，需包含 integration/background_async.h。 */
   template <const auto& S>

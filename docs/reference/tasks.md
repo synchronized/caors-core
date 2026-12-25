@@ -97,19 +97,28 @@ namespace bg = caors::background;
 inline constexpr bg::operation_spec invert{"invert", 128, 128};
 inline constexpr bg::operation_spec reverse_bytes{"reverse_bytes", 128, 128};
 inline constexpr bg::owned_operation_spec transfer{"transfer", 128, 128};
-using operations = bg::operation_list<invert, reverse_bytes, transfer>;
-inline constexpr auto manifest = operations::manifest("transforms");
-
-extern const operations::table implementations;
-extern const char worker[];
-inline const auto module = operations::define<implementations, worker, manifest>();
+struct module final : bg::compute_module<"transforms", invert, reverse_bytes, transfer> {
+  static const bindings implementations;
+};
 using service = bg::module_service<module>;
 }
 ```
 
-`operation_list` 按声明顺序从 1 分配编号，编号只在当前模块内有效，不应写入存档。具名提交按声明对象检查归属。在[实现文件](../../tests/installed_package/background_worker/transforms.cpp)中用 `operations::implement` 汇总 `operations::bind<invert>(invert_impl)` 等绑定，每个操作恰好绑定一次。入口签名须匹配输出模式，绑定顺序可任意。清单记录模块名和有序的操作名、容量及模式。宿主与计算实现仍需共享字节布局约定，清单无法检查字节含义。
+[`compute_module`](../../include/caors/background/compute_module.h) 按声明顺序从 1 分配编号，编号只在当前模块内有效，不应写入存档。具名提交按声明对象检查归属。模块名和操作列表共同决定绑定表类型，即使操作数量相同，不同模块的表也不能互换。
 
-[安装包消费示例](../../tests/installed_package/background_worker/CMakeLists.txt)使用 [CMake 构建函数](../../cmake/caors_compute.cmake)。模块名对应同名 C++ 命名空间，默认头文件为 `<模块名>.h`，可用 `HEADER` 指定路径。Native 将实现编入宿主，Web 只在独立 Worker 中编译实现。编译选项和依赖应设置到实际编译实现的目标。
+在[实现文件](../../tests/installed_package/background_worker/transforms.cpp)中定义入口函数并完成静态绑定。每个操作恰好绑定一次，入口签名须匹配输出模式，绑定顺序可任意。
+
+```cpp
+namespace transforms {
+constinit const module::bindings module::implementations = module::implement(
+    module::bind<transfer>(transfer_impl), module::bind<invert>(invert_impl),
+    module::bind<reverse_bytes>(reverse_bytes_impl));
+}
+```
+
+模块自动生成握手清单，记录模块名和有序的操作名、容量及模式。宿主与计算实现仍需共享字节布局约定，清单无法检查字节含义。需要接入底层 `bg::service` 时可用 `bg::describe_module<transforms::module>()` 取得只借用静态数据的描述。
+
+[安装包消费示例](../../tests/installed_package/background_worker/CMakeLists.txt)使用 [CMake 构建函数](../../cmake/caors_compute.cmake)。模块名、C++ 命名空间和 CMake 目标名须一致，使用小写字母开头的小写标识符。默认头文件为 `<模块名>.h`，可用 `HEADER` 指定路径。Native 将实现编入宿主，Web 只在独立 Worker 中编译实现。编译选项和依赖应设置到实际编译实现的目标。
 
 ```cmake
 find_package(caors CONFIG REQUIRED COMPONENTS background_async)

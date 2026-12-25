@@ -7,10 +7,12 @@
 #include <emscripten.h>
 #include <memory>
 
-// 握手清单和分派表来自同一个模块头。
-extern "C" const char* caors_manifest() noexcept {
-  return CAORS_COMPUTE_MODULE::module.manifest.data();
+namespace {
+constexpr auto definition = caors::background::describe_module<CAORS_COMPUTE_MODULE::module>();
 }
+
+// 握手清单和分派表来自同一个模块头。
+extern "C" const char* caors_manifest() noexcept { return definition.manifest.data(); }
 
 // 在所有者仍存活时复制到独立传输区。捕获 JS 分配异常，先退回 C++ 释放原块。
 // clang-format off
@@ -33,7 +35,7 @@ EM_JS(int, caors_copy_result, (const void* head, unsigned h, const void* data, u
 extern "C" int caors_compute(unsigned id, const std::byte* input, unsigned size, unsigned limit,
                              unsigned* info) {
   using access = caors::background::detail::owned_access;
-  for (auto& op : CAORS_COMPUTE_MODULE::module.operations) {
+  for (auto& op : definition.operations) {
     if (op.key.id != id)
       continue;
     if (!size || size > op.max_input || !limit || limit > op.max_output)

@@ -10,8 +10,10 @@ file(CONFIGURE OUTPUT "${out}/path.cpp" CONTENT [=[
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-namespace @name@ {
-extern const char worker[] = "@asset@";
+#include <caors/background/compute_module.h>
+
+namespace caors::background::detail {
+const char* worker_path(worker_key<"@name@">) noexcept { return "@asset@"; }
 }
 ]=] @ONLY)
 file(CONFIGURE OUTPUT "${out}/asset.txt" CONTENT "@asset@" @ONLY)

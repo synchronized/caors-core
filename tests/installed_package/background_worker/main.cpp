@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "mirror.h"
 #include "transforms.h"
 #include <caors/execution/manual_executor.h>
 #include <caors/integration/background_async.h>
@@ -38,16 +39,15 @@ struct fault_case {
   unsigned received{};
   bool started{};
   explicit fault_case(const char* path)
-      : service(bg::web_backend{.timeout_ms = 2000}, {transforms::module.operations, "fault", path},
-                4096) {}
+      : service(bg::web_backend{.timeout_ms = 2000},
+                {bg::describe_module<transforms::module>().operations, "fault", path}, 4096) {}
   bool step() {
     if (!started) {
       if (service.status() != bg::service_status::ready)
         return false;
       for (unsigned i = 0; i < 2; ++i) {
         auto bytes = input();
-        check(bool(
-            service.try_submit(transforms::operations::key<transforms::invert>(), bytes, {2})));
+        check(bool(service.try_submit(transforms::module::key<transforms::invert>(), bytes, {2})));
       }
       started = true;
     }
@@ -68,19 +68,25 @@ struct session {
   caors::manual_executor home{4, 4};
 #ifdef __EMSCRIPTEN__
   const bg::backend config = bg::web_backend{.worker_directory = "workers"};
-  bg::service sibling{config, transforms::module, 4096};
-  bg::service root{bg::web_backend{}, transforms::module, 4096};
-  bg::service trailing{bg::web_backend{.worker_directory = "workers/"}, transforms::module, 4096};
+  transforms::service sibling{config, 4096};
+  transforms::service root{bg::web_backend{}, 4096};
+  transforms::service trailing{bg::web_backend{.worker_directory = "workers/"}, 4096};
   fault_case crash{"fault.js#crash"}, invalid{"fault.js#invalid"}, stalled{"fault.js#stall"};
-  bg::service mismatch{
-      config, {transforms::module.operations, "bad", transforms::module.worker}, 4096};
-  bg::service timeout{
-      bg::web_backend{.timeout_ms = 300}, {transforms::module.operations, "bad", "fault.js"}, 4096};
+  // 让真实 Worker 收到另一个模块的预期清单，必须在分派前拒绝。
+  bg::service mismatch{config,
+                       {bg::describe_module<mirror::module>().operations,
+                        bg::describe_module<mirror::module>().manifest,
+                        bg::describe_module<transforms::module>().worker},
+                       4096};
+  bg::service timeout{bg::web_backend{.timeout_ms = 300},
+                      {bg::describe_module<transforms::module>().operations, "bad", "fault.js"},
+                      4096};
 #else
   caors::thread_pool pool{{.worker_count = 1, .queue_capacity = 4}};
   const bg::backend config = bg::native_backend{caors::executor_ref{pool}};
 #endif
   transforms::service service{config, 4096};
+  mirror::service alternate{config, 4096};
   std::optional<caors::join_handle<answer>> job;
   unsigned phase{};
   bool step() {
@@ -99,6 +105,9 @@ struct session {
         timeout.status() != bg::service_status::unavailable)
       return false;
 #endif
+    check(alternate.status() != bg::service_status::unavailable);
+    if (alternate.status() != bg::service_status::ready)
+      return false;
     check(service.status() != bg::service_status::unavailable);
     if (service.status() != bg::service_status::ready)
       return false;
@@ -111,6 +120,8 @@ struct session {
 #endif
       auto b = input();
       check(bool(service.try_submit<transforms::invert>(b, {2})));
+      auto second = input();
+      check(bool(alternate.try_submit<mirror::invert>(second, {2})));
       auto h = runtime.root_scope().spawn(transfer(service), caors::executor_ref{home});
       check(bool(h));
       job.emplace(std::move(*h));
@@ -119,9 +130,16 @@ struct session {
     }
     service.poll();
     home.poll();
+    if (phase == 1)
+      alternate.poll();
     if (phase == 1 && !job->ready())
       return false;
     if (phase == 1) {
+      auto other = alternate.try_receive();
+      if (!other)
+        return false;
+      check(other->value && other->value->view().size() == 1 &&
+            other->value->view()[0] == std::byte{7});
       auto received = service.try_receive();
       check(received && received->value && received->value->view()[0] == std::byte{254});
       auto value = std::move(*job).try_get();
@@ -163,6 +181,8 @@ struct session {
     }
     auto last = input();
     check(bool(service.try_submit<transforms::transfer>(last, {3})));
+    alternate.close();
+    check(alternate.drained());
     service.close();
 #ifdef __EMSCRIPTEN__
     check(service.poll() == 1);

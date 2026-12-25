@@ -54,10 +54,10 @@ private:
   return {owner, key, std::move(input), cap};
 }
 
-template <const auto& Module>
+template <class Module>
 template <const auto& S>
   requires detail::module_operation<Module, S>
 request module_service<Module>::submit(byte_buffer input, limits cap) noexcept {
-  return background::submit(service_, list::template key<S>(), std::move(input), cap);
+  return background::submit(service_, Module::template key<S>(), std::move(input), cap);
 }
 } // namespace caors::background

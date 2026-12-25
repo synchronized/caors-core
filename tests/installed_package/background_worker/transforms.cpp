@@ -43,7 +43,7 @@ transfer_impl(std::span<const std::byte> input, std::size_t limit) noexcept {
   return owned_bytes::adopt(std::move(data), 1, 1, std::array{input.back(), std::byte{7}});
 }
 }
-constinit const operations::table implementations = operations::implement(
-    operations::bind<transfer>(transfer_impl), operations::bind<invert>(invert_impl),
-    operations::bind<reverse_bytes>(reverse_bytes_impl));
+constinit const module::bindings module::implementations =
+    module::implement(module::bind<transfer>(transfer_impl), module::bind<invert>(invert_impl),
+                      module::bind<reverse_bytes>(reverse_bytes_impl));
 } // namespace transforms
