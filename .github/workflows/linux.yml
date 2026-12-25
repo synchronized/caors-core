@@ -191,10 +191,14 @@ jobs:
       - uses: ./.github/actions/setup-dependencies
       - name: 选择 Android NDK r29
         run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          test -x "$tools/sdkmanager"
+          test -x "$tools/avdmanager"
+          echo "$tools" >> "$GITHUB_PATH"
           revision=29.0.14206865
           ndk="$ANDROID_HOME/ndk/$revision"
           if [[ ! -f "$ndk/build/cmake/android.toolchain.cmake" ]]; then
-            sdkmanager --install "ndk;$revision"
+            "$tools/sdkmanager" --install "ndk;$revision"
           fi
           cat "$ndk/source.properties"
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
