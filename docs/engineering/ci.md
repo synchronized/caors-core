@@ -145,8 +145,8 @@ Linux 额外按 contracts 分组，Web 按调用工作流、引用和触发方�
   致命错误由独立子进程校验诊断位置、消息和终止处理器退出码。
 - [独立构建消费者](../../tests/cmake/toolchain_consumer/CMakeLists.txt)从安装前缀加载 CaorsBuild，
   仅对静态 C 目标启用 ASan 与 UBSan，检查 C++ 最终链接和执行。
-- Android NDK 使用 arm64-v8a、API 28 交叉编译并链接相同的 C 与 C++ 消费者，检查 AUTO 默认值与
-  宿主显式 OFF。该项覆盖构建模块，不声明完整 Runtime 或设备运行通过。
+- Android NDK 使用 arm64-v8a、API 28 交叉编译并链接相同的 C 与 C++ 消费者，检查 AUTO 默认值、
+  宿主显式 OFF 以及 Android 的系统、内核家族和移动平台分类。该项覆盖构建模块和平台探测头，不声明完整 Runtime 或设备运行通过。
 
 ## 合并与发布的提交身份
 

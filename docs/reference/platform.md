@@ -20,7 +20,9 @@
 
 两个系统信息函数返回 `result<T, std::error_code>`。失败保留 Windows 系统错误或 POSIX 的 errno；目标没有对应后端或 Windows 跨处理器组无法用单个掩码表示时，可用处理器数量返回 `std::errc::not_supported`。可用数量与页大小均可由不同线程查询。
 
-选择操作系统专用接口时，Android 与 Linux 分别使用 `CAORS_PLATFORM_ANDROID` 和 `CAORS_PLATFORM_LINUX`。`CAORS_PLATFORM_APPLE` 仅包含已分类的 macOS 和 iOS。`CAORS_PLATFORM_DARWIN` 覆盖编译器标识的全部 Apple 目标，供共享 Darwin 调用约定的代码使用，不扩大已支持平台的范围。
+Android 和 Linux 分别使用 `CAORS_PLATFORM_ANDROID` 和 `CAORS_PLATFORM_LINUX`，两者互斥。`CAORS_PLATFORM_LINUX_KERNEL` 在两者上都为真。只有确认用户态接口也兼容时才共用分支，例如线程命名。Android 仍归入移动平台，Linux 归入桌面平台。
+
+`CAORS_PLATFORM_APPLE` 仅包含已分类的 macOS 和 iOS。`CAORS_PLATFORM_DARWIN` 覆盖编译器标识的全部 Apple 目标，供共享 Darwin 调用约定的代码使用，不扩大已支持平台的范围。
 
 Web 的 SIMD128 由模块编译配置决定。Windows 的 AVX 系列通过操作系统查询可用性，探测接口无法确认时返回 `unknown`。[Windows 处理器特性查询](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent)
 

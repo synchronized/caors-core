@@ -19,7 +19,7 @@
 #include <thread>
 #if CAORS_PLATFORM_WINDOWS
 #include <windows.h>
-#elif CAORS_PLATFORM_LINUX || CAORS_PLATFORM_ANDROID || CAORS_PLATFORM_DARWIN
+#elif CAORS_PLATFORM_LINUX_KERNEL || CAORS_PLATFORM_DARWIN
 #include <pthread.h>
 #endif
 #endif
@@ -50,7 +50,7 @@ void set_worker_name(const worker_name& name) noexcept {
     (void)SetThreadDescription(GetCurrentThread(), wide);
 #elif CAORS_PLATFORM_DARWIN
   (void)pthread_setname_np(name.data());
-#elif CAORS_PLATFORM_LINUX || CAORS_PLATFORM_ANDROID
+#elif CAORS_PLATFORM_LINUX_KERNEL
   (void)pthread_setname_np(pthread_self(), name.data());
 #endif
 }

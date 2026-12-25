@@ -44,6 +44,11 @@ set_target_properties(payload PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 add_executable(consumer main.cpp)
 caors_set_target_folder(consumer Tests/CMake)
 target_link_libraries(consumer PRIVATE payload)
+if(info_SYSTEM STREQUAL "Android")
+  # 只编译平台检测头，不引入 Runtime 或改变链接模式。
+  target_include_directories(consumer PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../../include")
+  target_compile_definitions(consumer PRIVATE CAORS_TEST_ANDROID)
+endif()
 if(CHECK_SANITIZERS)
   # 仅插桩 C 静态库。最终 C++ 链接必须由依赖边获得运行时。
   if(NOT mode STREQUAL "STATIC")

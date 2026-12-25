@@ -4,8 +4,8 @@
 #include "caors/platform.h"
 
 #include <bit>
-#include <vector>
 #include <catch2/catch_all.hpp>
+#include <vector>
 
 #if CAORS_PLATFORM_LINUX
 #include <sched.h>
@@ -18,6 +18,17 @@ using namespace caors;
 
 static_assert(pointer_bits == sizeof(void*) * CHAR_BIT);
 static_assert(native_endian == std::endian::native);
+#if defined(__ANDROID__)
+static_assert(target_os == operating_system::android);
+static_assert(CAORS_PLATFORM_LINUX_KERNEL && CAORS_PLATFORM_ANDROID && !CAORS_PLATFORM_LINUX);
+static_assert(CAORS_PLATFORM_POSIX && CAORS_PLATFORM_MOBILE && !CAORS_PLATFORM_DESKTOP);
+#elif defined(__linux__) && !defined(__EMSCRIPTEN__)
+static_assert(CAORS_PLATFORM_LINUX_KERNEL && CAORS_PLATFORM_LINUX && !CAORS_PLATFORM_ANDROID);
+static_assert(CAORS_PLATFORM_POSIX && CAORS_PLATFORM_DESKTOP && !CAORS_PLATFORM_MOBILE);
+#else
+static_assert(!CAORS_PLATFORM_LINUX_KERNEL);
+#endif
+
 #if defined(__EMSCRIPTEN__)
 static_assert(target_os == operating_system::web && target_compiler == compiler::clang);
 static_assert(target_stdlib == standard_library::libcxx);
