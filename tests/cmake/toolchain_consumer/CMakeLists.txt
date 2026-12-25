@@ -45,7 +45,14 @@ add_executable(consumer main.cpp)
 caors_set_target_folder(consumer Tests/CMake)
 target_link_libraries(consumer PRIVATE payload)
 if(info_SYSTEM STREQUAL "Android")
-  # 只编译平台检测头，不引入 Runtime 或改变链接模式。
+  # 直接链接实际平台实现，保持 payload 的链接模式独立。
+  set(platform_dir "${CMAKE_CURRENT_LIST_DIR}/../../../src/caors/platform")
+  target_compile_features(consumer PRIVATE cxx_std_20)
+  target_sources(consumer PRIVATE
+    "${platform_dir}/cpu_features.cpp"
+    "${platform_dir}/system_info.cpp"
+    "${platform_dir}/virtual_memory.cpp"
+    "${platform_dir}/virtual_memory_native.cpp")
   target_include_directories(consumer PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../../include")
   target_compile_definitions(consumer PRIVATE CAORS_TEST_ANDROID)
 endif()

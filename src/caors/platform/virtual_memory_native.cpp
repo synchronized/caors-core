@@ -12,7 +12,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#elif CAORS_PLATFORM_LINUX
+#elif CAORS_PLATFORM_LINUX_KERNEL
 #include <cerrno>
 #include <sys/mman.h>
 #endif
@@ -30,7 +30,7 @@ result<std::size_t, std::error_code> allocation_granularity() noexcept {
 
 namespace detail {
 result<std::size_t, std::error_code> vm_page_size() noexcept {
-#if CAORS_PLATFORM_WINDOWS || CAORS_PLATFORM_LINUX
+#if CAORS_PLATFORM_WINDOWS || CAORS_PLATFORM_LINUX_KERNEL
   return page_size();
 #else
   return unexpected{std::make_error_code(std::errc::not_supported)};
@@ -43,7 +43,7 @@ result<std::byte*, std::error_code> vm_reserve([[maybe_unused]] std::size_t byte
   if (!ptr)
     return unexpected{std::error_code(static_cast<int>(GetLastError()), std::system_category())};
   return static_cast<std::byte*>(ptr);
-#elif CAORS_PLATFORM_LINUX
+#elif CAORS_PLATFORM_LINUX_KERNEL
   auto ptr = mmap(nullptr, bytes, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (ptr == MAP_FAILED)
     return unexpected{std::error_code(errno, std::generic_category())};
@@ -58,7 +58,7 @@ std::error_code vm_commit([[maybe_unused]] std::byte* start,
 #if CAORS_PLATFORM_WINDOWS
   if (!VirtualAlloc(start, bytes, MEM_COMMIT, PAGE_READWRITE))
     return {static_cast<int>(GetLastError()), std::system_category()};
-#elif CAORS_PLATFORM_LINUX
+#elif CAORS_PLATFORM_LINUX_KERNEL
   if (mprotect(start, bytes, PROT_READ | PROT_WRITE) != 0)
     return {errno, std::generic_category()};
 #else
@@ -72,7 +72,7 @@ std::error_code vm_decommit([[maybe_unused]] std::byte* start,
 #if CAORS_PLATFORM_WINDOWS
   if (!VirtualFree(start, bytes, MEM_DECOMMIT))
     return {static_cast<int>(GetLastError()), std::system_category()};
-#elif CAORS_PLATFORM_LINUX
+#elif CAORS_PLATFORM_LINUX_KERNEL
   // 撤权成功而丢弃失败时，目标页已不可访问。所有者须停止后续页操作。
   if (mprotect(start, bytes, PROT_NONE) != 0 || madvise(start, bytes, MADV_DONTNEED) != 0)
     return {errno, std::generic_category()};
@@ -87,7 +87,7 @@ std::error_code vm_release([[maybe_unused]] std::byte* base,
 #if CAORS_PLATFORM_WINDOWS
   if (!VirtualFree(base, 0, MEM_RELEASE))
     return {static_cast<int>(GetLastError()), std::system_category()};
-#elif CAORS_PLATFORM_LINUX
+#elif CAORS_PLATFORM_LINUX_KERNEL
   if (munmap(base, size) != 0)
     return {errno, std::generic_category()};
 #else

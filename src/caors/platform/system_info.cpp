@@ -11,7 +11,7 @@
 #elif CAORS_PLATFORM_POSIX
 #include <cerrno>
 #include <unistd.h>
-#if CAORS_PLATFORM_LINUX
+#if CAORS_PLATFORM_LINUX_KERNEL
 #include <limits>
 #include <sched.h>
 #endif
@@ -66,7 +66,7 @@ result<unsigned, std::error_code> available_processor_count() noexcept {
     return unexpected{std::make_error_code(std::errc::not_supported)};
   }
   return static_cast<unsigned>(std::popcount(allowed));
-#elif CAORS_PLATFORM_LINUX
+#elif CAORS_PLATFORM_LINUX_KERNEL
   // 内核掩码按可能的 CPU 编号分配，所需大小可大于 CPU_SETSIZE。
   for (int capacity = CPU_SETSIZE; capacity <= std::numeric_limits<int>::max() / 2; capacity *= 2) {
     const auto bytes = CPU_ALLOC_SIZE(static_cast<std::size_t>(capacity));

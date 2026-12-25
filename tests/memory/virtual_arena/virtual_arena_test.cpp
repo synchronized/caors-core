@@ -19,7 +19,7 @@ TEST_CASE("任务内的 PMR 容器共享虚拟 arena 并在释放前析构", "[m
   caors::virtual_arena arena;
   REQUIRE_FALSE(arena.can_allocate());
   REQUIRE(arena.release());
-#if CAORS_PLATFORM_WINDOWS || CAORS_PLATFORM_LINUX
+#if CAORS_PLATFORM_WINDOWS || CAORS_PLATFORM_LINUX_KERNEL
   const auto page = *caors::page_size();
   REQUIRE(arena.reserve(5 * page));
   CHECK_FALSE(arena.reserve(page));

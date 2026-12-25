@@ -9,7 +9,7 @@
 
 #if CAORS_PLATFORM_WINDOWS
 #include <windows.h>
-#elif CAORS_PLATFORM_LINUX && (CAORS_ARCH_ARM32 || CAORS_ARCH_ARM64)
+#elif CAORS_PLATFORM_LINUX_KERNEL && (CAORS_ARCH_ARM32 || CAORS_ARCH_ARM64)
 #include <asm/hwcap.h>
 #include <sys/auxv.h>
 #endif
@@ -54,9 +54,9 @@ support_status detect_support(cpu_feature feature) noexcept {
     return CAORS_ARCH_UNKNOWN ? support_status::unknown : support_status::unsupported;
 #endif
   case cpu_feature::neon:
-#if CAORS_PLATFORM_LINUX && CAORS_ARCH_ARM64
+#if CAORS_PLATFORM_LINUX_KERNEL && CAORS_ARCH_ARM64
     return support((getauxval(AT_HWCAP) & HWCAP_ASIMD) != 0);
-#elif CAORS_PLATFORM_LINUX && CAORS_ARCH_ARM32
+#elif CAORS_PLATFORM_LINUX_KERNEL && CAORS_ARCH_ARM32
     return support((getauxval(AT_HWCAP) & HWCAP_NEON) != 0);
 #elif CAORS_PLATFORM_WINDOWS && (CAORS_ARCH_ARM32 || CAORS_ARCH_ARM64)
     return support(IsProcessorFeaturePresent(PF_ARM_NEON_INSTRUCTIONS_AVAILABLE) != 0);

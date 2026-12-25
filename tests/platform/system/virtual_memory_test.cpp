@@ -15,7 +15,7 @@ static_assert(!std::is_copy_constructible_v<virtual_region>);
 
 TEST_CASE("平台虚拟地址按页提交、回收并整段释放", "[platform][vm]") {
   const auto granularity = caors::allocation_granularity();
-#if CAORS_PLATFORM_WINDOWS || CAORS_PLATFORM_LINUX
+#if CAORS_PLATFORM_WINDOWS || CAORS_PLATFORM_LINUX_KERNEL
   const auto page = caors::page_size();
   REQUIRE(page);
   REQUIRE(granularity);

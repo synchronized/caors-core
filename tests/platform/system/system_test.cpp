@@ -7,9 +7,13 @@
 #include <catch2/catch_all.hpp>
 #include <vector>
 
-#if CAORS_PLATFORM_LINUX
+#if CAORS_PLATFORM_LINUX_KERNEL
 #include <sched.h>
 #include <unistd.h>
+#if CAORS_ARCH_ARM32 || CAORS_ARCH_ARM64
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+#endif
 #elif CAORS_PLATFORM_WINDOWS
 #include <windows.h>
 #endif
@@ -64,7 +68,7 @@ TEST_CASE("平台查询返回当前目标的页大小与可用处理器快照", 
   CHECK(*page == 65536);
   REQUIRE(count);
   CHECK(*count == 1);
-#elif CAORS_PLATFORM_LINUX
+#elif CAORS_PLATFORM_LINUX_KERNEL
   REQUIRE(page);
   CHECK(*page == static_cast<std::size_t>(sysconf(_SC_PAGESIZE)));
   REQUIRE(count);
@@ -107,6 +111,14 @@ TEST_CASE("指令集按架构和系统状态判断", "[platform]") {
 #if CAORS_ARCH_X86_64
   CHECK(query_support(cpu_feature::sse2) == supported);
 #endif
+#elif CAORS_PLATFORM_LINUX_KERNEL && (CAORS_ARCH_ARM32 || CAORS_ARCH_ARM64)
+#if CAORS_ARCH_ARM64
+  constexpr auto neon_bit = HWCAP_ASIMD;
+#else
+  constexpr auto neon_bit = HWCAP_NEON;
+#endif
+  const bool neon = (getauxval(AT_HWCAP) & neon_bit) != 0;
+  CHECK(query_support(cpu_feature::neon) == (neon ? supported : unsupported));
 #elif CAORS_PLATFORM_WEB
   CHECK(query_support(cpu_feature::avx) == unsupported);
 #ifdef __wasm_simd128__
