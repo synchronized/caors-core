@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/background/service.h"
+#include "caors/background/module_service.h"
 #include "caors/base/config.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/execution/thread_pool.h"
@@ -14,7 +14,20 @@ namespace {
 namespace bg = caors::background;
 using caors::byte_buffer;
 using caors::executor_ref;
-constexpr bg::operation_id key{1, 1};
+namespace module_checks {
+inline constexpr bg::operation_spec first{"first", 64, 16};
+inline constexpr bg::operation_spec second{"second", 64, 16};
+inline constexpr bg::operation_spec foreign{"first", 64, 16};
+inline constexpr bg::owned_operation_spec owned_first{"first", 64, 16};
+using declared_ops = bg::operation_list<first, second>;
+static_assert(declared_ops::key<first>().id == 1 && declared_ops::key<second>().id == 2);
+static_assert(!declared_ops::contains<foreign>);
+static_assert(declared_ops::manifest("test") !=
+              bg::operation_list<second, first>::manifest("test"));
+static_assert(declared_ops::manifest("test") !=
+              bg::operation_list<owned_first, second>::manifest("test"));
+} // namespace module_checks
+constexpr bg::operation_id key{1};
 caors::result<std::size_t, std::uint32_t> compute(std::span<const std::byte> in,
                                                   std::span<std::byte> out) noexcept {
   if (in.front() == std::byte{2})
@@ -120,7 +133,7 @@ TEST_CASE("拒绝不移动输入，接纳后保留投递错误，禁止宿主线
   caors::manual_executor queue{1};
   bg::service s{executor_ref{queue}, ops, 8};
   auto a = input();
-  CHECK_FALSE(s.try_submit({1, 2}, a, {1}));
+  CHECK_FALSE(s.try_submit({2}, a, {1}));
   auto over = s.try_submit(key, a, {8});
   REQUIRE_FALSE(over);
   CHECK(over.error() == bg::submit_error::budget_exhausted);
@@ -216,7 +229,7 @@ enum class scenario : unsigned char {
   cancel,
   close
 };
-constexpr bg::operation_id owned_key{2, 1};
+constexpr bg::operation_id owned_key{2};
 caors::result<bg::owned_bytes, std::uint32_t> produce(std::span<const std::byte> in,
                                                       std::size_t limit) noexcept {
   if (limit != 4)

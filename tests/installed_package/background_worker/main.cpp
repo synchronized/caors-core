@@ -27,8 +27,8 @@ caors::byte_buffer input() {
   return data;
 }
 using answer = caors::result<bg::output, bg::failure>;
-caors::task<answer> transfer(bg::service& service) {
-  co_return co_await bg::submit(service, {3, 1}, input(), {3});
+caors::task<answer> transfer(transforms::service& service) {
+  co_return co_await service.submit<transforms::transfer>(input(), {3});
 }
 
 #ifdef __EMSCRIPTEN__
@@ -38,7 +38,7 @@ struct fault_case {
   unsigned received{};
   bool started{};
   explicit fault_case(const char* path)
-      : service(bg::web_backend{.timeout_ms = 2000}, {transforms::operations, "fault", path},
+      : service(bg::web_backend{.timeout_ms = 2000}, {transforms::module.operations, "fault", path},
                 4096) {}
   bool step() {
     if (!started) {
@@ -46,7 +46,8 @@ struct fault_case {
         return false;
       for (unsigned i = 0; i < 2; ++i) {
         auto bytes = input();
-        check(bool(service.try_submit({1, 1}, bytes, {2})));
+        check(bool(
+            service.try_submit(transforms::operations::key<transforms::invert>(), bytes, {2})));
       }
       started = true;
     }
@@ -71,14 +72,15 @@ struct session {
   bg::service root{bg::web_backend{}, transforms::module, 4096};
   bg::service trailing{bg::web_backend{.worker_directory = "workers/"}, transforms::module, 4096};
   fault_case crash{"fault.js#crash"}, invalid{"fault.js#invalid"}, stalled{"fault.js#stall"};
-  bg::service mismatch{config, {transforms::operations, "bad", transforms::module.worker}, 4096};
+  bg::service mismatch{
+      config, {transforms::module.operations, "bad", transforms::module.worker}, 4096};
   bg::service timeout{
-      bg::web_backend{.timeout_ms = 300}, {transforms::operations, "bad", "fault.js"}, 4096};
+      bg::web_backend{.timeout_ms = 300}, {transforms::module.operations, "bad", "fault.js"}, 4096};
 #else
   caors::thread_pool pool{{.worker_count = 1, .queue_capacity = 4}};
   const bg::backend config = bg::native_backend{caors::executor_ref{pool}};
 #endif
-  bg::service service{config, transforms::module, 4096};
+  transforms::service service{config, 4096};
   std::optional<caors::join_handle<answer>> job;
   unsigned phase{};
   bool step() {
@@ -108,7 +110,7 @@ struct session {
       }
 #endif
       auto b = input();
-      check(bool(service.try_submit({1, 1}, b, {2})));
+      check(bool(service.try_submit<transforms::invert>(b, {2})));
       auto h = runtime.root_scope().spawn(transfer(service), caors::executor_ref{home});
       check(bool(h));
       job.emplace(std::move(*h));
@@ -128,7 +130,7 @@ struct session {
       check(view.size() == 3 && view[0] == std::byte{2} && view[1] == std::byte{7} &&
             view[2] == std::byte{1});
       auto b = input();
-      check(bool(service.try_submit({1, 1}, b, {1})));
+      check(bool(service.try_submit<transforms::invert>(b, {1})));
       phase = 2;
       return false;
     }
@@ -153,12 +155,14 @@ struct session {
     if (phase < 7) {
       constexpr unsigned limits[]{2, 1, 4, 5, 2};
       auto bytes = input();
-      check(bool(service.try_submit({phase == 6 ? 2u : 3u, 1}, bytes, {limits[phase - 2]})));
+      check(bool(phase == 6
+                     ? service.try_submit<transforms::reverse_bytes>(bytes, {limits[phase - 2]})
+                     : service.try_submit<transforms::transfer>(bytes, {limits[phase - 2]})));
       ++phase;
       return false;
     }
     auto last = input();
-    check(bool(service.try_submit({3, 1}, last, {3})));
+    check(bool(service.try_submit<transforms::transfer>(last, {3})));
     service.close();
 #ifdef __EMSCRIPTEN__
     check(service.poll() == 1);

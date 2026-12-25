@@ -12,9 +12,9 @@
 #include <utility>
 
 namespace caors::background {
-/** @brief 应用内操作编号与字节格式版本，均从一开始。 */
+/** @brief 模块内操作编号，从一开始，不用于持久化。 */
 struct operation_id {
-  std::uint32_t id, version;
+  std::uint32_t id;
   friend bool operator==(operation_id, operation_id) = default;
 };
 
@@ -80,7 +80,7 @@ using owned_compute_fn = result<owned_bytes, std::uint32_t> (*)(std::span<const 
 /** @brief 操作的结果存储方式。 */
 enum class output_mode { preallocated, owned };
 
-/** @brief 静态操作声明。Native 入口须保活至排空，Web 宿主使用生成的空入口。 */
+/** @brief 静态操作声明。Native 入口须保活至排空，Web 宿主只需要操作描述。 */
 struct operation {
   operation_id key;
   std::size_t max_input, max_output;

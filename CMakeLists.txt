@@ -113,7 +113,7 @@ install(
 )
 
 install(
-  FILES cmake/background/worker.cpp cmake/background/worker.js
+  FILES cmake/background/worker.cpp cmake/background/worker.js cmake/background/stamp.cmake
   DESTINATION "${CAORS_INSTALL_CMAKEDIR}/background"
 )
 

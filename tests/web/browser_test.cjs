@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+const { createHash } = require("node:crypto");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -35,9 +36,14 @@ const server = http.createServer((request, response) => {
         throw new Error([status, ...errors].join("\n"));
       }
       // 同目录实例一个，子目录有共享配置的两个实例、尾斜杠实例和摘要不匹配实例。
-      if (workers.filter(path => path === "/transforms.js").length !== 1 ||
-          workers.filter(path => path === "/workers/transforms.js").length !== 4) {
+      const asset = workers.find(url => /^\/transforms\.[0-9a-f]{64}\.js$/.test(url));
+      if (!asset || workers.filter(url => url === asset).length !== 1 ||
+          workers.filter(url => url === "/workers" + asset).length !== 4) {
         throw new Error("Worker 部署路径不符 " + JSON.stringify(workers));
+      }
+      for (const url of [asset, "/workers" + asset]) {
+        const digest = createHash("sha256").update(fs.readFileSync(path.join(root, url))).digest("hex");
+        if (asset !== "/transforms." + digest + ".js") throw new Error("Worker 内容与文件名不符 " + url);
       }
       console.log("后台计算安装包的混合操作、协程、故障与排空通过");
       return;

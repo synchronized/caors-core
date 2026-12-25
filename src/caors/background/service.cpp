@@ -60,7 +60,7 @@ struct service::impl {
       invalid("empty background operation list");
     for (auto& op : operations) {
       const bool valid_entry = driver->valid(op);
-      if (!op.key.id || !op.key.version || !op.max_input || !op.max_output || !valid_entry)
+      if (!op.key.id || !op.max_input || !op.max_output || !valid_entry)
         invalid("invalid background operation");
       for (auto& previous : operations) {
         if (&previous == &op)

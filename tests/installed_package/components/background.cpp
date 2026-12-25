@@ -7,7 +7,7 @@
 int main() {
   caors::manual_executor queue{1};
   caors::background::operation ops[]{
-      {{1, 1},
+      {{1},
        1,
        1,
        [](std::span<const std::byte>, std::span<std::byte>) noexcept

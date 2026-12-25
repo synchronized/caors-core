@@ -13,22 +13,22 @@
 
 ### 声明操作与接纳
 
-`caors::background::service` 在创建线程上串行使用，所有调用均不可重入。构造时复制操作表，借用执行器。每项声明包含非零编号和格式版本、非零输入及输出上限，以及无异常的计算函数。同一编号只能出现一次。空表或非法声明抛出 `std::invalid_argument`，禁用异常时终止。预分配操作只能在调用期间借用两个区间，成功时返回写入的字节数，失败时返回应用错误码。
+`caors::background::service` 在创建线程上串行使用，所有调用均不可重入。构造时复制操作表，借用执行器。每项声明包含非零模块内编号、非零输入及输出上限，以及无异常的计算函数。同一编号只能出现一次。空表或非法声明抛出 `std::invalid_argument`，禁用异常时终止。预分配操作只能在调用期间借用两个区间，成功时返回写入的字节数，失败时返回应用错误码。
 
 ```cpp
 // 片段。pool 是宿主持续驱动的后台执行器，decode 已匹配 compute_fn。
 namespace bg = caors::background;
-constexpr bg::operation_id image{1, 1};
+constexpr bg::operation_id image{1};
 const bg::operation operations[]{{image, 16u << 20, 64u << 20, decode}};
 bg::service compute{caors::executor_ref{pool}, operations, 128u << 20};
 auto id = compute.try_submit(image, encoded, {16u << 20, 8u << 20});
 ```
 
-提交空输入、未知编号或版本、非法长度、名额或预算不足均会拒绝。失败时保留原输入，不产生完成。成功时移入 `byte_buffer` 并返回票号，原有输入别名不得再使用。输入使用的资源和预算须保活到结算。工作集按输入容量、输出上限和临时字节估计计费，临时额度不约束操作内部的实际分配。
+提交空输入、未知编号、非法长度、名额或预算不足均会拒绝。失败时保留原输入，不产生完成。成功时移入 `byte_buffer` 并返回票号，原有输入别名不得再使用。输入使用的资源和预算须保活到结算。工作集按输入容量、输出上限和临时字节估计计费，临时额度不约束操作内部的实际分配。
 
 ### 独占结果
 
-可直接写入目标缓冲区时使用 `compute_fn`。第三方库自行分配结果时，通过 `operation::owned` 注册 `owned_compute_fn`。两类入口可以混用，每个操作只提供一个入口。在 Web 上通过下方的构建清单生成两端声明。
+可直接写入目标缓冲区时使用 `compute_fn`。第三方库自行分配结果时，通过 `operation::owned` 注册 `owned_compute_fn`。两类入口可以混用，每个操作只提供一个入口。Web 宿主和 Worker 共用下方的 C++ 模块声明。
 
 ```cpp
 // 片段。两个入口由应用实现。
@@ -41,8 +41,8 @@ caors::result<bg::owned_bytes, std::uint32_t>
 decode_rgba8(std::span<const std::byte> input, std::size_t output_limit) noexcept;
 
 constexpr bg::operation operations[]{
-    {{1, 1}, 1048576, 2097152, prepare_mesh},
-    bg::operation::owned({2, 1}, 4194304, 16777224, decode_rgba8)};
+    {{1}, 1048576, 2097152, prepare_mesh},
+    bg::operation::owned({2}, 4194304, 16777224, decode_rgba8)};
 ```
 
 独占操作只在调用期间借用输入，分配前按请求的 `output_limit` 校验所需容量。以下为解码成功后的交接片段，`raw` 是解码库分配的像素，`header` 是按约定字节序编码宽高的 `std::array<std::byte, 8>`。
@@ -74,7 +74,7 @@ return bg::owned_bytes::adopt(std::move(pixels), size, capacity, header);
 // 片段。input 按值移交，结果所有者随协程返回值一起移动。
 caors::task<caors::result<bg::output, bg::failure>>
 prepare(bg::service& service, caors::byte_buffer input) {
-    co_return co_await bg::submit(service, {2, 1}, std::move(input), {128});
+    co_return co_await bg::submit(service, {2}, std::move(input), {128});
 }
 ```
 
@@ -87,21 +87,43 @@ prepare(bg::service& service, caors::byte_buffer input) {
 
 ### 共用 Native 和 Web 操作声明
 
-通过 [CMake 构建函数](../../cmake/caors_compute.cmake) 从同一组声明生成操作表。每个模块只生成一个头文件。Web 构建直接使用 Caors 提供的 [Worker 入口](../../cmake/background/worker.cpp)和[通信脚本](../../cmake/background/worker.js)，握手摘要从编译后的模块读取。以下片段取自[安装包消费示例](../../tests/installed_package/background_worker/CMakeLists.txt)。
+在[模块头文件](../../tests/installed_package/background_worker/transforms.h)中声明操作。预分配输出使用 `operation_spec`，移交独占输出使用 `owned_operation_spec`。名称是非空静态字符串，只允许小写字母、数字和下划线，模块内唯一。输入和输出上限以字节计，范围为 1 到 2147483647。
+
+```cpp
+#include <caors/background/module_service.h>
+
+namespace transforms {
+namespace bg = caors::background;
+inline constexpr bg::operation_spec invert{"invert", 128, 128};
+inline constexpr bg::operation_spec reverse_bytes{"reverse_bytes", 128, 128};
+inline constexpr bg::owned_operation_spec transfer{"transfer", 128, 128};
+using operations = bg::operation_list<invert, reverse_bytes, transfer>;
+inline constexpr auto manifest = operations::manifest("transforms");
+
+extern const operations::table implementations;
+extern const char worker[];
+inline const auto module = operations::define<implementations, worker, manifest>();
+using service = bg::module_service<module>;
+}
+```
+
+`operation_list` 按声明顺序从 1 分配编号，编号只在当前模块内有效，不应写入存档。具名提交按声明对象检查归属。在[实现文件](../../tests/installed_package/background_worker/transforms.cpp)中用 `operations::implement` 汇总 `operations::bind<invert>(invert_impl)` 等绑定，每个操作恰好绑定一次。入口签名须匹配输出模式，绑定顺序可任意。清单记录模块名和有序的操作名、容量及模式。宿主与计算实现仍需共享字节布局约定，清单无法检查字节含义。
+
+[安装包消费示例](../../tests/installed_package/background_worker/CMakeLists.txt)使用 [CMake 构建函数](../../cmake/caors_compute.cmake)。模块名对应同名 C++ 命名空间，默认头文件为 `<模块名>.h`，可用 `HEADER` 指定路径。Native 将实现编入宿主，Web 只在独立 Worker 中编译实现。编译选项和依赖应设置到实际编译实现的目标。
 
 ```cmake
 find_package(caors CONFIG REQUIRED COMPONENTS background_async)
 add_executable(sample main.cpp)
 target_link_libraries(sample PRIVATE caors::background_async)
-caors_add_compute_module(transforms HOST sample
-  OPERATIONS 1:1:128:128:invert 2:1:128:128:reverse_bytes
-  OWNED_OPERATIONS 3:1:128:128:transfer
-  SOURCES transforms.cpp)
+caors_add_compute_module(transforms HOST sample SOURCES transforms.cpp)
+if(EMSCRIPTEN)
+  caors_install_compute_module(transforms DESTINATION workers)
+  install(TARGETS sample RUNTIME DESTINATION .)
+endif()
 ```
 
-`OPERATIONS` 声明预分配入口，`OWNED_OPERATIONS` 声明独占入口。至少指定一组，编号跨组唯一。清单摘要区分输出模式，模式不匹配时握手失败。每项依次给出非零操作编号、格式版本、输入上限、输出上限和入口名，字节上限为正且不超过 2147483647。字节布局改变时更新版本。模块名和入口名采用小写 C++ 标识符。构建函数生成 `transforms.h`，在同名命名空间中声明函数、`operations`、`manifest` 和 `module`。模块描述将操作表、摘要和脚本文件名绑定到一起。操作实现见 [transforms.cpp](../../tests/installed_package/background_worker/transforms.cpp)。Native 将源文件加入宿主，Web 只在独立 Worker 中编译入口。操作依赖的库和编译选项应设置到实际编译它的目标。
-
 ```cpp
+namespace bg = caors::background;
 // 在应用初始化时选择配置，业务模块只接收 config。
 #ifdef __EMSCRIPTEN__
 const bg::backend config = bg::web_backend{.worker_directory = "workers"};
@@ -109,17 +131,22 @@ const bg::backend config = bg::web_backend{.worker_directory = "workers"};
 const bg::backend config = bg::native_backend{caors::executor_ref{pool}};
 #endif
 
-bg::service service{config, transforms::module, 4096};
+transforms::service service{config, 4096};
+// ready 后轮询提交，或包含 <caors/integration/background_async.h> 后在任务中等待。
+auto accepted = service.try_submit<transforms::invert>(bytes, {128});
+auto result = co_await service.submit<transforms::transfer>(std::move(other), {128});
 ```
 
 同一份 [backend 配置](../../include/caors/background/backend.h)可创建多个服务。每个服务独立管理队列和预算，Web 上各自启动 Worker。服务构造完成后无需保留配置和[模块描述](../../include/caors/background/module.h)，Native 借用的执行器仍须保活至排空。Native 环境构造 Web 服务会失败。
 
-`web_backend{}` 默认从页面所在目录加载 `transforms.js`。`worker_directory` 为脚本目录，可省略末尾斜杠，不含查询串或片段。例如 `workers` 和 `workers/` 都加载 `workers/transforms.js`。
+`web_backend{}` 默认从页面所在目录加载 `transforms.<SHA256>.js`。`worker_directory` 设置脚本目录，可省略末尾斜杠，不含查询串或片段。上例部署到 `workers`，对应配置为 `workers` 或 `workers/`。
 
-Web 通过 `install(TARGETS transforms RUNTIME DESTINATION workers)` 部署单文件脚本。宿主脚本和 Worker 必须配套。独立实例之间只传递独立缓冲区，按值复制输入和输出，不能传指针、闭包或资源句柄。无需共享 Wasm 内存。预算除宿主工作集外还计入传输输入长度和输出上限，不代表浏览器物理内存峰值。
+构建宿主时，Caors 对单文件 Worker 的实际内容计算 SHA256，并将文件名编入宿主。安装时校验文件名和内容是否配套。发布时先部署新 Worker，再切换宿主。仍有旧页面在使用时应保留对应的旧文件。浏览器启动时比对操作清单，文件名本身不提供运行时内容校验。
+
+独立实例之间只传递独立缓冲区，按值复制输入和输出，不能传指针、闭包或资源句柄。无需共享 Wasm 内存。预算除宿主工作集外还计入传输输入长度和输出上限，不代表浏览器物理内存峰值。
 
 - 等待 `status() == bg::service_status::ready` 后再提交。启动中返回 `not_ready`。启动和每次计算各自使用 `web_backend::timeout_ms`，默认 10000 毫秒。
-- 清单摘要或协议不匹配、超时、Worker 丢失和非法回执使服务进入 `unavailable`。继续推进以结算在途和等待请求，未取消的工作返回 `worker_lost`。需要重启时关闭旧服务并创建新实例。
+- 清单或协议不匹配、超时、Worker 丢失和非法回执使服务进入 `unavailable`。继续推进以结算在途和等待请求，未取消的工作返回 `worker_lost`。需要重启时关闭旧服务并创建新实例。
 - Web 关闭时立即终止 Worker，仍要调用 `poll()` 兑现已接纳的协程请求。不能依赖 Worker 最后一条消息。宿主线程的 `poll()` 每次最多回拷一个结果，大结果仍可能占用整帧。参见[后台计算的验证边界](../design/background-compute.md)。
 
 ## Execution 手动执行器

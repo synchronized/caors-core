@@ -8,7 +8,7 @@
 #include <string_view>
 
 namespace caors::background {
-/** @brief 借用模块声明，操作表、摘要和脚本文件名在服务构造期间保持有效。 */
+/** @brief 借用模块声明，操作表、清单和脚本文件名在服务构造期间保持有效。 */
 struct module {
   std::span<const operation> operations;
   std::string_view manifest{};

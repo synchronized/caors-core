@@ -7,4 +7,4 @@
 
 ## Unreleased
 
-- 后台计算服务支持复用后端配置和模块描述。Web 调用方将 `web_worker` 构造方式改为 `service{web_backend{}, transforms::module, budget}`，脚本子目录由 `worker_directory` 指定。Native 手写操作表入口保留。请重新生成模块头并配套部署 Worker，详见[后台计算](docs/reference/tasks.md#共用-native-和-web-操作声明)。
+- 后台计算模块改由 C++ 声明，支持按名称绑定和具名提交。操作编号按列表顺序分配，移除 `operation_id` 的版本字段，Native 手写操作表仍可使用。CMake 构建函数移除操作清单参数，Web 通过 `caors_install_compute_module` 部署带内容哈希的 Worker。宿主和模块需配套重编，详见[后台计算](docs/reference/tasks.md#共用-native-和-web-操作声明)。
