@@ -20,7 +20,4 @@ caors_set_target_folder(math_meta_consumer Tests/Consumers)
 target_link_libraries(math_meta_consumer PRIVATE caors::math_meta)
 add_test(NAME caors.component.math_meta COMMAND math_meta_consumer)
 caors_configure_test(caors.component.math_meta PROJECT caors MODULES math meta TYPE consumer)
-if(WIN32)
-  set_tests_properties(caors.component.math_meta PROPERTIES
-    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")
-endif()
+caors_test_runtime_path(caors.component.math_meta ${runtime})

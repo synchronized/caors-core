@@ -18,7 +18,7 @@ else()
 endif()
 add_test(NAME caors.execution.current COMMAND caors_execution_current_test)
 caors_configure_test(caors.execution.current PROJECT caors MODULES execution TYPE unit RISKS concurrency)
-if(WIN32 AND CAORS_BUILD_SHARED)
+if(caors_target_SYSTEM MATCHES "^Windows" AND CAORS_BUILD_SHARED)
   set_tests_properties(caors.execution.current PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()

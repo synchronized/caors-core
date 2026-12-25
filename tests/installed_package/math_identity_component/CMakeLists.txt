@@ -30,7 +30,4 @@ caors_set_target_folder(math_identity_consumer Tests/Consumers)
 target_link_libraries(math_identity_consumer PRIVATE caors::math_identity math_identity_peer)
 add_test(NAME caors.component.math_identity COMMAND math_identity_consumer)
 caors_configure_test(caors.component.math_identity PROJECT caors MODULES math identity TYPE consumer)
-if(WIN32)
-  set_tests_properties(caors.component.math_identity PROPERTIES
-    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")
-endif()
+caors_test_runtime_path(caors.component.math_identity ${runtime})

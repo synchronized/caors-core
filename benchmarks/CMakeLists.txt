@@ -41,7 +41,7 @@ if(NOT CAORS_BUILD_SHARED)
   caors_set_target_folder(caors_jobs_driver_benchmarks Benchmarks)
 endif()
 
-if(NOT EMSCRIPTEN)
+if(NOT caors_target_SYSTEM STREQUAL "Emscripten")
   add_executable(caors_foundation_benchmarks foundation_bench.cpp)
   target_compile_features(caors_foundation_benchmarks PRIVATE cxx_std_20)
   caors_target_compile_warnings(caors_foundation_benchmarks)

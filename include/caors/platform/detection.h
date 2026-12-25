@@ -5,6 +5,10 @@
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
+// Darwin 也包含尚未单独分类的 Apple 目标，保留其系统 API 调用约定。
+#define CAORS_PLATFORM_DARWIN 1
+#else
+#define CAORS_PLATFORM_DARWIN 0
 #endif
 
 // 各目标宏可用于 #if；未知目标保持可编译。
@@ -16,9 +20,9 @@
 #define CAORS_PLATFORM_ID 3
 #elif defined(__linux__)
 #define CAORS_PLATFORM_ID 4
-#elif defined(__APPLE__) && TARGET_OS_IOS
+#elif CAORS_PLATFORM_DARWIN && TARGET_OS_IOS
 #define CAORS_PLATFORM_ID 5
-#elif defined(__APPLE__) && TARGET_OS_OSX
+#elif CAORS_PLATFORM_DARWIN && TARGET_OS_OSX
 #define CAORS_PLATFORM_ID 6
 #else
 #define CAORS_PLATFORM_ID 0

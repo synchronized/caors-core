@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
-if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(NOT caors_target_SYSTEM STREQUAL "Linux")
   return()
 endif()
 # 静态编入同一测试程序，让链接器替换真正的系统调用，也能覆盖共享库配置。

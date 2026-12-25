@@ -10,6 +10,7 @@
 #include "caors/execution/thread_pool.h"
 #include "caors/integration/execution_diagnostics.h"
 #include "caors/integration/memory_diagnostics.h"
+#include "caors/platform/config.h"
 
 #include <array>
 #include <atomic>
@@ -181,7 +182,7 @@ TEST_CASE("逻辑区间可跨线程结束，捕获换代拒绝迟到记录", "[d
   }
   CHECK_FALSE(buffer.instant(first, "full"));
   bool ended = false;
-#if defined(__EMSCRIPTEN__)
+#if !CAORS_HAS_BACKGROUND_THREADS
   ended = buffer.end_span(token);
 #else
   std::thread worker{[&] { ended = buffer.end_span(token); }};
@@ -196,7 +197,7 @@ TEST_CASE("逻辑区间可跨线程结束，捕获换代拒绝迟到记录", "[d
   CHECK(output[0].context.correlation == 4);
   CHECK(output[0].kind == trace_kind::span);
   CHECK_FALSE(output[0].incomplete);
-#if !defined(__EMSCRIPTEN__)
+#if CAORS_HAS_BACKGROUND_THREADS
   CHECK(output[0].first_thread != output[0].last_thread);
 #endif
   CHECK(output[1].kind == trace_kind::instant);

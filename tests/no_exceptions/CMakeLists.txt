@@ -17,7 +17,7 @@ add_test(NAME caors.no_exceptions.fatal
     "-DEMULATOR=$<TARGET_PROPERTY:caors_no_exceptions_test,CROSSCOMPILING_EMULATOR>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/check-fatal.cmake")
 caors_configure_test(caors.no_exceptions.fatal PROJECT caors MODULES no_exceptions TYPE contract)
-if(WIN32 AND CAORS_BUILD_SHARED)
+if(caors_target_SYSTEM MATCHES "^Windows" AND CAORS_BUILD_SHARED)
   set_tests_properties(caors.no_exceptions.consumer caors.no_exceptions.fatal PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()

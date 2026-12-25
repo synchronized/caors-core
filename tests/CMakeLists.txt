@@ -5,7 +5,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/caors_test_support.cmake")
 
 # 只更新 DLL 实现时导入库可能不变，宿主不会重新链接。每次构建插件宿主都核对本地副本。
 function(caors_sync_test_runtime host)
-  if(WIN32 AND CAORS_BUILD_SHARED)
+  if(caors_target_SYSTEM MATCHES "^Windows" AND CAORS_BUILD_SHARED)
     add_custom_target(${host}_runtime
       COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${host}>"
       COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:caors>"
@@ -166,7 +166,7 @@ endfunction()
 
 # 源码检查在宿主运行，Web 构建同样检查所有平台分支。
 find_program(CAORS_TEST_PYTHON NAMES python3 python NO_CMAKE_FIND_ROOT_PATH)
-foreach(check IN ITEMS check_includes test_check_includes)
+foreach(check IN ITEMS check_includes test_check_includes check_platform test_check_platform)
   add_test(NAME caors.architecture.${check}
     COMMAND "${CAORS_TEST_PYTHON}" -B "${CMAKE_CURRENT_SOURCE_DIR}/architecture/${check}.py")
   caors_configure_test(caors.architecture.${check} PROJECT caors MODULES architecture TYPE contract)
@@ -181,12 +181,12 @@ else()
   add_test(NAME caors.integration.scene_host COMMAND caors_scene_host)
 endif()
 caors_configure_test(caors.integration.scene_host PROJECT caors MODULES serialization TYPE integration RISKS lifetime)
-if(WIN32)
+if(caors_target_SYSTEM MATCHES "^Windows")
   set_tests_properties(caors.integration.scene_host PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()
 
-if(EMSCRIPTEN)
+if(caors_target_SYSTEM STREQUAL "Emscripten")
   add_subdirectory(base/primitives)
   add_subdirectory(identity/declaration)
   caors_add_test_directory("error")
@@ -212,7 +212,7 @@ add_test(NAME caors.config.fatal
   COMMAND "${CMAKE_COMMAND}" "-DPROBE=$<TARGET_FILE:caors_config_test>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/config/check-fatal.cmake")
 add_test(NAME caors.memory.backend.pmr_failure COMMAND caors_memory_backend_test "[.pmr-oom]")
-if(WIN32 AND CAORS_BUILD_SHARED)
+if(caors_target_SYSTEM MATCHES "^Windows" AND CAORS_BUILD_SHARED)
   set_tests_properties(caors.config.fatal caors.memory.backend.pmr_failure PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()

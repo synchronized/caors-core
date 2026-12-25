@@ -89,13 +89,10 @@ if(CAORS_INSTALLED_SHARED)
   # 聚合目标构建的 DLL 与仅链接 Memory 的宿主必须见到同一个默认资源。
   target_link_libraries(caors_installed_shared_host_consumer PRIVATE caors::memory)
   target_compile_definitions(caors_installed_shared_host_consumer PRIVATE CAORS_TEST_SHARED_RUNTIME)
-  if(NOT CAORS_INSTALLED_RUNTIME_DIR)
-    message(FATAL_ERROR "Shared consumer 缺少 CAORS_INSTALLED_RUNTIME_DIR")
-  endif()
-
-  if(WIN32)
+  get_target_property(target_system caors::platform CAORS_TARGET_SYSTEM)
+  if(target_system MATCHES "^Windows")
     set(CAORS_INSTALLED_RUNTIME_VARIABLE PATH)
-  elseif(APPLE)
+  elseif(target_system MATCHES "^(Darwin|iOS|tvOS|watchOS|visionOS)$")
     set(CAORS_INSTALLED_RUNTIME_VARIABLE DYLD_LIBRARY_PATH)
   else()
     set(CAORS_INSTALLED_RUNTIME_VARIABLE LD_LIBRARY_PATH)
@@ -115,7 +112,7 @@ if(CAORS_INSTALLED_SHARED)
     set_property(
       TEST ${CONSUMER_TEST}
       PROPERTY ENVIRONMENT_MODIFICATION
-               "${CAORS_INSTALLED_RUNTIME_VARIABLE}=path_list_prepend:${CAORS_INSTALLED_RUNTIME_DIR}"
+               "${CAORS_INSTALLED_RUNTIME_VARIABLE}=path_list_prepend:$<TARGET_FILE_DIR:caors_runtime::caors>"
     )
   endforeach()
 endif()

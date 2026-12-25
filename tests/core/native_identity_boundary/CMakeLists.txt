@@ -17,7 +17,7 @@ target_link_libraries(caors_runtime_identity_exit_test PRIVATE caors::caors)
 caors_target_compile_warnings(caors_runtime_identity_exit_test)
 add_test(NAME caors.core.runtime_identity_exit COMMAND caors_runtime_identity_exit_test)
 caors_configure_test(caors.core.runtime_identity_exit PROJECT caors MODULES core identity TYPE contract RISKS lifetime)
-if(WIN32 AND CAORS_BUILD_SHARED)
+if(caors_target_SYSTEM MATCHES "^Windows" AND CAORS_BUILD_SHARED)
   set_tests_properties(caors.core.runtime_identity_exit caors.core.native_identity_exit PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()
@@ -56,7 +56,7 @@ target_compile_options(caors_identity_boundary_test PRIVATE $<$<CXX_COMPILER_ID:
 caors_target_compile_warnings(caors_identity_boundary_test)
 add_test(NAME caors.core.native_identity_boundary COMMAND caors_identity_boundary_test)
 caors_configure_test(caors.core.native_identity_boundary PROJECT caors MODULES core identity TYPE integration RISKS abi concurrency)
-if(WIN32)
+if(caors_target_SYSTEM MATCHES "^Windows")
   set_tests_properties(caors.core.native_identity_boundary PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()

@@ -3,12 +3,13 @@
 
 #include "caors/async/completion.h"
 #include "caors/execution/manual_executor.h"
+#include "caors/platform/detection.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <optional>
-#if defined(__EMSCRIPTEN__)
+#if CAORS_PLATFORM_WEB
 #include <emscripten/emscripten.h>
 #endif
 
@@ -59,7 +60,7 @@ void finish(void* context) {
   if (!s.backend.pending || !s.backend.pending->try_set_value(std::move(s.backend.data)) ||
       s.job.ready())
     std::abort();
-#if defined(__EMSCRIPTEN__)
+#if CAORS_PLATFORM_WEB
   emscripten_async_call(resume, context, 0);
 #else
   resume(context);
@@ -71,7 +72,7 @@ int main() {
   auto s = std::make_unique<example::session>();
   if (s->home.poll() != 1 || s->job.ready())
     return 1;
-#if defined(__EMSCRIPTEN__)
+#if CAORS_PLATFORM_WEB
   emscripten_async_call(example::finish, s.release(), 0);
 #else
   example::finish(s.release());

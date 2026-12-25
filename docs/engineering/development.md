@@ -90,6 +90,12 @@ CMake 约定的 `CMakeLists.txt`、`caorsConfig.cmake.in` 和生成的包文件�
 
 检查读取各平台条件分支里的字面量 include，按文件位置解析相对路径，并展开共用转发头。诊断列出文件、行号与违规方向。宏生成的 include、前置声明和链接符号仍靠编译测试与评审核对。组件是否值得新增，以实际调用方所需的编译条件和安装消费用例为据。
 
+### 平台判断
+
+普通代码优先检查[平台能力](../reference/platform.md)，调用系统专用接口时再使用 `CAORS_PLATFORM_*` 或 `CAORS_ARCH_*`。使用 `#if` 读取这些宏的值。源码工程使用 `caors_target_SYSTEM`，安装消费方从 [`caors::platform` 读取目标系统](../guides/build.md#读取-caors-目标系统)。选择宿主工具时单独核对宿主系统。
+
+同一组 CTest 会执行[平台判断检查](../../tests/architecture/check_platform.py)，可通过 `python tests/architecture/check_platform.py` 单独运行。检查覆盖常见 C++ 预处理条件和 CMake 条件，保留底层探测、独立对照测试和符号导出例外。后台计算只有模块声明和 Web 后端可直接包含平台探测头，其他平台服务仍按模块依赖规则检查。
+
 ## 代码格式与静态检查
 
 项目提供以下配置文件：

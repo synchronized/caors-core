@@ -18,7 +18,7 @@ else()
 endif()
 add_test(NAME caors.async.frame COMMAND caors_async_frame_test)
 caors_configure_test(caors.async.frame PROJECT caors MODULES async TYPE unit RISKS allocation lifetime)
-if(WIN32 AND CAORS_BUILD_SHARED)
+if(caors_target_SYSTEM MATCHES "^Windows" AND CAORS_BUILD_SHARED)
   set_tests_properties(caors.async.frame PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()

@@ -5,6 +5,7 @@
 #include <caors/jobs/scheduler.h>
 #include <caors/profiling/profiling.h>
 
+#include <caors/platform/config.h>
 #include <caors/platform/shared_library.h>
 
 #include <chrono>
@@ -49,7 +50,7 @@ int main(int argc, char** argv) {
   CAORS_PROFILE_FRAME_MARK();
   if (!backend.try_post(work_item{[]() noexcept {}}) || backend.poll() != 1)
     return 4;
-#ifndef __EMSCRIPTEN__
+#if CAORS_HAS_DYNAMIC_LIBRARIES
   if (argc > 2) {
     auto plugin = shared_library::open(argv[2]);
     if (!plugin)

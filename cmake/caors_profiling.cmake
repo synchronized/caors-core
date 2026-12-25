@@ -24,7 +24,7 @@ install(EXPORT caorsProfilingTargets NAMESPACE caors:: DESTINATION "${CAORS_INST
 if(CAORS_PROFILING_BACKEND STREQUAL "NONE")
   return()
 endif()
-if(EMSCRIPTEN)
+if(caors_target_SYSTEM STREQUAL "Emscripten")
   message(FATAL_ERROR "Emscripten 仅支持 CAORS_PROFILING_BACKEND=NONE")
 endif()
 

@@ -2,11 +2,13 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/profiling/profiling.h"
+
 #include "caors/execution/thread_pool.h"
 
 #include "caors/execution/current.h"
 #include "caors/execution/detail/bounded_queue.h"
 #include "caors/memory/resource.h"
+#include "caors/platform/config.h"
 #include "scoped_binding.h"
 
 #include <algorithm>
@@ -15,9 +17,9 @@
 #include <system_error>
 #if CAORS_HAS_BACKGROUND_THREADS
 #include <thread>
-#if defined(_WIN32)
+#if CAORS_PLATFORM_WINDOWS
 #include <windows.h>
-#elif defined(__linux__) || defined(__APPLE__)
+#elif CAORS_PLATFORM_LINUX || CAORS_PLATFORM_ANDROID || CAORS_PLATFORM_DARWIN
 #include <pthread.h>
 #endif
 #endif
@@ -42,13 +44,13 @@ worker_name make_worker_name(std::string_view text) noexcept {
 void set_worker_name(const worker_name& name) noexcept {
   if (name.front() == '\0')
     return;
-#if defined(_WIN32)
+#if CAORS_PLATFORM_WINDOWS
   wchar_t wide[16]{};
   if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name.data(), -1, wide, 16))
     (void)SetThreadDescription(GetCurrentThread(), wide);
-#elif defined(__APPLE__)
+#elif CAORS_PLATFORM_DARWIN
   (void)pthread_setname_np(name.data());
-#elif defined(__linux__)
+#elif CAORS_PLATFORM_LINUX || CAORS_PLATFORM_ANDROID
   (void)pthread_setname_np(pthread_self(), name.data());
 #endif
 }
