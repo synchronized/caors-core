@@ -22,6 +22,8 @@ on:
         options:
           - full
           - profiling
+          - android-arm64
+          - android-emulator
           - linux-clang-release
           - linux-gcc-release
           - linux-gcc-static-release
@@ -44,7 +46,7 @@ env:
 
 jobs:
   linux:
-    if: inputs.preset != 'profiling'
+    if: inputs.preset != 'profiling' && !startsWith(inputs.preset, 'android-')
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
     container: ${{ startsWith(matrix.preset, 'linux-gcc-') && 'debian:13' || 'debian:12' }}
@@ -178,24 +180,43 @@ jobs:
           ctest --test-dir build/probe --no-tests=error --output-on-failure
 
   android-link:
-    if: inputs.contracts
-    name: Android arm64 交叉编译与链接
+    if: inputs.contracts || startsWith(inputs.preset, 'android-')
+    name: ${{ inputs.preset == 'android-emulator' && 'Android 模拟器专项' || 'Android arm64 交叉编译与链接' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: 验证宿主与目标探测、默认共享及宿主静态覆盖
+      - uses: ./.github/actions/setup-dependencies
+      - name: 选择 Android NDK r29
         run: |
-          cat "$ANDROID_NDK_HOME/source.properties"
-          android=(-G Ninja -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28)
-          cmake -S tests/cmake/toolchain_consumer -B build/default "${android[@]}" \
-            -DCAORS_BUILD_SOURCE="$PWD" -DEXPECTED_LINKAGE=SHARED
-          cmake --build build/default
-          cmake -S tests/cmake/toolchain_consumer -B build/static "${android[@]}" \
-            -DCAORS_BUILD_SOURCE="$PWD" -DBUILD_SHARED_LIBS=OFF -DEXPECTED_LINKAGE=STATIC
-          cmake --build build/static
+          revision=29.0.14206865
+          ndk="$ANDROID_HOME/ndk/$revision"
+          if [[ ! -f "$ndk/build/cmake/android.toolchain.cmake" ]]; then
+            sdkmanager --install "ndk;$revision"
+          fi
+          cat "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - name: 验证默认链接、宿主覆盖及完整静态和共享安装包
+        if: inputs.contracts || inputs.preset == 'android-arm64'
+        run: python3 scripts/android_build.py arm64
+      - name: 准备硬件加速和 Android 15 镜像
+        if: inputs.preset == 'android-emulator'
+        run: |
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          sdkmanager --install "platform-tools" "emulator" \
+            "system-images;android-35;default;x86_64" \
+            "system-images;android-35;google_apis_ps16k;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+      - name: 构建一次 x86_64 测试程序
+        if: inputs.preset == 'android-emulator'
+        run: python3 scripts/android_build.py emulator
+      - name: 分别验证 4 KB 和 16 KB 页环境
+        if: inputs.preset == 'android-emulator'
+        run: bash scripts/android_emulator.sh
 
   profiling:
     if: github.event_name == 'workflow_dispatch' && (inputs.preset == 'full' || inputs.preset == 'profiling')

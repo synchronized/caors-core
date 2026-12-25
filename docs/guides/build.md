@@ -142,19 +142,11 @@ cmake --install build/android-shared --prefix "$PWD/build/android-shared/sdk"
 
 ### Android 模拟器专项测试
 
-在 x86_64 模拟器上使用独立的静态测试构建。通过 `adb devices` 确认已启动的设备序列号。以下命令在仓库根目录执行，示例设备的预期页大小为 4096 字节。
+设置 `ANDROID_NDK_HOME` 后，在 x86_64 模拟器上使用独立的静态测试构建。通过 `adb devices` 确认已启动的设备序列号。以下命令在仓库根目录执行，示例设备的预期页大小为 4096 字节。
 
 ```sh
-cmake -S . -B build/android-tests -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
-  -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static \
-  -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
-  -DCAORS_LIBRARY_TYPE=STATIC -DCAORS_BUILD_TESTING=ON \
-  -DCAORS_BUILD_EXAMPLES=OFF -DCAORS_BUILD_EXAMPLE_TESTING=OFF
-cmake --build build/android-tests --target caors_platform_system_test \
-  caors_memory_virtual_arena_test caors_execution_thread_pool_test \
-  caors_async_runtime_test caors_background_test caors_integration_background_async_test
-python scripts/android_tests.py build/android-tests --serial emulator-5554 --page-size 4096
+python scripts/android_build.py emulator
+python scripts/android_tests.py build/android/emulator --serial emulator-5554 --page-size 4096
 ```
 
 切换到 16 KB 镜像时复用同一批程序，指定对应的序列号和 `--page-size 16384`。
