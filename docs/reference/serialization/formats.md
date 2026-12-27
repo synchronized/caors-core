@@ -34,9 +34,30 @@ hp: 100 # 初始生命值
 
 输入限 UTF-8 单文档子集，支持空格缩进的块映射和序列、单行流式集合、单引号、JSON 双引号转义及
 `|`、`|-` 文本。映射冒号后需空格或换行。拒绝重复键、锚点、别名、显式标签和折叠文本。
-写出使用单行流式集合，字符串加双引号。逻辑值不保存注释和排版。
+普通值的 `encode` 使用单行流式集合，`encode_block` 使用两格缩进。两者都给字符串加双引号，逻辑值不保存注释和排版。
 `value_format_limits` 控制逻辑预算，包含信封的语法树另有 256 层上限。
-此入口仅处理 `caors::value`，原生对象需要另行采集和恢复。
+块式写出先生成流式文本再排版，两个阶段都受字节预算限制。
+
+### 保留注释的资产编辑
+
+包含 [yaml/document.h](../../../include/caors/serialization/yaml/document.h)，用
+`yaml::decode_document(schema, text)` 读取普通资产。成功后 `doc.root()` 和 `doc.annotations()`
+分别借用当前快照的数据和注释。块式根集合首项前紧邻的注释属于首项，空行隔开的头注以及文末注释属于文档。
+
+`doc.apply(patch)` 按顺序应用 `value_patch` 并返回新快照。保留原快照即可撤销整批编辑。
+移动位置序列元素时注释跟随元素，删除时一起移除，同名重建不继承旧注释。
+替换值保留该位置的注释并移除旧子树的注释。补丁失败不产生部分结果。
+用 `yaml::encode(schema, doc)` 校验编辑后的数据并按块式保存。原始引号、空行和字段顺序可能变化。
+
+注释路径支持记录字段和位置序列下标。Map、Set、身份序列等内部没有对应路径的注释、
+非空根流式集合的行尾注释会导致文档读取失败。普通值读取不保留注释。
+
+### 原生对象
+
+链接 `caors::serialization_native` 并包含 [yaml/plan.h](../../../include/caors/serialization/yaml/plan.h)。
+`yaml::encode(plan, host)` 采集原生对象并写出块式文本。
+`yaml::open_reader(plan, text)` 返回拥有解析结果的 Reader。
+`yaml::restore_into(plan, host, text)` 解析和预检成功后才开始写入宿主，原生写入的失败语义遵循冻结计划。
 
 ## 格式用途和预算
 

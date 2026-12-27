@@ -2,10 +2,13 @@
 // Copyright (c) 2026 CAORS contributors
 
 #pragma once
+#include "../detail/guided_decode.h"
 #include "../json/json_cursor.h"
 #include "../json/json_string.h"
 #include "caors/containers/set.h"
 #include "caors/serialization/value_format.h"
+#include <algorithm>
+#include <limits>
 
 namespace caors::serialization::yaml::detail {
 // 标量由上层契约解释，映射按键值交替存储。偏移相对于原始 UTF-8 输入。
@@ -20,6 +23,22 @@ struct node {
   // 仅根节点使用，文末独立注释不属于最后一个字段。
   caors::vector<caors::string> trailing;
 };
+inline value_format_limits syntax_limits(value_format_limits limits_, std::size_t bytes) {
+  auto budget = limits_;
+  // 自描述标签、标识序列和映射包装不消耗逻辑预算。
+  budget.max_nodes = std::min(
+      bytes,
+      std::min(limits_.max_nodes, (std::numeric_limits<std::size_t>::max() - 12) / 16) * 16 + 12);
+  budget.max_depth = std::min<std::size_t>(256, 3 * limits_.max_depth + 3);
+  budget.max_container_items = std::max<std::size_t>(4, limits_.max_container_items);
+  budget.max_string_bytes = bytes;
+  return budget;
+}
+result<caors::value, value_format_error> decode_tree(const data_schema& schema,
+                                                     std::string_view text,
+                                                     value_format_limits limits, node& tree,
+                                                     serialization::detail::decode_path path = {});
+
 class parser {
   using view = std::string_view;
   using size = std::size_t;
@@ -231,12 +250,14 @@ class parser {
   }
 
   // 退回外层时保留该行，避免把下一个字段的注释附到末项。
-  bool prefix(node& v, size min, size& indent) {
+  bool prefix(node& v, size min, size& indent, size* header = nullptr) {
     while (pos < src.size()) {
       auto start = pos;
       spaces();
       indent = pos - start;
       if (pos == end) {
+        if (header)
+          *header = v.before.size();
         next();
         continue;
       }
@@ -329,9 +350,19 @@ public:
     line();
     node root;
     size indent = 0;
-    if (!prefix(root, 0, indent) || indent)
+    size head = 0;
+    if (!prefix(root, 0, indent, &head) || indent)
       return unexpected{value_format_error{errc::invalid_argument, pos}};
-    if (!block(root, 1, 0))
+    // 空行隔开文档头注和首字段注释。
+    node first;
+    if (mapping() || dash()) {
+
+      if (head < root.before.size()) {
+        first.before.assign(root.before.begin() + head, root.before.end());
+        root.before.resize(head);
+      }
+    }
+    if (!block(root, 1, 0, std::move(first)))
       return unexpected{problem};
     if (pos < src.size()) {
       node tail;
@@ -397,7 +428,7 @@ class writer {
 public:
   explicit writer(std::size_t bytes) : remaining(bytes) {}
   result<caors::string> write(const node& v) && {
-    if (!comments(v, "") ||
+    if (!comments(v, "") || (!v.before.empty() && !v.children.empty() && !add("\n")) ||
         (!v.children.empty() && !v.side.empty() && (!add(v.side) || !add("\n"))) || !emit(v, 0))
       return unexpected{error{errc::invalid_argument}};
     for (const auto& c : v.trailing)

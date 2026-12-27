@@ -5,6 +5,7 @@
 
 #include "actor_plan_test_support.h"
 #include "caors/serialization/json.h"
+#include "caors/serialization/yaml/plan.h"
 #include "owned_int_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -344,4 +345,20 @@ TEST_CASE("位向量在 JSON 和不可变值中保持布尔数组", "[serializat
   CHECK(*flags->content.as_sequence()->elements[0].content.get_if<bool>());
   CHECK_FALSE(*flags->content.as_sequence()->elements[1].content.get_if<bool>());
   CHECK(*flags->content.as_sequence()->elements[2].content.get_if<bool>());
+}
+
+TEST_CASE("YAML Plan 读取失败保留宿主", "[serialization][yaml]") {
+  namespace yaml = caors::serialization::yaml;
+  auto [plans, type] =
+      single_field_plans<sequence_view_vector_actor, &sequence_view_vector_actor::scores>(
+          caors::guid::literal("94fafbbb-05fe-4305-b2ed-8ed10d84428e"), "scores");
+  const auto plan = plans.find(type).value();
+  sequence_view_vector_actor actor{{2, 3}};
+  auto text = yaml::encode(plan, actor);
+  REQUIRE(text);
+  sequence_view_vector_actor target{};
+  REQUIRE(yaml::restore_into(plan, target, *text));
+  CHECK(target.scores == actor.scores);
+  CHECK_FALSE(yaml::restore_into(plan, target, "scores: [9, broken]"));
+  CHECK(target.scores == actor.scores);
 }

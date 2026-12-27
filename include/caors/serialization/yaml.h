@@ -18,4 +18,10 @@ encode(const data_schema& schema, const caors::value& root, value_format_limits 
 /** @brief 按契约解释标量，返回独立拥有的值。输入仅在调用期间借用。 */
 [[nodiscard]] CAORS_API result<caors::value, value_format_error>
 decode(const data_schema& schema, std::string_view text, value_format_limits limits = {});
+/** @brief 以两格缩进写出块式自描述文档。 */
+[[nodiscard]] CAORS_API result<caors::string> encode_block(const caors::value& root,
+                                                           value_format_limits limits = {});
+/** @brief 按契约写出适合手工编辑的块式文档。 */
+[[nodiscard]] CAORS_API result<caors::string, schema_error>
+encode_block(const data_schema& schema, const caors::value& root, value_format_limits limits = {});
 } // namespace caors::serialization::yaml

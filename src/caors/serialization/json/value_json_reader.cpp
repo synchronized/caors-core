@@ -34,28 +34,19 @@ public:
       : input_(input), cursor_(input, 0, input.size()), limits_(limits), path_(path) {}
 
   result<caors::value, value_format_error> decode(const data_schema* schema = nullptr,
-                                                  bool yaml_input = false) {
+                                                  yaml::detail::node* tree = nullptr) {
     if (limits_.max_depth > 256)
       return unexpected{value_format_error{errc::invalid_argument, 0}};
     if (input_.size() > limits_.max_bytes || !limits_.max_nodes)
       return unexpected{value_format_error{too_large(), 0}};
     caors::vector<frame> stack;
     // 两种语法共享逻辑解码，YAML 的标量和源位置借用本次调用内的语法树。
-    std::optional<yaml::detail::node> tree;
-    if (yaml_input) {
-      auto budget = limits_;
-      // 自描述标签、标识序列和映射包装不消耗逻辑预算。
-      budget.max_nodes = std::min(
-          input_.size(),
-          std::min(limits_.max_nodes, (std::numeric_limits<std::size_t>::max() - 12) / 16) * 16 +
-              12);
-      budget.max_depth = std::min<std::size_t>(256, 3 * limits_.max_depth + 3);
-      budget.max_container_items = std::max<std::size_t>(4, limits_.max_container_items);
-      budget.max_string_bytes = input_.size();
+    if (tree) {
+      auto budget = yaml::detail::syntax_limits(limits_, input_.size());
       auto parsed = yaml::detail::parser(input_, budget).read();
       if (!parsed)
         return unexpected{parsed.error()};
-      tree.emplace(std::move(*parsed));
+      *tree = std::move(*parsed);
       index_yaml(*tree);
     } else if (!index_document(stack)) {
       if (schema && path_.segments)
@@ -896,10 +887,18 @@ result<caors::value, value_format_error> detail::decode_document(const data_sche
 }
 result<caors::value, value_format_error> yaml::decode(std::string_view text,
                                                       value_format_limits limits) {
-  return decoder{text, limits}.decode(nullptr, true);
+  yaml::detail::node tree;
+  return decoder{text, limits}.decode(nullptr, &tree);
 }
 result<caors::value, value_format_error>
 yaml::decode(const data_schema& schema, std::string_view text, value_format_limits limits) {
-  return decoder{text, limits}.decode(&schema, true);
+  yaml::detail::node tree;
+  return yaml::detail::decode_tree(schema, text, limits, tree);
+}
+result<caors::value, value_format_error>
+yaml::detail::decode_tree(const data_schema& schema, std::string_view text,
+                          value_format_limits limits, yaml::detail::node& tree,
+                          serialization::detail::decode_path path) {
+  return decoder{text, limits, path}.decode(&schema, &tree);
 }
 } // namespace caors::serialization
