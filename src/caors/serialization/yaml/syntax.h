@@ -34,10 +34,11 @@ inline value_format_limits syntax_limits(value_format_limits limits_, std::size_
   budget.max_string_bytes = bytes;
   return budget;
 }
-result<caors::value, value_format_error> decode_tree(const data_schema& schema,
-                                                     std::string_view text,
-                                                     value_format_limits limits, node& tree,
-                                                     serialization::detail::decode_path path = {});
+// 仅文档模式记录源偏移到逻辑步骤的映射，避免按排序后的下标猜测输入顺序。
+using bindings = caors::map<std::size_t, value_step>;
+result<caors::value, value_format_error>
+decode_tree(const data_schema& schema, std::string_view text, value_format_limits limits,
+            node& tree, serialization::detail::decode_path path = {}, bindings* keys = nullptr);
 
 class parser {
   using view = std::string_view;

@@ -6,15 +6,19 @@
 #include "caors/serialization/yaml.h"
 
 namespace caors::serialization::yaml {
+/** @brief 身份序列项的包装、身份字段和内容字段共享同一条逻辑路径。 */
+enum class annotation_target { node, identity, payload };
+
 /** @brief 注释文本包含井号，不包含换行。空路径对应文档本身。 */
 struct annotation {
   value_path path;
   caors::vector<caors::string> before;
   caors::string side;
   caors::vector<caors::string> trailing;
+  annotation_target target = annotation_target::node;
 };
 
-/** @brief 拥有逻辑根和注释的快照。字段和位置序列项可独立携带注释。 */
+/** @brief 拥有逻辑根和注释的快照。使用逻辑路径关联字段、序列项、映射值和集合元素。 */
 class document {
 public:
   /** @brief 引用仅在当前快照有效且未被赋值期间有效。 */
@@ -33,7 +37,7 @@ private:
   caors::value root_;
   caors::vector<annotation> notes_;
 };
-/** @brief 读取普通 YAML 文档。无法关联到字段或位置下标的注释返回错误。 */
+/** @brief 读取普通 YAML 文档。无法关联到逻辑路径的注释返回错误。 */
 [[nodiscard]] CAORS_API result<document, value_format_error>
 decode_document(const data_schema& schema, std::string_view text, value_format_limits limits = {});
 /** @brief 校验逻辑根并按块式写回注释。 */

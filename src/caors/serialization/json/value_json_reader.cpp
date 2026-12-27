@@ -34,7 +34,9 @@ public:
       : input_(input), cursor_(input, 0, input.size()), limits_(limits), path_(path) {}
 
   result<caors::value, value_format_error> decode(const data_schema* schema = nullptr,
-                                                  yaml::detail::node* tree = nullptr) {
+                                                  yaml::detail::node* tree = nullptr,
+                                                  yaml::detail::bindings* keys = nullptr) {
+    keys_ = keys;
     if (limits_.max_depth > 256)
       return unexpected{value_format_error{errc::invalid_argument, 0}};
     if (input_.size() > limits_.max_bytes || !limits_.max_nodes)
@@ -743,6 +745,8 @@ private:
             !uuid(env.at("$id"), e.identity))
           return path_.index(elements.size() - 1);
         v = env.at("$value");
+        if (keys_)
+          keys_->emplace(offset(k), identity_step{e.identity});
       }
       if (!guided(v, schema.element, depth + 1, e.content))
         return path_.index(elements.size() - 1);
@@ -775,6 +779,8 @@ private:
       auto& e = entries.emplace_back();
       if (!guided(key, schema.key, depth + 1, e.key, object))
         return path_.entry(entries.size() - 1, true);
+      if (keys_ && object)
+        keys_->emplace(offset(v), key_step{e.key});
       if (!guided(v, schema.mapped, depth + 1, e.content))
         return path_.entry(entries.size() - 1, false);
       k = tokens_[v].next;
@@ -821,6 +827,8 @@ private:
           return fail(k, too_large());
         if (!guided(k, set->element, depth + 1, elements.emplace_back()))
           return path_.index(elements.size() - 1);
+        if (keys_)
+          keys_->emplace(offset(k), key_step{elements.back()});
       }
       return publish(i, caors::value::set(elements), out);
     }
@@ -864,6 +872,7 @@ private:
   value_format_limits limits_;
   detail::decode_path path_;
   caors::vector<token> tokens_;
+  yaml::detail::bindings* keys_ = nullptr;
   caors::vector<const yaml::detail::node*> yaml_nodes_;
   caors::string scratch_;
   std::size_t nodes_ = 0;
@@ -898,7 +907,7 @@ yaml::decode(const data_schema& schema, std::string_view text, value_format_limi
 result<caors::value, value_format_error>
 yaml::detail::decode_tree(const data_schema& schema, std::string_view text,
                           value_format_limits limits, yaml::detail::node& tree,
-                          serialization::detail::decode_path path) {
-  return decoder{text, limits, path}.decode(&schema, &tree);
+                          serialization::detail::decode_path path, yaml::detail::bindings* keys) {
+  return decoder{text, limits, path}.decode(&schema, &tree, keys);
 }
 } // namespace caors::serialization
