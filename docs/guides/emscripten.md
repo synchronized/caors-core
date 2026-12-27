@@ -20,6 +20,10 @@ Debug 使用 emscripten-static-debug。显式传入 -G Ninja，防止 Windows em
 这些检查不把所有 Emscripten 版本都锁死为 5.0.6。
 
 preset 启用 C++ 异常编译及异常捕获链接选项；手工构建需对库和消费端保持一致。
+Web Debug 的 `caors.web.protocol` 会验证 256 层嵌套值。该测试目标使用 1 MiB Wasm 栈并开启溢出检查，
+通过 Node 执行时默认使用 4 MiB 调用栈。设置仅作用于协议测试。消费端应按实际嵌套深度验证栈空间，
+并通过 `value_format_limits::max_depth` 限制输入深度。
+
 不声明完整无异常运行矩阵。开发依赖仍遵循[缓存指南](third-party-dependencies.md)。
 
 ## 事件循环与能力
