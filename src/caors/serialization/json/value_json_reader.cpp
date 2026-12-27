@@ -3,12 +3,14 @@
 
 #include "../detail/guided_decode.h"
 #include "../detail/value_container.h"
+#include "../yaml/syntax.h"
 #include "caors/containers/deque.h"
 #include "caors/containers/map.h"
 #include "caors/containers/set.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
+#include "caors/serialization/yaml.h"
 #include "json_cursor.h"
 
 #include <algorithm>
@@ -31,13 +33,31 @@ public:
   decoder(std::string_view input, value_format_limits limits, detail::decode_path path = {})
       : input_(input), cursor_(input, 0, input.size()), limits_(limits), path_(path) {}
 
-  result<caors::value, value_format_error> decode(const data_schema* schema = nullptr) {
+  result<caors::value, value_format_error> decode(const data_schema* schema = nullptr,
+                                                  bool yaml_input = false) {
     if (limits_.max_depth > 256)
       return unexpected{value_format_error{errc::invalid_argument, 0}};
     if (input_.size() > limits_.max_bytes || !limits_.max_nodes)
       return unexpected{value_format_error{too_large(), 0}};
     caors::vector<frame> stack;
-    if (!index_document(stack)) {
+    // 两种语法共享逻辑解码，YAML 的标量和源位置借用本次调用内的语法树。
+    std::optional<yaml::detail::node> tree;
+    if (yaml_input) {
+      auto budget = limits_;
+      // 自描述标签、标识序列和映射包装不消耗逻辑预算。
+      budget.max_nodes = std::min(
+          input_.size(),
+          std::min(limits_.max_nodes, (std::numeric_limits<std::size_t>::max() - 12) / 16) * 16 +
+              12);
+      budget.max_depth = std::min<std::size_t>(256, 3 * limits_.max_depth + 3);
+      budget.max_container_items = std::max<std::size_t>(4, limits_.max_container_items);
+      budget.max_string_bytes = input_.size();
+      auto parsed = yaml::detail::parser(input_, budget).read();
+      if (!parsed)
+        return unexpected{parsed.error()};
+      tree.emplace(std::move(*parsed));
+      index_yaml(*tree);
+    } else if (!index_document(stack)) {
       if (schema && path_.segments)
         syntax_path(*schema, stack);
       return unexpected{error_};
@@ -87,7 +107,35 @@ private:
   }
   std::string_view raw(std::size_t i) const { return tokens_[i].raw; }
   std::size_t offset(std::size_t i) const {
+    if (!yaml_nodes_.empty())
+      return yaml_nodes_[i]->offset;
     return static_cast<std::size_t>(raw(i).data() - input_.data());
+  }
+
+  void index_yaml(const yaml::detail::node& v) {
+    using enum yaml::detail::style;
+    std::string_view raw_text;
+    switch (v.form) {
+    case mapping:
+      raw_text = "{";
+      break;
+    case sequence:
+      raw_text = "[";
+      break;
+    case plain:
+      raw_text = v.text;
+      break;
+    case quoted:
+    case literal:
+      raw_text = "\"";
+      break;
+    }
+    const auto index = tokens_.size();
+    yaml_nodes_.push_back(&v);
+    tokens_.push_back({raw_text, 0});
+    for (const auto& child : v.children)
+      index_yaml(child);
+    tokens_[index].next = tokens_.size();
   }
 
   bool add_token(std::size_t start) {
@@ -211,6 +259,13 @@ private:
   }
 
   bool string_at(std::size_t i, caors::string& out) {
+    if (!yaml_nodes_.empty()) {
+      const auto& v = *yaml_nodes_[i];
+      if (v.form == yaml::detail::style::mapping || v.form == yaml::detail::style::sequence)
+        return fail(i);
+      out = v.text;
+      return true;
+    }
     detail::json_cursor cursor{raw(i), 0, raw(i).size()};
     if (auto e = cursor.parse_string(out); e.failed())
       return fail(i, e);
@@ -251,6 +306,11 @@ private:
   }
 
   template <typename T> bool numeric(std::size_t i, std::string_view text, T& output) {
+    if (!yaml_nodes_.empty()) {
+      detail::json_cursor number{text, 0, text.size()};
+      if (number.skip_number().failed() || !number.eof())
+        return fail(i);
+    }
     auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), output);
     return (ec == std::errc{} && end == text.data() + text.size()) || fail(i);
   }
@@ -406,8 +466,8 @@ private:
       const auto v = env.at("$value");
       if (raw(v) != "[")
         return fail(v);
-      const auto order =
-          mode == "identified" ? caors::sequence_mode::identified : caors::sequence_mode::positional;
+      const auto order = mode == "identified" ? caors::sequence_mode::identified
+                                              : caors::sequence_mode::positional;
       stack.push_back({caors::value_sequence{order, {}}, &out, v, v + 1, tokens_[v].next, {}});
       return true;
     }
@@ -813,6 +873,7 @@ private:
   value_format_limits limits_;
   detail::decode_path path_;
   caors::vector<token> tokens_;
+  caors::vector<const yaml::detail::node*> yaml_nodes_;
   caors::string scratch_;
   std::size_t nodes_ = 0;
   value_format_error error_{};
@@ -820,7 +881,7 @@ private:
 } // namespace
 
 result<caors::value, value_format_error> json::decode(std::string_view text,
-                                                     value_format_limits limits) {
+                                                      value_format_limits limits) {
   return decoder{text, limits}.decode();
 }
 result<caors::value, value_format_error>
@@ -828,9 +889,17 @@ json::decode(const data_schema& schema, std::string_view text, value_format_limi
   return decoder{text, limits}.decode(&schema);
 }
 result<caors::value, value_format_error> detail::decode_document(const data_schema& schema,
-                                                                std::string_view text,
-                                                                value_format_limits limits,
-                                                                decode_path path) {
+                                                                 std::string_view text,
+                                                                 value_format_limits limits,
+                                                                 decode_path path) {
   return decoder{text, limits, path}.decode(&schema);
+}
+result<caors::value, value_format_error> yaml::decode(std::string_view text,
+                                                      value_format_limits limits) {
+  return decoder{text, limits}.decode(nullptr, true);
+}
+result<caors::value, value_format_error>
+yaml::decode(const data_schema& schema, std::string_view text, value_format_limits limits) {
+  return decoder{text, limits}.decode(&schema, true);
 }
 } // namespace caors::serialization

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 
-# 字段后端、JSON 与 MessagePack
+# 字段后端、JSON、YAML 与 MessagePack
 
 ## 字段后端
 
@@ -10,6 +10,33 @@
 写出对象从 `field_writer::begin_object()` 开始，每个字段依次调用 `begin_field(name)`、写值、`end_field()`，最后调用 `end_object()`。JSON 和 MessagePack 使用非空 UTF-8 字段名。
 
 读入时，`field_reader::begin_object(count)` 的参数只提示暂存容量。计划通过 `field_name_at(index)` 枚举实际输入，按名称匹配后直接将计划中的字段名传给 `begin_field`，无需驻留该名称。
+
+## YAML 逻辑值
+
+链接 `caors::serialization_format` 并包含 [caors/serialization/yaml.h](../../../include/caors/serialization/yaml.h)。
+`caors::serialization::yaml` 提供两组入口，调用方明确选择文档格式。
+
+| 格式 | 写出 | 读取 |
+| --- | --- | --- |
+| 普通资产 | `yaml::encode(schema, value)` | `yaml::decode(schema, text)` |
+| 自描述 | `yaml::encode(value)` | `yaml::decode(text)` |
+
+普通资产由 `data_schema` 决定标量类型。以下示例假设 `code` 是字符串，`hp` 是整数。
+读取后 `code` 保留前导零。将 `hp` 写成 `"100"` 或 `0100` 会失败。
+
+```yaml
+code: 0012
+hp: 100 # 初始生命值
+```
+
+自描述格式使用 `caors.value` 信封，有集合时写 v2，否则写 v1。缺少信封时不会自动切换到普通资产模式。
+两种入口均返回独立拥有的结果。读取错误的 `offset` 按原始输入字节计。
+
+输入限 UTF-8 单文档子集，支持空格缩进的块映射和序列、单行流式集合、单引号、JSON 双引号转义及
+`|`、`|-` 文本。映射冒号后需空格或换行。拒绝重复键、锚点、别名、显式标签和折叠文本。
+写出使用单行流式集合，字符串加双引号。逻辑值不保存注释和排版。
+`value_format_limits` 控制逻辑预算，包含信封的语法树另有 256 层上限。
+此入口仅处理 `caors::value`，原生对象需要另行采集和恢复。
 
 ## 格式用途和预算
 
