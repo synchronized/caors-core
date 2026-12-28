@@ -377,6 +377,28 @@ TEST_CASE("复合引用地址区分实例路径、对象身份和映射键", "[s
   CHECK(read_path(members, member->path).value() == caors::value{id});
 }
 
+TEST_CASE("引用快照显式声明 GUID 存储并拒绝缺失或错误的存储类型", "[serialization][schema]") {
+  using namespace caors::serialization;
+  using caors::value;
+  static_assert(schema_reference::storage == caors::value_kind::guid);
+  const schema_reference ref{
+      caors::stable_type_id::literal("44f4188c-23aa-4411-861d-b5edfd08893e"),
+      caors::stable_type_id::literal("89616db3-7f3d-41cb-90ba-720bb120a44b")};
+  const auto schema = data_schema::build(std::array<schema_node, 1>{ref}).value();
+  const auto doc = encode_schema(schema).value();
+  const caors::value_path node{caors::index_step{3}, caors::index_step{0}};
+  auto storage = node;
+  storage.emplace_back(caors::index_step{3});
+  CHECK(caors::read_path(doc, storage).value() == value::text("guid").value());
+  const auto missing =
+      value::sequence(std::array{value::text("reference").value(), value{ref.domain.value()},
+                                 value{ref.target.value()}})
+          .value();
+  CHECK_FALSE(decode_schema(caors::replace_path(doc, node, missing).value()));
+  for (const auto& invalid : {value::text("string").value(), value{false}})
+    CHECK_FALSE(decode_schema(caors::replace_path(doc, storage, invalid).value()));
+}
+
 TEST_CASE("独立快照按声明区分引用并拒绝不完整结果", "[serialization][schema]") {
   using namespace caors;
   using namespace caors::serialization;

@@ -71,7 +71,9 @@ auto mapped = step->migrate_path(override_path);
 ## 独立扫描身份引用
 
 `schema_reference{domain, target}` 使用两个非空的 `stable_type_id` 表示引用域和声明目标类型。
-快照将它编码为 `["reference", domain_guid, target_guid]`。数据仍只保存目标实例的 GUID。
+快照将它编码为 `["reference", domain_guid, target_guid, "guid"]`。
+`schema_reference::storage` 固定为 `value_kind::guid`。解码时缺少存储声明或存储名不为 `"guid"` 都会失败。
+数据仍只保存目标实例的 GUID。
 普通 GUID 不参与扫描。自描述数据也要随附契约，才能区分这两种语义。
 
 ```cpp

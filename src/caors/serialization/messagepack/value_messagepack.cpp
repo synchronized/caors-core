@@ -540,7 +540,7 @@ private:
       return (opaque->nullable || !std::holds_alternative<std::monostate>(item)) &&
              logical_content(item, depth, out);
     if (std::holds_alternative<schema_reference>(*shape))
-      return guided_scalar(caors::value_kind::guid, item, out);
+      return guided_scalar(schema_reference::storage, item, out);
     if (auto* scalar = std::get_if<caors::value_kind>(shape))
       return guided_scalar(*scalar, item, out);
     if (auto* e = std::get_if<schema_enum>(shape)) {

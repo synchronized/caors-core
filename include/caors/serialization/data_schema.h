@@ -73,6 +73,8 @@ struct schema_opaque {
 };
 /** @brief GUID 引用的稳定域和声明目标。二者都必须非空，目标无需在本图中定义。 */
 struct schema_reference {
+  /** @brief 引用在逻辑数据中的固定存储种类，不随域或目标类型变化。 */
+  static constexpr caors::value_kind storage = caors::value_kind::guid;
   caors::stable_type_id domain;
   caors::stable_type_id target;
   bool operator==(const schema_reference&) const = default;
