@@ -7,18 +7,20 @@
 #include "caors/serialization/json.h"
 #include "caors/serialization/messagepack.h"
 #include "caors/serialization/plan_set.h"
+#include "caors/serialization/yaml.h"
 
 #include <array>
 #include <catch2/catch_all.hpp>
 #include <map>
 #include <optional>
+#include <set>
 #include <vector>
 
 namespace graph_test {
 struct domain {};
 struct link {
   caors::guid id{};
-  bool operator==(const link&) const = default;
+  auto operator<=>(const link&) const = default;
 };
 struct node {
   caors::guid id;
@@ -65,6 +67,40 @@ struct item_codec {
     return out.end_record();
   }
 };
+
+void check_offline(const caors::serialization::plan& root, const caors::value& input) {
+  using namespace caors::serialization;
+  const auto native = root.scan_references(input).value();
+  const auto doc = encode_schema(root.export_schema().value()).value();
+  const auto check = [&](const caors::value& document) {
+    auto schema = decode_schema(document);
+    REQUIRE(schema);
+    auto hits = schema->scan_references(input);
+    REQUIRE(hits);
+    REQUIRE(hits->size() == native.size());
+    for (std::size_t i = 0; i < native.size(); ++i) {
+      const auto& hit = (*hits)[i];
+      CHECK(hit.id == native[i].id);
+      CHECK(hit.declaration == native[i].declaration);
+      CHECK(hit.declaration.domain ==
+            caors::stable_type_id::literal("44f4188c-23aa-4411-861d-b5edfd08893e"));
+      CHECK(hit.declaration.target ==
+            caors::stable_type_id::literal("89616db3-7f3d-41cb-90ba-720bb120a44b"));
+      auto loc = native[i].locate(reader_node{input}).value();
+      CHECK(hit.location.map_key == loc.map_key);
+      CHECK(caors::encode_value_path(hit.location.path).value() ==
+            caors::encode_value_path(loc.path).value());
+    }
+    CHECK(json::decode(*schema, json::encode(*schema, input).value()).value() == input);
+    CHECK(yaml::decode(*schema, yaml::encode(*schema, input).value()).value() == input);
+    CHECK(
+        messagepack::decode(*schema, messagepack::encode(*schema, input).value().view()).value() ==
+        input);
+  };
+  check(json::decode(json::encode(doc).value()).value());
+  check(yaml::decode(yaml::encode(doc).value()).value());
+  check(messagepack::decode(messagepack::encode(doc).value().view()).value());
+}
 } // namespace graph_test
 
 TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serialization][codec]") {
@@ -74,6 +110,16 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   using link_type = graph_test::link;
   using contract = meta::cap::identity_reference;
   meta::registry_builder builder;
+  REQUIRE(builder
+              .type<graph_test::domain>(
+                  caors::stable_type_id::literal("44f4188c-23aa-4411-861d-b5edfd08893e"))
+              .commit()
+              .ok());
+  REQUIRE(builder
+              .type<graph_test::node>(
+                  caors::stable_type_id::literal("89616db3-7f3d-41cb-90ba-720bb120a44b"))
+              .commit()
+              .ok());
   REQUIRE(
       builder
           .type<link_type>(caors::stable_type_id::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
@@ -84,6 +130,18 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   caors::error expected;
   caors::string field = "target";
   SECTION("扫描指向未加载对象的字段") {}
+  SECTION("未委托字段不能单方面声明引用") {
+    binding.data.schema =
+        data_schema::build(
+            std::array<schema_node, 3>{
+                schema_record{{}, 0, {{"id", 1, true}, {"target", 2, false}}},
+                schema_reference{stable_type_id::literal("44f4188c-23aa-4411-861d-b5edfd08893e"),
+                                 stable_type_id::literal("89616db3-7f3d-41cb-90ba-720bb120a44b")},
+                value_kind::guid})
+            .value();
+    expected = serialization::errc::invalid_type;
+    field.clear();
+  }
   SECTION("冻结时拒绝未声明的子类型") {
     binding.data.dependencies.clear();
     expected = serialization::errc::unsupported;
@@ -110,7 +168,10 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   if (expected.failed()) {
     REQUIRE_FALSE(frozen);
     CHECK(frozen.error().cause == expected);
-    CHECK(frozen.error().path == caors::vector<caors::string>{field});
+    if (field.empty())
+      CHECK(frozen.error().path.empty());
+    else
+      CHECK(frozen.error().path == caors::vector<caors::string>{field});
     return;
   }
   REQUIRE(frozen);
@@ -132,9 +193,11 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   verify(json::open_reader(root, text).value()->root());
   verify(messagepack::open_reader(root, bytes.view()).value()->root());
   auto input = root.capture(meta::make_any_ref(type, item)).value();
+  graph_test::check_offline(root, input);
   CHECK_FALSE(root.scan_references(input, {.max_nodes = 2}));
   auto absent =
       caors::value::record({}, std::array{caors::record_field{"id", caors::value{id}}}).value();
+  graph_test::check_offline(root, absent);
   REQUIRE(root.scan_references(absent).value().empty());
   auto malformed = caors::replace_path(input, caors::value_path{caors::property_step{"target"}},
                                        caors::value{false})
@@ -150,6 +213,11 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   using graph = std::vector<graph_test::node>;
   using contract = meta::cap::identity_reference;
   meta::registry_builder builder;
+  REQUIRE(builder
+              .type<graph_test::domain>(
+                  caors::stable_type_id::literal("44f4188c-23aa-4411-861d-b5edfd08893e"))
+              .commit()
+              .ok());
   REQUIRE(builder
               .type<graph_test::link>(
                   caors::stable_type_id::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
@@ -169,12 +237,24 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   REQUIRE(plans.add_root<graph>(plan_operation::capture | plan_operation::construct).ok());
   using link_map = std::map<int, std::optional<graph_test::link>>;
   REQUIRE(plans.add_root<link_map>().ok());
+  using links = std::set<graph_test::link>;
+  using pairs = std::map<graph_test::link, graph_test::link>;
+  REQUIRE(plans.add_root<links>().ok());
+  REQUIRE(plans.add_root<pairs>().ok());
   auto frozen = plans.build();
   REQUIRE(frozen);
   auto root = frozen->find(registry.resolve<graph>()).value();
   constexpr auto a = guid::literal("ea298df7-908f-48db-acfa-bdb0ac96e11b");
   constexpr auto b = guid::literal("3cb9de47-4650-46e6-81dc-f1f96a57608c");
   constexpr auto unknown = guid::literal("487f1419-bbe1-4fe5-982a-54984c74bac6");
+  const auto check_keys = [&]<class T>(const T& data) {
+    const auto type = registry.resolve<T>();
+    auto plan = frozen->find(type).value();
+    auto input = plan.capture(meta::make_any_ref(type, data)).value();
+    graph_test::check_offline(plan, input);
+  };
+  check_keys(links{{a}, {b}, {}});
+  check_keys(pairs{{{a}, {b}}});
   const graph nodes{{a, {{b}, {b}, {}}}, {b, {{a}, {unknown}}}};
   auto captured = root.capture(meta::make_any_ref(registry.resolve<graph>(), nodes));
   REQUIRE(captured);
@@ -205,6 +285,7 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
       CHECK(hit.target_type == registry.resolve<graph_test::node>().id());
     }
   };
+  graph_test::check_offline(root, *decoded);
   verify_scan(reader_node{*decoded});
   auto text = json::encode(root, nodes);
   REQUIRE(text);
@@ -234,6 +315,7 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   const link_map mapped{{1, std::nullopt}, {2, graph_test::link{b}}};
   auto mapped_value = map_plan.capture(meta::make_any_ref(map_type, mapped));
   REQUIRE(mapped_value);
+  graph_test::check_offline(map_plan, *mapped_value);
   auto mapped_hits = map_plan.scan_references(*mapped_value);
   REQUIRE(mapped_hits);
   REQUIRE(mapped_hits->size() == 1);
@@ -293,4 +375,44 @@ TEST_CASE("复合引用地址区分实例路径、对象身份和映射键", "[s
   REQUIRE(member->path.size() == 1);
   CHECK(std::get<key_step>(member->path.front()).key == caors::value{id});
   CHECK(read_path(members, member->path).value() == caors::value{id});
+}
+
+TEST_CASE("独立快照按声明区分引用并拒绝不完整结果", "[serialization][schema]") {
+  using namespace caors;
+  using namespace caors::serialization;
+  constexpr auto a = guid::literal("3cb9de47-4650-46e6-81dc-f1f96a57608c");
+  constexpr auto b = guid::literal("487f1419-bbe1-4fe5-982a-54984c74bac6");
+  const schema_reference first{stable_type_id{a}, stable_type_id{b}};
+  const schema_reference second{stable_type_id{b}, stable_type_id{a}};
+  CHECK_FALSE(data_schema::build(std::array<schema_node, 1>{schema_reference{{}, first.target}}));
+  CHECK_FALSE(data_schema::build(std::array<schema_node, 1>{schema_reference{first.domain, {}}}));
+  auto schema =
+      data_schema::build(std::array<schema_node, 5>{schema_sequence{1, sequence_mode::identified},
+                                                    schema_tagged{{{scoped_tag{a, 1}, 2}}},
+                                                    schema_map{3, 4}, first, second})
+          .value();
+  auto wrap = [&](caors::value content) {
+    auto map = caors::value::map(std::array{map_entry{caors::value{a}, content}}).value();
+    auto tag = caors::value::tagged(scoped_tag{a, 1}, map).value();
+    return caors::value::sequence(sequence_mode::identified, std::array{sequence_element{b, tag}})
+        .value();
+  };
+  auto input = wrap(caors::value{a});
+  auto restored = decode_schema(encode_schema(schema).value()).value();
+  auto hits = restored.scan_references(input).value();
+  REQUIRE(hits.size() == 2);
+  CHECK(hits[0].declaration == first);
+  CHECK(hits[0].location.map_key);
+  CHECK(hits[1].declaration == second);
+  CHECK_FALSE(hits[1].location.map_key);
+  REQUIRE(hits[1].location.path.size() == 3);
+  CHECK(std::get<identity_step>(hits[1].location.path[0]).identity == b);
+  CHECK(read_path(input, hits[1].location.path).value() == caors::value{a});
+  CHECK_FALSE(restored.scan_references(input, {.max_nodes = 4}));
+  CHECK_FALSE(restored.scan_references(input, {.max_depth = 3}));
+  auto bad = restored.scan_references(wrap(caors::value{false}));
+  REQUIRE_FALSE(bad);
+  CHECK(bad.error().path.size() == 3);
+  auto opaque = data_schema::build(std::array<schema_node, 1>{schema_opaque{false}}).value();
+  CHECK_FALSE(opaque.scan_references(input));
 }

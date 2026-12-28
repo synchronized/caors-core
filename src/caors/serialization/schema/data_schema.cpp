@@ -20,6 +20,8 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
   const auto valid = [&](std::size_t index) { return index < nodes.size(); };
   if (auto* scalar = std::get_if<kind>(&node))
     return *scalar >= kind::null && *scalar <= kind::binary ? error{} : errc::invalid_type;
+  if (auto* ref = std::get_if<schema_reference>(&node))
+    return ref->domain && ref->target ? error{} : errc::invalid_type;
   if (auto* record = std::get_if<schema_record>(&node)) {
     if ((!record->type && record->version) ||
         (record->type && !identities.insert(record->type).second))
@@ -95,8 +97,9 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
 
 template <typename Error> class validator {
 public:
-  validator(std::span<const schema_node> schema, value_format_limits limits)
-      : nodes_(schema), limits_(limits) {}
+  validator(std::span<const schema_node> schema, value_format_limits limits,
+            caors::vector<schema_reference_occurrence>* hits = nullptr)
+      : nodes_(schema), limits_(limits), hits_(hits) {}
   result<validation_status, Error> run(std::size_t root, const caors::value& v) {
     if (limits_.max_depth > 256) {
       fail(errc::invalid_argument, root);
@@ -124,6 +127,23 @@ private:
       issue_.path.push_back(name);
     return false;
   }
+  // 回溯时只给本子树内的命中补路径，纯校验和无引用分支不构造地址。
+  template <class Step>
+  bool descend(std::size_t index, const caors::value& v, std::size_t depth, Step step,
+               bool key = false) {
+    const auto start = hits_ ? hits_->size() : 0;
+    if (!visit(index, v, depth))
+      return false;
+    if (hits_) {
+      for (auto i = start; i < hits_->size(); ++i) {
+        auto& location = (*hits_)[i].location;
+        location.path.emplace_back(step());
+        if (key)
+          location.map_key = true;
+      }
+    }
+    return true;
+  }
   bool visit(std::size_t index, const caors::value& v, std::size_t depth) {
     if (depth > limits_.max_depth)
       return fail(errc::recursion_limit, index);
@@ -143,6 +163,8 @@ private:
       if (auto* opaque = std::get_if<schema_opaque>(shape)) {
         if (!opaque->nullable && v.kind() == kind::null)
           return fail(errc::invalid_type, index);
+        if (hits_)
+          return fail(errc::unsupported, index);
         opaque_owner_ = index;
         status_ = validation_status::contains_opaque;
         shape = nullptr;
@@ -150,6 +172,14 @@ private:
     }
     const auto any = nodes_.size();
     if (shape) {
+      if (auto* ref = std::get_if<schema_reference>(shape)) {
+        const auto* id = v.get_if<caors::guid>();
+        if (!id)
+          return fail(errc::invalid_type, index);
+        if (hits_ && *id)
+          hits_->push_back({*id, *ref, {}});
+        return true;
+      }
       if (auto* scalar = std::get_if<kind>(shape)) {
         if (v.kind() != *scalar)
           return fail(errc::invalid_type, index);
@@ -201,7 +231,7 @@ private:
           }
           next = contract->fields[pos++].child;
         }
-        if (!visit(next, f.content, depth + 1))
+        if (!descend(next, f.content, depth + 1, [&] { return caors::property_step{f.name}; }))
           return at_field(f.name);
       }
       while (contract && pos < contract->fields.size()) {
@@ -218,7 +248,12 @@ private:
         return fail(large, index);
       for (std::size_t i = 0; i < seq->size(); ++i) {
         const auto& element = (*seq)[i];
-        if (!visit(contract ? contract->element : any, element, depth + 1)) {
+        if (!descend(contract ? contract->element : any, element, depth + 1,
+                     [&]() -> caors::value_step {
+                       if (seq->mode() == caors::sequence_mode::identified)
+                         return caors::identity_step{*seq->identity_at(i)};
+                       return caors::index_step{i};
+                     })) {
           if constexpr (std::same_as<Error, schema_error>) {
             if (seq->mode() == caors::sequence_mode::identified)
               issue_.path.emplace_back(caors::identity_step{*seq->identity_at(i)});
@@ -236,7 +271,8 @@ private:
         return fail(large, index);
       for (std::size_t i = 0; i < set->elements.size(); ++i) {
         const auto& e = set->elements[i];
-        if (!visit(contract ? contract->element : any, e, depth + 1)) {
+        if (!descend(contract ? contract->element : any, e, depth + 1,
+                     [&] { return caors::key_step{e}; })) {
           if constexpr (std::same_as<Error, schema_error>)
             issue_.path.emplace_back(caors::key_step{e});
           else
@@ -250,8 +286,10 @@ private:
         return fail(large, index);
       for (std::size_t i = 0; i < map->entries.size(); ++i) {
         const auto& e = map->entries[i];
-        const bool valid_key = visit(contract ? contract->key : any, e.key, depth + 1);
-        if (!valid_key || !visit(contract ? contract->mapped : any, e.content, depth + 1)) {
+        const auto step = [&] { return caors::key_step{e.key}; };
+        const bool valid_key =
+            descend(contract ? contract->key : any, e.key, depth + 1, step, true);
+        if (!valid_key || !descend(contract ? contract->mapped : any, e.content, depth + 1, step)) {
           if constexpr (std::same_as<Error, schema_error>) {
             issue_.path.emplace_back(caors::key_step{e.key});
           } else {
@@ -270,7 +308,7 @@ private:
           return fail(errc::invalid_type, index);
         next = branch->child;
       }
-      if (!visit(next, tag->content, depth + 1)) {
+      if (!descend(next, tag->content, depth + 1, [&] { return caors::tagged_step{tag->tag}; })) {
         if constexpr (std::same_as<Error, schema_error>)
           issue_.path.emplace_back(caors::tagged_step{tag->tag});
         else if (const auto* scoped = std::get_if<caors::scoped_tag>(&tag->tag))
@@ -286,6 +324,7 @@ private:
   value_format_limits limits_;
   validation_status status_ = validation_status::complete;
   std::size_t opaque_owner_{};
+  caors::vector<schema_reference_occurrence>* hits_;
   Error issue_{};
 };
 } // namespace
@@ -310,6 +349,17 @@ result<data_schema, schema_error> data_schema::build(std::span<const schema_node
 result<validation_status, schema_error> data_schema::validate(const caors::value& v,
                                                               value_format_limits limits) const {
   return validator<schema_error>{nodes(), limits}.run(root_, v);
+}
+
+result<caors::vector<schema_reference_occurrence>, schema_error>
+data_schema::scan_references(const caors::value& v, value_format_limits limits) const {
+  caors::vector<schema_reference_occurrence> hits;
+  auto checked = validator<schema_error>{nodes(), limits, &hits}.run(root_, v);
+  if (!checked)
+    return unexpected{std::move(checked).error()};
+  for (auto& hit : hits)
+    std::ranges::reverse(hit.location.path);
+  return hits;
 }
 
 result<void, plan_error> detail::validate_codec_schema(const data_schema& schema,

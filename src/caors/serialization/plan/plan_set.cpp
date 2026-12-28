@@ -141,7 +141,8 @@ bool key_strategy(const detail::plan_node& key) {
     const auto* schema = key.codec.schema();
     return schema && detail::is_map_key_schema(schema->nodes()[schema->root()]);
   }
-  return key.enumeration || (key.is_scalar() && caors::is_map_key_kind(key.scalar_kind));
+  return key.reference || key.enumeration ||
+         (key.is_scalar() && caors::is_map_key_kind(key.scalar_kind));
 }
 
 struct strategy_candidate {
@@ -339,6 +340,10 @@ private:
       const auto target = reference->data.target_type(type);
       if (!reference->data.domain || !plans_.registry.owns(target))
         return failure(errc::invalid_type);
+      const auto domain = plans_.registry.resolve(reference->data.domain);
+      if (!domain || !domain.stable_id() || !target.stable_id())
+        return failure(errc::missing_type);
+      plans_.nodes[index].reference_declaration = {domain.stable_id(), target.stable_id()};
       // GUID 的 nil 是普通 GUID 值。目标类型只用于描述引用，不递归编译目标计划。
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].reference = reference;

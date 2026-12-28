@@ -110,7 +110,11 @@ auto status = types.type<distance>(caors::stable_type_id{distance_guid})
 ## Plan 中的身份引用
 
 显式适配 `meta::cap::identity_reference` 的宿主以 GUID 持久化。空引用编码为 nil GUID。
-引用域和声明目标保留在绑定中，采集和恢复均无须加载目标。构造引用时使用宿主的默认构造和
+构建计划前，须为适配器的 `domain_type` 和 `target_type` 注册非空稳定类型 ID。
+计划将二者保存在 `reference_occurrence::declaration` 和[导出的契约](schema.md#独立扫描身份引用)中。
+`domain` 和 `target_type` 仅在当前运行时内使用。
+自定义 Codec 需显式委托包含引用的字段，导出时按子计划补全声明。未委托字段不能自行声明引用。
+采集和恢复均无须加载目标。构造引用时使用宿主的默认构造和
 GUID 写入操作；仅支持读取的绑定可以构建采集计划。
 
 ## Plan 中的 Variant

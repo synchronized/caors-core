@@ -347,7 +347,8 @@ struct reference_scan {
         location.emplace_back(digits, end);
       }
     }
-    hits.push_back({id, node.reference->data.domain, node.reference_target, std::move(location)});
+    hits.push_back({id, node.reference->data.domain, node.reference_target, std::move(location),
+                    node.reference_declaration});
   }
 };
 

@@ -19,6 +19,18 @@ int main() {
   using namespace caors;
   namespace ser = serialization;
   constexpr auto id = guid::literal("59146620-7757-4a24-b138-ebe821fdaa73");
+  // 只链接格式与契约组件，从独立快照恢复引用语义。
+  const ser::schema_reference ref{
+      stable_type_id::literal("44f4188c-23aa-4411-861d-b5edfd08893e"),
+      stable_type_id::literal("89616db3-7f3d-41cb-90ba-720bb120a44b")};
+  const auto schema = ser::data_schema::build(std::array<ser::schema_node, 1>{ref}).value();
+  const auto text = ser::json::encode(ser::encode_schema(schema).value()).value();
+  const auto contract = ser::decode_schema(ser::json::decode(text).value()).value();
+  const auto hits = contract.scan_references(caors::value{id});
+  if (!hits || hits->size() != 1 || hits->front().id != id || hits->front().declaration != ref ||
+      !hits->front().location.path.empty())
+    return 1;
+
   const std::array<ser::schema_node, 2> v1{ser::schema_record{id, 1, {{"points", 1, true}}},
                                            caors::value_kind::int64};
   const std::array<ser::schema_node, 2> v2{ser::schema_record{id, 2, {{"score", 1, true}}},

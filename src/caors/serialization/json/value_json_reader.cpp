@@ -806,7 +806,10 @@ private:
       return fail(i, too_large());
     if (std::holds_alternative<schema_optional>(*shape_node))
       return true;
-    if (auto* k = std::get_if<caors::value_kind>(shape_node)) {
+    constexpr auto guid_kind = caors::value_kind::guid;
+    if (auto* k = std::holds_alternative<schema_reference>(*shape_node)
+                      ? &guid_kind
+                      : std::get_if<caors::value_kind>(shape_node)) {
       if (object_key && *k == caors::value_kind::guid &&
           limits_.max_string_bytes < caors::guid::text_size)
         return fail(i, too_large());
