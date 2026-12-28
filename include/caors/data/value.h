@@ -10,6 +10,8 @@
 
 #include <concepts>
 #include <cstdint>
+#include <optional>
+#include <ranges>
 #include <variant>
 
 namespace caors {
@@ -171,6 +173,38 @@ struct value_record {
 struct value_sequence {
   sequence_mode mode;
   caors::vector<sequence_element> elements;
+  /** @brief 返回元素个数。 */
+  [[nodiscard]] std::size_t size() const noexcept { return elements.size(); }
+  /** @brief 判断序列是否为空，空序列仍保留原有模式。 */
+  [[nodiscard]] bool empty() const noexcept { return elements.empty(); }
+  /** @brief 借用下标处的值，要求 i 小于 size()。 */
+  [[nodiscard]] const value& operator[](std::size_t i) const noexcept {
+    return elements[i].content;
+  }
+  /** @brief 越界返回空指针，合法的 null 值仍返回非空指针。 */
+  [[nodiscard]] const value* at(std::size_t i) const noexcept {
+    return i < size() ? &(*this)[i] : nullptr;
+  }
+  /** @brief 越界返回空，位置序列的合法元素返回 nil。 */
+  [[nodiscard]] std::optional<guid> identity_at(std::size_t i) const noexcept {
+    if (i >= size())
+      return {};
+    return elements[i].identity;
+  }
+  /** @brief 线性查找身份。位置序列、nil 和未命中均返回空。 */
+  [[nodiscard]] std::optional<std::size_t> index_of(guid identity) const noexcept {
+    if (mode != sequence_mode::identified || !identity)
+      return {};
+    for (std::size_t i = 0; i < size(); ++i)
+      if (elements[i].identity == identity)
+        return i;
+    return {};
+  }
+  /** @brief 按引用遍历值，不保证连续。范围和元素引用均借用序列，须保留其载荷。 */
+  [[nodiscard]] auto values() const & {
+    return std::views::transform(elements, &sequence_element::content);
+  }
+  auto values() const && = delete;
   bool operator==(const value_sequence&) const = default;
 };
 /** @brief 映射只读视图，键按种类与内容排序。 */

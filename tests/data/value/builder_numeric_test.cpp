@@ -10,6 +10,48 @@
 namespace {
 using namespace caors;
 
+TEST_CASE("序列只读查询区分空值、越界和身份模式", "[data][sequence]") {
+  using range = decltype(std::declval<const value_sequence&>().values());
+  static_assert(std::ranges::random_access_range<range>);
+  static_assert(std::same_as<std::ranges::range_reference_t<range>, const value&>);
+  const auto id = guid::literal("11111111-1111-4111-8111-111111111111");
+  const auto other = guid::literal("22222222-2222-4222-8222-222222222222");
+  for (auto mode : {sequence_mode::positional, sequence_mode::identified}) {
+    const auto empty = value::sequence(mode, {}).value();
+    REQUIRE(empty.as_sequence()->empty());
+    CHECK(empty.as_sequence()->mode == mode);
+    CHECK_FALSE(empty.as_sequence()->at(0));
+    CHECK_FALSE(empty.as_sequence()->identity_at(0));
+    CHECK_FALSE(empty.as_sequence()->index_of(id));
+    const bool ids = mode == sequence_mode::identified;
+    const sequence_element entries[] = {{ids ? other : guid{}, value{}},
+                                        {ids ? id : guid{}, value{7}}};
+    auto owner = value::sequence(mode, entries).value();
+    const auto* seq = owner.as_sequence();
+    const auto values = seq->values();
+    const auto copy = owner;
+    owner = value{};
+    REQUIRE(copy.as_sequence() == seq);
+    REQUIRE(seq->size() == 2);
+    REQUIRE(seq->at(0));
+    CHECK(seq->at(0)->kind() == value_kind::null);
+    CHECK_FALSE(seq->at(2));
+    CHECK_FALSE(seq->identity_at(2));
+    CHECK_FALSE(seq->index_of({}));
+    CHECK(seq->identity_at(1) == entries[1].identity);
+    CHECK(seq->index_of(id) == (ids ? std::optional<std::size_t>{1} : std::nullopt));
+    std::size_t i = 0;
+    for (const auto& item : values) {
+      REQUIRE(i < seq->size());
+      CHECK(&item == seq->at(i));
+      CHECK(&item == &(*seq)[i]);
+      CHECK(item == entries[i].content);
+      ++i;
+    }
+    CHECK(i == seq->size());
+  }
+}
+
 TEST_CASE("文本值与记录字段在进入 Data 时校验 UTF-8", "[data]") {
   static_assert(!std::is_constructible_v<value, std::string_view>);
   const auto invalid = caors::error{caors::errc::invalid_argument};
