@@ -20,7 +20,7 @@ struct node {
   caors::vector<node> children;
   caors::vector<caors::string> before;
   caors::string side;
-  // 仅根节点使用，文末独立注释不属于最后一个字段。
+  // 集合末尾的独立注释属于集合本身。
   caors::vector<caors::string> trailing;
 };
 inline value_format_limits syntax_limits(value_format_limits limits_, std::size_t bytes) {
@@ -321,14 +321,20 @@ class parser {
           return false;
       } else if (!inline_value(child, depth + 1, false) || !finish(child))
         return false;
+      // 空集合写成 [] 或 {} 后，下一行更深的尾注仍属于该集合。
+      if (child.children.empty() &&
+          (child.form == style::sequence || child.form == style::mapping)) {
+        node tail;
+        size sub = 0;
+        if (prefix(tail, indent + 1, sub))
+          return fail();
+        child.trailing = std::move(tail.before);
+      }
       v.children.push_back(std::move(child));
       child = node{};
       size pad = 0;
       if (!prefix(child, indent, pad)) {
-        if (depth == 1)
-          v.trailing = std::move(child.before);
-        else if (!child.before.empty())
-          return fail();
+        v.trailing = std::move(child.before);
         return true;
       }
       if (pad != indent)
@@ -422,6 +428,9 @@ class writer {
         return false;
       if (!add(child.children.empty() ? " " : "\n") || !emit(child, indent + 2))
         return false;
+      for (const auto& comment : child.trailing)
+        if (!add(pad) || !add("  ") || !add(comment) || !add("\n"))
+          return false;
     }
     return true;
   }
@@ -429,8 +438,11 @@ class writer {
 public:
   explicit writer(std::size_t bytes) : remaining(bytes) {}
   result<caors::string> write(const node& v) && {
-    if (!comments(v, "") || (!v.before.empty() && !v.children.empty() && !add("\n")) ||
-        (!v.children.empty() && !v.side.empty() && (!add(v.side) || !add("\n"))) || !emit(v, 0))
+    // 根集合展开后将行尾注释并入头注，空行避免它被重读为首项注释。
+    if (!comments(v, "") ||
+        (!v.children.empty() && !v.side.empty() && (!add(v.side) || !add("\n"))) ||
+        (!v.children.empty() && (!v.before.empty() || !v.side.empty()) && !add("\n")) ||
+        !emit(v, 0))
       return unexpected{error{errc::invalid_argument}};
     for (const auto& c : v.trailing)
       if (!add(c) || !add("\n"))

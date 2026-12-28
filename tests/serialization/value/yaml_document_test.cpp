@@ -10,6 +10,39 @@ using namespace caors;
 namespace ser = caors::serialization;
 namespace yaml = ser::yaml;
 
+TEST_CASE("空根集合展开后行尾注释仍属于文档", "[serialization][yaml]") {
+  ser::schema_node nodes[] = {ser::schema_sequence{1, sequence_mode::positional, {}},
+                              value_kind::int64};
+  auto schema = ser::data_schema::build(nodes).value();
+  auto doc = yaml::decode_document(schema, "# header\n[] # root\n").value();
+  auto added = doc.apply(value_patch{{{}, sequence_insert{0, {{}, value{7}}}}}).value();
+  auto text = yaml::encode(schema, added).value();
+  CHECK(text == "# header\n# root\n\n- 7\n");
+  auto saved = yaml::decode_document(schema, text).value();
+  REQUIRE(saved.annotations().size() == 1);
+  CHECK(saved.annotations()[0].path.empty());
+  auto removed = saved.apply(value_patch{{{}, sequence_remove{index_step{0}}}}).value();
+  CHECK(yaml::encode(schema, removed).value() == "# header\n# root\n[]\n");
+}
+
+TEST_CASE("嵌套集合尾注与下一个字段分离，清空后仍保留", "[serialization][yaml]") {
+  ser::schema_node nodes[] = {ser::schema_record{{}, 0, {{"items", 1, true}, {"n", 2, true}}},
+                              ser::schema_sequence{2, sequence_mode::positional, {}},
+                              value_kind::int64};
+  auto schema = ser::data_schema::build(nodes).value();
+  auto input = "items:\n  - 1\n  # tail\n# next\nn: 2\n";
+  auto doc = yaml::decode_document(schema, input).value();
+  CHECK(yaml::decode(schema, input).value() == doc.root());
+  auto text = yaml::encode(schema, doc).value();
+  CHECK(text.find("  # tail\n# next\n") != string::npos);
+  auto empty =
+      doc.apply(value_patch{{{property_step{"items"}}, sequence_remove{index_step{0}}}}).value();
+  auto saved = yaml::encode(schema, empty).value();
+  CHECK(saved.find("[]\n  # tail\n# next\n") != string::npos);
+  auto reread = yaml::decode_document(schema, saved).value();
+  CHECK(yaml::encode(schema, reread).value() == saved);
+}
+
 TEST_CASE("YAML document tracks duplicate elements by operation", "[serialization][yaml]") {
   ser::schema_node nodes[] = {ser::schema_record{{}, 0, {{"items", 1, true}, {"hp", 3}}},
                               ser::schema_sequence{2, sequence_mode::positional, {}},
