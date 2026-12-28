@@ -134,63 +134,63 @@ private:
 
   void positional(const value_path& path, const value_sequence& before,
                   const value_sequence& after) {
-    const auto common = std::min(before.elements.size(), after.elements.size());
-    if (!spend(std::max(before.elements.size(), after.elements.size())))
+    const auto common = std::min(before.size(), after.size());
+    if (!spend(std::max(before.size(), after.size())))
       return;
     for (std::size_t i = 0; i < common && !exhausted_; ++i)
-      child(path, index_step{i}, before.elements[i].content, after.elements[i].content);
+      child(path, index_step{i}, before[i], after[i]);
     if (exhausted_)
       return;
-    for (auto i = before.elements.size(); i > common && !exhausted_; --i)
+    for (auto i = before.size(); i > common && !exhausted_; --i)
       emit(path, sequence_remove{index_step{i - 1}});
-    for (auto i = common; i < after.elements.size() && !exhausted_; ++i)
-      emit(path, sequence_insert{i, after.elements[i]});
+    for (auto i = common; i < after.size() && !exhausted_; ++i)
+      emit(path, sequence_insert{i, {{}, after[i]}});
   }
 
   void identified(const value_path& path, const value_sequence& before,
                   const value_sequence& after) {
     // 先计入三个顺序扫描，再申请与输入宽度成比例的临时空间。
-    if (!spend(after.elements.size()) || !spend(before.elements.size()) ||
-        !spend(after.elements.size()))
+    if (!spend(after.size()) || !spend(before.size()) || !spend(after.size()))
       return;
     caors::set<caors::guid> wanted;
-    for (const auto& item : after.elements)
-      wanted.insert(item.identity);
-    caors::vector<const sequence_element*> order;
-    order.reserve(after.elements.size());
-    for (const auto& item : before.elements) {
+    for (std::size_t i = 0; i < after.size(); ++i)
+      wanted.insert(*after.identity_at(i));
+    caors::vector<std::size_t> order;
+    order.reserve(after.size());
+    for (std::size_t i = 0; i < before.size(); ++i) {
       if (exhausted_)
         return;
-      if (wanted.contains(item.identity))
-        order.push_back(&item);
+      auto id = *before.identity_at(i);
+      if (wanted.contains(id))
+        order.push_back(i);
       else
-        emit(path, sequence_remove{identity_step{item.identity}});
+        emit(path, sequence_remove{identity_step{id}});
     }
-    for (std::size_t i = 0; i < after.elements.size() && !exhausted_; ++i) {
-      const auto& item = after.elements[i];
-      auto pos = order.begin() + i;
+    // 只跟踪原序列中保留的下标。新插入项已就位，不参与后续搜索。
+    std::size_t matched = 0;
+    for (std::size_t i = 0; i < after.size() && !exhausted_; ++i) {
+      auto id = *after.identity_at(i);
+      auto pos = order.begin() + matched;
       auto found = pos;
       for (; found != order.end(); ++found) {
         if (!spend())
           return;
-        if ((*found)->identity == item.identity)
+        if (*before.identity_at(*found) == id)
           break;
       }
       if (found == order.end()) {
         if (!spend(static_cast<std::size_t>(order.end() - pos)))
           return;
-        emit(path, sequence_insert{i, item});
-        if (exhausted_)
-          return;
-        order.insert(pos, &item);
+        emit(path, sequence_insert{i, {id, after[i]}});
       } else {
-        child(path, identity_step{item.identity}, (*found)->content, item.content);
+        ++matched;
+        child(path, identity_step{id}, before[*found], after[i]);
         if (exhausted_)
           return;
         if (pos != found) {
           if (!spend(static_cast<std::size_t>(found - pos) + 1))
             return;
-          emit(path, sequence_move{identity_step{item.identity}, i});
+          emit(path, sequence_move{identity_step{id}, i});
           if (exhausted_)
             return;
           std::rotate(pos, found, found + 1);

@@ -128,10 +128,10 @@ TEST_CASE("序列构建器检查身份且发布后保留空模式", "[core]") {
   REQUIRE(seq.set(0, value{9}));
   CHECK_FALSE(seq.erase(1));
   auto published = std::move(seq).build().value();
-  CHECK(published.as_sequence()->elements.front().content == value{9});
-  CHECK(published.as_sequence()->elements.front().identity == id);
+  CHECK(published.as_sequence()->values().front() == value{9});
+  CHECK(published.as_sequence()->identity_at(0) == id);
   auto empty = std::move(seq).build().value();
-  CHECK(empty.as_sequence()->elements.empty());
+  CHECK(empty.as_sequence()->empty());
   CHECK(empty.as_sequence()->mode == sequence_mode::identified);
 }
 

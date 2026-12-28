@@ -19,13 +19,13 @@ error write_logical_value(writer& out, const caors::value& v) {
     return out.end_record();
   }
   if (auto* s = v.as_sequence()) {
-    if (auto e = out.begin_sequence(s->mode, s->elements.size()); e.failed())
+    if (auto e = out.begin_sequence(s->mode, s->size()); e.failed())
       return e;
-    for (const auto& item : s->elements) {
-      if (item.identity)
-        if (auto e = out.element_identity(item.identity); e.failed())
+    for (std::size_t i = 0; i < s->size(); ++i) {
+      if (s->mode == caors::sequence_mode::identified)
+        if (auto e = out.element_identity(*s->identity_at(i)); e.failed())
           return e;
-      if (auto e = write_logical_value(out, item.content); e.failed())
+      if (auto e = write_logical_value(out, (*s)[i]); e.failed())
         return e;
     }
     return out.end_sequence();

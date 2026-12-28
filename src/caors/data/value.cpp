@@ -170,9 +170,9 @@ std::size_t value::hash() const noexcept {
     break;
   case value_kind::sequence:
     mix(seed, static_cast<std::size_t>(as_sequence()->mode));
-    for (const auto& item : as_sequence()->elements) {
-      mix(seed, caors::guid_hash{}(item.identity));
-      mix(seed, item.content.hash());
+    for (std::size_t i = 0; i < as_sequence()->size(); ++i) {
+      mix(seed, caors::guid_hash{}(*as_sequence()->identity_at(i)));
+      mix(seed, (*as_sequence())[i].hash());
     }
     break;
   case value_kind::set:

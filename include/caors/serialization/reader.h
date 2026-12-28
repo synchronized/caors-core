@@ -101,7 +101,7 @@ inline std::optional<std::size_t> reader_node::size() const noexcept {
   if (auto* r = value_->as_record())
     return r->fields.size();
   if (auto* s = value_->as_sequence())
-    return s->elements.size();
+    return s->size();
   if (auto* set = value_->as_set())
     return set->elements.size();
   if (auto* m = value_->as_map())
@@ -142,8 +142,8 @@ inline std::optional<caors::guid> reader_node::identity_at(std::size_t i) const 
                ? std::optional{caors::guid{}}
                : std::nullopt;
   }
-  if (auto* s = value_->as_sequence(); s && i < s->elements.size())
-    return s->elements[i].identity;
+  if (auto* s = value_->as_sequence())
+    return s->identity_at(i);
   return {};
 }
 inline std::optional<reader_node> reader_node::at(std::size_t i) const noexcept {
@@ -152,8 +152,8 @@ inline std::optional<reader_node> reader_node::at(std::size_t i) const noexcept 
   }
   if (auto* r = value_->as_record(); r && i < r->fields.size())
     return reader_node{r->fields[i].content};
-  if (auto* s = value_->as_sequence(); s && i < s->elements.size())
-    return reader_node{s->elements[i].content};
+  if (auto* s = value_->as_sequence(); s && i < s->size())
+    return reader_node{(*s)[i]};
   if (auto* set = value_->as_set(); set && i < set->elements.size())
     return reader_node{set->elements[i]};
   if (auto* m = value_->as_map(); m && i < m->entries.size())

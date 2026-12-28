@@ -145,19 +145,19 @@ private:
   }
 
   bool sequence(const caors::value_sequence& v, std::size_t depth) {
-    if (v.elements.size() > limits_.max_container_items)
+    if (v.size() > limits_.max_container_items)
       return fail(std::make_error_code(std::errc::value_too_large));
     const bool identified = v.mode == caors::sequence_mode::identified;
     if (!append(identified ? R"(,"$mode":"identified","$value":[)"
                            : R"(,"$mode":"positional","$value":[)"))
       return false;
-    for (const auto& element : v.elements) {
-      if (&element != &v.elements.front() && !append(","))
+    for (std::size_t i = 0; i < v.size(); ++i) {
+      if (i != 0 && !append(","))
         return false;
       if (identified &&
-          !(append(R"({"$id":)") && uuid(element.identity) && append(R"(,"$value":)")))
+          !(append(R"({"$id":)") && uuid(*v.identity_at(i)) && append(R"(,"$value":)")))
         return false;
-      if (!node(element.content, depth + 1) || (identified && !append("}")))
+      if (!node(v[i], depth + 1) || (identified && !append("}")))
         return false;
     }
     return append("]");
@@ -228,12 +228,14 @@ private:
       const auto child = std::get<schema_sequence>(schema).element;
       if (!append("["))
         return false;
-      for (const auto& e : seq->elements) {
-        if (&e != &seq->elements.front() && !append(","))
+      for (std::size_t i = 0; i < seq->size(); ++i) {
+        if (i != 0 && !append(","))
           return false;
-        if (e.identity && (!append(R"({"$id":)") || !uuid(e.identity) || !append(R"(,"$value":)")))
+        if (seq->mode == caors::sequence_mode::identified &&
+            (!append(R"({"$id":)") || !uuid(*seq->identity_at(i)) || !append(R"(,"$value":)")))
           return false;
-        if (!guided(child, e.content, depth + 1) || (e.identity && !append("}")))
+        if (!guided(child, (*seq)[i], depth + 1) ||
+            (seq->mode == caors::sequence_mode::identified && !append("}")))
           return false;
       }
       return append("]");

@@ -139,12 +139,12 @@ TEST_CASE("serialization - recursively serializes nested vector values", "[seria
   const caors::record_field* groups = value->find_field("groups");
   REQUIRE(groups != nullptr);
   REQUIRE(groups->content.as_sequence());
-  REQUIRE(groups->content.as_sequence()->elements.size() == 2);
+  REQUIRE(groups->content.as_sequence()->size() == 2);
   CHECK(*groups->content.as_sequence()
-             ->elements[0]
-             .content.as_sequence()
-             ->elements[1]
-             .content.get_if<std::int64_t>() == 2);
+             ->values()[0]
+             .as_sequence()
+             ->values()[1]
+             .get_if<std::int64_t>() == 2);
 
   nested_vector_values_actor decoded{};
   const auto result =
@@ -315,8 +315,8 @@ TEST_CASE("serialization - serializes vector fields as arrays", "[serialization]
   const caors::record_field* scores = value->find_field("scores");
   REQUIRE(scores != nullptr);
   REQUIRE(scores->content.as_sequence());
-  REQUIRE(scores->content.as_sequence()->elements.size() == 3);
-  CHECK(*scores->content.as_sequence()->elements[2].content.get_if<std::int64_t>() == 3);
+  REQUIRE(scores->content.as_sequence()->size() == 3);
+  CHECK(*scores->content.as_sequence()->values()[2].get_if<std::int64_t>() == 3);
 }
 
 namespace {
@@ -341,10 +341,10 @@ TEST_CASE("位向量在 JSON 和不可变值中保持布尔数组", "[serializat
   auto* flags = value->find_field("flags");
   REQUIRE(flags);
   REQUIRE(flags->content.as_sequence());
-  REQUIRE(flags->content.as_sequence()->elements.size() == 3);
-  CHECK(*flags->content.as_sequence()->elements[0].content.get_if<bool>());
-  CHECK_FALSE(*flags->content.as_sequence()->elements[1].content.get_if<bool>());
-  CHECK(*flags->content.as_sequence()->elements[2].content.get_if<bool>());
+  REQUIRE(flags->content.as_sequence()->size() == 3);
+  CHECK(*flags->content.as_sequence()->values()[0].get_if<bool>());
+  CHECK_FALSE(*flags->content.as_sequence()->values()[1].get_if<bool>());
+  CHECK(*flags->content.as_sequence()->values()[2].get_if<bool>());
 }
 
 TEST_CASE("YAML Plan 读取失败保留宿主", "[serialization][yaml]") {

@@ -201,10 +201,10 @@ struct value_sequence {
     return {};
   }
   /** @brief 按引用遍历值，不保证连续。范围和元素引用均借用序列，须保留其载荷。 */
-  [[nodiscard]] auto values() const & {
+  [[nodiscard]] auto values() const& {
     return std::views::transform(elements, &sequence_element::content);
   }
-  auto values() const && = delete;
+  auto values() const&& = delete;
   bool operator==(const value_sequence&) const = default;
 };
 /** @brief 映射只读视图，键按种类与内容排序。 */

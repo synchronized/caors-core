@@ -83,10 +83,10 @@ TEST_CASE("JSON 解析后的记录独立于暂存资源", "[serialization]") {
   const auto* items = stored.find_field("items");
   REQUIRE(items);
   REQUIRE(items->content.as_sequence());
-  const auto& elements = items->content.as_sequence()->elements;
+  const auto elements = items->content.as_sequence()->values();
   REQUIRE(elements.size() == 1);
-  REQUIRE(elements.front().content.as_string());
-  CHECK(*elements.front().content.as_string() == "Alice");
+  REQUIRE(elements.front().as_string());
+  CHECK(*elements.front().as_string() == "Alice");
 }
 
 TEST_CASE("serialization - json text reader applies duplicate key policy", "[serialization]") {

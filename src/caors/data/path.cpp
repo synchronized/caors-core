@@ -90,9 +90,9 @@ result<detail::path_edge, path_errc> detail::locate_edge(const value& parent, co
     auto* seq = parent.as_sequence();
     if (!seq || seq->mode != sequence_mode::positional)
       return unexpected{path_errc::wrong_kind};
-    if (index->index >= seq->elements.size())
+    if (index->index >= seq->size())
       return unexpected{path_errc::missing};
-    return path_edge{&seq->elements[index->index].content, index->index};
+    return path_edge{seq->at(index->index), index->index};
   }
   if (auto* id = std::get_if<identity_step>(&step)) {
     auto* seq = parent.as_sequence();
@@ -100,10 +100,10 @@ result<detail::path_edge, path_errc> detail::locate_edge(const value& parent, co
       return unexpected{path_errc::wrong_kind};
     if (!id->identity)
       return unexpected{path_errc::invalid_key};
-    auto it = std::ranges::find(seq->elements, id->identity, &sequence_element::identity);
-    if (it == seq->elements.end())
+    auto index = seq->index_of(id->identity);
+    if (!index)
       return unexpected{path_errc::missing};
-    return path_edge{&it->content, static_cast<std::size_t>(it - seq->elements.begin())};
+    return path_edge{seq->at(*index), *index};
   }
   if (auto* key = std::get_if<key_step>(&step)) {
     if (auto* set = parent.as_set()) {
@@ -174,9 +174,9 @@ result<value_path, value_path_error> decode_value_path(const value& document) {
   if (!steps || steps->mode != sequence_mode::positional)
     return unexpected{value_path_error{0, path_errc::wrong_kind}};
   value_path path;
-  path.reserve(steps->elements.size());
-  for (const auto& element : steps->elements) {
-    auto step = decode_step(element.content);
+  path.reserve(steps->size());
+  for (const auto& element : steps->values()) {
+    auto step = decode_step(element);
     if (!step)
       return unexpected{value_path_error{path.size(), step.error()}};
     path.push_back(std::move(*step));

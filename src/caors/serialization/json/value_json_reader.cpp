@@ -461,7 +461,7 @@ private:
         return fail(v);
       const auto order = mode == "identified" ? caors::sequence_mode::identified
                                               : caors::sequence_mode::positional;
-      stack.push_back({caors::value_sequence{order, {}}, &out, v, v + 1, tokens_[v].next, {}});
+      stack.push_back({detail::sequence_draft{order, {}}, &out, v, v + 1, tokens_[v].next, {}});
       return true;
     }
     if (kind == "map" || (kind == "set" && allow_set_)) {
@@ -523,7 +523,7 @@ private:
       child = k + 1;
       parent.next = tokens_[child].next;
       output = &field.content;
-    } else if (auto* seq = std::get_if<caors::value_sequence>(&parent.data)) {
+    } else if (auto* seq = std::get_if<detail::sequence_draft>(&parent.data)) {
       if (seq->elements.size() >= limits_.max_container_items)
         return fail(k, too_large());
       auto& element = seq->elements.emplace_back();
