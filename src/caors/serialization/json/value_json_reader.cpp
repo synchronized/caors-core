@@ -461,7 +461,7 @@ private:
         return fail(v);
       const auto order = mode == "identified" ? caors::sequence_mode::identified
                                               : caors::sequence_mode::positional;
-      stack.push_back({detail::sequence_draft{order, {}}, &out, v, v + 1, tokens_[v].next, {}});
+      stack.push_back({detail::sequence_draft{order}, &out, v, v + 1, tokens_[v].next, {}});
       return true;
     }
     if (kind == "map" || (kind == "set" && allow_set_)) {
@@ -524,19 +524,19 @@ private:
       parent.next = tokens_[child].next;
       output = &field.content;
     } else if (auto* seq = std::get_if<detail::sequence_draft>(&parent.data)) {
-      if (seq->elements.size() >= limits_.max_container_items)
+      if (seq->size() >= limits_.max_container_items)
         return fail(k, too_large());
-      auto& element = seq->elements.emplace_back();
+      caors::guid id{};
       child = k;
-      if (seq->mode == caors::sequence_mode::identified) {
+      if (seq->mode() == caors::sequence_mode::identified) {
         envelope entry;
         if (!members(k, entry) || !shape(k, entry, {"$id", "$value"}) ||
-            !uuid(entry.at("$id"), element.identity))
+            !uuid(entry.at("$id"), id))
           return false;
         child = entry.at("$value");
       }
       parent.next = tokens_[k].next;
-      output = &element.content;
+      output = &seq->append(id);
     } else if (auto* set = std::get_if<caors::value_set>(&parent.data)) {
       if (set->elements.size() >= limits_.max_container_items)
         return fail(k, too_large());
@@ -733,27 +733,27 @@ private:
                        caors::value& out) {
     if (raw(i) != "[")
       return fail(i);
-    caors::vector<caors::sequence_element> elements;
+    detail::sequence_draft elements{schema.mode};
     for (auto k = i + 1; k < tokens_[i].next; k = tokens_[k].next) {
       if (elements.size() >= limits_.max_container_items)
         return fail(k, too_large());
-      auto& e = elements.emplace_back();
+      caors::guid id{};
       auto v = k;
       if (schema.mode == caors::sequence_mode::identified) {
         envelope env;
         if (!members(k, env) || !shape(k, env, {"$id", "$value"}) ||
-            !uuid(env.at("$id"), e.identity))
-          return path_.index(elements.size() - 1);
+            !uuid(env.at("$id"), id))
+          return path_.index(elements.size());
         v = env.at("$value");
         if (keys_)
-          keys_->emplace(offset(k), identity_step{e.identity});
+          keys_->emplace(offset(k), identity_step{id});
       }
-      if (!guided(v, schema.element, depth + 1, e.content))
+      if (!guided(v, schema.element, depth + 1, elements.append(id)))
         return path_.index(elements.size() - 1);
     }
     if (schema.extent && elements.size() != *schema.extent)
       return fail(i, errc::invalid_type);
-    return publish(i, caors::value::sequence(schema.mode, elements), out);
+    return publish(i, elements.publish(), out);
   }
 
   bool guided_map(std::size_t i, const schema_map& schema, std::size_t depth, caors::value& out) {

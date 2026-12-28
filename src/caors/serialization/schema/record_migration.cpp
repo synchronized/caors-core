@@ -2,9 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/record_migration.h"
-#include "../../data/sequence_edit.h"
 #include "caors/containers/map.h"
 #include "caors/containers/set.h"
+#include "caors/data/detail/sequence_draft.h"
 
 #include <algorithm>
 
@@ -296,9 +296,9 @@ changed_result published(result<value> result, caors::guid owner = {}) {
 changed_result rewrite(const migration_step& s, std::size_t i, const value& v);
 
 // 只读遍历时不复制集合。首次改动才创建可写副本。
-template <typename Read, typename Step, typename Copy, typename Publish>
+template <typename Read, typename Step, typename Copy, typename Write, typename Publish>
 changed_result rewrite_entries(const migration_step& s, std::size_t child, std::size_t count,
-                               Read read, Step step, Copy copy, Publish publish) {
+                               Read read, Step step, Copy copy, Write write, Publish publish) {
   std::optional<decltype(copy())> output;
   for (std::size_t i = 0; i < count; ++i) {
     auto edit = rewrite(s, child, read(i));
@@ -308,7 +308,7 @@ changed_result rewrite_entries(const migration_step& s, std::size_t child, std::
       continue;
     if (!output)
       output.emplace(copy());
-    (*output)[i].content = std::move(**edit);
+    write(*output, i) = std::move(**edit);
   }
   return output ? published(publish(*output)) : changed_result{change{}};
 }
@@ -354,13 +354,15 @@ changed_result rewrite(const migration_step& s, std::size_t i, const value& v) {
             return caors::identity_step{id};
           return caors::index_step{index};
         },
-        [&] { return caors::detail::copy_sequence_entries(items); },
-        [&](const auto& entries) { return value::sequence(seq->mode, entries); });
+        [&] { return caors::detail::sequence_draft{items}; },
+        [](auto& entries, std::size_t i) -> value& { return entries[i]; },
+        [](const auto& entries) { return entries.publish(); });
   } else if (auto* m = std::get_if<schema_map>(&n)) {
     const auto& items = v.as_map()->entries;
     return rewrite_entries(
         s, m->mapped, items.size(), [&](std::size_t i) -> const value& { return items[i].content; },
         [&](std::size_t i) { return caors::key_step{items[i].key}; }, [&] { return items; },
+        [](auto& entries, std::size_t i) -> value& { return entries[i].content; },
         [](const auto& entries) { return value::map(entries); });
   } else if (auto* t = std::get_if<schema_tagged>(&n)) {
     const auto& tag = *v.as_tagged();

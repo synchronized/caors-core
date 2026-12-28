@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/patch.h"
-#include "sequence_edit.h"
+#include "caors/data/detail/sequence_draft.h"
 
 #include <algorithm>
 
@@ -112,11 +112,11 @@ edited edit(const value& current, const sequence_insert& op, patch_action* undo)
     return unexpected{path_errc::invalid_key};
   if (seq->index_of(op.element.identity))
     return unexpected{path_errc::duplicate};
-  auto elements = detail::copy_sequence_entries(*seq);
-  elements.insert(elements.begin() + op.index, op.element);
+  detail::sequence_draft elements{*seq, 1};
+  elements.insert(op.index, op.element);
   if (undo)
     *undo = sequence_remove{selector(op.index, op.element.identity)};
-  return *value::sequence(seq->mode(), elements);
+  return *elements.publish();
 }
 
 edited edit(const value& current, const sequence_remove& op, patch_action* undo) {
@@ -126,11 +126,11 @@ edited edit(const value& current, const sequence_remove& op, patch_action* undo)
   auto source = resolve(*seq, op.source);
   if (!source)
     return unexpected{source.error()};
-  auto elements = detail::copy_sequence_entries(*seq);
+  detail::sequence_draft elements{*seq};
   if (undo)
-    *undo = sequence_insert{*source, elements[*source]};
-  elements.erase(elements.begin() + *source);
-  return *value::sequence(seq->mode(), elements);
+    *undo = sequence_insert{*source, {*seq->identity_at(*source), (*seq)[*source]}};
+  elements.erase(*source);
+  return *elements.publish();
 }
 
 edited edit(const value& current, const sequence_move& op, patch_action* undo) {
@@ -146,11 +146,11 @@ edited edit(const value& current, const sequence_move& op, patch_action* undo) {
     *undo = sequence_move{selector(op.destination, *seq->identity_at(*source)), *source};
   if (*source == op.destination)
     return current;
-  auto elements = detail::copy_sequence_entries(*seq);
+  detail::sequence_draft elements{*seq};
   auto item = std::move(elements[*source]);
-  elements.erase(elements.begin() + *source);
-  elements.insert(elements.begin() + op.destination, std::move(item));
-  return *value::sequence(seq->mode(), elements);
+  elements.erase(*source);
+  elements.insert(op.destination, {*seq->identity_at(*source), std::move(item)});
+  return *elements.publish();
 }
 
 template <typename Op>

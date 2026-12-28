@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/path.h"
-#include "sequence_edit.h"
+#include "caors/data/detail/sequence_draft.h"
 
 #include "map_key_order.h"
 #include "path_edge.h"
@@ -145,9 +145,9 @@ value rebuild(const value& parent, std::size_t index, value child) {
     return *value::record(record->type, fields);
   }
   if (auto* seq = parent.as_sequence()) {
-    auto elements = detail::copy_sequence_entries(*seq);
-    elements[index].content = std::move(child);
-    return *value::sequence(seq->mode(), elements);
+    detail::sequence_draft elements{*seq};
+    elements[index] = std::move(child);
+    return *elements.publish();
   }
   if (auto* map = parent.as_map()) {
     auto entries = map->entries;

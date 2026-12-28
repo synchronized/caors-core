@@ -10,6 +10,7 @@
 #include "../detail/map_key.h"
 #include "../io/write_value.h"
 #include "caors/data/builder.h"
+#include "caors/data/detail/sequence_draft.h"
 #include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/sequence/visit.h"
 #include "caors/meta/cap/set/contract.h"
@@ -742,7 +743,9 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= count;
     const auto* identity = node.sequence_identity;
-    caors::vector<caors::sequence_element> result(budget.scratch_resource);
+    caors::detail::sequence_draft result{identity ? caors::sequence_mode::identified
+                                                  : caors::sequence_mode::positional,
+                                         budget.scratch_resource};
     result.reserve(count);
     auto status = visit_elements(
         plans, node, source, count,
@@ -751,14 +754,12 @@ result<caors::value, plan_error> capture_logical_shape(const detail::plan_set_da
           if (!value)
             return unexpected{std::move(value).error()};
           const auto id = identity ? identity->identity_at(source.data(), i) : caors::guid{};
-          result.push_back({id, std::move(*value)});
+          result.append(id) = std::move(*value);
           return {};
         });
     if (!status)
       return unexpected{std::move(status).error()};
-    const auto mode =
-        identity ? caors::sequence_mode::identified : caors::sequence_mode::positional;
-    auto published = caors::value::sequence(mode, result);
+    auto published = result.publish();
     if (!published)
       return failure(published.error());
     return std::move(*published);

@@ -10,6 +10,32 @@
 namespace {
 using namespace caors;
 
+TEST_CASE("普通序列的临时资源只承担值数组，发布后可释放", "[data][sequence][allocation]") {
+  tracking_resource scratch, baseline;
+  value published;
+  {
+    sequence_builder builder{sequence_mode::positional, &scratch};
+    caors::vector<value> values{&baseline};
+    for (int i = 0; i < 256; ++i) {
+      REQUIRE(builder.append({{}, value{i}}));
+      values.insert(values.end(), value{i});
+    }
+    REQUIRE(baseline.statistics().bytes_in_use > 0);
+    CHECK(scratch.statistics().bytes_in_use == baseline.statistics().bytes_in_use);
+    CHECK(scratch.statistics().peak_bytes_in_use == baseline.statistics().peak_bytes_in_use);
+    CHECK_FALSE(builder.append({guid::literal("11111111-1111-4111-8111-111111111111"), value{}}));
+    REQUIRE(builder.erase(0));
+    REQUIRE(builder.insert(0, {{}, value{42}}));
+    REQUIRE(builder.set(0, value{0}));
+    published = std::move(builder).build().value();
+    CHECK(published == value::sequence(values).value());
+  }
+  CHECK(scratch.statistics().bytes_in_use == 0);
+  REQUIRE(published.as_sequence());
+  REQUIRE(published.as_sequence()->size() == 256);
+  CHECK((*published.as_sequence())[255] == value{255});
+}
+
 TEST_CASE("普通序列直接复制值，与 nil 身份输入具有相同语义", "[data][sequence]") {
   value input[] = {value{}, value{7}};
   const auto direct = value::sequence(input).value();

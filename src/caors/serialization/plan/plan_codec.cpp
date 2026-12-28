@@ -58,7 +58,10 @@ struct frame {
       name.reset();
       break;
     case kind::sequence:
-      elements.push_back({std::exchange(id, {}), std::move(v)});
+      if (mode == caors::sequence_mode::positional)
+        members.push_back(std::move(v));
+      else
+        elements.push_back({std::exchange(id, {}), std::move(v)});
       break;
     case kind::set:
       members.push_back(std::move(v));
@@ -78,7 +81,8 @@ struct frame {
     case kind::record:
       return caors::value::record(id, fields);
     case kind::sequence:
-      return caors::value::sequence(mode, elements);
+      return mode == caors::sequence_mode::positional ? caors::value::sequence(members)
+                                                      : caors::value::sequence(mode, elements);
     case kind::set:
       return caors::value::set(members);
     case kind::map:

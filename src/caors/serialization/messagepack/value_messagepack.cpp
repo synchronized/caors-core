@@ -383,7 +383,7 @@ private:
       if (size != 2 || !take(h) || !count(h.count))
         return false;
       const auto mode = ids ? caors::sequence_mode::identified : caors::sequence_mode::positional;
-      stack.push_back({detail::sequence_draft{mode, {}}, &out, h.count});
+      stack.push_back({detail::sequence_draft{mode}, &out, h.count});
       return true;
     }
     case wrapper::global:
@@ -592,18 +592,18 @@ private:
       auto* h = std::get_if<mp::array_header>(&item);
       if (!h || !count(h->count) || (seq->extent && *seq->extent != h->count))
         return false;
-      caors::vector<caors::sequence_element> values;
+      detail::sequence_draft values{seq->mode};
       for (std::size_t i = 0; i < h->count; ++i) {
-        auto& e = values.emplace_back();
+        caors::guid id{};
         if (seq->mode == caors::sequence_mode::identified) {
           mp::array_header pair;
-          if (!take(pair) || pair.count != 2 || !take(e.identity))
+          if (!take(pair) || pair.count != 2 || !take(id))
             return path_.index(i);
         }
-        if (!guided(seq->element, depth + 1, e.content))
+        if (!guided(seq->element, depth + 1, values.append(id)))
           return path_.index(i);
       }
-      return publish(value::sequence(seq->mode, values), out);
+      return publish(values.publish(), out);
     }
     if (auto* set = std::get_if<schema_set>(shape)) {
       auto* h = std::get_if<mp::array_header>(&item);
@@ -679,13 +679,13 @@ private:
       field.name = name;
       out = &field.content;
     } else if (auto* seq = std::get_if<detail::sequence_draft>(&parent.data)) {
-      auto& element = seq->elements.emplace_back();
-      if (seq->mode == caors::sequence_mode::identified) {
+      caors::guid id{};
+      if (seq->mode() == caors::sequence_mode::identified) {
         mp::array_header pair;
-        if (!take(pair) || pair.count != 2 || !take(element.identity))
+        if (!take(pair) || pair.count != 2 || !take(id))
           return false;
       }
-      out = &element.content;
+      out = &seq->append(id);
     } else if (auto* set = std::get_if<caors::value_set>(&parent.data)) {
       out = &set->elements.emplace_back();
     } else if (auto* map = std::get_if<caors::value_map>(&parent.data)) {

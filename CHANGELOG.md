@@ -9,4 +9,5 @@
 
 - `value_sequence` 按模式分开存储。普通序列只保存值，身份序列保留每项的 GUID。
   公开字段 `mode` 和 `elements` 已移除，请使用 [序列只读接口](docs/reference/data.md)。
-  此项改变 C++ ABI，宿主、插件和动态库需一起重新编译，存档格式保持不变。
+  普通序列的构建、解码与编辑也只暂存值。`value_sequence` 和 `sequence_builder` 的布局变更影响 C++ ABI，
+  宿主、插件和动态库需一起重新编译，存档格式保持不变。

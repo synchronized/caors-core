@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/containers/vector.h"
+#include "caors/data/detail/sequence_draft.h"
 #include "caors/data/value.h"
 
 namespace caors {
@@ -31,7 +32,7 @@ private:
 class CAORS_API sequence_builder {
 public:
   explicit sequence_builder(sequence_mode mode, caors::memory_resource* scratch = nullptr)
-      : mode_(mode), elements_(scratch) {}
+      : elements_(mode, scratch) {}
   /** @brief 在给定下标插入，允许在末尾追加。身份必须符合模式且唯一。 */
   [[nodiscard]] result<void> insert(std::size_t index, sequence_element element);
   [[nodiscard]] result<void> append(sequence_element element) {
@@ -43,8 +44,7 @@ public:
   [[nodiscard]] result<value> build() &&;
 
 private:
-  sequence_mode mode_;
-  caors::vector<sequence_element> elements_;
+  detail::sequence_draft elements_;
 };
 
 /** @brief 在临时资源上编辑严格键映射，插入、修改、移除均检查键类型。 */

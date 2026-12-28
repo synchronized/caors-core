@@ -12,19 +12,15 @@ namespace caors::serialization {
 namespace {
 using caors::value;
 using kind = caors::value_kind;
-using items = caors::vector<caors::sequence_element>;
+using items = caors::vector<value>;
 constexpr std::array<std::string_view, 9> scalar_names{"null", "bool", "i64",    "u64",   "f32",
                                                        "f64",  "guid", "string", "binary"};
 
 value list(const items& values) {
-  // 全部元素均由本文件构造，位置序列的身份恒为 nil。
-  return caors::value::sequence(caors::sequence_mode::positional, values).value();
+  return value::sequence(values).value();
 }
 value tuple(std::initializer_list<value> values) {
-  items result;
-  for (const auto& v : values)
-    result.push_back({{}, v});
-  return list(result);
+  return value::sequence(values).value();
 }
 value encode_node(const schema_node& node) {
   if (auto* scalar = std::get_if<kind>(&node))
@@ -32,8 +28,7 @@ value encode_node(const schema_node& node) {
   if (auto* r = std::get_if<schema_record>(&node)) {
     items fields;
     for (const auto& f : r->fields)
-      fields.push_back(
-          {{}, tuple({value::text(f.name).value(), value{f.child}, value{f.required}})});
+      fields.push_back(tuple({value::text(f.name).value(), value{f.child}, value{f.required}}));
     return tuple({value::text("record").value(), value{r->type}, value{r->version}, list(fields)});
   }
   if (auto* s = std::get_if<schema_sequence>(&node))
@@ -49,15 +44,15 @@ value encode_node(const schema_node& node) {
   if (auto* e = std::get_if<schema_enum>(&node)) {
     items names, aliases;
     for (const auto& n : e->names)
-      names.push_back({{}, value::text(n).value()});
+      names.push_back(value::text(n).value());
     for (const auto& [alias, name] : e->aliases)
-      aliases.push_back({{}, tuple({value::text(alias).value(), value::text(name).value()})});
+      aliases.push_back(tuple({value::text(alias).value(), value::text(name).value()}));
     return tuple({value::text("enum").value(), list(names), list(aliases)});
   }
   if (auto* t = std::get_if<schema_tagged>(&node)) {
     items cases;
     for (const auto& c : t->cases)
-      cases.push_back({{}, caors::value::tagged(c.tag, value{c.child}).value()});
+      cases.push_back(caors::value::tagged(c.tag, value{c.child}).value());
     return tuple({value::text("tagged").value(), list(cases)});
   }
   return tuple({value::text("opaque").value(), value{std::get<schema_opaque>(node).nullable}});
@@ -179,7 +174,7 @@ result<caors::value> encode_schema(const data_schema& schema) {
   for (const auto& node : schema.nodes()) {
     if (std::holds_alternative<schema_set>(node))
       version = 2;
-    nodes.push_back({{}, encode_node(node)});
+    nodes.push_back(encode_node(node));
   }
   return tuple(
       {value::text("caors.schema").value(), value{version}, value{schema.root()}, list(nodes)});

@@ -59,32 +59,32 @@ result<value> record_builder::build() && {
 
 result<void> sequence_builder::insert(std::size_t index, sequence_element element) {
   if (index > elements_.size() ||
-      (mode_ != sequence_mode::identified && mode_ != sequence_mode::positional) ||
-      (mode_ == sequence_mode::identified) != static_cast<bool>(element.identity))
+      (elements_.mode() != sequence_mode::identified &&
+       elements_.mode() != sequence_mode::positional) ||
+      (elements_.mode() == sequence_mode::identified) != static_cast<bool>(element.identity))
     return invalid();
-  if (element.identity && std::ranges::find(elements_, element.identity,
-                                            &sequence_element::identity) != elements_.end())
+  if (element.identity && elements_.contains(element.identity))
     return invalid();
-  elements_.insert(elements_.begin() + index, std::move(element));
+  elements_.insert(index, std::move(element));
   return {};
 }
 
 result<void> sequence_builder::set(std::size_t index, value content) {
   if (index >= elements_.size())
     return invalid();
-  elements_[index].content = std::move(content);
+  elements_[index] = std::move(content);
   return {};
 }
 
 result<void> sequence_builder::erase(std::size_t index) {
   if (index >= elements_.size())
     return invalid();
-  elements_.erase(elements_.begin() + index);
+  elements_.erase(index);
   return {};
 }
 
 result<value> sequence_builder::build() && {
-  auto published = value::sequence(mode_, elements_);
+  auto published = elements_.publish();
   if (published)
     elements_.clear();
   return published;
