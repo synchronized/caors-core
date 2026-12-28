@@ -16,12 +16,11 @@ using items = caors::vector<value>;
 constexpr std::array<std::string_view, 9> scalar_names{"null", "bool", "i64",    "u64",   "f32",
                                                        "f64",  "guid", "string", "binary"};
 
-value list(const items& values) {
-  return value::sequence(values).value();
-}
-value tuple(std::initializer_list<value> values) {
-  return value::sequence(values).value();
-}
+constexpr auto reference_storage =
+    scalar_names[static_cast<std::size_t>(schema_reference::storage)];
+
+value list(const items& values) { return value::sequence(values).value(); }
+value tuple(std::initializer_list<value> values) { return value::sequence(values).value(); }
 value encode_node(const schema_node& node) {
   if (auto* scalar = std::get_if<kind>(&node))
     return tuple({value::text(scalar_names[static_cast<std::size_t>(*scalar)]).value()});
@@ -35,6 +34,9 @@ value encode_node(const schema_node& node) {
     return tuple({value::text("sequence").value(), value{s->element},
                   value{s->mode == caors::sequence_mode::identified},
                   s->extent ? value{*s->extent} : value{}});
+  if (auto* ref = std::get_if<schema_reference>(&node))
+    return tuple({value::text("reference").value(), value{ref->domain.value()},
+                  value{ref->target.value()}, value::text(reference_storage).value()});
   if (auto* s = std::get_if<schema_set>(&node))
     return tuple({value::text("set").value(), value{s->element}});
   if (auto* m = std::get_if<schema_map>(&node))
@@ -111,6 +113,13 @@ std::optional<schema_node> decode_node(const value& v) {
       return {};
     return s;
   }
+  if (*name == "reference" && size == 4) {
+    const auto* domain = at(1).get_if<caors::guid>();
+    const auto* target = at(2).get_if<caors::guid>();
+    const auto* storage = at(3).as_string();
+    if (domain && target && storage && *storage == reference_storage)
+      return schema_reference{caors::stable_type_id{*domain}, caors::stable_type_id{*target}};
+  }
   if (*name == "set" && size == 2) {
     schema_set set{};
     if (number(at(1), set.element))
@@ -172,7 +181,9 @@ result<caors::value> encode_schema(const data_schema& schema) {
   items nodes;
   unsigned version = 1;
   for (const auto& node : schema.nodes()) {
-    if (std::holds_alternative<schema_set>(node))
+    if (std::holds_alternative<schema_reference>(node))
+      version = 3;
+    else if (version < 2 && std::holds_alternative<schema_set>(node))
       version = 2;
     nodes.push_back(encode_node(node));
   }
@@ -186,7 +197,7 @@ result<data_schema, schema_error> decode_schema(const value& document) {
     return unexpected{schema_error{errc::invalid_argument}};
   const auto* name = (*header)[0].as_string();
   const auto* version = (*header)[1].get_if<std::uint64_t>();
-  if (!name || *name != "caors.schema" || !version || (*version != 1 && *version != 2))
+  if (!name || *name != "caors.schema" || !version || (*version < 1 || *version > 3))
     return unexpected{schema_error{errc::unsupported}};
   const auto* rows = array((*header)[3]);
   std::size_t root{};
@@ -195,7 +206,8 @@ result<data_schema, schema_error> decode_schema(const value& document) {
   caors::vector<schema_node> nodes;
   for (const auto& row : rows->values()) {
     auto node = decode_node(row);
-    if (!node || (*version == 1 && std::holds_alternative<schema_set>(*node)))
+    if (!node || (*version < 3 && std::holds_alternative<schema_reference>(*node)) ||
+        (*version == 1 && std::holds_alternative<schema_set>(*node)))
       return unexpected{schema_error{errc::invalid_argument, nodes.size()}};
     nodes.push_back(std::move(*node));
   }

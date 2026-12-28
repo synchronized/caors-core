@@ -23,7 +23,7 @@
 
 身份元素写作 `{"$id":uuid,"$value":payload}`，全局分支用 `$type`，域内分支用 `$case`。二进制使用 Base64。普通配置只接受有限浮点；64 位整数由 CAORS 精确读写，跨仅支持双精度数值的工具时可选自描述格式。自描述 JSON 的整数载荷为十进制字符串。[历史配置用例](../../../tests/serialization/value/data_schema_test.cpp)
 
-自描述 JSON 和 MessagePack 在逻辑值含集合时写出 `caors.value` v2，其他值写出 v1。JSON 集合节点用 `{"$kind":"set","$value":[]}` 表示空集合，非空时数组中每项均为自描述节点。契约快照 `caors.schema` 单独编号，包含 `["set", element_index]` 节点时写出 v2，其他快照写出 v1。
+自描述 JSON 和 MessagePack 在逻辑值含集合时写出 `caors.value` v2，其他值写出 v1。JSON 集合节点用 `{"$kind":"set","$value":[]}` 表示空集合，非空时数组中每项均为自描述节点。契约快照 `caors.schema` 单独编号，含引用声明时写出 v3，否则含集合时写出 v2，其余写出 v1。
 
 自描述 MessagePack 的根为三项数组 `["caors.value", version, node]`。GUID 使用类型号 1 的 fixext16，后随 16 个 GUID 字节。非负有符号整数写入 int64；无符号整数用无符号表示，浮点保留 f32/f64，二进制使用 bin。映射使用原生 map。复合节点的数组形式如下，空序列也带模式。[字节样本与往返用例](../../../tests/serialization/messagepack/value_messagepack_test.cpp)
 
@@ -67,6 +67,27 @@ auto mapped = step->migrate_path(override_path);
 数据和路径共用同一份规则。即使本次存档缺少非必需字段，也可以按契约迁移指向它的路径。迁移检查源字段的种类、所属记录 GUID、必需字段和遍历预算，也检查将被删除的内容。目标可以新增非必需字段，缺失值由宿主或当前 Plan 按恢复语义处理。迁移失败保留原值，成功结果可交给当前 Plan 的 `restore_into` 或 `construct`。[存档与 Plan 恢复用例](../../../tests/serialization/value/record_migration_test.cpp)
 
 路径可穿过固定或动态位置序列、身份序列、键值映射与带标记的分支。身份和键保留在路径中，元素是否存在由具体存档决定。声明式修订可改名、删除或给新字段插入默认值；自定义转换接管完整记录，内部路径由 `transform_path` 显式映射，缺少映射时返回 `unresolved`。[跨两次升级的路径用例](../../../tests/serialization/value/data_schema_test.cpp)
+
+## 独立扫描身份引用
+
+`schema_reference{domain, target}` 使用两个非空的 `stable_type_id` 表示引用域和声明目标类型。
+快照将它编码为 `["reference", domain_guid, target_guid, "guid"]`。
+`schema_reference::storage` 固定为 `value_kind::guid`。解码时缺少存储声明或存储名不为 `"guid"` 都会失败。
+数据仍只保存目标实例的 GUID。
+普通 GUID 不参与扫描。自描述数据也要随附契约，才能区分这两种语义。
+
+```cpp
+auto schema = decode_schema(schema_document).value();
+auto hits = schema.scan_references(data).value();
+for (const auto& hit : hits) {
+  inspect(hit.id, hit.declaration.domain, hit.declaration.target,
+          hit.location.path, hit.location.map_key);
+}
+```
+
+调用方只需契约和逻辑值。扫描按数据顺序保留每次出现，跳过缺失的非必需字段、空可选值和 nil GUID。
+结果拥有声明和路径。类型错误、超出校验预算或遇到不透明载荷时返回 `schema_error`，不交付部分结果。
+映射键与值共用键路径，只有键本身的引用设置 `map_key`。资产解析、去重和依赖策略由上层处理。
 
 ## 引用位置与迁移
 

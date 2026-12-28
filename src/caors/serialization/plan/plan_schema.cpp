@@ -38,6 +38,42 @@ template <typename F> void remap_children(schema_node& shape, F map) {
       c.child = map(c.child);
 }
 
+// 原生扫描只沿显式委托边进入子计划，其他路径不能单方面声明引用。
+bool undelegated_reference(const detail::plan_node& node) {
+  const auto& schema = *node.codec.schema();
+  const auto nodes = schema.nodes();
+  if (std::ranges::none_of(
+          nodes, [](const auto& n) { return std::holds_alternative<schema_reference>(n); }))
+    return false;
+  auto root = schema.root();
+  if (auto* opt = std::get_if<schema_optional>(&nodes[root]))
+    root = opt->element;
+  caors::set<std::size_t> seen;
+  caors::vector<std::size_t> pending{root};
+  while (!pending.empty()) {
+    const auto index = pending.back();
+    pending.pop_back();
+    if (!seen.insert(index).second)
+      continue;
+    auto shape = nodes[index];
+    if (std::holds_alternative<schema_reference>(shape))
+      return true;
+    if (index == root && node.codec_reference_fields) {
+      if (auto* record = std::get_if<schema_record>(&shape)) {
+        for (const auto& field : record->fields)
+          if (!node.codec_reference_fields->contains(field.name))
+            pending.push_back(field.child);
+        continue;
+      }
+    }
+    remap_children(shape, [&](std::size_t child) {
+      pending.push_back(child);
+      return child;
+    });
+  }
+  return false;
+}
+
 // 只将 Codec 根可达的节点接入计划。根本身使用已为原生类型预留的下标。
 void import_codec(const data_schema& schema, std::size_t root, caors::vector<schema_node>& output) {
   caors::map<std::size_t, std::size_t> indices{{schema.root(), root}};
@@ -57,7 +93,8 @@ void import_codec(const data_schema& schema, std::size_t root, caors::vector<sch
   }
 }
 
-bool equivalent(const caors::vector<schema_node>& nodes, std::size_t left, std::size_t right) {
+bool equivalent(const caors::vector<schema_node>& nodes, std::size_t left, std::size_t right,
+                bool delegated = false) {
   using pair = std::pair<std::size_t, std::size_t>;
   caors::set<pair> seen;
   caors::vector<pair> pending{{left, right}};
@@ -78,6 +115,10 @@ bool equivalent(const caors::vector<schema_node>& nodes, std::size_t left, std::
         pending.emplace_back(children[pos], i);
       return pos++;
     });
+    if (delegated && std::holds_alternative<schema_reference>(rhs) &&
+        std::get_if<caors::value_kind>(&lhs) &&
+        std::get<caors::value_kind>(lhs) == caors::value_kind::guid)
+      continue;
     if (lhs != rhs)
       return false;
   }
@@ -132,6 +173,7 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
     }
     return it->second;
   };
+  caors::vector<std::pair<std::size_t, std::size_t>> delegated;
   const auto root = link(index);
   for (std::size_t i = 0; i < pending.size(); ++i) {
     const auto [source, target] = pending[i];
@@ -139,7 +181,24 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
     direct_io = direct_io && n.supports_config();
     schema_node shape;
     if (n.codec && n.codec.schema()) {
+      if (undelegated_reference(n))
+        return unexpected{schema_error{errc::invalid_type, target}};
       import_codec(*n.codec.schema(), target, nodes);
+      // 委托字段使用子计划的声明，不能原地更改可能被普通 GUID 字段共享的节点。
+      if (n.codec_reference_fields) {
+        auto record = target;
+        if (auto* opt = std::get_if<schema_optional>(&nodes[target]))
+          record = opt->element;
+        if (std::holds_alternative<schema_record>(nodes[record])) {
+          for (const auto& [name, child] : *n.codec_reference_fields) {
+            const auto mapped = link(child);
+            auto& fields = std::get<schema_record>(nodes[record]).fields;
+            auto field = std::ranges::find(fields, name, &schema_field::name);
+            delegated.emplace_back(field->child, mapped);
+            field->child = mapped;
+          }
+        }
+      }
       continue;
     }
     if (n.codec)
@@ -158,7 +217,7 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
     } else if (n.optional)
       shape = schema_optional{link(n.element_node)};
     else if (n.reference)
-      shape = caors::value_kind::guid;
+      shape = n.reference_declaration;
     else if (n.is_scalar())
       shape = n.scalar_kind;
     else if (n.enumeration) {
@@ -192,6 +251,9 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
     }
     nodes[target] = std::move(shape);
   }
+  for (auto [original, child] : delegated)
+    if (!equivalent(nodes, original, child, true))
+      return unexpected{schema_error{errc::invalid_type, original}};
   auto schema = freeze_format(nodes, root);
   if (!schema)
     return unexpected{std::move(schema).error()};

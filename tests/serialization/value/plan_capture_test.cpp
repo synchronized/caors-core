@@ -126,6 +126,16 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
   constexpr auto type_id = guid::literal("5e368754-da98-4fac-9392-5279a977ece0");
   constexpr auto absent = guid::literal("1058d744-12c8-4f32-8690-7813f1c703ba");
   meta::registry_builder builder;
+  REQUIRE(builder
+              .type<identity_reference_test::domain>(
+                  caors::stable_type_id::literal("44f4188c-23aa-4411-861d-b5edfd08893e"))
+              .commit()
+              .ok());
+  REQUIRE(builder
+              .type<identity_reference_test::target>(
+                  caors::stable_type_id::literal("89616db3-7f3d-41cb-90ba-720bb120a44b"))
+              .commit()
+              .ok());
   REQUIRE(builder.type<native>(caors::stable_type_id{type_id})
               .capability<contract>(model::make())
               .commit()
@@ -176,6 +186,19 @@ TEST_CASE("只读引用绑定支持采集，拒绝要求写入的计划", "[seri
   auto binding = meta::cap::model<contract, identity_reference_test::adapter>::make();
   binding.ops.write = nullptr;
   meta::registry_builder builder;
+  const auto missing = GENERATE(0, 1, 2);
+  if (missing != 1)
+    REQUIRE(builder
+                .type<identity_reference_test::domain>(
+                    caors::stable_type_id::literal("44f4188c-23aa-4411-861d-b5edfd08893e"))
+                .commit()
+                .ok());
+  if (missing != 2)
+    REQUIRE(builder
+                .type<identity_reference_test::target>(
+                    caors::stable_type_id::literal("89616db3-7f3d-41cb-90ba-720bb120a44b"))
+                .commit()
+                .ok());
   REQUIRE(
       builder.type<native>(caors::stable_type_id::literal("efb25603-f331-4ddc-aa08-9a3885190c40"))
           .capability<contract>(binding)
@@ -185,6 +208,10 @@ TEST_CASE("只读引用绑定支持采集，拒绝要求写入的计划", "[seri
   auto type = registry.resolve<native>();
   plan_set_builder plans{registry};
   REQUIRE(plans.add_root(type, plan_operation::capture).ok());
+  if (missing) {
+    CHECK_FALSE(plans.build());
+    return;
+  }
   REQUIRE(plans.build());
   REQUIRE(plans.add_root(type, plan_operation::restore_into).ok());
   CHECK_FALSE(plans.build());

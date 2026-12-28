@@ -179,6 +179,9 @@ result<void, migration_error> compile(migration_step& s) {
     } else if (auto* k = std::get_if<kind>(&left)) {
       if (*k != std::get<kind>(right))
         return issue(errc::invalid_type, rev.type);
+    } else if (auto* ref = std::get_if<schema_reference>(&left)) {
+      if (*ref != std::get<schema_reference>(right))
+        return issue(errc::invalid_type, rev.type);
     } else if (std::get<schema_opaque>(left).nullable != std::get<schema_opaque>(right).nullable)
       return issue(errc::invalid_type, rev.type);
   }

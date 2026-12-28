@@ -8,6 +8,7 @@
 #include "caors/containers/vector.h"
 #include "caors/data/path.h"
 #include "caors/data/value.h"
+#include "caors/identity/stable_type_id.h"
 #include "caors/serialization/value_format.h"
 
 namespace caors::serialization {
@@ -70,10 +71,32 @@ struct schema_opaque {
   bool nullable;
   bool operator==(const schema_opaque&) const = default;
 };
+/** @brief GUID 引用的稳定域和声明目标。二者都必须非空，目标无需在本图中定义。 */
+struct schema_reference {
+  /** @brief 引用在逻辑数据中的固定存储种类，不随域或目标类型变化。 */
+  static constexpr caors::value_kind storage = caors::value_kind::guid;
+  caors::stable_type_id domain;
+  caors::stable_type_id target;
+  bool operator==(const schema_reference&) const = default;
+};
+
+/** @brief 拥有型逻辑地址。映射键引用以最后的 key_step 标识键本身，其余路径指向值。 */
+struct reference_location {
+  caors::value_path path;
+  bool map_key = false;
+};
+
+/** @brief 一次非空引用，独立拥有其声明和位置，不借用注册表或输入。 */
+struct schema_reference_occurrence {
+  caors::guid id;
+  schema_reference declaration;
+  reference_location location;
+};
+
 /** @brief 逻辑契约节点。value_kind 仅用于标量和二进制。 */
 using schema_node =
     std::variant<caors::value_kind, schema_record, schema_sequence, schema_map, schema_optional,
-                 schema_enum, schema_tagged, schema_opaque, schema_set>;
+                 schema_enum, schema_tagged, schema_opaque, schema_set, schema_reference>;
 
 /** @brief 契约或数据诊断。node 为出错的快照节点，path 为从输入根开始的逻辑路径。 */
 struct schema_error {
@@ -99,6 +122,10 @@ public:
   /** @brief 离线检查必需字段、精确种类、身份与遍历预算。失败时保留出错路径。 */
   [[nodiscard]] CAORS_API result<validation_status, schema_error>
   validate(const caors::value& value, value_format_limits limits = {}) const;
+
+  /** @brief 校验并按数据顺序收集非空引用。保留重复项，遇到不透明载荷或错误时不返回部分结果。 */
+  [[nodiscard]] CAORS_API result<caors::vector<schema_reference_occurrence>, schema_error>
+  scan_references(const caors::value& value, value_format_limits limits = {}) const;
 
 private:
   data_schema(std::shared_ptr<const caors::vector<schema_node>> nodes, std::size_t root)

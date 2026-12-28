@@ -90,6 +90,7 @@ struct plan_node {
   const meta::cap::binding<meta::cap::enumeration>* enumeration = nullptr;
   const meta::cap::binding<meta::cap::identity_reference>* reference = nullptr;
   caors::type_id reference_target{};
+  schema_reference reference_declaration{};
   const meta::cap::variant_ops* variant = nullptr;
   caors::vector<plan_alternative> alternatives;
   plan_nullability nullability = plan_nullability::unknown;
