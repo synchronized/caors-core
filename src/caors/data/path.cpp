@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/path.h"
+#include "sequence_edit.h"
 
 #include "map_key_order.h"
 #include "path_edge.h"
@@ -75,7 +76,8 @@ result<value_step, path_errc> decode_step(const value& node) {
 
 } // namespace
 
-result<detail::path_edge, path_errc> detail::locate_edge(const value& parent, const value_step& step) {
+result<detail::path_edge, path_errc> detail::locate_edge(const value& parent,
+                                                         const value_step& step) {
   if (auto* field = std::get_if<property_step>(&step)) {
     auto* record = parent.as_record();
     if (!record)
@@ -88,7 +90,7 @@ result<detail::path_edge, path_errc> detail::locate_edge(const value& parent, co
   }
   if (auto* index = std::get_if<index_step>(&step)) {
     auto* seq = parent.as_sequence();
-    if (!seq || seq->mode != sequence_mode::positional)
+    if (!seq || seq->mode() != sequence_mode::positional)
       return unexpected{path_errc::wrong_kind};
     if (index->index >= seq->size())
       return unexpected{path_errc::missing};
@@ -96,7 +98,7 @@ result<detail::path_edge, path_errc> detail::locate_edge(const value& parent, co
   }
   if (auto* id = std::get_if<identity_step>(&step)) {
     auto* seq = parent.as_sequence();
-    if (!seq || seq->mode != sequence_mode::identified)
+    if (!seq || seq->mode() != sequence_mode::identified)
       return unexpected{path_errc::wrong_kind};
     if (!id->identity)
       return unexpected{path_errc::invalid_key};
@@ -143,9 +145,9 @@ value rebuild(const value& parent, std::size_t index, value child) {
     return *value::record(record->type, fields);
   }
   if (auto* seq = parent.as_sequence()) {
-    auto elements = seq->elements;
+    auto elements = detail::copy_sequence_entries(*seq);
     elements[index].content = std::move(child);
-    return *value::sequence(seq->mode, elements);
+    return *value::sequence(seq->mode(), elements);
   }
   if (auto* map = parent.as_map()) {
     auto entries = map->entries;
@@ -157,21 +159,21 @@ value rebuild(const value& parent, std::size_t index, value child) {
 } // namespace
 
 result<value, value_path_error> encode_value_path(std::span<const value_step> path) {
-  vector<sequence_element> steps;
+  vector<value> steps;
   steps.reserve(path.size());
   for (const auto& step : path) {
     auto encoded = encode_step(step);
     if (!encoded)
       return unexpected{value_path_error{steps.size(), encoded.error()}};
-    steps.push_back({{}, std::move(*encoded)});
+    steps.push_back(std::move(*encoded));
   }
-  return path_field("caors.path.v1", value::sequence(sequence_mode::positional, steps).value());
+  return path_field("caors.path.v1", value::sequence(steps).value());
 }
 
 result<value_path, value_path_error> decode_value_path(const value& document) {
   const auto* root = only_field(document);
   const auto* steps = root && root->name == "caors.path.v1" ? root->content.as_sequence() : nullptr;
-  if (!steps || steps->mode != sequence_mode::positional)
+  if (!steps || steps->mode() != sequence_mode::positional)
     return unexpected{value_path_error{0, path_errc::wrong_kind}};
   value_path path;
   path.reserve(steps->size());
@@ -196,7 +198,7 @@ result<value, value_path_error> read_path(const value& root, std::span<const val
 }
 
 result<value, value_path_error> replace_path(const value& root, std::span<const value_step> path,
-                                       value replacement) {
+                                             value replacement) {
   struct ancestor {
     const value* parent;
     std::size_t index;

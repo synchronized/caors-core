@@ -6,3 +6,7 @@
 本页只列尚未发布的用户可见变化。已发布版本的兼容性提示、升级步骤和附件见 [GitHub Releases](https://github.com/synchronized/caors-core/releases)。
 
 ## Unreleased
+
+- `value_sequence` 按模式分开存储。普通序列只保存值，身份序列保留每项的 GUID。
+  公开字段 `mode` 和 `elements` 已移除，请使用 [序列只读接口](docs/reference/data.md)。
+  此项改变 C++ ABI，宿主、插件和动态库需一起重新编译，存档格式保持不变。

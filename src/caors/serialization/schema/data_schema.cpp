@@ -212,7 +212,7 @@ private:
     } else if (auto* seq = v.as_sequence()) {
       const auto* contract = shape ? std::get_if<schema_sequence>(shape) : nullptr;
       if (contract &&
-          (seq->mode != contract->mode || (contract->extent && *contract->extent != seq->size())))
+          (seq->mode() != contract->mode || (contract->extent && *contract->extent != seq->size())))
         return fail(errc::invalid_type, index);
       if (seq->size() > limits_.max_container_items)
         return fail(large, index);
@@ -220,7 +220,7 @@ private:
         const auto& element = (*seq)[i];
         if (!visit(contract ? contract->element : any, element, depth + 1)) {
           if constexpr (std::same_as<Error, schema_error>) {
-            if (seq->mode == caors::sequence_mode::identified)
+            if (seq->mode() == caors::sequence_mode::identified)
               issue_.path.emplace_back(caors::identity_step{*seq->identity_at(i)});
             else
               issue_.path.emplace_back(caors::index_step{i});

@@ -122,7 +122,7 @@ private:
         return e;
       const auto child = std::get<schema_sequence>(shape).element;
       for (std::size_t i = 0; i < seq->size(); ++i) {
-        if (seq->mode == caors::sequence_mode::identified) {
+        if (seq->mode() == caors::sequence_mode::identified) {
           byte(0x92);
           guid(*seq->identity_at(i));
         }
@@ -228,7 +228,7 @@ private:
           return e;
       }
     } else if (auto* s = v.as_sequence()) {
-      const bool ids = s->mode == caors::sequence_mode::identified;
+      const bool ids = s->mode() == caors::sequence_mode::identified;
       wrapped(ids ? wrapper::identified : wrapper::positional, 2);
       if (auto e = container(false, s->size()); e.failed())
         return e;

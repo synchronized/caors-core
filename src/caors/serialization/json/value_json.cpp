@@ -147,7 +147,7 @@ private:
   bool sequence(const caors::value_sequence& v, std::size_t depth) {
     if (v.size() > limits_.max_container_items)
       return fail(std::make_error_code(std::errc::value_too_large));
-    const bool identified = v.mode == caors::sequence_mode::identified;
+    const bool identified = v.mode() == caors::sequence_mode::identified;
     if (!append(identified ? R"(,"$mode":"identified","$value":[)"
                            : R"(,"$mode":"positional","$value":[)"))
       return false;
@@ -231,11 +231,11 @@ private:
       for (std::size_t i = 0; i < seq->size(); ++i) {
         if (i != 0 && !append(","))
           return false;
-        if (seq->mode == caors::sequence_mode::identified &&
+        if (seq->mode() == caors::sequence_mode::identified &&
             (!append(R"({"$id":)") || !uuid(*seq->identity_at(i)) || !append(R"(,"$value":)")))
           return false;
         if (!guided(child, (*seq)[i], depth + 1) ||
-            (seq->mode == caors::sequence_mode::identified && !append("}")))
+            (seq->mode() == caors::sequence_mode::identified && !append("}")))
           return false;
       }
       return append("]");

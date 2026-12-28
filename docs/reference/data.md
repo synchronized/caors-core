@@ -9,7 +9,10 @@
 
 使用 `caors::value::text(input)` 从 `std::string_view` 创建文本。它返回 `result<value>`，保留空串和内嵌零字节；非法 UTF-8 返回 `caors::errc::invalid_argument`。字符串映射键复用同一入口。记录创建和 builder 的 `insert`、`set` 同样检查字段名，失败时保留原记录。游戏可根据错误决定提示、重试或按已知编码转码。任意字节使用 `caors::shared_byte_buffer` 创建二进制值。
 
-用 `value::as_sequence()` 借用序列。通过 `size()`、`empty()` 查询长度和空状态。已知下标有效时可用
+普通序列可直接用 `value::sequence(std::span<const value>)` 复制输入，仅保存各项的值。
+`value::sequence(mode, elements)` 支持两种模式，普通序列要求每项的 GUID 为 nil。
+
+用 `value::as_sequence()` 借用序列。`seq->mode()` 在空序列上也能区分普通和身份模式。通过 `size()`、`empty()` 查询长度和空状态。已知下标有效时可用
 `(*seq)[i]`，否则用 `seq->at(i)`。越界返回空指针，合法的 null 值仍有地址。
 `seq->identity_at(i)` 越界时返回空，普通序列的有效元素返回 nil GUID。
 `seq->index_of(id)` 线性查找身份，普通序列、nil 或未找到时返回空。

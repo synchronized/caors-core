@@ -61,16 +61,31 @@ result<value> value::record(caors::guid type, std::span<const record_field> fiel
   return value{publish<value_record>(std::move(node))};
 }
 
+result<value> value::sequence(std::span<const value> values) {
+  return value{
+      publish<value_sequence>(value_sequence{caors::vector<value>(values.begin(), values.end())})};
+}
+
 result<value> value::sequence(sequence_mode mode, std::span<const sequence_element> elements) {
   if (mode != sequence_mode::positional && mode != sequence_mode::identified)
     return unexpected{error{errc::invalid_argument}};
+  if (mode == sequence_mode::positional) {
+    caors::vector<value> values;
+    values.reserve(elements.size());
+    for (const auto& item : elements) {
+      if (item.identity)
+        return unexpected{error{errc::invalid_argument}};
+      values.push_back(item.content);
+    }
+    return value{publish<value_sequence>(value_sequence{std::move(values)})};
+  }
   caors::set<caors::guid> ids;
   for (const auto& item : elements) {
-    if ((mode == sequence_mode::identified) != static_cast<bool>(item.identity) ||
-        (item.identity && !ids.insert(item.identity).second))
+    if (!item.identity || !ids.insert(item.identity).second)
       return unexpected{error{errc::invalid_argument}};
   }
-  return value{publish<value_sequence>(value_sequence{mode, {elements.begin(), elements.end()}})};
+  return value{publish<value_sequence>(
+      value_sequence{caors::vector<sequence_element>(elements.begin(), elements.end())})};
 }
 
 result<value> value::set(std::span<const value> elements) {
@@ -169,7 +184,7 @@ std::size_t value::hash() const noexcept {
     }
     break;
   case value_kind::sequence:
-    mix(seed, static_cast<std::size_t>(as_sequence()->mode));
+    mix(seed, static_cast<std::size_t>(as_sequence()->mode()));
     for (std::size_t i = 0; i < as_sequence()->size(); ++i) {
       mix(seed, caors::guid_hash{}(*as_sequence()->identity_at(i)));
       mix(seed, (*as_sequence())[i].hash());

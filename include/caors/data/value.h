@@ -90,6 +90,8 @@ public:
   /** @brief 复制字段并按字节名称排序；非法 UTF-8 或重复名称返回错误。nil type 表示无类型记录。 */
   [[nodiscard]] static CAORS_API result<value> record(caors::guid type,
                                                       std::span<const record_field> fields);
+  /** @brief 复制普通序列的值，无需为每项提供 nil GUID。 */
+  [[nodiscard]] static CAORS_API result<value> sequence(std::span<const value> values);
   /** @brief 复制有序元素。身份模式要求每项有唯一非 nil GUID，位置模式要求所有 GUID 为 nil。 */
   [[nodiscard]] static CAORS_API result<value> sequence(sequence_mode mode,
                                                         std::span<const sequence_element> elements);
@@ -171,15 +173,19 @@ struct value_record {
 };
 /** @brief 序列只读视图，保留原始顺序与模式。 */
 struct value_sequence {
-  sequence_mode mode;
-  caors::vector<sequence_element> elements;
+  /** @brief 返回序列模式，空序列仍保留创建时的模式。 */
+  [[nodiscard]] sequence_mode mode() const noexcept {
+    return storage_.index() == 0 ? sequence_mode::positional : sequence_mode::identified;
+  }
   /** @brief 返回元素个数。 */
-  [[nodiscard]] std::size_t size() const noexcept { return elements.size(); }
+  [[nodiscard]] std::size_t size() const noexcept { return std::visit([](const auto& items) { return items.size(); }, storage_); }
   /** @brief 判断序列是否为空，空序列仍保留原有模式。 */
-  [[nodiscard]] bool empty() const noexcept { return elements.empty(); }
+  [[nodiscard]] bool empty() const noexcept { return size() == 0; }
   /** @brief 借用下标处的值，要求 i 小于 size()。 */
   [[nodiscard]] const value& operator[](std::size_t i) const noexcept {
-    return elements[i].content;
+    if (const auto* values = std::get_if<0>(&storage_))
+      return (*values)[i];
+    return std::get<1>(storage_)[i].content;
   }
   /** @brief 越界返回空指针，合法的 null 值仍返回非空指针。 */
   [[nodiscard]] const value* at(std::size_t i) const noexcept {
@@ -189,23 +195,33 @@ struct value_sequence {
   [[nodiscard]] std::optional<guid> identity_at(std::size_t i) const noexcept {
     if (i >= size())
       return {};
-    return elements[i].identity;
+    if (const auto* entries = std::get_if<1>(&storage_))
+      return (*entries)[i].identity;
+    return guid{};
   }
   /** @brief 线性查找身份。位置序列、nil 和未命中均返回空。 */
   [[nodiscard]] std::optional<std::size_t> index_of(guid identity) const noexcept {
-    if (mode != sequence_mode::identified || !identity)
+    const auto* entries = std::get_if<1>(&storage_);
+    if (!entries || !identity)
       return {};
-    for (std::size_t i = 0; i < size(); ++i)
-      if (elements[i].identity == identity)
+    for (std::size_t i = 0; i < entries->size(); ++i)
+      if ((*entries)[i].identity == identity)
         return i;
     return {};
   }
   /** @brief 按引用遍历值，不保证连续。范围和元素引用均借用序列，须保留其载荷。 */
   [[nodiscard]] auto values() const& {
-    return std::views::transform(elements, &sequence_element::content);
+    return std::views::iota(std::size_t{}, size()) |
+           std::views::transform([this](std::size_t i) -> const value& { return (*this)[i]; });
   }
   auto values() const&& = delete;
   bool operator==(const value_sequence&) const = default;
+
+private:
+  friend class value;
+  explicit value_sequence(caors::vector<value> items) : storage_(std::move(items)) {}
+  explicit value_sequence(caors::vector<sequence_element> items) : storage_(std::move(items)) {}
+  std::variant<caors::vector<value>, caors::vector<sequence_element>> storage_;
 };
 /** @brief 映射只读视图，键按种类与内容排序。 */
 struct value_map {

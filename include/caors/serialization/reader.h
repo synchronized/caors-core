@@ -133,7 +133,7 @@ inline std::optional<caors::sequence_mode> reader_node::sequence_mode() const no
                : std::nullopt;
   }
   if (auto* s = value_->as_sequence())
-    return s->mode;
+    return s->mode();
   return {};
 }
 inline std::optional<caors::guid> reader_node::identity_at(std::size_t i) const noexcept {

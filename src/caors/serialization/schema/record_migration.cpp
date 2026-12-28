@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/record_migration.h"
+#include "../../data/sequence_edit.h"
 #include "caors/containers/map.h"
 #include "caors/containers/set.h"
 
@@ -34,7 +35,8 @@ using caors::value;
 using caors::value_step;
 using detail::migration_step;
 using kind = caors::value_kind;
-unexpected<migration_error> issue(error cause, caors::guid owner = {}, std::string_view field = {}) {
+unexpected<migration_error> issue(error cause, caors::guid owner = {},
+                                  std::string_view field = {}) {
   migration_error e{cause, owner};
   if (!field.empty())
     e.path.push_back(caors::property_step{caors::string{field}});
@@ -352,7 +354,7 @@ changed_result rewrite(const migration_step& s, std::size_t i, const value& v) {
             return caors::identity_step{id};
           return caors::index_step{index};
         },
-        [&] { return items.elements; },
+        [&] { return caors::detail::copy_sequence_entries(items); },
         [&](const auto& entries) { return value::sequence(seq->mode, entries); });
   } else if (auto* m = std::get_if<schema_map>(&n)) {
     const auto& items = v.as_map()->entries;

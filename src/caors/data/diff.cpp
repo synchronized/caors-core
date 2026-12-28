@@ -227,8 +227,8 @@ private:
         auto* other = b.as_sequence();
         if (s == other)
           return;
-        if (s->mode == other->mode) {
-          if (s->mode == sequence_mode::identified)
+        if (s->mode() == other->mode()) {
+          if (s->mode() == sequence_mode::identified)
             return identified(node.path, *s, *other);
           return positional(node.path, *s, *other);
         }

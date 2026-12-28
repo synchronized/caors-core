@@ -10,6 +10,19 @@
 namespace {
 using namespace caors;
 
+TEST_CASE("普通序列直接复制值，与 nil 身份输入具有相同语义", "[data][sequence]") {
+  value input[] = {value{}, value{7}};
+  const auto direct = value::sequence(input).value();
+  input[1] = value{8};
+  const sequence_element entries[] = {{{}, value{}}, {{}, value{7}}};
+  const auto positional = value::sequence(sequence_mode::positional, entries).value();
+  CHECK(direct == positional);
+  CHECK(direct.hash() == positional.hash());
+  CHECK(direct.as_sequence()->mode() == sequence_mode::positional);
+  CHECK(value::sequence({}).value() == value::sequence(sequence_mode::positional, {}).value());
+  CHECK(value::sequence({}).value() != value::sequence(sequence_mode::identified, {}).value());
+}
+
 TEST_CASE("序列只读查询区分空值、越界和身份模式", "[data][sequence]") {
   using range = decltype(std::declval<const value_sequence&>().values());
   static_assert(std::ranges::random_access_range<range>);
@@ -19,7 +32,7 @@ TEST_CASE("序列只读查询区分空值、越界和身份模式", "[data][sequ
   for (auto mode : {sequence_mode::positional, sequence_mode::identified}) {
     const auto empty = value::sequence(mode, {}).value();
     REQUIRE(empty.as_sequence()->empty());
-    CHECK(empty.as_sequence()->mode == mode);
+    CHECK(empty.as_sequence()->mode() == mode);
     CHECK_FALSE(empty.as_sequence()->at(0));
     CHECK_FALSE(empty.as_sequence()->identity_at(0));
     CHECK_FALSE(empty.as_sequence()->index_of(id));
@@ -132,7 +145,7 @@ TEST_CASE("序列构建器检查身份且发布后保留空模式", "[core]") {
   CHECK(published.as_sequence()->identity_at(0) == id);
   auto empty = std::move(seq).build().value();
   CHECK(empty.as_sequence()->empty());
-  CHECK(empty.as_sequence()->mode == sequence_mode::identified);
+  CHECK(empty.as_sequence()->mode() == sequence_mode::identified);
 }
 
 TEST_CASE("精确数值转换校验整数端点、浮点有效位和非有限值", "[core]") {

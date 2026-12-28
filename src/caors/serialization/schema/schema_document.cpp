@@ -65,7 +65,7 @@ value encode_node(const schema_node& node) {
 
 const caors::value_sequence* array(const value& v) {
   auto* s = v.as_sequence();
-  return s && s->mode == caors::sequence_mode::positional ? s : nullptr;
+  return s && s->mode() == caors::sequence_mode::positional ? s : nullptr;
 }
 template <typename T> bool number(const value& v, T& out) {
   const auto* n = v.get_if<std::uint64_t>();
