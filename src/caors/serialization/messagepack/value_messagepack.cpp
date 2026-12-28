@@ -718,9 +718,9 @@ private:
         stack.pop_back();
         continue;
       }
-      value* child;
+      value* child = nullptr;
       mp::logical_token token;
-      if (!next_child(parent, child) || !next_node(depth + stack.size(), token) ||
+      if (!next_child(parent, child) || !child || !next_node(depth + stack.size(), token) ||
           !open_node(token, *child, stack))
         return false;
     }

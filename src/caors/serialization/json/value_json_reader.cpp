@@ -583,10 +583,12 @@ private:
         stack.pop_back();
         continue;
       }
-      std::size_t child;
-      caors::value* output;
+      std::size_t child = parent.next;
+      caors::value* output = nullptr;
       if (!next_child(parent, child, output))
         return false;
+      if (!output)
+        return fail(child);
       if (stack.size() > limits_.max_depth - depth)
         return fail(child, errc::recursion_limit);
       if (!open_node(child, *output, stack))
