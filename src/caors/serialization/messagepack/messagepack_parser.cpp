@@ -78,15 +78,15 @@ public:
     const auto& node = nodes_[index];
     auto* scratch = nodes_.get_allocator().resource();
     if (auto* array = std::get_if<detail::mp::array_header>(&node.item)) {
-      caors::vector<caors::sequence_element> elements(scratch);
+      caors::vector<caors::value> elements(scratch);
       elements.reserve(array->count);
       for (std::size_t i = 0; i < array->count; ++i) {
         auto element = materialize(node.children + i);
         if (!element)
           return unexpected{element.error()};
-        elements.push_back({{}, std::move(*element)});
+        elements.push_back(std::move(*element));
       }
-      return caors::value::sequence(caors::sequence_mode::positional, elements);
+      return caors::value::sequence(elements);
     }
     if (auto* map = std::get_if<detail::mp::map_header>(&node.item)) {
       caors::vector<caors::record_field> fields(scratch);

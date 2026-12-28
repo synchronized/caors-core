@@ -81,7 +81,7 @@ TEST_CASE("普通 MessagePack 按键序写出整数集合", "[serialization][mes
   const auto parsed = caors::serialization::messagepack::parse(bytes->view());
   REQUIRE(parsed);
   REQUIRE(parsed->as_sequence());
-  CHECK(parsed->as_sequence()->mode == caors::sequence_mode::positional);
+  CHECK(parsed->as_sequence()->mode() == caors::sequence_mode::positional);
   const caors::value ids[]{caors::value{caors::guid::nil()}};
   CHECK_FALSE(caors::serialization::messagepack::encode_plain(caors::value::set(ids).value()));
 }
@@ -157,11 +157,11 @@ TEST_CASE("serialization - MessagePack DOM round trips nested values",
   const caors::value* decoded_values = test_field_value(*decoded, "values");
   REQUIRE(decoded_values != nullptr);
   REQUIRE(decoded_values->as_sequence());
-  REQUIRE(decoded_values->as_sequence()->elements.size() == 3);
-  CHECK(*decoded_values->as_sequence()->elements[0].content.get_if<std::int64_t>() == -7);
-  CHECK(*decoded_values->as_sequence()->elements[1].content.get_if<std::uint64_t>() == 500);
-  REQUIRE(decoded_values->as_sequence()->elements[2].content.as_string());
-  CHECK(*decoded_values->as_sequence()->elements[2].content.as_string() == "text");
+  REQUIRE(decoded_values->as_sequence()->size() == 3);
+  CHECK(*decoded_values->as_sequence()->values()[0].get_if<std::int64_t>() == -7);
+  CHECK(*decoded_values->as_sequence()->values()[1].get_if<std::uint64_t>() == 500);
+  REQUIRE(decoded_values->as_sequence()->values()[2].as_string());
+  CHECK(*decoded_values->as_sequence()->values()[2].as_string() == "text");
 }
 
 TEST_CASE("MessagePack 记录在释放暂存资源后仍拥有字符串", "[serialization]") {
@@ -270,8 +270,7 @@ TEST_CASE("serialization - MessagePack temporary storage remains isolated across
       for (std::size_t iteration = 0; iteration < iteration_count; ++iteration) {
         const caors::serialization::value_result decoded =
             caors::serialization::messagepack::parse(encoded);
-        if (decoded.failed() || !decoded->as_sequence() ||
-            decoded->as_sequence()->elements.size() != 2) {
+        if (decoded.failed() || !decoded->as_sequence() || decoded->as_sequence()->size() != 2) {
           succeeded.store(false, std::memory_order_relaxed);
           break;
         }
@@ -362,7 +361,7 @@ TEST_CASE("serialization - MessagePack releases temporary storage for large arra
         encoded, caors::serialization::messagepack::options{}, &temporary);
     REQUIRE(decoded.ok());
     REQUIRE(decoded->as_sequence());
-    CHECK(decoded->as_sequence()->elements.size() == element_count);
+    CHECK(decoded->as_sequence()->size() == element_count);
     CHECK(temporary.active_scope_count() == 0);
   }
   CHECK(result_tracking.statistics().bytes_in_use == 0);
@@ -401,8 +400,8 @@ TEST_CASE("普通 MessagePack 保留记录、序列和整数映射键", "[serial
   const caors::value* decoded_values = test_field_value(*decoded, "values");
   REQUIRE(decoded_values != nullptr);
   REQUIRE(decoded_values->as_sequence());
-  CHECK(*decoded_values->as_sequence()->elements[0].content.get_if<bool>());
-  CHECK(*decoded_values->as_sequence()->elements[1].content.get_if<std::int64_t>() == -2);
+  CHECK(*decoded_values->as_sequence()->values()[0].get_if<bool>());
+  CHECK(*decoded_values->as_sequence()->values()[1].get_if<std::int64_t>() == -2);
   const caors::value* decoded_labels = test_field_value(*decoded, "labels");
   REQUIRE(decoded_labels != nullptr);
   REQUIRE(decoded_labels->as_map());
@@ -473,7 +472,7 @@ TEST_CASE("serialization - MessagePack writer uses and rewinds a temporary stack
       caors::serialization::messagepack::parse(output);
   REQUIRE(decoded.ok());
   REQUIRE(decoded->as_sequence());
-  CHECK(decoded->as_sequence()->elements.size() == 2);
+  CHECK(decoded->as_sequence()->size() == 2);
 
   temporary.release();
   CHECK(tracking.statistics().bytes_in_use == 0);
@@ -497,8 +496,7 @@ TEST_CASE("MessagePack 结果与临时帧共用栈时由调用方管理结果寿
   }
   auto dom = ser::messagepack::parse(bytes.view(), {}, &storage);
   REQUIRE(dom);
-  CHECK(*dom->as_sequence()->elements[0].content.as_string() ==
-        "result remains owned by the caller");
+  CHECK(*dom->as_sequence()->values()[0].as_string() == "result remains owned by the caller");
   CHECK(storage.active_scope_count() == 1);
 }
 

@@ -42,6 +42,9 @@ add_executable(caors_web_protocol_test
   ../jobs/scheduler/manual_drive_test.cpp
   ../jobs/scheduler/scheduler_test.cpp
   ../serialization/messagepack/map_key_test.cpp
+  ../serialization/value/yaml_document_test.cpp
+  ../serialization/value/yaml_value_test.cpp
+  ../serialization/value/yaml_syntax_test.cpp
   ../serialization/value/path_codec_test.cpp
   ../serialization/value/format_limits_test.cpp
   ../serialization/value/canonical_test.cpp
@@ -56,6 +59,19 @@ add_executable(caors_web_protocol_test
 caors_set_target_folder(caors_web_protocol_test Tests/Web)
 target_link_libraries(caors_web_protocol_test PRIVATE caors::caors Catch2::Catch2WithMain)
 caors_target_compile_warnings(caors_web_protocol_test)
+# Debug 下 256 层嵌套值会同时消耗 Wasm 线性栈和 Node 执行栈。只调整协议测试进程。
+target_link_options(caors_web_protocol_test PRIVATE
+  "$<$<CONFIG:Debug>:-sSTACK_SIZE=1048576>"
+  "$<$<CONFIG:Debug>:-sSTACK_OVERFLOW_CHECK=2>")
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND CMAKE_CROSSCOMPILING_EMULATOR)
+  list(GET CMAKE_CROSSCOMPILING_EMULATOR 0 protocol_emulator)
+  get_filename_component(protocol_emulator_name "${protocol_emulator}" NAME_WE)
+  if(protocol_emulator_name STREQUAL "node" AND
+     NOT CMAKE_CROSSCOMPILING_EMULATOR MATCHES "--stack[-_]size")
+    set_property(TARGET caors_web_protocol_test APPEND PROPERTY
+      CROSSCOMPILING_EMULATOR "--stack-size=4096")
+  endif()
+endif()
 add_test(NAME caors.web.protocol COMMAND caors_web_protocol_test)
 caors_configure_test(caors.web.protocol PROJECT caors MODULES web TYPE integration RISKS lifetime)
 set_tests_properties(caors.web.protocol PROPERTIES TIMEOUT 90)

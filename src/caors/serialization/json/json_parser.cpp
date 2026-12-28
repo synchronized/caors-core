@@ -158,10 +158,10 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    caors::vector<caors::sequence_element> values(scratch_resource_);
+    caors::vector<caors::value> values(scratch_resource_);
     skip_space();
     if (consume(']')) {
-      return caors::value::sequence(caors::sequence_mode::positional, values);
+      return caors::value::sequence(values);
     }
 
     while (true) {
@@ -170,7 +170,7 @@ private:
         return value;
       }
 
-      values.push_back({{}, *std::move(value)});
+      values.push_back(*std::move(value));
       skip_space();
       if (consume(']')) {
         break;
@@ -189,7 +189,7 @@ private:
       }
     }
 
-    return caors::value::sequence(caors::sequence_mode::positional, values);
+    return caors::value::sequence(values);
   }
 
   [[nodiscard]] error add_object_member(caors::vector<caors::record_field>& members,

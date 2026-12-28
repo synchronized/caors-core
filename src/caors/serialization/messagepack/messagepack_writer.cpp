@@ -73,14 +73,14 @@ error append_value(byte_buffer& output, const caors::value& value) {
     return status;
   }
   case caors::value_kind::sequence: {
-    if (value.as_sequence()->mode != caors::sequence_mode::positional)
+    if (value.as_sequence()->mode() != caors::sequence_mode::positional)
       return errc::unsupported;
-    error status = append_size(output, value.as_sequence()->elements.size(), 0x90U, 0xDCU, 0xDDU);
+    error status = append_size(output, value.as_sequence()->size(), 0x90U, 0xDCU, 0xDDU);
     if (status.failed()) {
       return status;
     }
-    for (const auto& element : value.as_sequence()->elements) {
-      status = append_value(output, element.content);
+    for (const auto& element : value.as_sequence()->values()) {
+      status = append_value(output, element);
       if (status.failed()) {
         return status;
       }

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 
-# 字段后端、JSON 与 MessagePack
+# 字段后端、JSON、YAML 与 MessagePack
 
 ## 字段后端
 
@@ -10,6 +10,57 @@
 写出对象从 `field_writer::begin_object()` 开始，每个字段依次调用 `begin_field(name)`、写值、`end_field()`，最后调用 `end_object()`。JSON 和 MessagePack 使用非空 UTF-8 字段名。
 
 读入时，`field_reader::begin_object(count)` 的参数只提示暂存容量。计划通过 `field_name_at(index)` 枚举实际输入，按名称匹配后直接将计划中的字段名传给 `begin_field`，无需驻留该名称。
+
+## YAML 逻辑值
+
+链接 `caors::serialization_format` 并包含 [caors/serialization/yaml.h](../../../include/caors/serialization/yaml.h)。
+`caors::serialization::yaml` 提供两组入口，调用方明确选择文档格式。
+
+| 格式 | 写出 | 读取 |
+| --- | --- | --- |
+| 普通资产 | `yaml::encode(schema, value)` | `yaml::decode(schema, text)` |
+| 自描述 | `yaml::encode(value)` | `yaml::decode(text)` |
+
+普通资产由 `data_schema` 决定标量类型。以下示例假设 `code` 是字符串，`hp` 是整数。
+读取后 `code` 保留前导零。将 `hp` 写成 `"100"` 或 `0100` 会失败。
+
+```yaml
+code: 0012
+hp: 100 # 初始生命值
+```
+
+自描述格式使用 `caors.value` 信封，有集合时写 v2，否则写 v1。缺少信封时不会自动切换到普通资产模式。
+两种入口均返回独立拥有的结果。读取错误的 `offset` 按原始输入字节计。
+
+输入限 UTF-8 单文档子集，支持空格缩进的块映射和序列、单行流式集合、单引号、JSON 双引号转义及
+`|`、`|-` 文本。映射冒号后需空格或换行。拒绝重复键、锚点、别名、显式标签和折叠文本。
+普通值的 `encode` 使用单行流式集合，`encode_block` 使用两格缩进。两者都给字符串加双引号，逻辑值不保存注释和排版。
+`value_format_limits` 控制逻辑预算，包含信封的语法树另有 256 层上限。
+块式写出先生成流式文本再排版，两个阶段都受字节预算限制。
+
+### 保留注释的资产编辑
+
+包含 [yaml/document.h](../../../include/caors/serialization/yaml/document.h)，用
+`yaml::decode_document(schema, text)` 读取普通资产。成功后 `doc.root()` 和 `doc.annotations()`
+分别借用当前快照的数据和注释。块式根集合首项前紧邻的注释属于首项，空行隔开的头注以及文末注释属于文档。
+
+`doc.apply(patch)` 按顺序应用 `value_patch` 并返回新快照。保留原快照即可撤销整批编辑。
+空根集合展开为块式集合时，行尾注释转为用空行隔开的文档头注。嵌套集合末项之后、与集合内容同一缩进的独立尾注属于集合，清空集合后仍保留。
+移动位置序列元素时注释跟随元素，删除时一起移除，同名重建不继承旧注释。
+替换值保留该位置的注释并移除旧子树的注释。补丁失败不产生部分结果。
+用 `yaml::encode(schema, doc)` 校验编辑后的数据并按块式保存。原始引号、空行和字段顺序可能变化。
+
+记录字段按名称关联注释，位置序列按下标跟踪移动。对象形式的 Map 使用解码后的键，
+Set 使用元素本身。两者都通过 `key_step` 定位，排序不影响注释，移除后再插入相同键不会恢复旧注释。
+身份序列按 GUID 定位。`annotation::target` 区分整个元素、`$id` 和 `$value` 上的注释。
+无法绑定到逻辑路径的注释以及非空根流式集合的行尾注释会导致文档读取失败。普通值读取不保留注释。
+
+### 原生对象
+
+链接 `caors::serialization_native` 并包含 [yaml/plan.h](../../../include/caors/serialization/yaml/plan.h)。
+`yaml::encode(plan, host)` 采集原生对象并写出块式文本。
+`yaml::open_reader(plan, text)` 返回拥有解析结果的 Reader。
+`yaml::restore_into(plan, host, text)` 解析和预检成功后才开始写入宿主，原生写入的失败语义遵循冻结计划。
 
 ## 格式用途和预算
 

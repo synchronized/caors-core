@@ -118,15 +118,15 @@ private:
       return {};
     }
     if (auto* seq = v.as_sequence()) {
-      if (auto e = container(false, seq->elements.size()); e.failed())
+      if (auto e = container(false, seq->size()); e.failed())
         return e;
       const auto child = std::get<schema_sequence>(shape).element;
-      for (const auto& item : seq->elements) {
-        if (item.identity) {
+      for (std::size_t i = 0; i < seq->size(); ++i) {
+        if (seq->mode() == caors::sequence_mode::identified) {
           byte(0x92);
-          guid(item.identity);
+          guid(*seq->identity_at(i));
         }
-        if (auto e = guided(child, item.content, depth + 1); e.failed())
+        if (auto e = guided(child, (*seq)[i], depth + 1); e.failed())
           return e;
       }
       return {};
@@ -228,16 +228,16 @@ private:
           return e;
       }
     } else if (auto* s = v.as_sequence()) {
-      const bool ids = s->mode == caors::sequence_mode::identified;
+      const bool ids = s->mode() == caors::sequence_mode::identified;
       wrapped(ids ? wrapper::identified : wrapper::positional, 2);
-      if (auto e = container(false, s->elements.size()); e.failed())
+      if (auto e = container(false, s->size()); e.failed())
         return e;
-      for (const auto& item : s->elements) {
+      for (std::size_t i = 0; i < s->size(); ++i) {
         if (ids) {
           byte(0x92);
-          guid(item.identity);
+          guid(*s->identity_at(i));
         }
-        if (auto e = node(item.content, depth + 1); e.failed())
+        if (auto e = node((*s)[i], depth + 1); e.failed())
           return e;
       }
     } else if (auto* set = v.as_set()) {
@@ -383,7 +383,7 @@ private:
       if (size != 2 || !take(h) || !count(h.count))
         return false;
       const auto mode = ids ? caors::sequence_mode::identified : caors::sequence_mode::positional;
-      stack.push_back({caors::value_sequence{mode, {}}, &out, h.count});
+      stack.push_back({detail::sequence_draft{mode}, &out, h.count});
       return true;
     }
     case wrapper::global:
@@ -592,18 +592,18 @@ private:
       auto* h = std::get_if<mp::array_header>(&item);
       if (!h || !count(h->count) || (seq->extent && *seq->extent != h->count))
         return false;
-      caors::vector<caors::sequence_element> values;
+      detail::sequence_draft values{seq->mode};
       for (std::size_t i = 0; i < h->count; ++i) {
-        auto& e = values.emplace_back();
+        caors::guid id{};
         if (seq->mode == caors::sequence_mode::identified) {
           mp::array_header pair;
-          if (!take(pair) || pair.count != 2 || !take(e.identity))
+          if (!take(pair) || pair.count != 2 || !take(id))
             return path_.index(i);
         }
-        if (!guided(seq->element, depth + 1, e.content))
+        if (!guided(seq->element, depth + 1, values.append(id)))
           return path_.index(i);
       }
-      return publish(value::sequence(seq->mode, values), out);
+      return publish(values.publish(), out);
     }
     if (auto* set = std::get_if<schema_set>(shape)) {
       auto* h = std::get_if<mp::array_header>(&item);
@@ -678,14 +678,14 @@ private:
       auto& field = record->fields.emplace_back();
       field.name = name;
       out = &field.content;
-    } else if (auto* seq = std::get_if<caors::value_sequence>(&parent.data)) {
-      auto& element = seq->elements.emplace_back();
-      if (seq->mode == caors::sequence_mode::identified) {
+    } else if (auto* seq = std::get_if<detail::sequence_draft>(&parent.data)) {
+      caors::guid id{};
+      if (seq->mode() == caors::sequence_mode::identified) {
         mp::array_header pair;
-        if (!take(pair) || pair.count != 2 || !take(element.identity))
+        if (!take(pair) || pair.count != 2 || !take(id))
           return false;
       }
-      out = &element.content;
+      out = &seq->append(id);
     } else if (auto* set = std::get_if<caors::value_set>(&parent.data)) {
       out = &set->elements.emplace_back();
     } else if (auto* map = std::get_if<caors::value_map>(&parent.data)) {
@@ -718,9 +718,9 @@ private:
         stack.pop_back();
         continue;
       }
-      value* child;
+      value* child = nullptr;
       mp::logical_token token;
-      if (!next_child(parent, child) || !next_node(depth + stack.size(), token) ||
+      if (!next_child(parent, child) || !child || !next_node(depth + stack.size(), token) ||
           !open_node(token, *child, stack))
         return false;
     }

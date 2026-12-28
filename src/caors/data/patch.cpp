@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/patch.h"
+#include "caors/data/detail/sequence_draft.h"
 
 #include <algorithm>
 
@@ -10,21 +11,21 @@ namespace {
 
 result<std::size_t, path_errc> resolve(const value_sequence& seq, const sequence_selector& source) {
   if (auto* index = std::get_if<index_step>(&source)) {
-    if (seq.mode != sequence_mode::positional)
+    if (seq.mode() != sequence_mode::positional)
       return unexpected{path_errc::wrong_kind};
-    if (index->index >= seq.elements.size())
+    if (index->index >= seq.size())
       return unexpected{path_errc::missing};
     return index->index;
   }
-  if (seq.mode != sequence_mode::identified)
+  if (seq.mode() != sequence_mode::identified)
     return unexpected{path_errc::wrong_kind};
   auto id = std::get<identity_step>(source).identity;
   if (!id)
     return unexpected{path_errc::invalid_key};
-  auto it = std::ranges::find(seq.elements, id, &sequence_element::identity);
-  if (it == seq.elements.end())
+  auto index = seq.index_of(id);
+  if (!index)
     return unexpected{path_errc::missing};
-  return static_cast<std::size_t>(it - seq.elements.begin());
+  return *index;
 }
 
 result<std::size_t, path_errc> anchor_index(const value_sequence& seq, sequence_anchor anchor,
@@ -35,7 +36,7 @@ result<std::size_t, path_errc> anchor_index(const value_sequence& seq, sequence_
   case kind::end:
     if (anchor.relative_to)
       return unexpected{path_errc::invalid_key};
-    return anchor.kind == kind::begin ? std::size_t{0} : seq.elements.size() - excluded.has_value();
+    return anchor.kind == kind::begin ? std::size_t{0} : seq.size() - excluded.has_value();
   case kind::before:
   case kind::after: {
     auto at = resolve(seq, identity_step{anchor.relative_to});
@@ -53,9 +54,9 @@ result<std::size_t, path_errc> anchor_index(const value_sequence& seq, sequence_
   }
 }
 
-sequence_selector selector(std::size_t index, const sequence_element& item) {
-  if (item.identity)
-    return identity_step{item.identity};
+sequence_selector selector(std::size_t index, guid identity) {
+  if (identity)
+    return identity_step{identity};
   return index_step{index};
 }
 
@@ -105,18 +106,17 @@ edited edit(const value& current, const sequence_insert& op, patch_action* undo)
   const auto* seq = current.as_sequence();
   if (!seq)
     return unexpected{path_errc::wrong_kind};
-  if (op.index > seq->elements.size())
+  if (op.index > seq->size())
     return unexpected{path_errc::missing};
-  if ((seq->mode == sequence_mode::identified) != static_cast<bool>(op.element.identity))
+  if ((seq->mode() == sequence_mode::identified) != static_cast<bool>(op.element.identity))
     return unexpected{path_errc::invalid_key};
-  auto elements = seq->elements;
-  if (op.element.identity && std::ranges::find(elements, op.element.identity,
-                                               &sequence_element::identity) != elements.end())
+  if (seq->index_of(op.element.identity))
     return unexpected{path_errc::duplicate};
-  elements.insert(elements.begin() + op.index, op.element);
+  detail::sequence_draft elements{*seq, 1};
+  elements.insert(op.index, op.element);
   if (undo)
-    *undo = sequence_remove{selector(op.index, op.element)};
-  return *value::sequence(seq->mode, elements);
+    *undo = sequence_remove{selector(op.index, op.element.identity)};
+  return *elements.publish();
 }
 
 edited edit(const value& current, const sequence_remove& op, patch_action* undo) {
@@ -126,11 +126,11 @@ edited edit(const value& current, const sequence_remove& op, patch_action* undo)
   auto source = resolve(*seq, op.source);
   if (!source)
     return unexpected{source.error()};
-  auto elements = seq->elements;
+  detail::sequence_draft elements{*seq};
   if (undo)
-    *undo = sequence_insert{*source, elements[*source]};
-  elements.erase(elements.begin() + *source);
-  return *value::sequence(seq->mode, elements);
+    *undo = sequence_insert{*source, {*seq->identity_at(*source), (*seq)[*source]}};
+  elements.erase(*source);
+  return *elements.publish();
 }
 
 edited edit(const value& current, const sequence_move& op, patch_action* undo) {
@@ -140,17 +140,17 @@ edited edit(const value& current, const sequence_move& op, patch_action* undo) {
   auto source = resolve(*seq, op.source);
   if (!source)
     return unexpected{source.error()};
-  if (op.destination >= seq->elements.size())
+  if (op.destination >= seq->size())
     return unexpected{path_errc::missing};
   if (undo)
-    *undo = sequence_move{selector(op.destination, seq->elements[*source]), *source};
+    *undo = sequence_move{selector(op.destination, *seq->identity_at(*source)), *source};
   if (*source == op.destination)
     return current;
-  auto elements = seq->elements;
+  detail::sequence_draft elements{*seq};
   auto item = std::move(elements[*source]);
-  elements.erase(elements.begin() + *source);
-  elements.insert(elements.begin() + op.destination, std::move(item));
-  return *value::sequence(seq->mode, elements);
+  elements.erase(*source);
+  elements.insert(op.destination, {*seq->identity_at(*source), std::move(item)});
+  return *elements.publish();
 }
 
 template <typename Op>
@@ -211,7 +211,7 @@ edited edit(const value& current, const map_remove& op, patch_action* undo) {
 }
 
 result<value, value_patch_error> apply(const value& root, std::span<const patch_operation> patch,
-                                 value_patch* inverse) {
+                                       value_patch* inverse) {
   value candidate = root;
   for (std::size_t i = 0; i < patch.size(); ++i) {
     const auto& op = patch[i];
@@ -242,12 +242,11 @@ result<sequence_insert, path_errc> make_sequence_insert(const value& sequence,
                                                         sequence_anchor anchor,
                                                         const sequence_element& element) {
   const auto* seq = sequence.as_sequence();
-  if (!seq || seq->mode != sequence_mode::identified)
+  if (!seq || seq->mode() != sequence_mode::identified)
     return unexpected{path_errc::wrong_kind};
   if (!element.identity)
     return unexpected{path_errc::invalid_key};
-  if (std::ranges::find(seq->elements, element.identity, &sequence_element::identity) !=
-      seq->elements.end())
+  if (seq->index_of(element.identity))
     return unexpected{path_errc::duplicate};
   const auto index = anchor_index(*seq, anchor);
   if (!index)
@@ -269,12 +268,13 @@ result<sequence_move, path_errc> make_sequence_move(const value& sequence, guid 
   return sequence_move{identity_step{source}, *destination};
 }
 
-result<value, value_patch_error> apply_patch(const value& root, std::span<const patch_operation> patch) {
+result<value, value_patch_error> apply_patch(const value& root,
+                                             std::span<const patch_operation> patch) {
   return apply(root, patch, nullptr);
 }
 
-result<patch_result, value_patch_error> apply_patch_with_inverse(const value& root,
-                                                           std::span<const patch_operation> patch) {
+result<patch_result, value_patch_error>
+apply_patch_with_inverse(const value& root, std::span<const patch_operation> patch) {
   patch_result result;
   auto output = apply(root, patch, &result.inverse);
   if (!output)

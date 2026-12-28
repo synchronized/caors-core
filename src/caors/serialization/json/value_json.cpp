@@ -5,6 +5,7 @@
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
+#include "caors/serialization/yaml.h"
 #include "json_string.h"
 
 #include <algorithm>
@@ -15,19 +16,23 @@
 namespace caors::serialization {
 namespace {
 
-class value_json_encoder {
+class text_encoder {
 public:
-  explicit value_json_encoder(value_format_limits limits) : limits_(limits) {}
+  explicit text_encoder(value_format_limits limits, bool flow = false)
+      : limits_(limits), flow_(flow) {}
 
   result<caors::string> encode(const caors::value& root) {
     if (limits_.max_depth > 256)
       return unexpected{error{errc::invalid_argument}};
     constexpr std::string_view prefix = R"({"$format":"caors.value","$version":)";
-    if (!append(prefix) || !append(R"(1,"$value":)") || !node(root, 1) || !append("}"))
+    if (!append(prefix))
+      return unexpected{failure_};
+    const auto version = output_.size();
+    if (!append(R"(1,"$value":)") || !node(root, 1) || !append("}"))
       return unexpected{failure_};
     // 只有树中实际出现集合才提升文档版本，不再预遍历整棵树。
     if (has_set_)
-      output_[prefix.size()] = '2';
+      output_[version] = '2';
     return std::move(output_);
   }
 
@@ -44,7 +49,30 @@ private:
     return false;
   }
 
-  bool append(std::string_view text) {
+  // 共享逻辑格式的结构片段，用户字符串单独转义，内容中的标点不参与分隔。
+  bool append(std::string_view text) { return append_fragment(text.data(), text.size()); }
+
+  // 递归编码时按标量传递片段，避免 Wasm 为每处调用在当前栈帧保留 string_view 临时对象。
+  bool append_fragment(const char* data, std::size_t size) {
+    std::string_view text{data, size};
+    if (flow_) {
+      // 语法树最多 256 层，包含逻辑值外的信封和容器包装。
+      for (const char c : text) {
+        if ((c == '{' || c == '[') && ++physical_depth_ > 256)
+          return fail(errc::recursion_limit);
+        if (c == '}' || c == ']')
+          --physical_depth_;
+      }
+      for (auto i = text.find_first_of(":,"); i != text.npos; i = text.find_first_of(":,")) {
+        if (!bytes(text.substr(0, i + 1)) || !bytes(" "))
+          return false;
+        text.remove_prefix(i + 1);
+      }
+    }
+    return bytes(text);
+  }
+
+  bool bytes(std::string_view text) {
     if (text.size() > limits_.max_bytes - output_.size())
       return fail(std::make_error_code(std::errc::value_too_large));
     output_.append(text);
@@ -58,7 +86,7 @@ private:
       return fail(std::make_error_code(std::errc::value_too_large));
     if (!caors::detail::is_valid_utf8(text))
       return fail(std::make_error_code(std::errc::illegal_byte_sequence));
-    return detail::append_json_string(text, [this](std::string_view part) { return append(part); });
+    return detail::append_json_string(text, [this](std::string_view part) { return bytes(part); });
   }
 
   bool uuid(caors::guid id) {
@@ -121,19 +149,19 @@ private:
   }
 
   bool sequence(const caors::value_sequence& v, std::size_t depth) {
-    if (v.elements.size() > limits_.max_container_items)
+    if (v.size() > limits_.max_container_items)
       return fail(std::make_error_code(std::errc::value_too_large));
-    const bool identified = v.mode == caors::sequence_mode::identified;
+    const bool identified = v.mode() == caors::sequence_mode::identified;
     if (!append(identified ? R"(,"$mode":"identified","$value":[)"
                            : R"(,"$mode":"positional","$value":[)"))
       return false;
-    for (const auto& element : v.elements) {
-      if (&element != &v.elements.front() && !append(","))
+    for (std::size_t i = 0; i < v.size(); ++i) {
+      if (i != 0 && !append(","))
         return false;
       if (identified &&
-          !(append(R"({"$id":)") && uuid(element.identity) && append(R"(,"$value":)")))
+          !(append(R"({"$id":)") && uuid(*v.identity_at(i)) && append(R"(,"$value":)")))
         return false;
-      if (!node(element.content, depth + 1) || (identified && !append("}")))
+      if (!node(v[i], depth + 1) || (identified && !append("}")))
         return false;
     }
     return append("]");
@@ -204,12 +232,14 @@ private:
       const auto child = std::get<schema_sequence>(schema).element;
       if (!append("["))
         return false;
-      for (const auto& e : seq->elements) {
-        if (&e != &seq->elements.front() && !append(","))
+      for (std::size_t i = 0; i < seq->size(); ++i) {
+        if (i != 0 && !append(","))
           return false;
-        if (e.identity && (!append(R"({"$id":)") || !uuid(e.identity) || !append(R"(,"$value":)")))
+        if (seq->mode() == caors::sequence_mode::identified &&
+            (!append(R"({"$id":)") || !uuid(*seq->identity_at(i)) || !append(R"(,"$value":)")))
           return false;
-        if (!guided(child, e.content, depth + 1) || (e.identity && !append("}")))
+        if (!guided(child, (*seq)[i], depth + 1) ||
+            (seq->mode() == caors::sequence_mode::identified && !append("}")))
           return false;
       }
       return append("]");
@@ -322,25 +352,36 @@ private:
   }
 
   value_format_limits limits_;
+  bool flow_;
+  std::size_t physical_depth_ = 0;
   caors::string output_;
   std::size_t nodes_ = 0;
   error failure_;
 };
 
-} // namespace
-
-result<caors::string> json::encode(const caors::value& root, value_format_limits limits) {
-  return value_json_encoder{limits}.encode(root);
-}
-
-result<caors::string, schema_error>
-json::encode(const data_schema& schema, const caors::value& v, value_format_limits limits) {
+result<caors::string, schema_error> encode_checked(const data_schema& schema, const caors::value& v,
+                                                   value_format_limits limits, bool flow) {
   auto valid = schema.validate(v, limits);
   if (!valid)
     return unexpected{std::move(valid).error()};
-  auto encoded = value_json_encoder{limits}.encode_guided(schema, v);
+  auto encoded = text_encoder{limits, flow}.encode_guided(schema, v);
   if (!encoded)
     return unexpected{schema_error{encoded.error(), schema.root()}};
   return std::move(*encoded);
+}
+} // namespace
+result<caors::string> json::encode(const caors::value& root, value_format_limits limits) {
+  return text_encoder{limits}.encode(root);
+}
+result<caors::string> yaml::encode(const caors::value& root, value_format_limits limits) {
+  return text_encoder{limits, true}.encode(root);
+}
+result<caors::string, schema_error> yaml::encode(const data_schema& schema, const caors::value& v,
+                                                 value_format_limits limits) {
+  return encode_checked(schema, v, limits, true);
+}
+result<caors::string, schema_error> json::encode(const data_schema& schema, const caors::value& v,
+                                                 value_format_limits limits) {
+  return encode_checked(schema, v, limits, false);
 }
 } // namespace caors::serialization

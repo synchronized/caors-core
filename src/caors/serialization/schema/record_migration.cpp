@@ -4,6 +4,7 @@
 #include "caors/serialization/record_migration.h"
 #include "caors/containers/map.h"
 #include "caors/containers/set.h"
+#include "caors/data/detail/sequence_draft.h"
 
 #include <algorithm>
 
@@ -34,7 +35,8 @@ using caors::value;
 using caors::value_step;
 using detail::migration_step;
 using kind = caors::value_kind;
-unexpected<migration_error> issue(error cause, caors::guid owner = {}, std::string_view field = {}) {
+unexpected<migration_error> issue(error cause, caors::guid owner = {},
+                                  std::string_view field = {}) {
   migration_error e{cause, owner};
   if (!field.empty())
     e.path.push_back(caors::property_step{caors::string{field}});
@@ -293,23 +295,20 @@ changed_result published(result<value> result, caors::guid owner = {}) {
 }
 changed_result rewrite(const migration_step& s, std::size_t i, const value& v);
 
-template <typename Entry, typename Step, typename Publish>
-changed_result rewrite_entries(const migration_step& s, std::size_t child,
-                               const caors::vector<Entry>& entries, Step step,
-                               Publish publish) {
-  std::optional<caors::vector<Entry>> output;
-  for (auto it = entries.begin(); it != entries.end(); ++it) {
-    auto edit = rewrite(s, child, it->content);
+// 只读遍历时不复制集合。首次改动才创建可写副本。
+template <typename Read, typename Step, typename Copy, typename Write, typename Publish>
+changed_result rewrite_entries(const migration_step& s, std::size_t child, std::size_t count,
+                               Read read, Step step, Copy copy, Write write, Publish publish) {
+  std::optional<decltype(copy())> output;
+  for (std::size_t i = 0; i < count; ++i) {
+    auto edit = rewrite(s, child, read(i));
     if (!edit)
-      return prefix(std::move(edit).error(),
-                    step(*it, static_cast<std::size_t>(it - entries.begin())));
-    if (*edit && !output)
-      output.emplace(entries.begin(), it);
-    if (output) {
-      output->push_back(*it);
-      if (*edit)
-        output->back().content = std::move(**edit);
-    }
+      return prefix(std::move(edit).error(), step(i));
+    if (!*edit)
+      continue;
+    if (!output)
+      output.emplace(copy());
+    write(*output, i) = std::move(**edit);
   }
   return output ? published(publish(*output)) : changed_result{change{}};
 }
@@ -347,18 +346,23 @@ changed_result rewrite(const migration_step& s, std::size_t i, const value& v) {
     if (output)
       return published(value::record(r->type, *output), r->type);
   } else if (auto* seq = std::get_if<schema_sequence>(&n)) {
+    const auto& items = *v.as_sequence();
     return rewrite_entries(
-        s, seq->element, v.as_sequence()->elements,
-        [](const caors::sequence_element& e, std::size_t index) -> value_step {
-          if (e.identity)
-            return caors::identity_step{e.identity};
+        s, seq->element, items.size(), [&](std::size_t i) -> const value& { return items[i]; },
+        [&](std::size_t index) -> value_step {
+          if (auto id = *items.identity_at(index))
+            return caors::identity_step{id};
           return caors::index_step{index};
         },
-        [&](const auto& entries) { return value::sequence(seq->mode, entries); });
+        [&] { return caors::detail::sequence_draft{items}; },
+        [](auto& entries, std::size_t i) -> value& { return entries[i]; },
+        [](const auto& entries) { return entries.publish(); });
   } else if (auto* m = std::get_if<schema_map>(&n)) {
+    const auto& items = v.as_map()->entries;
     return rewrite_entries(
-        s, m->mapped, v.as_map()->entries,
-        [](const caors::map_entry& e, std::size_t) { return caors::key_step{e.key}; },
+        s, m->mapped, items.size(), [&](std::size_t i) -> const value& { return items[i].content; },
+        [&](std::size_t i) { return caors::key_step{items[i].key}; }, [&] { return items; },
+        [](auto& entries, std::size_t i) -> value& { return entries[i].content; },
         [](const auto& entries) { return value::map(entries); });
   } else if (auto* t = std::get_if<schema_tagged>(&n)) {
     const auto& tag = *v.as_tagged();

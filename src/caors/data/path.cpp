@@ -2,8 +2,10 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/path.h"
+#include "caors/data/detail/sequence_draft.h"
 
 #include "map_key_order.h"
+#include "path_edge.h"
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -72,11 +74,10 @@ result<value_step, path_errc> decode_step(const value& node) {
   return unexpected{path_errc::wrong_kind};
 }
 
-struct edge {
-  const value* child;
-  std::size_t index;
-};
-result<edge, path_errc> locate(const value& parent, const value_step& step) {
+} // namespace
+
+result<detail::path_edge, path_errc> detail::locate_edge(const value& parent,
+                                                         const value_step& step) {
   if (auto* field = std::get_if<property_step>(&step)) {
     auto* record = parent.as_record();
     if (!record)
@@ -85,26 +86,26 @@ result<edge, path_errc> locate(const value& parent, const value_step& step) {
     auto it = std::ranges::lower_bound(fields, field->name, {}, &record_field::name);
     if (it == fields.end() || it->name != field->name)
       return unexpected{path_errc::missing};
-    return edge{&it->content, static_cast<std::size_t>(it - fields.begin())};
+    return path_edge{&it->content, static_cast<std::size_t>(it - fields.begin())};
   }
   if (auto* index = std::get_if<index_step>(&step)) {
     auto* seq = parent.as_sequence();
-    if (!seq || seq->mode != sequence_mode::positional)
+    if (!seq || seq->mode() != sequence_mode::positional)
       return unexpected{path_errc::wrong_kind};
-    if (index->index >= seq->elements.size())
+    if (index->index >= seq->size())
       return unexpected{path_errc::missing};
-    return edge{&seq->elements[index->index].content, index->index};
+    return path_edge{seq->at(index->index), index->index};
   }
   if (auto* id = std::get_if<identity_step>(&step)) {
     auto* seq = parent.as_sequence();
-    if (!seq || seq->mode != sequence_mode::identified)
+    if (!seq || seq->mode() != sequence_mode::identified)
       return unexpected{path_errc::wrong_kind};
     if (!id->identity)
       return unexpected{path_errc::invalid_key};
-    auto it = std::ranges::find(seq->elements, id->identity, &sequence_element::identity);
-    if (it == seq->elements.end())
+    auto index = seq->index_of(id->identity);
+    if (!index)
       return unexpected{path_errc::missing};
-    return edge{&it->content, static_cast<std::size_t>(it - seq->elements.begin())};
+    return path_edge{seq->at(*index), *index};
   }
   if (auto* key = std::get_if<key_step>(&step)) {
     if (auto* set = parent.as_set()) {
@@ -113,7 +114,7 @@ result<edge, path_errc> locate(const value& parent, const value_step& step) {
       auto it = std::ranges::lower_bound(set->elements, key->key, detail::map_key_less);
       if (it == set->elements.end() || *it != key->key)
         return unexpected{path_errc::missing};
-      return edge{&*it, static_cast<std::size_t>(it - set->elements.begin())};
+      return path_edge{&*it, static_cast<std::size_t>(it - set->elements.begin())};
     }
     auto* table = parent.as_map();
     if (!table)
@@ -124,15 +125,17 @@ result<edge, path_errc> locate(const value& parent, const value_step& step) {
         std::ranges::lower_bound(table->entries, key->key, detail::map_key_less, &map_entry::key);
     if (it == table->entries.end() || it->key != key->key)
       return unexpected{path_errc::missing};
-    return edge{&it->content, static_cast<std::size_t>(it - table->entries.begin())};
+    return path_edge{&it->content, static_cast<std::size_t>(it - table->entries.begin())};
   }
   auto* tagged = parent.as_tagged();
   if (!tagged)
     return unexpected{path_errc::wrong_kind};
   if (tagged->tag != std::get<tagged_step>(step).tag)
     return unexpected{path_errc::tag_mismatch};
-  return edge{&tagged->content, 0};
+  return path_edge{&tagged->content, 0};
 }
+
+namespace {
 
 // 原树已验证，替换内容不改变名称、键、身份或标记。
 value rebuild(const value& parent, std::size_t index, value child) {
@@ -142,9 +145,9 @@ value rebuild(const value& parent, std::size_t index, value child) {
     return *value::record(record->type, fields);
   }
   if (auto* seq = parent.as_sequence()) {
-    auto elements = seq->elements;
-    elements[index].content = std::move(child);
-    return *value::sequence(seq->mode, elements);
+    detail::sequence_draft elements{*seq};
+    elements[index] = std::move(child);
+    return *elements.publish();
   }
   if (auto* map = parent.as_map()) {
     auto entries = map->entries;
@@ -156,26 +159,26 @@ value rebuild(const value& parent, std::size_t index, value child) {
 } // namespace
 
 result<value, value_path_error> encode_value_path(std::span<const value_step> path) {
-  vector<sequence_element> steps;
+  vector<value> steps;
   steps.reserve(path.size());
   for (const auto& step : path) {
     auto encoded = encode_step(step);
     if (!encoded)
       return unexpected{value_path_error{steps.size(), encoded.error()}};
-    steps.push_back({{}, std::move(*encoded)});
+    steps.push_back(std::move(*encoded));
   }
-  return path_field("caors.path.v1", value::sequence(sequence_mode::positional, steps).value());
+  return path_field("caors.path.v1", value::sequence(steps).value());
 }
 
 result<value_path, value_path_error> decode_value_path(const value& document) {
   const auto* root = only_field(document);
   const auto* steps = root && root->name == "caors.path.v1" ? root->content.as_sequence() : nullptr;
-  if (!steps || steps->mode != sequence_mode::positional)
+  if (!steps || steps->mode() != sequence_mode::positional)
     return unexpected{value_path_error{0, path_errc::wrong_kind}};
   value_path path;
-  path.reserve(steps->elements.size());
-  for (const auto& element : steps->elements) {
-    auto step = decode_step(element.content);
+  path.reserve(steps->size());
+  for (const auto& element : steps->values()) {
+    auto step = decode_step(element);
     if (!step)
       return unexpected{value_path_error{path.size(), step.error()}};
     path.push_back(std::move(*step));
@@ -186,7 +189,7 @@ result<value_path, value_path_error> decode_value_path(const value& document) {
 result<value, value_path_error> read_path(const value& root, std::span<const value_step> path) {
   const value* current = &root;
   for (std::size_t i = 0; i < path.size(); ++i) {
-    auto found = locate(*current, path[i]);
+    auto found = detail::locate_edge(*current, path[i]);
     if (!found)
       return unexpected{value_path_error{i, found.error()}};
     current = found->child;
@@ -195,7 +198,7 @@ result<value, value_path_error> read_path(const value& root, std::span<const val
 }
 
 result<value, value_path_error> replace_path(const value& root, std::span<const value_step> path,
-                                       value replacement) {
+                                             value replacement) {
   struct ancestor {
     const value* parent;
     std::size_t index;
@@ -204,7 +207,7 @@ result<value, value_path_error> replace_path(const value& root, std::span<const 
   parents.reserve(path.size());
   const value* current = &root;
   for (std::size_t i = 0; i < path.size(); ++i) {
-    auto found = locate(*current, path[i]);
+    auto found = detail::locate_edge(*current, path[i]);
     if (!found)
       return unexpected{value_path_error{i, found.error()}};
     // 集合元素本身就是键，不能沿路径改写其身份。

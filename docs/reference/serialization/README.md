@@ -9,7 +9,7 @@
 
 JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生对象与不可变值之间使用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。采集接受同代的只读借用，拥有型 Any 可以传 `borrow()`。`json::parse` 和 `messagepack::parse` 可独立解析格式。[JSON 格式入口](../../../include/caors/serialization/json.h)
 
-离线存档工具请求 CMake 组件 `serialization_format`，链接 `caors::serialization_format`，使用 `serialization/json/value.h` 与 `serialization/messagepack/value.h` 读写逻辑值。仅做契约校验或字段迁移时，可独立链接 `caors::serialization_schema`。这条路径无需原生类型注册表或 GLM。[离线检查器示例](../../../tests/installed_package/save_inspector/inspect.cpp)
+离线存档工具请求 CMake 组件 `serialization_format`，链接 `caors::serialization_format`，使用 `serialization/json/value.h`、`serialization/messagepack/value.h` 和 [YAML 入口](formats.md#yaml-逻辑值)读写逻辑值。仅做契约校验或字段迁移时，可独立链接 `caors::serialization_schema`。这条路径无需原生类型注册表或 GLM。[离线检查器示例](../../../tests/installed_package/save_inspector/inspect.cpp)
 
 游戏只保存自定义 C++ 类型时，请求 `COMPONENTS serialization_native` 并链接 `caors::serialization_native`，包含 `caors/serialization/native.h`。应用登记自己的类型和存档属性，然后用同一个冻结计划读写 JSON 或 MessagePack。存档中包含 CAORS 数学类型时，改用 [math_serialization 组件](../math.md#冻结计划的具名记录)。[自定义玩家存档](../../../tests/installed_package/components/serialization_native.cpp)
 

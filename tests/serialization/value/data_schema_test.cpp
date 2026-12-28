@@ -207,7 +207,7 @@ TEST_CASE("集合契约、普通格式和自描述文档均保留唯一键语义
   const std::array<ser::schema_node, 2> nodes{kind::int64, ser::schema_set{0}};
   const auto schema = ser::data_schema::build(nodes, 1).value();
   const auto doc = ser::encode_schema(schema).value();
-  CHECK(doc.as_sequence()->elements[1].content == value{2U});
+  CHECK(doc.as_sequence()->values()[1] == value{2U});
   const auto recovered = ser::decode_schema(doc).value();
   const auto v = value::set(std::array{value{5}, value{-3}}).value();
   REQUIRE(recovered.validate(v));

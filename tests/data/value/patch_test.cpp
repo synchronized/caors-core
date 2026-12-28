@@ -24,6 +24,23 @@ value ordered(sequence_mode mode, std::initializer_list<sequence_element> items)
   return value::sequence(mode, {items.begin(), items.size()}).value();
 }
 
+TEST_CASE("身份差异交错插入与移动后仍按身份修改并可撤销", "[data][sequence]") {
+  constexpr auto d = guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40304");
+  const auto before =
+      ordered(sequence_mode::identified, {{a, value{1}}, {b, value{2}}, {c, value{3}}});
+  const auto after = ordered(sequence_mode::identified,
+                             {{d, value{4}}, {c, value{33}}, {a, value{11}}, {b, value{2}}});
+  for (auto direction : {false, true}) {
+    const auto& from = direction ? after : before;
+    const auto& to = direction ? before : after;
+    const auto patch = diff(from, to);
+    auto applied = apply_patch_with_inverse(from, patch);
+    REQUIRE(applied);
+    CHECK(applied->output == to);
+    CHECK(apply_patch(applied->output, applied->inverse).value() == from);
+  }
+}
+
 TEST_CASE("身份序列重排和跨资源复制保留逻辑身份", "[data.anchor]") {
   tracking_resource first, second;
   {
@@ -103,7 +120,8 @@ TEST_CASE("身份序列锚点按当前版本解析插入和移动，逆操作恢
   CHECK(insert->index == 2);
   auto applied = apply_patch_with_inverse(before, value_patch{{{}, *insert}});
   REQUIRE(applied);
-  CHECK(applied->output.as_sequence()->elements[2] == added);
+  CHECK(applied->output.as_sequence()->identity_at(2) == added.identity);
+  CHECK((*applied->output.as_sequence())[2] == added.content);
   CHECK(apply_patch(applied->output, applied->inverse).value() == before);
   CHECK(make_sequence_insert(before, {kind::begin}, added)->index == 0);
   CHECK(make_sequence_insert(before, {kind::end}, added)->index == 3);
@@ -116,7 +134,7 @@ TEST_CASE("身份序列锚点按当前版本解析插入和移动，逆操作恢
     CHECK(op->destination == destination);
     auto forward = apply_patch_with_inverse(before, value_patch{{{}, *op}});
     REQUIRE(forward);
-    CHECK(forward->output.as_sequence()->elements[destination].identity == source);
+    CHECK(forward->output.as_sequence()->identity_at(destination) == source);
     CHECK(apply_patch(forward->output, forward->inverse).value() == before);
   };
   check(a, {kind::before, c}, 1);

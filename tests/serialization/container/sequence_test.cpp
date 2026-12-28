@@ -242,6 +242,6 @@ TEST_CASE("serialization - serializes list fields as arrays", "[serialization]")
   const caors::record_field* scores = value->find_field("scores");
   REQUIRE(scores != nullptr);
   REQUIRE(scores->content.as_sequence());
-  REQUIRE(scores->content.as_sequence()->elements.size() == 3);
-  CHECK(*scores->content.as_sequence()->elements[2].content.get_if<std::int64_t>() == 3);
+  REQUIRE(scores->content.as_sequence()->size() == 3);
+  CHECK(*scores->content.as_sequence()->values()[2].get_if<std::int64_t>() == 3);
 }
