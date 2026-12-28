@@ -50,7 +50,11 @@ private:
   }
 
   // 共享逻辑格式的结构片段，用户字符串单独转义，内容中的标点不参与分隔。
-  bool append(std::string_view text) {
+  bool append(std::string_view text) { return append_fragment(text.data(), text.size()); }
+
+  // 递归编码时按标量传递片段，避免 Wasm 为每处调用在当前栈帧保留 string_view 临时对象。
+  bool append_fragment(const char* data, std::size_t size) {
+    std::string_view text{data, size};
     if (flow_) {
       // 语法树最多 256 层，包含逻辑值外的信封和容器包装。
       for (const char c : text) {

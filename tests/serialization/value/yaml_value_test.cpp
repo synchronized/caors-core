@@ -50,9 +50,9 @@ TEST_CASE("YAML logical budgets and JSON output are independent", "[serializatio
   auto v = caors::value::text("a:b,c \"x\"\n").value();
   auto text = yaml::encode(v).value();
   CHECK(yaml::decode(text).value() == v);
-  CHECK(
-      ser::json::encode(v).value() ==
-      R"({"$format":"caors.value","$version":1,"$value":{"$kind":"string","$value":"a:b,c \"x\"\n"}})");
+  constexpr auto expected =
+      R"({"$format":"caors.value","$version":1,"$value":{"$kind":"string","$value":"a:b,c \"x\"\n"}})";
+  CHECK(ser::json::encode(v).value() == expected);
   CHECK_FALSE(yaml::encode(v, {.max_bytes = text.size() - 1}));
   CHECK_FALSE(yaml::decode(text, {.max_bytes = text.size() - 1}));
   CHECK_FALSE(yaml::decode(text, {.max_string_bytes = 2}));
